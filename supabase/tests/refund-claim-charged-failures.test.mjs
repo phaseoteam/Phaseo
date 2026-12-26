@@ -787,7 +787,14 @@ try {
   await openRealtime('rt_before', { startedMinutesAgo: 120, held: usd(1) });
   await holdWallet(usd(100), usd(1));
   assert.equal((await settleRealtime('rt_before', usd(6))).applied, true);
-  await purchase('rt_before_first', usd(10), 0, 0);
+  // PGlite can give consecutive transactions the same timestamp. The claim counts
+  // equal-time debits, so put this debit strictly between session start and purchase.
+  const debit = await db.query(`update public.credit_ledger
+    set created_at = now() - interval '90 minutes', event_time = now() - interval '90 minutes'
+    where workspace_id = $1 and ref_type = 'realtime_session' and ref_id = 'rt_before'
+    returning ref_id`, [ws]);
+  assert.equal(debit.rows.length, 1);
+  await purchase('rt_before_first', usd(10), 0, 1);
   await setBalance(usd(10));
   assert.equal((await claim('rt_before_first')).ok, true, 'a realtime session before the purchase does not use it');
 

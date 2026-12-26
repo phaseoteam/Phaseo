@@ -8,7 +8,7 @@ const supabaseMock = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/runtime/env", () => ({ getBindings: () => ({}), getSupabaseAdmin: () => supabaseMock.client }));
 vi.mock("@/pipeline/notifications/email-suppressions", () => ({ getEmailSuppressionReason: (...args: unknown[]) => suppressionReasonMock(...args) }));
 
-import { buildProviderRequest, deliverNotificationTest, eventContent, forEachPage, runNotificationDeliveryJob, shouldNotifyModelDeprecation } from "./notification-delivery";
+import { buildProviderRequest, deliverNotificationTest, eventContent, runNotificationDeliveryJob, shouldNotifyModelDeprecation } from "./notification-delivery";
 
 const event = { id: "event-1", kind: "model_deprecation", subject: null, workspace_id: "workspace-1", created_at: "2026-08-23T12:00:00.000Z", payload: { model_name: "Example Model", retirement_date: "2026-09-30" } };
 
@@ -53,18 +53,6 @@ describe("notification routing job", () => {
 });
 
 describe("notification provider payloads", () => {
-	it("visits every row across bounded pages", async () => {
-		const rows = Array.from({ length: 205 }, (_, index) => index);
-		const ranges: Array<[number, number]> = [];
-		const visited: number[] = [];
-		const count = await forEachPage(100, async (from, to) => {
-			ranges.push([from, to]);
-			return rows.slice(from, to + 1);
-		}, async (row) => { visited.push(row); });
-		expect(count).toBe(205);
-		expect(visited).toEqual(rows);
-		expect(ranges).toEqual([[0, 99], [100, 199], [200, 299]]);
-	});
 	it("formats model deprecation content", () => { expect(eventContent(event).message).toContain("Example Model has been deprecated"); });
 	it("formats rate limit throttle content", () => {
 		const content = eventContent({ ...event, kind: "rate_limit_throttled", payload: { throttled_requests: 47, window_minutes: 15, policies: [{ policy_name: "Batch keys", limit_scope: "key", throttled_requests: 42 }, { policy_name: null, limit_scope: "end_user", throttled_requests: 5 }] } });

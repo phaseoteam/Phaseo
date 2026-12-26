@@ -4,6 +4,7 @@ import { catalogPolicyEvidenceUrlSchema } from "./account/provider-catalog-data-
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -29,7 +30,7 @@ async function adminUser(c: any) {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return null;
 	const role = await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle();
-	return !role.error && String(role.data?.role ?? "").toLowerCase() === "admin" ? user : null;
+	return !role.error && await platformAdminAccess(c.env, user, role.data?.role) ? user : null;
 }
 
 type ProviderRouteBlocker = "endpoint" | "adapter" | "credentials" | "probe";

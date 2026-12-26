@@ -38,16 +38,9 @@ export function formatLatency(milliseconds: number | null | undefined, locale = 
 	return `${fixed(seconds, seconds >= 100 ? 0 : seconds >= 10 ? 1 : 2, locale)} s`;
 }
 
-const wholeFormatters = new Map<string, Intl.NumberFormat>();
-
 /** A context window or other token limit in full: "131,072 tokens", "1 token". */
 export function formatTokenCount(value: number, locale = "en-GB"): string {
-	let formatter = wholeFormatters.get(locale);
-	if (!formatter) {
-		formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
-		wholeFormatters.set(locale, formatter);
-	}
-	return `${formatter.format(value)} ${value === 1 ? "token" : "tokens"}`;
+	return `${fixed(value, 0, locale)} ${value === 1 ? "token" : "tokens"}`;
 }
 
 /**

@@ -36,16 +36,6 @@ type DestinationRow = { id: string; workspace_id: string; name: string; type: st
 const DESTINATION_COLUMNS = "id,workspace_id,name,type,target_ciphertext,target_iv,target_key_version,status,is_ephemeral,signing_secret_ciphertext,signing_secret_iv,signing_secret_key_version";
 type ClaimedAttemptRow = { id: string; event_id: string; destination_id: string; attempts: number; claim_token: string };
 
-export async function forEachPage<T>(pageSize: number, fetchPage: (from: number, to: number) => Promise<T[]>, visit: (row: T) => Promise<void>): Promise<number> {
-	let count = 0;
-	for (let from = 0; ; from += pageSize) {
-		const rows = await fetchPage(from, from + pageSize - 1);
-		for (const row of rows) await visit(row);
-		count += rows.length;
-		if (rows.length < pageSize) return count;
-	}
-}
-
 function rateLimitThrottledMessage(payload: Record<string, unknown>): string {
 	const total = Number(payload.throttled_requests ?? 0);
 	const minutes = Number(payload.window_minutes ?? 15);
@@ -83,12 +73,11 @@ export function eventContent(event: EventRow) {
 		return { title: content.title, message: content.message, settingsUrl: content.settingsUrl };
 	}
 	const payload = event.payload ?? {};
-	const title = String(payload.title ?? event.subject ?? ({ low_balance: "Low balance alert", auto_top_up_failed: "Auto Top-Up failed", payment_method_expiring: "Payment method expiring soon", model_deprecation: "Model deprecation alert", rate_limit_throttled: "Rate limit alert", broadcast_destination_failing: "Broadcast destination failing", spend_alert: "Spend alert", spend_blocked: payload.state === "lifted" ? "Spend block lifted" : "Requests blocked by a spend rule", spend_report: "Spend report", notification_test: "Phaseo test notification" } as Record<string, string>)[event.kind] ?? "Phaseo notification");
+	const title = String(payload.title ?? event.subject ?? ({ low_balance: "Low balance alert", auto_top_up_failed: "Auto Top-Up failed", payment_method_expiring: "Payment method expiring soon", rate_limit_throttled: "Rate limit alert", broadcast_destination_failing: "Broadcast destination failing", spend_alert: "Spend alert", spend_blocked: payload.state === "lifted" ? "Spend block lifted" : "Requests blocked by a spend rule", spend_report: "Spend report", notification_test: "Phaseo test notification" } as Record<string, string>)[event.kind] ?? "Phaseo notification");
 	let message = String(payload.message ?? "");
 	if (!message && event.kind === "low_balance") message = `Your workspace balance is $${Number(payload.balance_usd ?? 0).toFixed(2)}, at or below the configured $${Number(payload.threshold_usd ?? 0).toFixed(2)} threshold.`;
 	if (!message && event.kind === "auto_top_up_failed") message = String(payload.reason ?? "Phaseo could not automatically add credits to your workspace.");
 	if (!message && event.kind === "payment_method_expiring") message = `The ${String(payload.brand ?? "card")} ending in ${String(payload.last4 ?? "unknown")} expires ${String(payload.expiry ?? "soon")}.`;
-	if (!message && event.kind === "model_deprecation") message = `${String(payload.model_name ?? payload.model_id ?? "A model used by your workspace")} has been deprecated${payload.retirement_date ? ` and is scheduled to retire on ${String(payload.retirement_date)}` : ""}.`;
 	if (!message && event.kind === "rate_limit_throttled") message = rateLimitThrottledMessage(payload);
 	// Spend rule events carry their rendered text in payload.message; these are fallbacks only.
 	if (!message && event.kind === "spend_alert") { const name = String(payload.rule_name ?? "").trim(); message = name ? `Spend rule "${name}" crossed a threshold.` : "A spend rule in your workspace crossed a threshold."; }

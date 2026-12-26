@@ -40,11 +40,6 @@ export type SimulationRun = {
     breakdown: PricingBreakdownLine[];
 };
 
-export type AppState =
-    | { status: "loading"; message: string }
-    | { status: "done"; runs: SimulationRun[]; options: CLIOptions }
-    | { status: "error"; error: Error };
-
 export type TabularTable = {
     setHeaders(headers: Array<string | { content: string }>): void;
     addRow(cells: Array<string | number>): void;

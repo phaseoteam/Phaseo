@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 // Types for the "before" stage of the gateway pipeline
 // These types represent data structures used for authentication, authorization,
 // and context building before processing requests

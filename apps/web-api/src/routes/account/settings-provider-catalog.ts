@@ -7,7 +7,8 @@ import { publishSchema } from "./provider-hub-price-schema";
 import { readProviderHub } from "./provider-hub";
 import { Hono } from "hono";
 import { z } from "zod";
-import { requireUser } from "@/auth/requireUser";
+import { requireUser, type AuthenticatedUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -89,10 +90,15 @@ async function workspaceIds(client: any, userId: string): Promise<string[]> {
 	])];
 }
 
-export async function providerAccess(client: any, userId: string, providerSlug: string): Promise<CatalogAccess | null> {
+export async function providerAccess(client: any, env: Env, actor: AuthenticatedUser | { scheduledActor: string }, providerSlug: string): Promise<CatalogAccess | null> {
+	const userId = "scheduledActor" in actor ? actor.scheduledActor : actor.id;
 	const role = await client.from("users").select("role").eq("user_id", userId).maybeSingle();
 	if (role.error) throw new Error("user_role_unavailable");
-	if (String(role.data?.role ?? "").toLowerCase() === "admin") return { isAdmin: true, workspaceId: null, linkStatus: null, linkedBy: null };
+	if (String(role.data?.role ?? "").toLowerCase() === "admin") {
+		// Scheduled jobs recheck the original role of the actor without a browser session.
+		if (!("scheduledActor" in actor) && !(await platformAdminAccess(env, actor, role.data.role))) return null;
+		return { isAdmin: true, workspaceId: null, linkStatus: null, linkedBy: null };
+	}
 	const ids = await workspaceIds(client, userId);
 	const link = await client.from("provider_account_links")
 		.select("workspace_id,role,status,linked_by")
@@ -275,7 +281,7 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 	if (!slug.success || !id.success) return errorResponse(c, "invalid_catalog_event", 400);
 	const client = getDataClient(c.env);
 	try {
-		if (!await providerAccess(client, user.id, slug.data)) return errorResponse(c, "forbidden", 403);
+		if (!await providerAccess(client, c.env, user, slug.data)) return errorResponse(c, "forbidden", 403);
 		const result = await client.from("provider_catalog_edit_events").select("previous_value,value").eq("provider_slug", slug.data).eq("id", id.data).maybeSingle();
 		if (result.error) throw result.error;
 		if (!result.data) return errorResponse(c, "catalog_event_not_found", 404);
@@ -291,7 +297,7 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 	if (!slug.success || !search.success) return errorResponse(c, "invalid_query", 400);
 	try {
 		const client = getDataClient(c.env);
-		const access = await providerAccess(client, user.id, slug.data);
+		const access = await providerAccess(client, c.env, user, slug.data);
 		if (!access || await catalogEditsBlocked(client, slug.data, access, user.id)) return errorResponse(c, "forbidden", 403);
 		const volumes = new Map<string, number>();
 		let query = client.from("v2_models").select("model_slug,name").eq("hidden",false).eq("status","active")
@@ -320,7 +326,7 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 	if (!slug.success || !query.success) return errorResponse(c, "invalid_hub_query", 400);
 	try {
 		const client = getDataClient(c.env);
-		const access = await providerAccess(client, user.id, slug.data);
+		const access = await providerAccess(client, c.env, user, slug.data);
 		if (!access || (!access.isAdmin && (access.linkStatus !== "active" || await isProviderCatalogBlockedByReview(client, slug.data, {
 			status: access.linkStatus, linkedBy: access.linkedBy,
 		})))) return errorResponse(c, "forbidden", 403);
@@ -355,7 +361,7 @@ accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:provide
 	if (!slug.success || !edit.success) return errorResponse(c, "invalid_experiment", 400);
 	const client = getDataClient(c.env);
 	try {
-		const access = await providerAccess(client, user.id, slug.data);
+		const access = await providerAccess(client, c.env, user, slug.data);
 		if (!access || (!access.isAdmin && (!access.canRunExperiments || access.linkStatus !== "active")) ||
 			await catalogEditsBlocked(client, slug.data, access, user.id)) return errorResponse(c, "forbidden", 403);
 		const experiment = await editExperiment(c.env, slug.data, user.id, edit.data);
@@ -375,7 +381,7 @@ accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:provide
 	if (!c.env.PROVIDER_SCHEDULES || c.env.PROVIDER_HUB_PUBLISH_ENABLED !== "true") return errorResponse(c,"publication_disabled",403);
 	try {
 		const client = getDataClient(c.env);
-		const access = await providerAccess(client,user.id,slug.data);
+		const access = await providerAccess(client, c.env, user, slug.data);
 		if (!access || (!access.isAdmin && access.linkStatus !== "active") || await catalogEditsBlocked(client,slug.data,access,user.id)) return errorResponse(c,"forbidden",403);
 		if ("at" in parsed.data) {
 			if (parsed.data.tier === "standard" && !c.env.PROVIDER_EXPERIMENTS) return errorResponse(c, "publication_unavailable", 503);
@@ -396,7 +402,7 @@ accountSettingsProviderCatalogRouter.post("/provider-onboarding/catalog/:provide
 	if (c.env.PROVIDER_HUB_PUBLISH_ENABLED !== "true") return errorResponse(c, "publication_disabled", 403);
 	const client = getDataClient(c.env);
 	try {
-		const access = await providerAccess(client, user.id, slug.data);
+		const access = await providerAccess(client, c.env, user, slug.data);
 		if (!access || (!access.isAdmin && access.linkStatus !== "active") || await catalogEditsBlocked(client, slug.data, access, user.id)) {
 			return errorResponse(c, "forbidden", 403);
 		}
@@ -424,7 +430,7 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 	if (!parsedSlug.success) return errorResponse(c, "invalid_provider_slug", 400);
 	const client = getDataClient(c.env);
 	try {
-		if (!await providerAccess(client, user.id, parsedSlug.data)) return errorResponse(c, "forbidden", 403);
+		if (!await providerAccess(client, c.env, user, parsedSlug.data)) return errorResponse(c, "forbidden", 403);
 		const result = await client.from("provider_catalog_sources").select("management_mode,managed_updated_at,updated_at,catalog_updated_at").eq("provider_slug", parsedSlug.data).maybeSingle();
 		if (result.error) throw result.error;
 		if (!result.data) return errorResponse(c, "provider_catalog_source_not_found", 404);
@@ -442,7 +448,7 @@ accountSettingsProviderCatalogRouter.get("/provider-onboarding/catalog/:provider
 	if (!parsedSlug.success) return errorResponse(c, "invalid_provider_slug", 400);
 	const client = getDataClient(c.env);
 	try {
-		const access = await providerAccess(client, user.id, parsedSlug.data);
+		const access = await providerAccess(client, c.env, user, parsedSlug.data);
 		if (!access) return errorResponse(c, "forbidden", 403);
 		const catalog = await readProviderCatalog(client, parsedSlug.data, access.isAdmin);
 		return catalog ? c.json({ ok: true, ...catalog }, 200, PRIVATE_NO_STORE_HEADERS) : errorResponse(c, "provider_catalog_not_found", 404);
@@ -470,7 +476,7 @@ accountSettingsProviderCatalogRouter.put("/provider-onboarding/catalog/:provider
 	}
 	const client = getDataClient(c.env);
 	try {
-		const access = await providerAccess(client, user.id, parsedSlug.data);
+		const access = await providerAccess(client, c.env, user, parsedSlug.data);
 		if (!access) return errorResponse(c, "forbidden", 403);
 		if (await catalogEditsBlocked(client, parsedSlug.data, access, user.id)) return errorResponse(c, "provider_application_not_approved", 409);
 		const source = await client.from("provider_catalog_sources").select("provider_slug,catalog_url,management_mode,managed_catalog,managed_updated_at,updated_at,feed_models,catalog_overrides").eq("provider_slug", parsedSlug.data).maybeSingle();
@@ -597,7 +603,7 @@ accountSettingsProviderCatalogRouter.put("/provider-onboarding/catalog/:provider
 	if (!body.success) return errorResponse(c, "invalid_rate_limits", 400);
 	const client = getDataClient(c.env);
 	try {
-		const access = await providerAccess(client, user.id, parsedSlug.data);
+		const access = await providerAccess(client, c.env, user, parsedSlug.data);
 		if (!access) return errorResponse(c, "forbidden", 403);
 		if (await catalogEditsBlocked(client, parsedSlug.data, access, user.id)) return errorResponse(c, "provider_application_not_approved", 409);
 		const current = await readProviderCatalog(client, parsedSlug.data, access.isAdmin);

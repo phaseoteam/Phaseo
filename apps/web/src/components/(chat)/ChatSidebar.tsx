@@ -91,10 +91,6 @@ type ThreadDateGroup = {
 	threads: ChatThread[];
 };
 
-function getThreadDate(thread: ChatThread) {
-	return getChatThreadActivityDate(thread);
-}
-
 function getThreadDateKey(date: Date | null) {
 	if (!date) return "unknown";
 	return [
@@ -112,7 +108,7 @@ function buildThreadDateGroups(
 
 	const appendThreads = (threads: ChatThread[], labelOverride?: string) => {
 		for (const thread of threads) {
-			const date = getThreadDate(thread);
+			const date = getChatThreadActivityDate(thread);
 			const key = getThreadDateKey(date);
 			const existing = groups.get(key);
 			if (existing) {

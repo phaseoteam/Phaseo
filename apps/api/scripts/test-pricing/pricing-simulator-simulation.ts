@@ -127,23 +127,3 @@ export async function simulateEach(options: CLIOptions, onRun: SimulationRunHand
         clearRuntime();
     }
 }
-
-export async function simulate(options: CLIOptions): Promise<SimulationRun[]> {
-    const runs: SimulationRun[] = [];
-    await simulateEach(options, (run) => {
-        runs.push(run);
-    });
-
-    runs.sort((a, b) => {
-        const providerDiff = a.combo.provider.localeCompare(b.combo.provider);
-        if (providerDiff !== 0) return providerDiff;
-        const modelDiff = a.combo.model.localeCompare(b.combo.model);
-        if (modelDiff !== 0) return modelDiff;
-        const endpointDiff = a.combo.endpoint.localeCompare(b.combo.endpoint);
-        if (endpointDiff !== 0) return endpointDiff;
-        return a.plan.localeCompare(b.plan);
-    });
-
-    return runs;
-}
-

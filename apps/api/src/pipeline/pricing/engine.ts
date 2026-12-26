@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 import { parseUsdToNanos, formatUsdFromNanosExact, formatUsdPriceExact, nanosToCentsCeil, priceLineNanosExact } from "./money";
 import { canonicalPricingPlan, normalizePriceCardPlans, requiresExplicitServiceTier, resolveBasePricingPlan } from "./service-tiers";
 import { assignImplicitCacheRead, cacheCountsReportedOutsideInput, cacheHitIsExplicit, managedServerToolFallbackRule, nativeToolFallbackRule, thinkingModeBillsAnswer } from "./meter-semantics";

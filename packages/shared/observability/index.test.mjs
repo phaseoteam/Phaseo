@@ -29,6 +29,22 @@ test('log records contain only bounded allowlisted fields and valid trace contex
   assert.equal(record.timeUnixNano, '1000000000');
 });
 
+test('OTLP limits the serialized UTF-8 bytes before sending logs or traces', async () => {
+  const limit = 128 * 1024;
+  for (const unit of ['a', 'é', '界', '😀', '"']) {
+    const width = Buffer.byteLength(JSON.stringify(unit)) - 2;
+    const exact = unit.repeat(Math.floor((limit - 2) / width)) + 'a'.repeat((limit - 2) % width);
+    const bodies = [];
+    const fetcher = async (_, options) => {
+      bodies.push(options.body);
+      return new Response(null, { status: 204 });
+    };
+    assert.deepEqual(await sendOtlp(config, 'logs', exact, fetcher), { state: 'delivered' });
+    assert.deepEqual(await sendOtlp(config, 'traces', exact + 'a', fetcher), { state: 'failed', reason: 'payload_limit' });
+    assert.deepEqual(bodies, [JSON.stringify(exact)]);
+  }
+});
+
 test('delivery reports partial rejection, caps remote responses and fails open without retries', async () => {
   assert.deepEqual(await sendOtlp(config, 'logs', {}, async () => new Response('{"partialSuccess":{"rejectedLogRecords":"1"}}')), { state: 'failed', reason: 'partial_rejection' });
   assert.equal((await sendOtlp(config, 'logs', {}, async () => new Response('x'.repeat(5000)))).reason, 'response_limit');

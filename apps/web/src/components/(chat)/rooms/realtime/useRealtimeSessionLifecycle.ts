@@ -130,17 +130,13 @@ export function useRealtimeSessionLifecycle({
 				t("realtimeMicrophoneUnavailable"),
 			);
 		}
-		try {
-			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-			if (attempt !== startupAttemptRef.current) {
-				stream.getTracks().forEach((track) => track.stop());
-				throw new Error("Microphone check cancelled.");
-			}
-			localStreamRef.current = stream;
-			return stream;
-		} catch (error) {
-			throw error;
+		const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+		if (attempt !== startupAttemptRef.current) {
+			stream.getTracks().forEach((track) => track.stop());
+			throw new Error("Microphone check cancelled.");
 		}
+		localStreamRef.current = stream;
+		return stream;
 	}, [t, localStreamRef, startupAttemptRef]);
 
 	const persistCurrentUsage = useCallback(async (estimatedCostUsd?: number) => {

@@ -30,7 +30,7 @@ const migration = normalize(await read(`../migrations/${migrationName}`));
 // (see refund-claim-charged-failures.test.mjs), gateway_deduct_and_check_top_up_once by gateway_charge_request_total and
 // deduct_and_check_top_up by budget_enforcement_money_hygiene (see budget-enforcement-money-hygiene.test.mjs).
 for (const fn of [
-  'stripe_apply_payment_intent_credit', 'redeem_credit_code',
+  'redeem_credit_code', // Payment credit is now covered by the Stripe reporting migration test.
   'stripe_apply_refund_once', 'stripe_apply_dispute_once']) {
   const sql = normalize(await read(`../schemas/public/functions/${fn}.sql`));
   const body = sql.slice(sql.indexOf('$function$'), sql.lastIndexOf('$function$') + 10);

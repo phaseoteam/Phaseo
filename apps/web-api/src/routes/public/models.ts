@@ -344,10 +344,6 @@ export function internalProviderFilters(
 	}))].sort();
 }
 
-function stealthProviderIdsForModel(env: Env, modelId: string): Promise<Set<string>> {
-	return sharedStealthProviderIds(env, modelId);
-}
-
 function mapUsageDailyRow(row: Record<string, unknown>, stealthProviderIds: ReadonlySet<string> = new Set()) {
 	const mapped: Record<string, unknown> = { dayBucket: String(row.day_bucket ?? "").slice(0, 10), modelId: String(row.model_id ?? ""), providerId: publicProviderId(row.provider_id, stealthProviderIds), endpoint: String(row.endpoint ?? "") };
 	for (const [source, target] of Object.entries(USAGE_INTEGER_FIELDS)) mapped[target] = Math.max(0, Math.trunc(Number(row[source] ?? 0) || 0));
@@ -1486,7 +1482,7 @@ publicModelsRouter.get("/:modelId/usage-daily", async (c) => {
 		if (since === null || until === null) return c.json({ error: "invalid_date", message: "since and until must be YYYY-MM-DD dates" }, 400);
 		const blocked = await guardPublicModel(c, modelId);
 		if (blocked) return blocked;
-		const stealthProviderIds = await stealthProviderIdsForModel(c.env, modelId);
+		const stealthProviderIds = await sharedStealthProviderIds(c.env, modelId);
 		const providerIds = internalProviderFilters(requestedProviderIds, stealthProviderIds);
 		const v2 = await client.rpc("get_v2_model_usage_daily", { p_model_slug: modelId, p_provider_ids: requestedProviderIds.length ? providerIds : null, p_since: since ?? defaultSince.toISOString().slice(0, 10), p_until: until ?? now.toISOString().slice(0, 10) });
 		if (v2.error) throw v2.error;
@@ -1509,7 +1505,7 @@ publicModelsRouter.get("/:modelId/effective-pricing-daily", async (c) => {
 		if (since === null || until === null) return c.json({ error: "invalid_date", message: "since and until must be YYYY-MM-DD dates" }, 400);
 		const blocked = await guardPublicModel(c, modelId);
 		if (blocked) return blocked;
-		const stealthProviderIds = await stealthProviderIdsForModel(c.env, modelId);
+		const stealthProviderIds = await sharedStealthProviderIds(c.env, modelId);
 		const providerIds = internalProviderFilters(requestedProviderIds, stealthProviderIds);
 		const result = await getDataClient(c.env).rpc("get_v2_model_effective_pricing_daily", {
 			p_model_slug: modelId,
@@ -1558,7 +1554,7 @@ publicModelsRouter.get("/:modelId/provider-health", async (c) => {
 	try {
 		const blocked = await guardPublicModel(c, modelId);
 		if (blocked) return blocked;
-		const stealthProviderIds = await stealthProviderIdsForModel(c.env, modelId);
+		const stealthProviderIds = await sharedStealthProviderIds(c.env, modelId);
 		const providerIds = internalProviderFilters(requestedProviderIds, stealthProviderIds);
 		const windowDays = Math.max(1, Math.min(90, parseBoundedInt(c.req.query("window_days"), 3, 90)));
 		const client = getDataClient(c.env);
@@ -1920,10 +1916,10 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 				p_stream_mode: streamMode,
 				p_context_bucket: contextBucket,
 			}),
-			stealthProviderIdsForModel(c.env, modelId),
+			sharedStealthProviderIds(c.env, modelId),
 			includeHealth ? loadProviderAttemptHealth(c.env, modelId, 3) : Promise.resolve([] as ProviderAttemptHealth[]),
 		]);
-		let performance: Record<string, any> | null = null;
+		let performance: Record<string, any>;
 		if (!v2.error && v2.data && !Array.isArray(v2.data) && typeof v2.data === "object") {
 			performance = suppressSmallPublicPerformanceCohorts(v2.data as Record<string, any>, minimumRequests);
 		} else if (v2.error && !/could not find|does not exist|PGRST202/i.test(v2.error.message ?? "")) {
@@ -1936,8 +1932,7 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 			contextBucket === "all" &&
 			!health.error &&
 			Array.isArray(health.data) &&
-			health.data.length > 0 &&
-			performance
+			health.data.length > 0
 		) {
 			providerHealthLoaded = true;
 			performance = {
@@ -1952,7 +1947,6 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 				}),
 			};
 		}
-		if (!performance) return withPublicCache(c.json({ modelId, performance: null, metrics: null, activity: null }), sectionPolicy("performance", modelId));
 		performance = {
 			...performance,
 			prev_24h: hasSample(performance.prev_24h?.total_requests)
@@ -2089,7 +2083,6 @@ publicModelsRouter.get("/:modelId/performance", async (c) => {
 				requests: Number(value.requests ?? 0),
 			};
 		}).filter((value) => String(value.provider).trim().length > 0);
-		const providerCount = providerPerformance.filter((provider: Record<string, unknown>) => Number(provider.requests ?? 0) > 0).length;
 		const sevenDayProviderCount = new Set(
 			providerDaily7d
 				.filter((provider) => provider.requests > 0)
