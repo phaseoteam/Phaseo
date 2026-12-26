@@ -495,7 +495,7 @@ export async function fetchGatewayMonitorRows(
 	const routeResults = await Promise.all(routeChunks.map((routeIds) => {
 		const routeRequest = client
 			.from("v2_model_provider_routes")
-			.select("provider_model_id,is_stealth,metadata")
+			.select("provider_model_id,is_stealth,external_routing_override:metadata->external_routing_override")
 			.in("provider_model_id", routeIds);
 		return signal ? routeRequest.abortSignal(signal) : routeRequest;
 	}));
@@ -504,7 +504,7 @@ export async function fetchGatewayMonitorRows(
 		for (const route of result.data ?? []) {
 			const routeId = String(route.provider_model_id);
 			if (route.is_stealth === true) stealthRouteIds.add(routeId);
-			if (route.metadata?.external_routing_override === true) externalOverrideRouteIds.add(routeId);
+			if (route.external_routing_override === true) externalOverrideRouteIds.add(routeId);
 		}
 	}
 	for (const row of rows) {
