@@ -5,8 +5,9 @@ function parseArgs(argv) {
 	for (let index = 0; index < argv.length; index += 1) {
 		const entry = argv[index];
 		if (!entry.startsWith("--")) continue;
-		const [inlineKey, inlineValue] = entry.slice(2).split("=", 2);
-		if (inlineValue !== undefined) values.set(inlineKey, inlineValue);
+		const separator = entry.indexOf("=");
+		const inlineKey = entry.slice(2, separator === -1 ? undefined : separator);
+		if (separator !== -1) values.set(inlineKey, entry.slice(separator + 1));
 		else if (argv[index + 1] && !argv[index + 1].startsWith("--")) values.set(inlineKey, argv[++index]);
 		else values.set(inlineKey, "true");
 	}
@@ -92,7 +93,11 @@ async function runOne(index) {
 			Authorization: `Bearer ${apiKey}`,
 			"Content-Type": "application/json",
 		};
-		if (testId) headers["X-Test-Id"] = `${testId}-${index}`.slice(0, 128);
+		if (testId) {
+			// A perf ID is a list of controls. Keep the index outside the final value.
+			const separator = testId.startsWith("perf:") ? ";" : "-";
+			headers["X-Test-Id"] = `${testId}${separator}${index}`.slice(0, 128);
+		}
 		if (internalToken) {
 			headers["X-Phaseo-Internal-Token"] = internalToken;
 			headers["X-Phaseo-Testing-Mode"] = "true";
