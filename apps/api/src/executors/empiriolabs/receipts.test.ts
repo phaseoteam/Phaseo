@@ -195,20 +195,25 @@ describe("EmpirioLabs receipts", () => {
 
 	it("handles a body split into very many chunks without breaking the stream", async () => {
 		const { fetchImpl, sign } = await makeSigner();
-		const frames = Array.from({ length: 150_000 }, (_, i) => `: ${i % 10}\n`).join("") + "\n" + sseBody;
+		const comments = Array.from({ length: 150_000 }, (_, i) => `: ${i % 10}\n`).join("");
+		const frames = comments + "\n" + sseBody;
 		const receipt = await sign(request, frames);
 		const bytes = encoder.encode(`${frames}: receipt ${JSON.stringify(receipt)}\n\n`);
-		const tailStart = bytes.length - 2_000;
+		// Keep the high chunk count without making the stream queue all 150,000 at once.
+		let offset = 0;
 		const upstream = new Response(new ReadableStream({
-			start(controller) {
-				for (let i = 0; i < 150_000; i++) controller.enqueue(bytes.subarray(i * 4, i * 4 + 4));
-				controller.enqueue(bytes.subarray(600_000));
-				controller.close();
+			pull(controller) {
+				if (offset < comments.length) {
+					controller.enqueue(bytes.subarray(offset, offset + 4));
+					offset += 4;
+				} else {
+					controller.enqueue(bytes.subarray(offset));
+					controller.close();
+				}
 			},
 		}));
-		expect(tailStart).toBeGreaterThan(0);
 		const tapped = tapEmpirioLabsReceipt(upstream, request, { fetchImpl });
-		expect((await tapped.response.arrayBuffer()).byteLength).toBe(bytes.length);
+		expect(Buffer.from(await tapped.response.arrayBuffer()).equals(bytes)).toBe(true);
 		expect(await tapped.receipt).toMatchObject({ status: "verified", transport: "sse" });
 	});
 

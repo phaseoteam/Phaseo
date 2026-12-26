@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Main's SpendLimitDurableObject (the coordinator #3633 ships unchanged) against the real seed SQL,
 // called as it calls it: three arguments, contract version 1, excluding held spend by request id
@@ -173,6 +173,13 @@ beforeAll(async () => {
 	`);
 }, 120_000);
 
+// PGlite and the coordinator share this clock. Leave room for both the session
+// starting a minute ago and the pending-charge expiry without crossing UTC midnight.
+// Unmatched charges only count from the 2026-11-04 billing ID cutover.
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+});
 afterEach(() => { vi.useRealTimers(); });
 afterAll(async () => { await db?.close(); });
 
@@ -341,7 +348,6 @@ describe("main's spend-limit coordinator on the v1 seed", () => {
 		await coordinator.reseedNow();
 		atLeast(await counters(ws), 700);
 		// Past main's 15-minute pending window the coordinator drops its copy; the charge row remains.
-		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(Date.now() + SPEND_LEASE.pendingTtlMs + 60_000);
 		await coordinator.reseedNow();
 		expect(await counters(ws)).toEqual(exactly(700));
