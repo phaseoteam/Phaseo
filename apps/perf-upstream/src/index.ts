@@ -29,10 +29,8 @@ const PRESETS: Record<string, Scenario> = {
 };
 
 function boundedInteger(value: string | undefined, fallback: number, maximum: number): number {
-	if (value === undefined) return fallback;
-	const parsed = Number.parseInt(value, 10);
-	if (!Number.isFinite(parsed)) return fallback;
-	return Math.max(0, Math.min(maximum, parsed));
+	const parsed = Number.parseInt(value ?? "", 10);
+	return Math.max(0, Math.min(maximum, Number.isFinite(parsed) ? parsed : fallback));
 }
 
 function configuredLimit(value: string | undefined, fallback: number): number {
