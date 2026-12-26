@@ -559,7 +559,10 @@ publicRankingsRouter.get("/rankings/model-meta", async (c) => {
 		if (!ids.length) return withPublicCache(c.json({ models: {} }), META_CACHE);
 		const client = getDataClient(c.env);
 		const toMeta = (row: Record<string, any>) => { const lab = Array.isArray(row.lab) ? row.lab[0] : row.lab; const details = lab?.metadata && typeof lab.metadata === "object" && !Array.isArray(lab.metadata) ? lab.metadata : {}; return { model_id: row.model_slug, name: row.name ?? null, organisation_id: row.lab_slug ?? null, organisation_name: lab?.name ?? null, organisation_colour: details.colour ?? null, license: row.license ?? null }; };
-		const direct = await client.from("v2_models").select("model_slug,name,lab_slug,license,lab:v2_labs!v2_models_lab_slug_fkey(name,metadata)").in("model_slug", ids).eq("hidden", false);
+		const visibleModels = (slugs: string[]) => client.from("v2_models")
+			.select("model_slug,name,lab_slug,license,lab:v2_labs!v2_models_lab_slug_fkey(name,metadata)")
+			.in("model_slug", slugs).eq("hidden", false);
+		const direct = await visibleModels(ids);
 		if (direct.error) throw direct.error;
 		const models: Record<string, ReturnType<typeof toMeta>> = {};
 		for (const row of direct.data ?? []) models[row.model_slug] = toMeta(row);
@@ -574,8 +577,19 @@ publicRankingsRouter.get("/rankings/model-meta", async (c) => {
 			const aliases = new Map<string, string>();
 			for (const row of [...(byProviderId.data ?? []), ...(bySlug.data ?? [])]) for (const alias of [row.provider_model_id, row.provider_model_slug]) if (unresolved.includes(alias) && row.model_slug && !aliases.has(alias)) aliases.set(alias, row.model_slug);
 			for (const row of byAlias.data ?? []) if (row.alias_slug && row.model_slug && !aliases.has(row.alias_slug)) aliases.set(row.alias_slug, row.model_slug);
-			const canonicalIds = [...new Set(aliases.values())];
-			if (canonicalIds.length) { const canonical = await client.from("v2_models").select("model_slug,name,lab_slug,license,lab:v2_labs!v2_models_lab_slug_fkey(name,metadata)").in("model_slug", canonicalIds).eq("hidden", false); if (canonical.error) throw canonical.error; const byId = new Map((canonical.data ?? []).map((row) => [row.model_slug, toMeta(row)])); for (const [alias, id] of aliases) models[alias] = byId.get(id) ?? { model_id: id, name: null, organisation_id: null, organisation_name: null, organisation_colour: null, license: null }; }
+			// Keep canonical rows separate so resolving one alias cannot resolve another.
+			const byId = new Map(Object.entries(models));
+			const missing = [...new Set(aliases.values())].filter((id) => !byId.has(id));
+			if (missing.length) {
+				const canonical = await visibleModels(missing);
+				if (canonical.error) throw canonical.error;
+				for (const row of canonical.data ?? []) byId.set(row.model_slug, toMeta(row));
+			}
+			for (const [alias, id] of aliases) {
+				models[alias] = byId.get(id) ?? {
+					model_id: id, name: null, organisation_id: null, organisation_name: null, organisation_colour: null, license: null,
+				};
+			}
 		}
 		return withPublicCache(c.json({ models }), META_CACHE);
 	} catch (error) { console.error("[web-api/rankings] model metadata failed", error); return c.json({ error: "model_metadata_unavailable" }, 503); }
