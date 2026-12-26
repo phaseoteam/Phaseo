@@ -115,7 +115,7 @@
 		"nuqs": "^2.10.2",
 		"obscenity": "^0.4.6",
 		"octokit": "^5.0.5",
-		"postgres": "^3.4.9",
+		"postgres": "^4.2.0",
 		"posthog-js": "^1.372.10",
 		"posthog-node": "^5.28.0",
 		"react": "19.3.0",
