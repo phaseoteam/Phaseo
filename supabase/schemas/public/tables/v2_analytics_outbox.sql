@@ -18,6 +18,9 @@ CREATE TABLE "public"."v2_analytics_outbox" (
 ALTER TABLE "public"."v2_analytics_outbox"
   ENABLE ROW LEVEL SECURITY;
 
+CREATE INDEX v2_analytics_outbox_claim_order_idx ON public.v2_analytics_outbox USING btree (occurred_at, request_event_id)
+  WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]));
+
 CREATE INDEX v2_analytics_outbox_pending_idx ON public.v2_analytics_outbox USING btree (status, available_at, occurred_at)
   WHERE (status = ANY (ARRAY['pending'::text, 'failed'::text]));
 
