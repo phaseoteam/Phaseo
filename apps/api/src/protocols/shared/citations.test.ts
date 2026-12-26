@@ -60,6 +60,16 @@ describe("citation shapes", () => {
 		}
 	});
 
+	it("retains separate ranges for one Gemini URL and discards redundant fallbacks", () => {
+		const uri = "https://example.org";
+		const first = { uri, startIndex: 0, endIndex: 3 };
+		const second = { uri, startIndex: 4, endIndex: 7 };
+		expect(geminiGroundingToAnnotations({
+			groundingMetadata: { groundingChunks: [{ web: { uri } }] },
+			citationMetadata: { citationSources: [first, second, first, { uri }] },
+		})).toMatchObject([{ start_index: 0, end_index: 3 }, { start_index: 4, end_index: 7 }]);
+	});
+
 	it("turns Gemini grounding metadata into URL citations with the supported span", () => {
 		const annotations = geminiGroundingToAnnotations({
 			groundingMetadata: {

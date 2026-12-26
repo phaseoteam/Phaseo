@@ -110,27 +110,36 @@ export function toAnthropicCitations(values: unknown): Array<Record<string, any>
 	return toIRAnnotations(values).filter((annotation) => ANTHROPIC_CITATION_TYPES.has(String(annotation.type)));
 }
 
-/** URL citations from Gemini grounding metadata, with the cited span when Gemini gives one. */
-export function geminiGroundingToAnnotations(candidate: unknown): UrlCitation[] {
+/** Keep Gemini's part-local spans until the target protocol joins the text. */
+export function geminiPartCitations(candidate: unknown) {
 	if (!candidate || typeof candidate !== "object") return [];
 	const metadata = (candidate as any).groundingMetadata ?? (candidate as any).grounding_metadata;
 	const chunks: any[] = Array.isArray(metadata?.groundingChunks) ? metadata.groundingChunks : [];
 	const supports: any[] = Array.isArray(metadata?.groundingSupports) ? metadata.groundingSupports : [];
-	const annotations: UrlCitation[] = [];
-	const cited = new Set<number>();
+	const entries: { partIndex: number; annotation: UrlCitation }[] = [];
+	const positioned = new Set<string>();
+	const seen = new Set<string>();
+	function add(annotation: UrlCitation, partIndex = 0) {
+		const { url, start_index, end_index } = annotation;
+		const key = JSON.stringify([url, partIndex, start_index ?? 0, end_index]);
+		if (seen.has(key)) return;
+		seen.add(key);
+		if (end_index !== undefined) positioned.add(url);
+		entries.push({ partIndex, annotation });
+	}
 	for (const support of supports) {
 		const indices: unknown[] = Array.isArray(support?.groundingChunkIndices) ? support.groundingChunkIndices : [];
 		for (const index of indices) {
 			const web = typeof index === "number" ? chunks[index]?.web : undefined;
 			const url = nonEmptyString(web?.uri);
 			if (!url) continue;
-			cited.add(index as number);
-			annotations.push(urlCitation(url, web?.title, support?.segment?.startIndex, support?.segment?.endIndex));
+			const segment = support?.segment;
+			add(urlCitation(url, web?.title, segment?.startIndex, segment?.endIndex), segment?.partIndex);
 		}
 	}
-	chunks.forEach((chunk, index) => {
+	chunks.forEach((chunk) => {
 		const url = nonEmptyString(chunk?.web?.uri);
-		if (url && !cited.has(index)) annotations.push(urlCitation(url, chunk.web.title, undefined, undefined));
+		if (url) add(urlCitation(url, chunk.web.title, undefined, undefined));
 	});
 	const citationMetadata = (candidate as any).citationMetadata ?? (candidate as any).citation_metadata;
 	const sources: any[] = Array.isArray(citationMetadata?.citations)
@@ -138,10 +147,23 @@ export function geminiGroundingToAnnotations(candidate: unknown): UrlCitation[] 
 		: (Array.isArray(citationMetadata?.citationSources) ? citationMetadata.citationSources : []);
 	for (const source of sources) {
 		const url = nonEmptyString(source?.uri);
-		if (!url || annotations.some((annotation) => annotation.url === url)) continue;
-		annotations.push(urlCitation(url, source?.title, source?.startIndex, source?.endIndex));
+		if (url) add(urlCitation(url, source?.title, source?.startIndex, source?.endIndex));
 	}
-	return annotations;
+	return entries.filter(({ annotation }) => annotation.end_index !== undefined || !positioned.has(annotation.url));
+}
+
+export function geminiGroundingToAnnotations(candidate: unknown, partStarts?: readonly number[]): UrlCitation[] {
+	const starts = partStarts ?? geminiTextStarts((candidate as any)?.content?.parts ?? []);
+	return geminiPartCitations(candidate).map(({ annotation, partIndex }) =>
+		offsetAnnotation(annotation, starts[partIndex] ?? 0));
+}
+
+export function geminiTextStarts(parts: readonly { text?: string; thought?: boolean }[], offset = 0) {
+	return parts.map(part => {
+		const start = offset;
+		if (!part.thought) offset += part.text?.length ?? 0;
+		return start;
+	});
 }
 
 export function annotationKey(value: unknown): string {

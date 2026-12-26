@@ -42,7 +42,7 @@ import {
 import { googleUsageMetadataToIRUsage } from "@providers/google-ai-studio/usage";
 import { normalizeGoogleServiceTier } from "../../google/shared/service-tier";
 import { encodeOpenAIChatResponse } from "@protocols/openai-chat/encode";
-import { geminiGroundingToAnnotations, toChatAnnotations } from "@protocols/shared/citations";
+import { geminiGroundingToAnnotations, geminiPartCitations, geminiTextStarts, toChatAnnotations } from "@protocols/shared/citations";
 import { createSyntheticResponsesStreamFromIR } from "@executors/_shared/text-generate/synthetic-responses-stream";
 import { buildSyntheticServerToolStream } from "@pipeline/surfaces/server-tools.stream";
 import { sanitizeGeminiSchema } from "@executors/google/shared/schema";
@@ -709,9 +709,10 @@ function geminiToIR(
 		const toolCalls: any[] = [];
 		const callIds = new Map<string, number>();
 
-		// Extract parts from candidate.content.parts
+		const textByPart = new Map<number, Extract<IRContentPart, { type: "text" }>>();
 		if (candidate.content?.parts) {
-			for (const part of candidate.content.parts) {
+			for (const [partIndex, part] of candidate.content.parts.entries()) {
+				const before = contentParts.length;
 				const inlineData = normalizeGeminiInlineData(part);
 				if (part.thought && (part.text || part.thoughtSignature || part.thought_signature)) {
 					// Thought, with its signature tagged so it goes back only to Gemini.
@@ -742,12 +743,15 @@ function geminiToIR(
 							: {}),
 					});
 				}
+				const added = contentParts[before];
+				if (added?.type === "text") textByPart.set(partIndex, added);
 			}
 		}
 
-		const groundingAnnotations = geminiGroundingToAnnotations(candidate);
-		const firstText = contentParts.find((part): part is Extract<IRContentPart, { type: "text" }> => part.type === "text");
-		if (firstText && groundingAnnotations.length > 0) firstText.annotations = groundingAnnotations;
+		for (const { partIndex, annotation } of geminiPartCitations(candidate)) {
+			const target = textByPart.get(partIndex) ?? textByPart.values().next().value;
+			if (target) (target.annotations ??= []).push(annotation);
+		}
 
 		// Map finish reason (tool calls should surface as tool_calls, not stop)
 		let finishReason = mapGeminiFinishReason(candidate.finishReason);
@@ -1109,6 +1113,8 @@ function mergeGeminiChunkArray(chunks: any[]): any {
 			if (parts.length > 0) {
 				merged.content.parts.push(...parts);
 			}
+			if (candidate.groundingMetadata) merged.groundingMetadata = candidate.groundingMetadata;
+			if (candidate.citationMetadata) merged.citationMetadata = candidate.citationMetadata;
 
 			if (candidate.finishReason !== undefined) {
 				merged.finishReason = candidate.finishReason;
@@ -1765,6 +1771,7 @@ export function transformStream(
 	let sawUsableOutput = false;
 	let streamedOutputChars = 0;
 	const emittedAnnotationKeys = new Set<string>();
+	const partStarts = new Map<number, number[]>();
 	// reasoning_details entries are numbered across the whole stream, per choice.
 	const reasoningDetailIndexes = new Map<number, number>();
 	// The reasoning.text entry still open per choice: consecutive thought chunks
@@ -2046,6 +2053,9 @@ export function transformStream(
 				for (const cand of payloadEntry.candidates) {
 					const index = cand.index || 0;
 					const parts = cand.content?.parts || [];
+					const starts = partStarts.get(index) ?? [];
+					starts.push(...geminiTextStarts(parts, answerTextChars.get(index) ?? 0));
+					partStarts.set(index, starts);
 
 					let content = "";
 					let reasoning = "";
@@ -2261,7 +2271,7 @@ export function transformStream(
 						choice.delta.reasoningDetails = signatureDetails;
 					}
 					// Grounding citations, once each, as Chat url_citation annotations.
-					const annotations = geminiGroundingToAnnotations(cand).filter((annotation) => {
+					const annotations = geminiGroundingToAnnotations(cand, starts).filter((annotation) => {
 						const key = `${index}:${JSON.stringify(annotation)}`;
 						if (emittedAnnotationKeys.has(key)) return false;
 						emittedAnnotationKeys.add(key);
