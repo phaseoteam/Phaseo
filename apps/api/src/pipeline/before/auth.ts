@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 import { getBindings, getSupabaseAdmin, dispatchBackground, configureRuntime, clearRuntime, ensureRuntimeForBackground, getCache } from "@/runtime/env";
 import { keyVersionToken } from "@/core/kv";
 import { getWorkspacePolicyVersionToken } from "@/pipeline/before/workspacePolicy";
