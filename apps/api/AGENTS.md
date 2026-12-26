@@ -36,6 +36,7 @@ These instructions apply to `apps/api` and extend the repository-level `AGENTS.m
 - AI mock suite: `pnpm --filter @phaseo/gateway-api test:aimock`
 
 - Run the narrowest Vitest files while iterating, then the relevant protocol/provider matrix before handoff.
+- For repeated unit runs from `apps/api`, use `./node_modules/.bin/vitest run <file>` (PowerShell: `.\node_modules\.bin\vitest.cmd run <file>`) to skip pnpm startup. Use the package script for suites that require its environment or setup.
 - Tests named `*.live.spec.ts`, `test:live:*`, recording commands, and provider scripts can contact external services, consume quota, or update fixtures. Do not run them without explicit task need, credentials, and user authorization.
 - Prefer AI mock contracts and deterministic fixtures for ordinary development. Record new external contracts only through the established recording workflow and review the resulting provenance and secrets exposure.
 
