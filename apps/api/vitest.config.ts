@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +22,8 @@ export default defineConfig({
         testTimeout: 60000,
         hookTimeout: 60000,
         maxConcurrency: 1,
+        // Limit simultaneous file workers when several local suites share a machine.
+        maxWorkers: !process.env.CI && availableParallelism() > 4 ? 2 : undefined,
         include: ["tests/**/*.spec.ts", "tests/**/*.test.ts", "src/**/*.test.ts", "tools/**/*.test.ts"],
         setupFiles: [path.join(rootDir, "tests", "setup.ts")],
         reporters: [
