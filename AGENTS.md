@@ -83,9 +83,10 @@ The most common defect here is a change that works on the path you tested and is
 ## Verifying
 - Use the smallest proof that the change works: the tests for the area you touched, plus lint and typecheck for the package you changed. The verification skill in `.agents/skills/verify-phaseo-change` lists the commands and evidence for each surface.
 - Do not run monorepo-wide checks (`pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:all`) unless asked; they exhaust the shared machine.
-- Do not rely on CI to run your tests. It runs only a small part of the suites:
-  - `apps/api`: CI runs lint, typecheck, a Wrangler dry-run build, the AIMock matrix, the provider simulator tests, and one of about 800 unit-test files. Run the unit tests for the directories you touched yourself: `pnpm --filter @phaseo/gateway-api exec vitest run src/<area>`.
-  - `apps/web`: CI runs the i18n checks, a full production build, typecheck, oxlint and the whole Vitest suite. Run the tests for the area you touched before pushing anyway; a CI failure costs a round trip.
+- When several agents share a machine, run memory-heavy builds, typechecks and generation one at a time. Reuse a passing check only when its inputs, dependencies and environment are unchanged. For shared code, expand verification to the affected consumers.
+- Run focused tests locally before pushing. CI coverage varies by package.
+  - `apps/api`: Run `pnpm --filter @phaseo/gateway-api exec vitest run src/<area> --maxWorkers=2`. The bare test script also collects live specs. A successful `pnpm --filter @phaseo/gateway-api lint` already includes typecheck. CI splits the source tests across four shards.
+  - `apps/web`: Run `pnpm --filter @phaseo/web test src/<area> --maxWorkers=2`. CI also runs the i18n checks, a full production build, typecheck, oxlint and the whole Vitest suite.
   - TypeScript and Python SDKs: CI builds and packs them but does not run their tests. Run `pnpm test:sdk-ts` or `pnpm test:sdk-py`.
   - `apps/web-api`, `apps/mcp`, `apps/slack`, the other seven SDKs' lifecycle tests, all agent SDK tests, and the docs checks do run in full.
 - Some unit tests already fail on `main`, especially on Windows. Before blaming your change for a failure, run the same test against `origin/main`.
