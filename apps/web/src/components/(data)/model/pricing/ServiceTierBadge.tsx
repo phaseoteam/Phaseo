@@ -30,7 +30,13 @@ type TierCopy = (key: "serviceTierProviderName" | "serviceTierProviderNameFaster
 /** Copy for a background window badge: its label ("Flex 2h"), localised by the caller. */
 export type BackgroundWindowBadgeCopy = { label: string };
 
-export function getServiceTierBadgeText(plan: string, providerLabel: string | null | undefined, t: TierCopy, backgroundWindow?: BackgroundWindowBadgeCopy | null): { label: string; tooltip: string } {
+export function getServiceTierBadgeText(
+	plan: string,
+	providerLabel: string | null | undefined,
+	t: TierCopy,
+	backgroundWindow?: BackgroundWindowBadgeCopy | null,
+	fastTierLabel = SERVICE_TIER_LABELS.fast,
+): { label: string; tooltip: string } {
 	const normalizedPlan = String(plan ?? "").trim().toLowerCase() || "standard";
 	const window = backgroundWindowLabel(normalizedPlan);
 	if (window && backgroundWindow) {
@@ -38,10 +44,11 @@ export function getServiceTierBadgeText(plan: string, providerLabel: string | nu
 		return { label: backgroundWindow.label, tooltip: t("serviceTierBackgroundWindow", { window }) };
 	}
 	const visualPlan = getServiceTierVisualPlan(normalizedPlan);
-	const genericLabel =
-		SERVICE_TIER_LABELS[normalizedPlan] ??
-		SERVICE_TIER_LABELS[visualPlan] ??
-		normalizedPlan.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+	const genericLabel = visualPlan === "priority"
+		? fastTierLabel
+		: SERVICE_TIER_LABELS[normalizedPlan] ??
+			SERVICE_TIER_LABELS[visualPlan] ??
+			normalizedPlan.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 	const ownLabel = providerLabel?.trim() || null;
 	const label = ownLabel || genericLabel;
 	const note =
@@ -77,7 +84,13 @@ export function ServiceTierBadge({
 	const tier = getTierFilterMeta(visualPlan);
 	const window = backgroundWindowLabel(normalizedPlan);
 	const backgroundWindow = window ? { label: tQuickstart("tierBackgroundWindow" as never, { window } as never) } : null;
-	const { label, tooltip } = getServiceTierBadgeText(normalizedPlan, labelOverride, (key, values) => tCard(key as never, values as never), backgroundWindow);
+	const { label, tooltip } = getServiceTierBadgeText(
+		normalizedPlan,
+		labelOverride,
+		(key, values) => tCard(key as never, values as never),
+		backgroundWindow,
+		tQuickstart("tierFast"),
+	);
 	const badge = (
 		<Badge
 			variant="secondary"
