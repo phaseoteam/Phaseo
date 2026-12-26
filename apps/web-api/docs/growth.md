@@ -17,3 +17,11 @@ The dashboard reads the latest snapshot per week with `argMax`. Never sum repeat
 - Credited top-ups measure funds added after applicable fees. Count positive paid or succeeded Stripe payment intents for one-off and automatic credit purchases. Divide ledger nanos by one billion for USD. Exclude grants and promos. No refund netting. The payer count uses distinct workspaces over the same trailing 30 days.
 - MRR uses active, non-demo add-on subscriptions with provider subscription IDs. Divide quoted monthly cents by 100. Unpriced subscriptions are counted separately and contribute nothing until priced. Never reconstruct historical MRR from current subscription status.
 - Website metrics come from consented phaseo.app browser events. Visitor counts use distinct browser identities. Do not divide server totals by browser totals and treat that as a cohort conversion rate.
+
+Weekly top-up amounts, payer counts and first-payment milestones exclude credit_ledger rows marked is_test. Wallet history retains these entries.
+### Stripe reporting rollout
+
+1. Pause the weekly growth export and sandbox checkout creation and drain pending test payments and retries. Disable delivery to the sandbox webhook only and wait for in-flight handlers to finish. Keep live payments enabled. Record the UTC cutoff.
+2. Apply both Stripe reporting migrations, then deploy the new webhook to all instances. Keep sandbox delivery paused during any rollback to an older handler.
+3. Before resuming, compare Stripe test-mode successes since the reconciliation snapshot with the ledger by PaymentIntent ID. Confirm every credited test payment has is_test set. If any are missing the flag, keep reporting paused and reconcile those exact references through a reviewed data correction. Replaying a paid intent does not change its classification.
+4. Subscribe the live and sandbox endpoints to payment_intent.canceled. Restore sandbox delivery, resend missed sandbox events to the new handler and verify the resulting flags before reopening sandbox checkout. Recheck any live cancellations during the deployment window. Resume weekly exports after verification.
