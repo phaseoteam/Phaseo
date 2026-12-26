@@ -12,7 +12,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -33,11 +32,15 @@ describe("public fetches started by the page's HTML", () => {
 	});
 
 	it("give up on a stalled prefetch after the usual deadline and fetch again", async () => {
-		vi.useFakeTimers();
+		// Node's native AbortSignal.timeout runs outside Vitest's fake clock.
+		const deadline = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
 		const fetchMock = vi.spyOn(global, "fetch").mockResolvedValue(Response.json({ models: 5 }));
 		stubPrefetch(new Promise(() => {}));
 		const result = fetchPublicWebApi(PATH);
-		await vi.advanceTimersByTimeAsync(15_000);
+		expect(timeout).toHaveBeenCalledWith(15_000);
+		expect(fetchMock).not.toHaveBeenCalled();
+		deadline.abort(new DOMException("Timed out", "TimeoutError"));
 		await expect(result).resolves.toEqual({ models: 5 });
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});

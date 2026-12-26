@@ -97,7 +97,6 @@ describe('Gateway Integration - Embeddings', () => {
       value: 'Hello, world!',
     });
 
-    expect(result.embedding).toBeDefined();
     expect(result.embedding.length).toBeGreaterThan(0);
     expect(result.usage?.tokens).toBeGreaterThan(0);
     expect(result.providerMetadata?.['phaseo']?.requestId).toBeTruthy();
@@ -130,7 +129,6 @@ describe('Gateway Integration - Image Generation', () => {
       n: 1,
     });
 
-    expect(result.images).toBeDefined();
     expect(result.images.length).toBe(1);
     expect(result.images[0].mediaType).toMatch(/^image\//);
     expect(result.images[0].uint8Array.length).toBeGreaterThan(0);
@@ -148,17 +146,10 @@ describe('Gateway Integration - Audio Models', () => {
       outputFormat: 'mp3',
     });
 
-    expect(result.audio).toBeDefined();
     expect(result.audio.uint8Array.length).toBeGreaterThan(0);
     expect(result.audio.format).toBe('mp3');
     expect(result.providerMetadata?.['phaseo']?.requestId).toBeTruthy();
   }, 30000);
-
-  // Transcription test requires actual audio file, so skipped by default
-  it.skip('should transcribe audio to text with experimental_transcribe', async () => {
-    // This test requires an actual audio file
-    // Uncomment and provide audio file to test
-  });
 });
 
 describe('Gateway Integration - Error Handling', () => {
@@ -170,12 +161,6 @@ describe('Gateway Integration - Error Handling', () => {
       })
     ).rejects.toThrow();
   }, 30000);
-
-  testIf(hasLiveGatewayAccess)('should handle rate limits', async () => {
-    // This test would need to trigger rate limits
-    // Skipped to avoid hitting actual rate limits in tests
-    expect(true).toBe(true);
-  });
 });
 
 // Add note if tests are skipped

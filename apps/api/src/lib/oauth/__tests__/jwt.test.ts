@@ -1,10 +1,10 @@
 /**
  * JWT Validation Unit Tests
  *
- * Tests for JWT decoding, validation, and signature verification
+ * Tests for JWT decoding, validation, and public key import
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   decodeJWT,
   isJWT,
@@ -202,17 +202,6 @@ describe('JWT Utilities', () => {
 
       await expect(importPublicKey(invalidJWK)).rejects.toThrow();
     });
-  });
-});
-
-describe('JWT Signature Verification', () => {
-  // Note: Full signature verification tests require real keys
-  // These are integration-level tests
-
-  it('should verify valid signature (integration)', async () => {
-    // This test requires a real JWT and JWKS
-    // Skip in unit tests, run in integration tests
-    expect(true).toBe(true);
   });
 });
 

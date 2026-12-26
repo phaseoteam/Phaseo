@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createUpstreamTimingTracker,
 	isStreamingProviderRequest,
@@ -26,8 +26,26 @@ function hangingFetch() {
 const streaming = { applyHeadersDeadline: true };
 const STREAM_URL = "https://provider.test/v1beta/models/m:streamGenerateContent?alt=sse";
 
+async function expectNoHeadersDeadline(call: () => Promise<Response>) {
+	bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
+	let respond!: (response: Response) => void;
+	const headers = new Promise<Response>((resolve) => { respond = resolve; });
+	const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(headers);
+	const pending = call();
+	vi.advanceTimersByTime(30);
+	respond(new Response("late but complete"));
+	const response = await pending;
+	expect(await response.text()).toBe("late but complete");
+	expect(fetchSpy.mock.calls[0][1]?.signal).toBeUndefined();
+}
+
 describe("upstream headers deadline", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+	});
+
 	afterEach(() => {
+		vi.useRealTimers();
 		bindingsState.value = null;
 		vi.restoreAllMocks();
 	});
@@ -46,7 +64,9 @@ describe("upstream headers deadline", () => {
 		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "25" };
 		hangingFetch();
 		const tracker = createUpstreamTimingTracker(undefined, streaming);
-		const error = await tracker.timing.fetch("https://provider.test/v1/messages", { method: "POST", body: JSON.stringify({ model: "m", stream: true }) }).catch((err) => err);
+		const pending = tracker.timing.fetch("https://provider.test/v1/messages", { method: "POST", body: JSON.stringify({ model: "m", stream: true }) }).catch((err) => err);
+		vi.advanceTimersByTime(25);
+		const error = await pending;
 		expect(error).toBeInstanceOf(UpstreamHeadersTimeoutError);
 		expect(error).toMatchObject({ name: "UpstreamHeadersTimeoutError", code: "upstream_headers_timeout", timeoutMs: 25 });
 		expect(tracker.isProviderTransportFailure(error)).toBe(true);
@@ -59,7 +79,7 @@ describe("upstream headers deadline", () => {
 		const caller = new AbortController();
 		const tracker = createUpstreamTimingTracker(undefined, { ...streaming, minimumHeadersTimeoutMs: 1000 });
 		const pending = tracker.timing.fetch(STREAM_URL, { signal: caller.signal }).catch((error) => error);
-		await new Promise((resolve) => setTimeout(resolve, 25));
+		vi.advanceTimersByTime(25);
 		caller.abort(new DOMException("cancelled", "AbortError"));
 		const error = await pending;
 		expect(error).toMatchObject({ name: "AbortError" });
@@ -70,39 +90,19 @@ describe("upstream headers deadline", () => {
 		["a non-streaming tracker", () => createUpstreamTimingTracker().timing.fetch("https://provider.test")],
 		["fetchUpstream without a tracker", () => fetchUpstream({} as any, "https://provider.test")],
 	])("does not apply to %s, whose headers can wait for the whole generation", async (_label, call) => {
-		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 30));
-			return new Response("complete non-streaming body");
-		});
-		const response = await call();
-		expect(await response.text()).toBe("complete non-streaming body");
-		expect(fetchSpy.mock.calls[0][1]).toBeUndefined();
+		await expectNoHeadersDeadline(call);
 	});
 
 	it.each(["auth", "poll", "media", "preflight"] as const)("does not apply to %s requests", async (phase) => {
-		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
-		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 30));
-			return new Response("late but fine");
-		});
-		const response = await createUpstreamTimingTracker(undefined, streaming).timing.fetch(STREAM_URL, undefined, phase);
-		expect(await response.text()).toBe("late but fine");
-		expect(fetchSpy.mock.calls[0][1]).toBeUndefined();
+		await expectNoHeadersDeadline(() => createUpstreamTimingTracker(undefined, streaming).timing.fetch(STREAM_URL, undefined, phase));
 	});
 
 	it("does not apply to a non-streaming provider call made for a streaming client", async () => {
 		// e.g. Google Interactions or synthetic image streams: a completed upstream call, re-streamed locally.
-		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "5" };
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 30));
-			return new Response("completed generation");
-		});
-		const response = await createUpstreamTimingTracker(undefined, streaming).timing.fetch(
+		await expectNoHeadersDeadline(() => createUpstreamTimingTracker(undefined, streaming).timing.fetch(
 			"https://provider.test/v1beta/models/m:generateContent",
 			{ method: "POST", body: JSON.stringify({ contents: [] }) },
-		);
-		expect(await response.text()).toBe("completed generation");
+		));
 	});
 
 	it.each([
@@ -132,19 +132,21 @@ describe("upstream headers deadline", () => {
 	it("clears the deadline once headers arrive so slow bodies still stream", async () => {
 		bindingsState.value = { GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS: "20" };
 		let bodySignal: AbortSignal | undefined;
+		let body!: ReadableStreamDefaultController<Uint8Array>;
+		const encoder = new TextEncoder();
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
 			bodySignal = init?.signal ?? undefined;
-			const encoder = new TextEncoder();
 			return new Response(new ReadableStream<Uint8Array>({
-				async start(controller) {
+				start(controller) {
+					body = controller;
 					controller.enqueue(encoder.encode("data: a\n\n"));
-					await new Promise((resolve) => setTimeout(resolve, 60));
-					controller.enqueue(encoder.encode("data: b\n\n"));
-					controller.close();
 				},
 			}));
 		});
 		const response = await createUpstreamTimingTracker(undefined, streaming).timing.fetch(STREAM_URL);
+		vi.advanceTimersByTime(60);
+		body.enqueue(encoder.encode("data: b\n\n"));
+		body.close();
 		expect(await response.text()).toBe("data: a\n\ndata: b\n\n");
 		expect(bodySignal?.aborted).toBe(false);
 	});

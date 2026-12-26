@@ -29,10 +29,6 @@ const read = (file: string) => fs.readFileSync(file, "utf8");
 const WORKLET_FILES = SOURCES.filter((file) => /["']worklet["']|from "react-native-(reanimated|gesture-handler)"/.test(read(file)));
 
 describe("worklet sources", () => {
-  it("finds the files that run code on the UI thread", () => {
-    expect(WORKLET_FILES.map(relative)).toEqual(expect.arrayContaining(["src/features/account/floating.ts", "src/features/account/VersionArtScreen.tsx"]));
-  });
-
   it("never give a \"worklet\" function a default parameter that refers to another value", () => {
     const found: string[] = [];
     for (const file of SOURCES) {
@@ -95,7 +91,7 @@ type Babel = {
   parseSync(code: string, options: object): { program: { body: unknown[] } } | null;
   traverse(ast: unknown, visitors: { ObjectProperty(path: { node: { key: { type: string; name?: string }; value: { type: string; value?: unknown } } }): void }): void;
 };
-type Compiled = { name: string; code: string; params: string[]; closure: string[]; defaults: string[] };
+type Compiled = { name: string; code: string; closure: string[]; defaults: string[] };
 
 // The project's own preset (Expo's, which adds the worklets plugin), resolved through expo as Metro does.
 const presetPath = require.resolve("babel-preset-expo", { paths: [path.dirname(require.resolve("expo/package.json"))] });
@@ -126,7 +122,7 @@ function compileWorklets(file: string): Compiled[] {
     const declaration = fn.body.body[0]?.declarations?.[0];
     const closure = declaration?.init?.property?.name === "__closure" ? (declaration.id.elements ?? []).flatMap((element) => (element?.name ? [element.name] : [])) : [];
     const defaults = fn.params.filter((param) => param.type === "AssignmentPattern").map(text);
-    return { name: fn.id?.name ?? "anonymous", code, params: fn.params.map(text), closure, defaults };
+    return { name: fn.id?.name ?? "anonymous", code, closure, defaults };
   });
 }
 
@@ -171,10 +167,9 @@ describe("compiled worklets", () => {
     expect(found).toEqual([]);
   });
 
-  it("read the fling cap from the closure, inside the body", () => {
-    const fling = compiled.get("src/features/account/floating.ts")!.find((worklet) => worklet.name.startsWith("fling_"));
-    expect(fling?.closure).toContain("MAX_SPEED");
-    expect(fling?.params.join(",")).not.toContain("MAX_SPEED");
+  it("caps a fling on the UI thread without changing its direction", () => {
+    const ui = uiRuntime(compiled.get("src/features/account/floating.ts")!);
+    expect(ui.fling(6000, 8000)).toEqual({ vx: 0.6 * floating.MAX_SPEED, vy: 0.8 * floating.MAX_SPEED });
   });
 
   it("run on a bare runtime with nothing but their closure, as on the UI thread", () => {
