@@ -17,8 +17,17 @@ export function mergeChat(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] {
 
 /** The archive screen's list: an archived chat added or replaced, a restored one removed. */
 export function mergeArchived(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] {
+  if (!chat.archived) {
+    // Most updates are for active threads. Only copy the archive when a row leaves it.
+    let kept: PhoneChat[] | undefined;
+    for (let i = 0; i < chats.length; i++) {
+      const entry = chats[i]!;
+      if (entry.id === chat.id) kept ??= chats.slice(0, i);
+      else kept?.push(entry);
+    }
+    return kept ?? chats;
+  }
   const rest = chats.filter((entry) => entry.id !== chat.id);
-  if (!chat.archived) return rest.length === chats.length ? chats : rest;
   return [chat, ...rest].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 

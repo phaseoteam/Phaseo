@@ -70,6 +70,11 @@ describe("organising a computer's threads", () => {
     expect(mergeArchived(archive, chat("a"))).toEqual([]);
   });
 
+  it("removes every copy of a restored thread without reordering the rest", () => {
+    const archive = ["a", "b", "c", "b", "d"].map((id) => chat(id, { archived: true }));
+    expect(mergeArchived(archive, chat("b")).map((entry) => entry.id)).toEqual(["a", "c", "d"]);
+  });
+
   it("drops an archived thread from the list and keeps the archive's own list in step", () => {
     const list = [chat("a"), chat("b")];
     expect(mergeChat(list, chat("a", { archived: true })).map((entry) => entry.id)).toEqual(["b"]);
