@@ -61,6 +61,36 @@ describe("Phaseo chat helpers", () => {
     expect(response.choices?.[0]?.message?.content).toBe("hi");
   });
 
+  test("reads fragmented UTF-8, multiple lines per chunk and a final line without a newline", async () => {
+    const encoder = new TextEncoder();
+    const first = "data: " + "x".repeat(65_528) + "🌊";
+    const bytes = encoder.encode(first);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 128) controller.enqueue(bytes.subarray(i, i + 128));
+        controller.enqueue(encoder.encode("\r"));
+        controller.enqueue(encoder.encode("\n\r\n data: second \n\ndata: thi"));
+        controller.enqueue(encoder.encode("rd"));
+        controller.close();
+      },
+    });
+    const client = new Phaseo({ apiKey: "test", modelLifecycleChecks: false, fetchImpl: async () => new Response(body) });
+    const lines = [];
+    for await (const line of client.streamText({ model: "test", messages: [] })) lines.push(line);
+    expect(lines).toEqual([first, "data: second", "data: third"]);
+  });
+
+  test("propagates a dropped stream without emitting an incomplete line", async () => {
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(controller) { source = controller; } });
+    const client = new Phaseo({ apiKey: "test", modelLifecycleChecks: false, fetchImpl: async () => new Response(body) });
+    const lines = client.streamText({ model: "test", messages: [] });
+    source.enqueue(new TextEncoder().encode("data: ready\ndata: partial"));
+    expect((await lines.next()).value).toBe("data: ready");
+    source.error(new Error("connection lost"));
+    await expect(lines.next()).rejects.toThrow("connection lost");
+  });
+
   test("parses chat stream chunks with text and usage", async () => {
     const encoder = new TextEncoder();
     const fetchImpl: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
