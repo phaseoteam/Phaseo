@@ -1,3 +1,4 @@
+import { requestRoute } from "@/requestRoute";
 import { sign } from "hono/jwt";
 import { infrastructureRouter } from "./infrastructure";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -79,6 +80,19 @@ describe("staff access", () => {
 		}
 		await platformAdminAccess(env, { ...user, sessionId: "second" }, "admin");
 		expect(objects.size).toBe(2);
+	});
+
+	it("identifies the denied endpoint without including request values or changing the denial window", async () => {
+		const { env, send, deliver } = setup();
+		for (const route of ["GET /api/account/models/:modelId", "GET /api/account/models/hidden"]) {
+			expect(await requestRoute.run(route, () => platformAdminAccess(env, user, "user"))).toBe(false);
+		}
+		await deliver();
+		expect(send).toHaveBeenCalledTimes(3);
+		expect(send.mock.calls[0][1].body).toContain("Endpoint GET /api/account/models/:modelId.");
+		await requestRoute.run("GET /api/account/models?secret=private", () => platformAdminAccess(env, { ...user, id: "other" }, "user"));
+		await deliver();
+		expect(send.mock.calls.at(-1)![1].body).not.toContain("secret");
 	});
 
 	it("cannot turn a delivery outage into an authorisation bypass", async () => {

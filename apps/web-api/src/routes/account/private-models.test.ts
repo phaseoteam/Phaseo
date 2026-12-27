@@ -17,6 +17,26 @@ describe("private model account routes", () => {
 		expect(response.headers.get("cache-control")).toContain("no-store");
 	});
 
+	it.each(["private-models/catalog?scope=admin", "models/hidden?staged=true"])("denies direct access and alerts with only the route template for %s", async path => {
+		const enqueue = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 202 }));
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (url.includes("/auth/v1/user")) return Response.json({ id: "ordinary-user" });
+			if (url.includes("/rest/v1/users")) return Response.json([{ role: "user" }]);
+			throw new Error("Unexpected database read");
+		}));
+		const response = await app.request("https://phaseo.app/api/account/" + path,
+			{ headers: { authorization: "Bearer session-token" } },
+			{ ...env, SECURITY_ALERT_EMAIL: "test@example.invalid", SECURITY_ALERTS: {
+				idFromName: (name: string) => name, get: () => ({ fetch: enqueue }),
+			} as unknown as DurableObjectNamespace });
+		expect(response.status).toBe(403);
+		expect(enqueue).toHaveBeenCalledTimes(1);
+		const body = String(enqueue.mock.calls[0][1].body);
+		expect(body).toContain("Endpoint GET /api/account/" + path.split("?")[0] + ".");
+		expect(body).not.toMatch(/ordinary-user|session-token|scope=|staged=/);
+	});
+
 	it("lets a site admin see enabled private models across workspaces", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);

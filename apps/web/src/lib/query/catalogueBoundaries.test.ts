@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi, type Mock } from "vitest";
 import { createWebQueryClient } from "./queryClient";
-import { fetchModelsPageData } from "./models";
+import { fetchModelsTableData, fetchModelsTableDataV2 } from "./modelsTable";
+import { fetchModelsPageData, fetchModelsPageDataV2 } from "./models";
 import { fetchAuthenticatedPrivateModels } from "./privateModels";
 import { webQueryKeys } from "./queryKeys";
 import { fetchAuthenticatedProviderCatalogPreviews, type AuthenticatedProviderCatalogPreview } from "./providerCatalogPreviews";
@@ -35,10 +36,11 @@ describe("public and authenticated catalogue boundaries", () => {
 	const originalFetch = global.fetch;
 	afterEach(() => { global.fetch = originalFetch; });
 
-	function mockNetwork(accountStatus = 200) {
+	function mockNetwork(accountStatus = 200, isAdmin = false, statusCode = 200) {
 		const fetchMock = vi.fn(async (input: string | URL | Request) => {
 			const url = String(input);
-			if (url.includes("/api/_web/")) return Response.json(publicPayload());
+			if (url.includes("/api/_web/")) return Response.json({ ...publicPayload(), shape: "table", catalogue_version: url.includes("version=v2") ? "v2" : "v1" });
+			if (url.includes("/auth/status")) return Response.json({ signedIn: true, isAdmin }, { status: statusCode });
 			if (url.includes("previews")) return Response.json({ models: [] }, { status: accountStatus });
 			return Response.json({
 				private_catalogue: accountStatus === 200,
@@ -62,8 +64,34 @@ describe("public and authenticated catalogue boundaries", () => {
 		const result = await fetchModelsPageData("/api/_web/models", undefined, { accountQueryScope: scope });
 		expect(result.models.map((model) => model.model_id)).toEqual(["workspace-a/private", "public/model"]);
 		const privateCalls = network.mock.calls.filter(([url]) => String(url).includes("private-models"));
-		expect(privateCalls).toHaveLength(2);
+		expect(privateCalls).toHaveLength(1);
 		for (const [url] of privateCalls) expect(String(url)).toContain("workspaceId=workspace-a");
+	});
+
+	it.each([["v1", fetchModelsPageData], ["v2", fetchModelsPageDataV2]] as const)("limits admin overlays in %s to confirmed admins", async (version, load) => {
+		for (const [isAdmin, status] of [[false, 200], [true, 503], [true, 200]] as const) {
+			const network = mockNetwork(200, isAdmin, status);
+			const data = await load(`/api/_web/models?version=${version}`, undefined, { accountQueryScope: scope, accessToken: "session" });
+			const paths = network.mock.calls.map(([url]) => String(url));
+			expect(paths.filter(path => path.includes("/auth/status"))).toHaveLength(1);
+			expect(paths.some(path => path.includes("scope=admin"))).toBe(isAdmin && status === 200);
+			expect(paths.some(path => path.includes("/models/hidden"))).toBe(isAdmin && status === 200);
+			expect(data.models.some(model => model.model_id === "workspace-a/private")).toBe(true);
+		}
+	});
+
+	it("never falls back to browser admin credentials for an explicitly missing session", async () => {
+		const network = mockNetwork(200, true);
+		await fetchModelsPageData("/api/_web/models", undefined, { accountQueryScope: scope, accessToken: null });
+		expect(network.mock.calls.map(([url]) => String(url)).join(" ")).not.toMatch(/auth\/status|scope=admin|models\/hidden/);
+	});
+
+	it.each([["v1", fetchModelsTableData], ["v2", fetchModelsTableDataV2]] as const)("guards the admin table overlay in %s", async (version, load) => {
+		for (const isAdmin of [false, true]) {
+			const network = mockNetwork(200, isAdmin);
+			await load(`/api/_web/models?version=${version}`, { accountQueryScope: scope });
+			expect(network.mock.calls.some(([url]) => String(url).includes("scope=admin"))).toBe(isAdmin);
+		}
 	});
 
 	it.each([401, 403])("keeps the public catalogue usable when private reads return %s", async (status) => {
