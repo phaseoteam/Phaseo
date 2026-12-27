@@ -525,11 +525,17 @@ class AsyncPhaseo:
 
 async def collect_async_stream(events: AsyncIterator[dict[str, Any]]) -> dict[str, Any]:
     state: dict[str, Any] = {"text": "", "usage": None, "last_event": None, "final_response": None}
+    text = ""
     try:
         async for event in events:
-            _accumulate_event(state, event)
+            delta, replace = _accumulate_event(state, event)
+            if replace:
+                text = delta
+            else:
+                text += delta
     finally:
         close = getattr(events, "aclose", None)
         if close:
             await close()
+    state["text"] = text
     return state

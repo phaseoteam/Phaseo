@@ -35,7 +35,10 @@ class StreamResponseError(ValueError):
         self.event = event
 
 
-def _accumulate_event(state: dict[str, Any], event: dict[str, Any]) -> None:
+def _accumulate_event(state: dict[str, Any], event: dict[str, Any]) -> tuple[str, bool]:
+    """Update stream metadata and return the text and whether it replaces prior deltas."""
+    text = ""
+    replace = False
     event_type = event.get("type")
     if event_type in ("error", "response.failed", "response.incomplete"):
         raise StreamResponseError(event)
@@ -43,23 +46,32 @@ def _accumulate_event(state: dict[str, Any], event: dict[str, Any]) -> None:
     if event_type == "response.completed" and isinstance(response, dict):
         state["final_response"] = response
         if "output_text" in response or "output" in response:
-            state["text"] = output_text(response)
+            text = output_text(response)
+            replace = True
     elif event_type != "response.output_text.done":
-        state["text"] += event.get("text") or ""
+        text = event.get("text") or ""
     if event.get("usage") is not None:
         state["usage"] = event["usage"]
     state["last_event"] = event
+    return text, replace
 
 
 def collect_stream(events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     state: dict[str, Any] = {"text": "", "usage": None, "last_event": None, "final_response": None}
+    # A local lets CPython grow the string in place instead of copying it on every delta.
+    text = ""
     try:
         for event in events:
-            _accumulate_event(state, event)
+            delta, replace = _accumulate_event(state, event)
+            if replace:
+                text = delta
+            else:
+                text += delta
     finally:
         close = getattr(events, "close", None)
         if close:
             close()
+    state["text"] = text
     return state
 
 

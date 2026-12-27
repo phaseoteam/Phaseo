@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 from phaseo import AsyncPhaseo, Phaseo, PhaseoHTTPError, JobFailedError, JobTimeoutError, parse_output, check_capabilities, check_parameter_support, batch_results
 from phaseo.testing import MockTransport, job_fixtures
-from phaseo import collect_stream
+from phaseo import StreamResponseError, collect_async_stream, collect_stream
 
 
 def test_sync_transport_metadata_retries_and_post_safety():
@@ -141,6 +141,51 @@ def test_helpers_preserve_batch_errors_and_validate_capabilities():
     assert rows[0]["text"] == "🎵"
     assert not check_capabilities({}, output_types=["video"])["ok"]
     assert check_capabilities({"modalities": {"output": ["video"]}}, output_types=["video"])["ok"]
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+def test_collectors_preserve_stream_metadata_and_replace_partial_text(use_async):
+    final = {"output_text": "Complete"}
+    usage = {"output_tokens": 3}
+    events = [
+        {"text": "partial"},
+        {"type": "response.completed", "response": final, "usage": usage},
+        {"type": "response.output_text.done", "text": "Complete"},
+        {"text": " 🌊"},
+    ]
+
+    async def feed():
+        for event in events:
+            yield event
+
+    result = asyncio.run(collect_async_stream(feed())) if use_async else collect_stream(iter(events))
+    assert result == {"text": "Complete 🌊", "usage": usage, "last_event": events[-1], "final_response": final}
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+def test_collectors_close_failed_streams_without_returning_partial_text(use_async):
+    failure = {"type": "response.failed"}
+    events = [{"text": "partial"}, failure, {"text": "unreachable"}]
+
+    async def async_feed():
+        for event in events:
+            yield event
+
+    async def check_async():
+        stream = async_feed()
+        with pytest.raises(StreamResponseError) as error:
+            await collect_async_stream(stream)
+        assert error.value.event is failure
+        assert await anext(stream, None) is None
+
+    if use_async:
+        asyncio.run(check_async())
+    else:
+        stream = (event for event in events)
+        with pytest.raises(StreamResponseError) as error:
+            collect_stream(stream)
+        assert error.value.event is failure
+        assert next(stream, None) is None
 
 
 def test_completed_response_does_not_duplicate_streamed_text():
