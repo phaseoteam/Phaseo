@@ -20,13 +20,22 @@ The Web API can enforce MFA on staff tools and send alerts to private Discord an
 
 Omit a destination to disable it. Allow for outstanding retries when changing destinations. Removing a destination prevents new sends to it. Treat webhook URLs as credentials and rotate them if exposed.
 
+## Sign-in and admin changes
+
+- The website reports invalid password credentials and failed MFA verifications over its private Web API binding. Five failures in a ten-minute window starting at the first failure trigger an alert. Each submitted address or MFA account has a separate counter and a 15-minute cooldown. Password alerts can include addresses without an account. The address reference is the first 16 hex characters of SHA-256 of the lowercase hex SHA-256 of the trimmed, lowercased address. Keep these references private. Direct Supabase calls, OAuth failures, provider throttling and outages are outside these counters.
+- With the account sessions feature enabled, a first browser record for a session under an hour old can trigger a new admin browser alert if another device was recorded over an hour earlier. Browser storage resets can look like a new device. A missing browser record can hide one.
+- Every five minutes the Web API compares platform admin references with its previous complete snapshot. Verify the initial list independently. Changes reversed between checks can be missed. A failed read, incomplete response or more than 20 admins triggers a monitoring warning at most hourly. Check Worker logs for `security_admin_monitor_failed`. A stopped scheduler needs independent monitoring.
+- The same job checks admin sessions created in the last hour against older unexpired sessions with known countries. It needs a country recorded for both sessions. VPNs, travel and changes to a session's last observed country can cause alerts. No location or device details go to the channels.
+
+These signals use the existing alert destinations and do not change sign-in decisions. Check for `security_sign_in_signal_failed` after both Workers deploy. Use isolated test destinations and simulated events when exercising the rules.
+
 ## GitHub events
 
 After configuring the signing secret and at least one destination, an owner can create a JSON organisation webhook for phaseoteam at `https://phaseo.app/api/internal/security/github`. Use the matching signing secret and leave TLS verification enabled. Select the supported events available to the organisation.
 
-- Organisation membership, collaborators, team membership and team repository access
+- Organisation membership, collaborators, team creation, team membership and team repository access
 - Deploy keys, branch protection rules and repository rulesets
-- Repository visibility, transfer, deletion and archival
+- Repository creation, renaming, visibility, transfer, deletion, archival and unarchival
 - Personal access token requests
 
 The receiver verifies the raw body with GitHub's SHA-256 signature. A 202 means queued or deduplicated. A 204 includes pings and ignored actions and does not prove notification delivery. Inspect recent deliveries after setup. Redeliver failed events after restoring service. A signed event with no configured destination receives a 503. Use a controlled membership change in a test repository for an approved end-to-end exercise.
@@ -40,4 +49,4 @@ The receiver verifies the raw body with GitHub's SHA-256 signature. A 202 means 
 
 ## Scope
 
-The guard covers Web API staff checks for internal tools, credits, model administration and provider catalogue overrides. Scheduled price jobs recheck roles separately. This does not change Supabase database policies or workspace permissions. Alerts do not cover every login, anonymous request, session reuse, or changes made directly in provider consoles. Provider account sign-ins and recovery changes require each provider's own security notifications or audit stream. Keep those active independently of Phaseo.
+The guard covers Web API staff checks for internal tools, credits, model administration and provider catalogue overrides. Scheduled price jobs recheck roles separately. This does not change Supabase database policies or workspace permissions. Alerts do not cover every login, anonymous request, session reuse, or every change made directly in provider consoles. Provider account sign-ins and recovery changes require each provider's own security notifications or audit stream. Keep those active independently of Phaseo.

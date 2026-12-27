@@ -1,3 +1,4 @@
+import { monitorAdmins } from "@/security/roster";
 export { SecurityAlert } from "./security/alerts";
 export { ProviderPriceSchedule } from "./routes/account/provider-price-schedule";
 import { Hono } from "hono";
@@ -59,6 +60,7 @@ export default Object.assign(app, {
 			handleSlackAgentChargesScheduledEvent(event, env),
 			handleConnectChargesScheduledEvent(event, env),
 			handleGrowthScheduledEvent(event, env),
+			monitorAdmins(event, env),
 		]));
 		executionCtx.waitUntil(flushSupabaseEgress(env));
 	},

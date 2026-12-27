@@ -8,11 +8,11 @@ const events = new Map<string, string[]>([
 	["organization", ["member_added", "member_removed", "member_invited", "renamed"]],
 	["member", ["added", "removed", "edited"]],
 	["membership", ["added", "removed"]],
-	["team", ["added_to_repository", "removed_from_repository", "edited", "deleted"]],
+	["team", ["created", "added_to_repository", "removed_from_repository", "edited", "deleted"]],
 	["deploy_key", ["created", "deleted"]],
 	["branch_protection_rule", ["created", "edited", "deleted"]],
 	["repository_ruleset", ["created", "edited", "deleted"]],
-	["repository", ["publicized", "privatized", "transferred", "deleted", "archived"]],
+	["repository", ["created", "renamed", "unarchived", "publicized", "privatized", "transferred", "deleted", "archived"]],
 	["personal_access_token_request", ["created", "requested", "approved", "denied", "revoked"]],
 ]);
 

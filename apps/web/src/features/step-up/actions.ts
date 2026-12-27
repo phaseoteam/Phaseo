@@ -2,6 +2,7 @@
 // authenticator-app code, for a purchase the risk score asked about (lib/server/purchaseRisk) or
 // for a sensitive action chosen in Security settings. Also the settings themselves, and the
 // browser record for the device history the score reads.
+import { reportSignInSignal } from "@/lib/server/signInSignal";
 import { createServerFn } from "@tanstack/react-start";
 import { serverAction, serverMutation, StepUpRequiredError } from "@/lib/serverFn/actionMiddleware";
 import { createClient } from "@/utils/supabase/server";
@@ -144,7 +145,7 @@ export const recordDeviceSeen = createServerFn({ method: "POST" })
 		const sessionId = sessionIdFromClaims((claims?.claims ?? null) as Record<string, unknown> | null);
 		const sessions = sessionId !== null && await accountSessionsEnabled();
 		const admin = createAdminClient();
-		const { error } = sessions
+		const { data: result, error } = sessions
 			? await admin.rpc("session_device_seen", {
 				p_user_id: user.id,
 				p_session_id: sessionId,
@@ -161,6 +162,9 @@ export const recordDeviceSeen = createServerFn({ method: "POST" })
 				p_ip_country: context.ipCountry,
 				p_time_zone: context.browserTimeZone,
 			});
+		if (sessions && !error && (result as { new_device?: boolean } | null)?.new_device === true) {
+			await reportSignInSignal("device", user.id);
+		}
 		return { ok: !error };
 	});
 

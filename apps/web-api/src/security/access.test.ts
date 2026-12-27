@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import type { AuthenticatedUser } from "@/auth/requireUser";
+import { getDataClient } from "@/data/supabase";
+import { monitorAdmins } from "./roster";
+import { recordSignInSignal } from "./signIn";
 import { platformAdminAccess } from "./adminAccess";
 import { SecurityAlert, queueAlert } from "./alerts";
 import { githubSecurityRouter } from "./github";
+
+vi.mock("@/data/supabase", () => ({ getDataClient: vi.fn() }));
 
 function setup() {
 	const objects = new Map<string, SecurityAlert>();
@@ -27,7 +32,7 @@ function setup() {
 						delete: (key: string) => data.delete(key),
 						setAlarm: (time: number) => alarms.set(id, time),
 					};
-					objects.set(id, new SecurityAlert({ storage } as unknown as DurableObjectState, env));
+					objects.set(id, new SecurityAlert({ storage, blockConcurrencyWhile: (fn: () => Promise<void>) => fn() } as unknown as DurableObjectState, env));
 				}
 				return { fetch: (url: string, init: RequestInit) => objects.get(id)!.fetch(new Request(url, init)) };
 			},
@@ -154,6 +159,14 @@ describe("GitHub access webhooks", () => {
 		}, env);
 	}
 
+	it.each([["team", "created"], ["repository", "created"], ["repository", "renamed"], ["repository", "unarchived"]])("queues signed %s %s events", async (event, action) => {
+		const { env, deliver, send } = setup();
+		const signed = body.replace("added", action);
+		expect((await post(env, signed, signed, event)).status).toBe(202);
+		await deliver();
+		expect(send.mock.calls[0][1].body).toContain("GitHub " + event + " " + action);
+	});
+
 	it("authenticates raw bytes, filters events and never forwards the payload", async () => {
 		const { env, send, deliver, objects } = setup();
 		expect((await post(env, body, body + " ")).status).toBe(401);
@@ -169,4 +182,69 @@ describe("GitHub access webhooks", () => {
 		env.SECURITY_GITHUB_WEBHOOK_SECRET = undefined;
 		expect((await post(env, body)).status).toBe(404);
 	});
+});
+
+describe("sign-in signals", () => {
+	it.each(["password", "mfa"] as const)("counts %s failures separately by account, expires and suppresses repeats", async kind => {
+		const { env, send, deliver } = setup();
+		const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+		const fail = (account = "private@example.invalid") => recordSignInSignal(env, { kind, account });
+		for (let i = 0; i < 4; i++) await fail();
+		await fail("other");
+		await deliver();
+		expect(send).not.toHaveBeenCalled();
+		now.mockReturnValue(601000);
+		for (let i = 0; i < 4; i++) await fail();
+		await deliver();
+		expect(send).not.toHaveBeenCalled();
+		await fail();
+		await deliver();
+		for (let i = 0; i < 6; i++) await fail();
+		await deliver();
+		expect(send).toHaveBeenCalledTimes(3);
+		expect(send.mock.calls[0][1].body).toContain("Five failed");
+		expect(JSON.stringify(send.mock.calls)).not.toContain("private@");
+	});
+
+	it("only escalates new browsers for platform admins", async () => {
+		const { env, send, deliver } = setup();
+		for (const role of ["user", "admin"]) {
+			const query = { select: () => query, eq: () => query, maybeSingle: () => ({ data: { role } }) };
+			vi.mocked(getDataClient).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof getDataClient>);
+			await recordSignInSignal(env, { kind: "device", account: user.id });
+			await deliver();
+			expect(send).toHaveBeenCalledTimes(role === "admin" ? 3 : 0);
+		}
+		expect(send.mock.calls[0][1].body).toContain("New browser");
+	});
+});
+
+it("detects changed admins, preserves the last complete roster and compares recent sessions with older countries", async () => {
+	const { env, send, deliver } = setup();
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	const start = Date.UTC(2026, 0, 1);
+	const check = async (minutes: number, ids: string[], count = ids.length) => {
+		const query = { select: () => query, eq: () => query, limit: () => ({ data: ids.map(user_id => ({ user_id })), count }) };
+		const rpc = () => ({ data: [
+			{ id: "recent", country: "FR", created_at: new Date(start).toISOString() },
+			{ id: "old", country: "GB", created_at: new Date(start - 7200000).toISOString() },
+		] });
+		vi.mocked(getDataClient).mockReturnValue({ from: () => query, rpc } as unknown as ReturnType<typeof getDataClient>);
+		await monitorAdmins({ scheduledTime: start + minutes * 60000 } as ScheduledController, env);
+		await deliver();
+	};
+	await check(1, [user.id]);
+	expect(send).not.toHaveBeenCalled();
+	await check(5, [user.id]);
+	expect(send).toHaveBeenCalledTimes(6);
+	expect(JSON.stringify(send.mock.calls)).toContain("country absent");
+	await check(10, [user.id]);
+	expect(send).toHaveBeenCalledTimes(6);
+	await check(15, [], 1);
+	expect(send.mock.calls.at(-1)![1].body).toContain("monitoring incomplete");
+	await check(20, ["replacement"]);
+	expect(send.mock.calls.at(-1)![1].body).toMatch(/Added .*Removed/);
+	await check(25, []);
+	expect(send.mock.calls.at(-1)![1].body).toContain("No platform admins remain");
+	expect(JSON.stringify(send.mock.calls)).not.toMatch(/private-user-id|replacement|recent"|GB|FR/);
 });

@@ -28,13 +28,13 @@ export function alertsConfigured(env: Env) {
 }
 
 // Callers pass only fixed labels and pseudonymous identifiers. Never forward request bodies or headers.
-export async function queueAlert(env: Env, key: string, message: string, ttlSeconds: number) {
+export async function queueAlert(env: Env, key: string, message: string, ttlSeconds: number, countFailures = false) {
 	const ns = env.SECURITY_ALERTS;
 	if (!ns || !channels(env).length) return false;
 	const id = ns.idFromName(await fingerprint(key));
 	const result = await ns.get(id).fetch("https://security.internal/event", {
 		method: "POST",
-		body: JSON.stringify({ message, ttlSeconds }),
+		body: JSON.stringify({ message, ttlSeconds, countFailures }),
 	});
 	if (!result.ok) throw new Error("Security alert enqueue failed");
 	return true;
@@ -76,11 +76,43 @@ export class SecurityAlert {
 	constructor(private ctx: DurableObjectState, private env: Env) {}
 
 	async fetch(request: Request) {
-		const { message, ttlSeconds } = await request.json<{ message: string; ttlSeconds: number }>();
+		if (new URL(request.url).pathname === "/roster") {
+			const { at, refs } = await request.json<{ at: number; refs: string[] }>();
+			await this.ctx.blockConcurrencyWhile(async () => {
+				const storage = this.ctx.storage;
+				const prior = await storage.get<{ at: number; refs: string[] }>("roster");
+				if (prior && prior.at >= at) return;
+				const added = refs.filter(ref => !prior?.refs.includes(ref));
+				const removed = prior?.refs.filter(ref => !refs.includes(ref)) ?? [];
+				if (!prior || added.length || removed.length) {
+					const message = [
+						prior ? "Platform admin access changed." : "Verify initial platform admin list.",
+						added.length ? (prior ? "Added " : "Current ") + added.join(", ") : "",
+						removed.length ? "Removed " + removed.join(", ") : "",
+						refs.length ? "" : "No platform admins remain.",
+						"Check account references against approved access.",
+					].filter(Boolean).join(" ");
+					if (!await queueAlert(this.env, "roster/" + at, message, 86400)) throw new Error("Roster alert unavailable");
+				}
+				await storage.put("roster", { at, refs });
+			});
+			return new Response(null, { status: 204 });
+		}
+		const { message, ttlSeconds, countFailures } = await request.json<{ message: string; ttlSeconds: number; countFailures?: boolean }>();
 		const now = Date.now();
 		await this.ctx.storage.transaction(async tx => {
 			const existing = await tx.get<Alert>("alert");
 			if (existing && existing.expires > now) return;
+			if (countFailures) {
+				const previous = await tx.get<{ count: number; until: number }>("failures");
+				const window = previous && previous.until > now ? previous : { count: 0, until: now + 600_000 };
+				if (++window.count < 5) {
+					await tx.put("failures", window);
+					await tx.setAlarm(window.until);
+					return;
+				}
+				await tx.delete("failures");
+			}
 			const id = crypto.randomUUID();
 			const alert: Alert = {
 				id, pending: channels(this.env), attempt: 0, expires: now + ttlSeconds * 1000,
@@ -94,12 +126,15 @@ export class SecurityAlert {
 
 	async alarm() {
 		const storage = this.ctx.storage;
-		const alert = await storage.get<Alert>("alert");
+		const alert = await storage.transaction(async tx => {
+			const failures = await tx.get<{ until: number }>("failures");
+			if (failures && failures.until <= Date.now()) await tx.delete("failures");
+			const current = await tx.get<Alert>("alert");
+			if (current && current.expires > Date.now()) return current;
+			if (current) await tx.delete("alert");
+			return undefined;
+		});
 		if (!alert) return;
-		if (alert.expires <= Date.now()) {
-			await storage.delete("alert");
-			return;
-		}
 		const results = await Promise.allSettled(alert.pending.map(channel => send(this.env, channel, alert)));
 		const failed = alert.pending.filter((_, i) => results[i].status === "rejected");
 		const retryMs = [30_000, 120_000, 300_000][alert.attempt];
