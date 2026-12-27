@@ -56,6 +56,13 @@ describe("chunks", () => {
     for (const chunk of chunks) expect((chunk.match(/^```/gm) ?? []).length % 2).toBe(0);
   });
 
+  test("a chunk at the target waits for the next block's first character", () => {
+    const prefix = "one\n\n";
+    const tail = "two\n\n";
+    expect(streamingBoundaries(prefix + tail, prefix.length, tail.length)).toEqual([]);
+    expect(streamingBoundaries(prefix + tail + "t", prefix.length, tail.length)).toEqual([prefix.length + tail.length]);
+  });
+
   test("while streaming, boundaries never move as text arrives, and match the finished answer's", () => {
     const text = longAnswer(40_000, 7);
     const final = streamingBoundaries(text);
