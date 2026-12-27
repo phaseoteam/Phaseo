@@ -57,6 +57,8 @@ export function blockStarts(text: string, from = 0): number[] {
 
 /** New chunk boundaries in a streaming answer after the boundary `from`: each is the start of a block once the chunk before it reached the target size. */
 export function streamingBoundaries(text: string, from = 0, target = CHUNK_TARGET): number[] {
+  // A boundary needs the first character of the next block after the target.
+  if (text.length - from <= target) return [];
   const boundaries: number[] = [];
   let chunkStart = from;
   for (const start of blockStarts(text, from)) {
