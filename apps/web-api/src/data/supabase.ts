@@ -1,17 +1,15 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { requestRoute } from "@/requestRoute";
 import { createClient } from "@supabase/supabase-js";
 import { createEgressMeter } from "@/data/egressMeter";
 import type { Env } from "@/env";
 
-/** The incoming route a Supabase read is made for, for the egress meter. */
-const egressRoute = new AsyncLocalStorage<string>();
-const meter = createEgressMeter(() => egressRoute.getStore() ?? "(none)");
+const meter = createEgressMeter(() => requestRoute.getStore() ?? "(none)");
 
 /** Supabase clients' fetch: counts response bytes per route and table or RPC. */
 export const meteredSupabaseFetch = meter.fetch;
 
 export function runWithEgressRoute<T>(route: string, fn: () => T): T {
-	return egressRoute.run(route, fn);
+	return requestRoute.run(route, fn);
 }
 
 /**

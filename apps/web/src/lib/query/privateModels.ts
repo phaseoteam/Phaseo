@@ -1,5 +1,23 @@
+import type { InternalAuthStatus } from "@/lib/fetchers/internal/authTypes";
 import { getBrowserAccessToken } from "@/lib/fetchers/internal/accountAuthClient";
 import { fetchAccountWebApi } from "@/lib/web-api/client";
+
+// One status check per load, using the same session as the restricted requests.
+// The API still authorises every read independently.
+export async function catalogueViewer(options: { accessToken?: string | null; signal?: AbortSignal }) {
+	const accessToken = options.accessToken === undefined ? await getBrowserAccessToken() : options.accessToken;
+	// Only the development proxy can authenticate a browser request without a bearer.
+	if (options.accessToken === null || (!accessToken && process.env.NODE_ENV !== "development")) {
+		return { accessToken, isAdmin: Promise.resolve(false) };
+	}
+	const isAdmin = fetchAccountWebApi<InternalAuthStatus>("/api/account/auth/status", accessToken, { signal: options.signal })
+		.then(status => status.signedIn === true && status.isAdmin === true)
+		.catch(error => {
+			if (options.signal?.aborted || error?.name === "AbortError") throw error;
+			return false;
+		});
+	return { accessToken, isAdmin };
+}
 
 export async function fetchAuthenticatedPrivateModels<T>(
 	shape: "page" | "table",
@@ -7,12 +25,10 @@ export async function fetchAuthenticatedPrivateModels<T>(
 		signal?: AbortSignal;
 		accessToken?: string | null;
 		workspaceId?: string | null;
+		viewer?: Awaited<ReturnType<typeof catalogueViewer>>;
 	} = {},
 ): Promise<T[]> {
-	const accessToken =
-		options.accessToken === undefined
-			? await getBrowserAccessToken()
-			: options.accessToken;
+	const { accessToken, isAdmin } = options.viewer ?? await catalogueViewer(options);
 	const read = async (scope?: "admin"): Promise<T[]> => {
 		try {
 			const query = new URLSearchParams({ shape });
@@ -32,7 +48,7 @@ export async function fetchAuthenticatedPrivateModels<T>(
 		}
 	};
 
-	const [workspaceModels, adminModels] = await Promise.all([read(), read("admin")]);
+	const [workspaceModels, adminModels] = await Promise.all([read(), isAdmin.then(allowed => allowed ? read("admin") : [])]);
 	const byIdentity = new Map<string, T>();
 	for (const model of [...adminModels, ...workspaceModels]) {
 		const value = model as { id?: unknown; model_id?: unknown; modelId?: unknown; endpoint?: unknown };

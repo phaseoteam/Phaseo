@@ -43,6 +43,7 @@ describe("fetchModelsPageData", () => {
 	it("merges staged records only through the account-scoped admin request", async () => {
 		global.fetch = vi.fn(async (url) => {
 			const path = String(url);
+			if (path.includes("/auth/status")) return Response.json({ signedIn: true, isAdmin: true });
 			if (path.includes("/models/hidden")) return new Response(JSON.stringify({ models: [
 				{ model_id: "test/staged", name: "Staged", status: "draft", hidden: true, organisation: { lab_slug: "test", name: "Test" } },
 			] }));
