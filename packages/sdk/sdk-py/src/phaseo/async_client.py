@@ -14,7 +14,7 @@ from urllib.parse import quote
 import httpx
 
 from .auth import ApiKeyProvider, has_authorization, resolve_async
-from .helpers import check_capabilities, check_parameter_support, parse_output, _batch_line, _accumulate_event
+from .helpers import check_capabilities, check_parameter_support, parse_output, _batch_chunk, _batch_line, _accumulate_event
 from .jobs import JobFailedError, JobTimeoutError, job_status, _validate_options
 from .transport import APIResponse, PhaseoHTTPError, RawResponse, RequestHook, decode_response, request_trace_url, retry_after, validate_controls
 from .media import upload_input
@@ -265,19 +265,12 @@ class AsyncJobs(AsyncResource):
                 yield chunk
 
     async def results(self, job_id: str) -> AsyncIterator[dict[str, Any]]:
-        pending = b""
+        pending = bytearray()
         async with aclosing(self.stream_results(job_id)) as source:
             async for chunk in source:
-                pending += chunk
-                while b"\n" in pending:
-                    line, pending = pending.split(b"\n", 1)
-                    if len(line) > 10 * 1024 * 1024:
-                        raise ValueError("Batch result line exceeds size limit")
-                    if line.strip():
-                        yield _batch_line(line)
-                if len(pending) > 10 * 1024 * 1024:
-                    raise ValueError("Batch result line exceeds size limit")
-        if pending.strip():
+                for row in _batch_chunk(pending, chunk):
+                    yield row
+        if pending and not pending.isspace():
             yield _batch_line(pending)
 
 
