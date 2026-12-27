@@ -95,10 +95,11 @@ export function encodeOpenAIEmbeddingsRequest(ir: IREmbeddingsRequest): any {
 }
 
 export function encodeOpenAIEmbeddingsResponse(ir: IREmbeddingsResponse): any {
+	const promptTokens = ir.usage?.inputTokens ?? ir.usage?.embeddingTokens ?? 0;
 	const usage = ir.usage
 		? {
-				prompt_tokens: ir.usage.inputTokens ?? ir.usage.embeddingTokens ?? 0,
-				total_tokens: ir.usage.totalTokens ?? ir.usage.inputTokens ?? 0,
+				prompt_tokens: promptTokens,
+				total_tokens: ir.usage.totalTokens ?? promptTokens,
 				...(ir.usage._ext?.providerCost ? { cost: ir.usage._ext.providerCost } : {}),
 			}
 		: undefined;
