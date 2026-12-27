@@ -1,3 +1,4 @@
+import { recordInfrastructure } from "./infrastructureState";
 import type { Env } from "@/env";
 import { emitLogs, telemetryConfig } from "../../../../packages/shared/observability/index.mjs";
 
@@ -76,7 +77,12 @@ export class SecurityAlert {
 	constructor(private ctx: DurableObjectState, private env: Env) {}
 
 	async fetch(request: Request) {
-		if (new URL(request.url).pathname === "/roster") {
+		const path = new URL(request.url).pathname;
+		if (path === "/infrastructure") {
+			await recordInfrastructure(this.ctx, await request.json(), (key, message, ttl) => queueAlert(this.env, key, message, ttl));
+			return new Response(null, { status: 204 });
+		}
+		if (path === "/roster") {
 			const { at, refs } = await request.json<{ at: number; refs: string[] }>();
 			await this.ctx.blockConcurrencyWhile(async () => {
 				const storage = this.ctx.storage;
@@ -126,6 +132,16 @@ export class SecurityAlert {
 
 	async alarm() {
 		const storage = this.ctx.storage;
+		const monitor = await storage.get<{ at: number }>("infrastructure");
+		if (monitor) {
+			await this.ctx.blockConcurrencyWhile(async () => {
+				const latest = await storage.get<{ at: number }>("infrastructure");
+				if (!latest || latest.at + 7200000 > Date.now()) return;
+				await queueAlert(this.env, "infra/missing", "Infrastructure monitor has stopped reporting. Check GitHub Actions and Web API availability.", 21600);
+				await storage.setAlarm(Date.now() + 21600000);
+			});
+			return;
+		}
 		const alert = await storage.transaction(async tx => {
 			const failures = await tx.get<{ until: number }>("failures");
 			if (failures && failures.until <= Date.now()) await tx.delete("failures");

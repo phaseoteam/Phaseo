@@ -1,0 +1,34 @@
+name: Infrastructure access monitor
+
+on:
+  schedule:
+    - cron: "8,23,38,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: infrastructure-access-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: github.repository_id == '1000745244' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-database
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/infrastructure-monitor.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check account changes
+        run: node scripts/infrastructure-monitor.mjs
+        env:
+          CF_AUDIT_TOKEN: ${{ secrets.PHASEO_CF_AUDIT_READ }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

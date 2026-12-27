@@ -1,3 +1,5 @@
+import { sign } from "hono/jwt";
+import { infrastructureRouter } from "./infrastructure";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import type { AuthenticatedUser } from "@/auth/requireUser";
@@ -5,7 +7,7 @@ import { getDataClient } from "@/data/supabase";
 import { monitorAdmins } from "./roster";
 import { recordSignInSignal } from "./signIn";
 import { platformAdminAccess } from "./adminAccess";
-import { SecurityAlert, queueAlert } from "./alerts";
+import { SecurityAlert, fingerprint, queueAlert } from "./alerts";
 import { githubSecurityRouter } from "./github";
 
 vi.mock("@/data/supabase", () => ({ getDataClient: vi.fn() }));
@@ -247,4 +249,58 @@ it("detects changed admins, preserves the last complete roster and compares rece
 	await check(25, []);
 	expect(send.mock.calls.at(-1)![1].body).toContain("No platform admins remain");
 	expect(JSON.stringify(send.mock.calls)).not.toMatch(/private-user-id|replacement|recent"|GB|FR/);
+});
+
+it("accepts only signed production workflow reports, preserves snapshots and warns on missed reports", async () => {
+	const { env, deliver, send, alarms } = setup();
+	env.ENV = "production";
+	const now = Date.now();
+	const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+	const keys = await crypto.subtle.generateKey({
+		name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]),
+	}, true, ["sign", "verify"]);
+	const publicKey = { ...await crypto.subtle.exportKey("jwk", keys.publicKey), kid: "test" };
+	const privateKey = { ...await crypto.subtle.exportKey("jwk", keys.privateKey), kid: "test", alg: "RS256" as const };
+	const path = "/security/infrastructure";
+	const workflow = "phaseoteam/Phaseo/.github/workflows/infrastructure-monitor.yml@refs/heads/main";
+	const member = { ref: "a".repeat(16), role: "owner", mfa: true };
+	const event = { kind: "credentials", ref: "b".repeat(16), at: now };
+	const report = { at: now, supabase: [member], cloudflare: { events: [event], overflow: false } };
+	const post = async (data: unknown, workflow_ref = workflow, tamper = false) => {
+		const body = JSON.stringify(data);
+		const token = await sign({
+			iss: "https://token.actions.githubusercontent.com", iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + 300,
+			aud: "https://phaseo.app/api/internal/security/infrastructure#" + await fingerprint(body),
+			workflow_ref, repository_id: "1000745244", repository_owner_id: "230313513", environment: "production-database",
+			event_name: "schedule", ref: "refs/heads/main",
+		}, privateKey, "RS256");
+		send.mockImplementationOnce(async () => Response.json({ keys: [publicKey] }));
+		const res = await infrastructureRouter.request(path, {
+			method: "POST", headers: { authorization: "Bearer " + token }, body: tamper ? body + " " : body,
+		}, env);
+		send.mockClear();
+		return res.status;
+	};
+	expect(await post(report, workflow, true)).toBe(401);
+	expect(await post(report, "different")).toBe(403);
+	expect(await post({ ...report, at: now - 400000 })).toBe(400);
+	expect(await post(report)).toBe(202);
+	await deliver();
+	expect(send).toHaveBeenCalledTimes(6);
+	expect(JSON.stringify(send.mock.calls)).toContain("credentials 1");
+	expect(await post({ ...report, at: now + 1, supabase: null })).toBe(202);
+	await deliver();
+	expect(send).toHaveBeenCalledTimes(3);
+	expect(send.mock.calls[0][1].body).toContain("membership monitoring failed");
+	expect(await post({ ...report, at: now + 2 })).toBe(202);
+	await deliver();
+	expect(send).not.toHaveBeenCalled();
+	expect(await post({ ...report, at: now + 3, supabase: [{ ...member, mfa: false }] })).toBe(202);
+	await deliver();
+	expect(send.mock.calls[0][1].body).toContain("MFA DISABLED");
+	expect([...alarms.values()]).toContain(now + 7200000);
+	clock.mockReturnValue(now + 7201000);
+	await deliver();
+	await deliver();
+	expect(send.mock.calls.at(-1)![1].body).toContain("stopped reporting");
 });
