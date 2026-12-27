@@ -64,11 +64,21 @@ describe("organising a computer's threads", () => {
     expect(snoozeChoices(new Date(2026, 10, 8, 20, 0)).map((choice) => choice.label)).toEqual(["In 1 hour", "In 3 hours", "Tomorrow"]);
   });
 
+  it("keeps the archive snapshot stable for unrelated active thread updates", () => {
+    const archive = [chat("a", { archived: true })];
+    expect(mergeArchived(archive, chat("b", { status: "running" }))).toBe(archive);
+    expect(mergeArchived(archive, chat("a"))).toEqual([]);
+  });
+
+  it("removes every copy of a restored thread without reordering the rest", () => {
+    const archive = ["a", "b", "c", "b", "d"].map((id) => chat(id, { archived: true }));
+    expect(mergeArchived(archive, chat("b")).map((entry) => entry.id)).toEqual(["a", "c", "d"]);
+  });
+
   it("drops an archived thread from the list and keeps the archive's own list in step", () => {
     const list = [chat("a"), chat("b")];
     expect(mergeChat(list, chat("a", { archived: true })).map((entry) => entry.id)).toEqual(["b"]);
     expect(mergeArchived([chat("c", { archived: true })], chat("a", { archived: true, updatedAt: "2026-11-02T00:00:00Z" })).map((entry) => entry.id)).toEqual(["a", "c"]);
-    expect(mergeArchived([chat("a", { archived: true })], chat("a"))).toEqual([]);
   });
 
   it("files pinned threads under their own heading and folds snoozed ones, unless a search opens them", () => {
