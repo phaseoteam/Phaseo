@@ -1803,14 +1803,18 @@ async function* readSseLines(res: Response): AsyncGenerator<string> {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      // The buffered prefix has no newline. Only scan the newly decoded text.
+      const chunk = decoder.decode(value, { stream: true });
+      let start = 0;
       let idx;
-      while ((idx = buffer.indexOf("\n")) !== -1) {
-        const line = buffer.slice(0, idx).trim();
-        buffer = buffer.slice(idx + 1);
+      while ((idx = chunk.indexOf("\n", start)) !== -1) {
+        const line = (buffer + chunk.slice(start, idx)).trim();
+        buffer = "";
+        start = idx + 1;
         if (!line) continue;
         yield line;
       }
+      buffer += chunk.slice(start);
     }
     if (buffer.trim()) {
       yield buffer.trim();
