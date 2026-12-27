@@ -48,6 +48,10 @@ The Infrastructure access monitor workflow runs on main every 15 minutes. GitHub
 - **Supabase** uses the existing production-database management credential to read organisation membership. Compare the initial list with approved access and investigate changed roles, removed or added members and disabled MFA. References use the first 16 hex characters of SHA-256 of the organisation member ID. Unknown role names are hashed. Changes reversed between checks can be missed. Pro does not include the full Platform Audit Logs feed.
 - **Failures** trigger a channel warning and a failed workflow run. A missing report triggers an alert after two hours from the last accepted report, repeating every six hours. This timer starts with the first accepted report. Check the first successful run after deployment, the initial Supabase access alert and any GitHub Actions failures. A disabled Worker or broken delivery path needs separate monitoring. To rotate the Cloudflare token, replace the environment secret, confirm a successful run and revoke the old token.
 
+When Cloudflare collection stops for longer than two hours, the next complete scan cannot recover earlier events. Review the Phaseo account audit log manually for the UTC interval in the gap alert, including membership, credential and security changes. If no previous complete scan exists, start from the last independently verified time. Review Supabase access separately because a current membership snapshot cannot reconstruct temporary changes.
+
+The receiver commits observations and pending notices together. Failed handoffs to the delivery queue retry after a minute. Check Worker logs for `security_infrastructure_enqueue_failed` if reports succeed but alerts are delayed.
+
 ## Responding to an alert
 
 - Compare the time, action and actor with expected activity. For Phaseo, match the account reference against the first 16 lowercase hex characters of SHA-256 of the Supabase user UUID in an authorised internal tool. Review the account's Auth sessions and staff activity. For GitHub, review the organisation audit log and the signed delivery details.

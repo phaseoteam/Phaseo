@@ -30,6 +30,8 @@ function setup() {
 					const storage = {
 						transaction: (callback: (tx: unknown) => Promise<void>) => callback(storage),
 						get: (key: string) => data.get(key),
+						list: ({ prefix, limit }: { prefix: string; limit: number }) =>
+							new Map([...data].filter(([key]) => key.startsWith(prefix)).slice(0, limit)),
 						put: (key: string, value: unknown) => data.set(key, value),
 						delete: (key: string) => data.delete(key),
 						setAlarm: (time: number) => alarms.set(id, time),
@@ -279,6 +281,7 @@ it("accepts only signed production workflow reports, preserves snapshots and war
 			method: "POST", headers: { authorization: "Bearer " + token }, body: tamper ? body + " " : body,
 		}, env);
 		send.mockClear();
+		if (res.status === 202) await deliver();
 		return res.status;
 	};
 	expect(await post(report, workflow, true)).toBe(401);
@@ -303,4 +306,59 @@ it("accepts only signed production workflow reports, preserves snapshots and war
 	await deliver();
 	await deliver();
 	expect(send.mock.calls.at(-1)![1].body).toContain("stopped reporting");
+});
+
+it("retains both observations through a partial enqueue failure and a subsequent reversal", async () => {
+	const { env, deliver, send } = setup();
+	const ns = env.SECURITY_ALERTS!;
+	const monitor = ns.get(ns.idFromName("infrastructure-monitor"));
+	const member = { ref: "a".repeat(16), role: "owner" };
+	const report = (at: number, mfa: boolean) => monitor.fetch("https://security.internal/infrastructure", {
+		method: "POST", body: JSON.stringify({ at, supabase: [{ ...member, mfa }],
+			cloudflare: { events: [{ ref: "b".repeat(16), at: 1, kind: "dns" }], overflow: false } }),
+	});
+	const log = vi.spyOn(console, "error").mockImplementation(() => {});
+	await report(1, false);
+	vi.spyOn(ns, "get").mockImplementationOnce(() => { throw new Error("offline"); });
+	await deliver();
+	expect(log).toHaveBeenCalledWith("security_infrastructure_enqueue_failed");
+	await report(2, false);
+	await report(3, true);
+	await deliver();
+	await deliver();
+	const messages = send.mock.calls.filter(([url]) => url.hostname === "hooks.slack.com").map(([, opts]) => String(opts.body));
+	expect(messages).toHaveLength(3);
+	expect(messages.filter(m => m.includes("dns 1"))).toHaveLength(1);
+	expect(messages.some(m => m.includes("MFA DISABLED"))).toBe(true);
+	expect(messages.some(m => m.includes("MFA enabled"))).toBe(true);
+});
+
+it("rearms early alarms, warns on separate outages despite clock skew and identifies the uncovered interval", async () => {
+	const { env, alarms, deliver, send } = setup();
+	const ns = env.SECURITY_ALERTS!;
+	const key = ns.idFromName("infrastructure-monitor");
+	const monitor = ns.get(key);
+	const start = Date.now();
+	const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+	const report = () => monitor.fetch("https://security.internal/infrastructure", {
+		method: "POST", body: JSON.stringify({ at: Date.now() + 240000, supabase: [{ ref: "a".repeat(16), role: "owner", mfa: true }],
+			cloudflare: { events: [], overflow: false } }),
+	});
+	for (const offset of [0, 7500000]) {
+		clock.mockReturnValue(start + offset);
+		await report();
+		await deliver();
+		await deliver();
+		const deadline = start + offset + 7200000;
+		clock.mockReturnValue(deadline - 1);
+		await deliver();
+		expect(alarms.get(String(key))).toBe(deadline);
+		clock.mockReturnValue(deadline);
+		await deliver();
+		await deliver();
+		expect(alarms.get(String(key))).toBe(deadline + 21600000);
+	}
+	const messages = send.mock.calls.filter(([url]) => url.hostname === "hooks.slack.com").map(([, opts]) => String(opts.body));
+	expect(messages.filter(m => m.includes("stopped reporting"))).toHaveLength(2);
+	expect(messages.filter(m => m.includes("audit gap"))).toHaveLength(1);
 });
