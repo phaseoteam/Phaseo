@@ -75,6 +75,20 @@ describe("one model's thread", () => {
     expect(one.messages.map((message) => message.id)).toEqual(["multi-u3", "multi-u4"]);
   });
 
+  test("a bounded thread keeps the whole boundary message and its attachments for the selected model", async () => {
+    seed("budget", 2, ["m/one", "m/two"]);
+    const attachment = { id: "a", kind: "text", name: "note.txt", mimeType: "text/plain", uri: "file:///note.txt" };
+    mockDb.runSync("UPDATE messages SET content = ?, attachments = ? WHERE id = 'budget-u1'", "📎", JSON.stringify([attachment]));
+    // The selected answer is 100 characters. SQLite counts the paperclip as one character.
+    const exact = await threadTail("budget", "m/one", -1, 5, 101);
+    expect(exact.messages.map((message) => message.id)).toEqual(["budget-u1", "budget-a1-m/one"]);
+    expect(exact.messages[0]?.attachments).toEqual([attachment]);
+    expect(exact.skipped).toBe(2);
+    const over = await threadTail("budget", "m/one", -1, 5, 102);
+    expect(over.messages.map((message) => message.id)).toEqual(["budget-a0-m/one", "budget-u1", "budget-a1-m/one"]);
+    expect(over.skipped).toBe(1);
+  });
+
   test("reads only the newest messages that fit a budget, counted in SQLite", async () => {
     const size = await threadSize("long", "m/one", -1, 199);
     expect(size.messages).toBe(199);
