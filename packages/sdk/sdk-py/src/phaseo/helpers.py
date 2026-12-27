@@ -294,20 +294,37 @@ def check_parameter_support(
     }
 
 
-def batch_results(chunks: Iterable[bytes], max_line_bytes: int = 10 * 1024 * 1024) -> Iterator[dict[str, Any]]:
-    pending = b""
+_MAX_BATCH_LINE_BYTES = 10 * 1024 * 1024
+
+
+def _batch_chunk(pending: bytearray, chunk: bytes, max_line_bytes: int = _MAX_BATCH_LINE_BYTES) -> Iterator[dict[str, Any]]:
+    # Only the new bytes can contain a newline. Keep just the unfinished row between reads.
+    start = 0
+    while True:
+        end = chunk.find(b"\n", start)
+        stop = len(chunk) if end < 0 else end
+        if len(pending) + stop - start > max_line_bytes:
+            raise ValueError("Batch result line exceeds size limit")
+        if end < 0:
+            pending.extend(chunk[start:])
+            return
+        line: bytes | bytearray = chunk[start:end]
+        if pending:
+            pending.extend(line)
+            line = pending
+        row = _batch_line(line) if line and not line.isspace() else None
+        pending.clear()
+        if row is not None:
+            yield row
+        start = end + 1
+
+
+def batch_results(chunks: Iterable[bytes], max_line_bytes: int = _MAX_BATCH_LINE_BYTES) -> Iterator[dict[str, Any]]:
+    pending = bytearray()
     try:
         for chunk in chunks:
-            pending += chunk
-            while b"\n" in pending:
-                line, pending = pending.split(b"\n", 1)
-                if len(line) > max_line_bytes:
-                    raise ValueError("Batch result line exceeds size limit")
-                if line.strip():
-                    yield _batch_line(line)
-            if len(pending) > max_line_bytes:
-                raise ValueError("Batch result line exceeds size limit")
-        if pending.strip():
+            yield from _batch_chunk(pending, chunk, max_line_bytes)
+        if pending and not pending.isspace():
             yield _batch_line(pending)
     finally:
         close = getattr(chunks, "close", None)
@@ -315,7 +332,7 @@ def batch_results(chunks: Iterable[bytes], max_line_bytes: int = 10 * 1024 * 102
             close()
 
 
-def _batch_line(line: bytes) -> dict[str, Any]:
+def _batch_line(line: bytes | bytearray) -> dict[str, Any]:
     result = json.loads(line)
     if not isinstance(result, dict):
         raise ValueError("Expected a batch result object")
