@@ -41,10 +41,15 @@ describe("public and authenticated catalogue boundaries", () => {
 			const url = String(input);
 			if (url.includes("/api/_web/")) return Response.json({ ...publicPayload(), shape: "table", catalogue_version: url.includes("version=v2") ? "v2" : "v1" });
 			if (url.includes("/auth/status")) return Response.json({ signedIn: true, isAdmin }, { status: statusCode });
+			if (url.includes("/models/hidden")) return Response.json({ models: [
+				{ model_id: "admin/staged", name: "Staged", hidden: true, status: "draft", organisation: { lab_slug: "admin", name: "Admin" } },
+			] });
 			if (url.includes("previews")) return Response.json({ models: [] }, { status: accountStatus });
+			const modelId = url.includes("scope=admin") ? "admin/private" : "workspace-a/private";
+			const model = url.includes("shape=table") ? { modelId, endpoint: "chat" } : { model_id: modelId, name: "Private Model" };
 			return Response.json({
 				private_catalogue: accountStatus === 200,
-				models: accountStatus === 200 ? [{ model_id: "workspace-a/private", name: "Private Model" }] : [],
+				models: accountStatus === 200 ? [model] : [],
 			}, { status: accountStatus });
 		});
 		global.fetch = fetchMock;
@@ -76,7 +81,10 @@ describe("public and authenticated catalogue boundaries", () => {
 			expect(paths.filter(path => path.includes("/auth/status"))).toHaveLength(1);
 			expect(paths.some(path => path.includes("scope=admin"))).toBe(isAdmin && status === 200);
 			expect(paths.some(path => path.includes("/models/hidden"))).toBe(isAdmin && status === 200);
-			expect(data.models.some(model => model.model_id === "workspace-a/private")).toBe(true);
+			const ids = data.models.map(model => model.model_id);
+			expect(ids).toContain("workspace-a/private");
+			expect(ids.includes("admin/private")).toBe(isAdmin && status === 200);
+			expect(ids.includes("admin/staged")).toBe(isAdmin && status === 200);
 		}
 	});
 
@@ -89,7 +97,8 @@ describe("public and authenticated catalogue boundaries", () => {
 	it.each([["v1", fetchModelsTableData], ["v2", fetchModelsTableDataV2]] as const)("guards the admin table overlay in %s", async (version, load) => {
 		for (const isAdmin of [false, true]) {
 			const network = mockNetwork(200, isAdmin);
-			await load(`/api/_web/models?version=${version}`, { accountQueryScope: scope });
+			const data = await load(`/api/_web/models?version=${version}`, { accountQueryScope: scope });
+			expect(data.models.some(model => model.modelId === "admin/private")).toBe(isAdmin);
 			expect(network.mock.calls.some(([url]) => String(url).includes("scope=admin"))).toBe(isAdmin);
 		}
 	});

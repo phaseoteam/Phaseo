@@ -24,7 +24,7 @@ export async function platformAdminAccess(
 			const actor = (await fingerprint(user.id)).slice(0, 16);
 			const session = admin && user.sessionId ? user.sessionId : "";
 			const route = !permitted && source === "staff" ? requestRoute.getStore() : undefined;
-			const endpoint = route && /^(GET|POST|PUT|PATCH|DELETE) \/api\/[a-zA-Z0-9_/:.-]+$/.test(route) ? " Endpoint " + route + "." : "";
+			const endpoint = route && /^(GET|HEAD|POST|PUT|PATCH|DELETE) \/api\/[a-zA-Z0-9_/:.-]+$/.test(route) ? " Endpoint " + route + "." : "";
 			await queueAlert(env, [event, user.id, session].join("/"),
 				event + ". Account reference " + actor + "." + endpoint + " Review Supabase Auth sessions and staff activity.",
 				session ? 86400 : 900);
