@@ -272,8 +272,11 @@ export function adaptRequestFromUpstreamError(args: AdaptRequestArgs): AdaptRequ
 				const item = next[root]?.[Number(match[1])];
 				if (typeof item?.role !== "string" || (item.type != null && item.type !== "message")) continue;
 			} else if (aliases.has(root) || root === "max_output_tokens") continue;
-			// A tool definition or explicit selection cannot work without its name.
-			if (/^(?:tools\.\d+|tool_choice|functions\.\d+|function_call)(?:\.function)?\.name$/.test(normalized)) continue;
+			// A retry must not change which tools may run or the arguments they accept.
+			if (root === "tools" || root === "functions") {
+				if (!/^(?:tools\.\d+(?:\.function)?|functions\.\d+)\.description$/.test(normalized)) continue;
+			}
+			if (root === "tool_choice" || root === "function_call" || root === "parallel_tool_calls") continue;
 			if (deletePath(next, path)) {
 				dropped.push(path);
 				changed = true;
