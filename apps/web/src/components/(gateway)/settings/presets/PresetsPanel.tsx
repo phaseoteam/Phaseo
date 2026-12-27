@@ -58,7 +58,8 @@ export default function PresetsPanel({
 
 	async function onPublishVersion(preset: any) {
 		if (publishingPresetId) return;
-		const releaseNotes = window.prompt(t("strings.What changed in this version? (optional)" as never)) ?? undefined;
+		const releaseNotes = window.prompt(t("strings.What changed in this version? (optional)" as never));
+		if (releaseNotes === null) return;
 		const versionLabel = preset.versioning_method === "semver" ? window.prompt(t("strings.phraseSemanticVersionForExample120Or200Beta1" as never)) ?? undefined : undefined;
 		if (preset.versioning_method === "semver" && !versionLabel) return;
 		setPublishingPresetId(preset.id);
