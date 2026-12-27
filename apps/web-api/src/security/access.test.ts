@@ -1,3 +1,5 @@
+import { sign } from "hono/jwt";
+import { infrastructureRouter } from "./infrastructure";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@/env";
 import type { AuthenticatedUser } from "@/auth/requireUser";
@@ -5,7 +7,7 @@ import { getDataClient } from "@/data/supabase";
 import { monitorAdmins } from "./roster";
 import { recordSignInSignal } from "./signIn";
 import { platformAdminAccess } from "./adminAccess";
-import { SecurityAlert, queueAlert } from "./alerts";
+import { SecurityAlert, fingerprint, queueAlert } from "./alerts";
 import { githubSecurityRouter } from "./github";
 
 vi.mock("@/data/supabase", () => ({ getDataClient: vi.fn() }));
@@ -28,6 +30,8 @@ function setup() {
 					const storage = {
 						transaction: (callback: (tx: unknown) => Promise<void>) => callback(storage),
 						get: (key: string) => data.get(key),
+						list: ({ prefix, limit }: { prefix: string; limit: number }) =>
+							new Map([...data].filter(([key]) => key.startsWith(prefix)).slice(0, limit)),
 						put: (key: string, value: unknown) => data.set(key, value),
 						delete: (key: string) => data.delete(key),
 						setAlarm: (time: number) => alarms.set(id, time),
@@ -247,4 +251,114 @@ it("detects changed admins, preserves the last complete roster and compares rece
 	await check(25, []);
 	expect(send.mock.calls.at(-1)![1].body).toContain("No platform admins remain");
 	expect(JSON.stringify(send.mock.calls)).not.toMatch(/private-user-id|replacement|recent"|GB|FR/);
+});
+
+it("accepts only signed production workflow reports, preserves snapshots and warns on missed reports", async () => {
+	const { env, deliver, send, alarms } = setup();
+	env.ENV = "production";
+	const now = Date.now();
+	const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+	const keys = await crypto.subtle.generateKey({
+		name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]),
+	}, true, ["sign", "verify"]);
+	const publicKey = { ...await crypto.subtle.exportKey("jwk", keys.publicKey), kid: "test" };
+	const privateKey = { ...await crypto.subtle.exportKey("jwk", keys.privateKey), kid: "test", alg: "RS256" as const };
+	const path = "/security/infrastructure";
+	const workflow = "phaseoteam/Phaseo/.github/workflows/infrastructure-monitor.yml@refs/heads/main";
+	const member = { ref: "a".repeat(16), role: "owner", mfa: true };
+	const event = { kind: "credentials", ref: "b".repeat(16), at: now };
+	const report = { at: now, supabase: [member], cloudflare: { events: [event], overflow: false } };
+	const post = async (data: unknown, workflow_ref = workflow, tamper = false) => {
+		const body = JSON.stringify(data);
+		const token = await sign({
+			iss: "https://token.actions.githubusercontent.com", iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + 300,
+			aud: "https://phaseo.app/api/internal/security/infrastructure#" + await fingerprint(body),
+			workflow_ref, repository_id: "1000745244", repository_owner_id: "230313513", environment: "production-database",
+			event_name: "schedule", ref: "refs/heads/main",
+		}, privateKey, "RS256");
+		send.mockImplementationOnce(async () => Response.json({ keys: [publicKey] }));
+		const res = await infrastructureRouter.request(path, {
+			method: "POST", headers: { authorization: "Bearer " + token }, body: tamper ? body + " " : body,
+		}, env);
+		send.mockClear();
+		if (res.status === 202) await deliver();
+		return res.status;
+	};
+	expect(await post(report, workflow, true)).toBe(401);
+	expect(await post(report, "different")).toBe(403);
+	expect(await post({ ...report, at: now - 400000 })).toBe(400);
+	expect(await post(report)).toBe(202);
+	await deliver();
+	expect(send).toHaveBeenCalledTimes(6);
+	expect(JSON.stringify(send.mock.calls)).toContain("credentials 1");
+	expect(await post({ ...report, at: now + 1, supabase: null })).toBe(202);
+	await deliver();
+	expect(send).toHaveBeenCalledTimes(3);
+	expect(send.mock.calls[0][1].body).toContain("membership monitoring failed");
+	expect(await post({ ...report, at: now + 2 })).toBe(202);
+	await deliver();
+	expect(send).not.toHaveBeenCalled();
+	expect(await post({ ...report, at: now + 3, supabase: [{ ...member, mfa: false }] })).toBe(202);
+	await deliver();
+	expect(send.mock.calls[0][1].body).toContain("MFA DISABLED");
+	expect([...alarms.values()]).toContain(now + 7200000);
+	clock.mockReturnValue(now + 7201000);
+	await deliver();
+	await deliver();
+	expect(send.mock.calls.at(-1)![1].body).toContain("stopped reporting");
+});
+
+it("retains both observations through a partial enqueue failure and a subsequent reversal", async () => {
+	const { env, deliver, send } = setup();
+	const ns = env.SECURITY_ALERTS!;
+	const monitor = ns.get(ns.idFromName("infrastructure-monitor"));
+	const member = { ref: "a".repeat(16), role: "owner" };
+	const report = (at: number, mfa: boolean) => monitor.fetch("https://security.internal/infrastructure", {
+		method: "POST", body: JSON.stringify({ at, supabase: [{ ...member, mfa }],
+			cloudflare: { events: [{ ref: "b".repeat(16), at: 1, kind: "dns" }], overflow: false } }),
+	});
+	const log = vi.spyOn(console, "error").mockImplementation(() => {});
+	await report(1, false);
+	vi.spyOn(ns, "get").mockImplementationOnce(() => { throw new Error("offline"); });
+	await deliver();
+	expect(log).toHaveBeenCalledWith("security_infrastructure_enqueue_failed");
+	await report(2, false);
+	await report(3, true);
+	await deliver();
+	await deliver();
+	const messages = send.mock.calls.filter(([url]) => url.hostname === "hooks.slack.com").map(([, opts]) => String(opts.body));
+	expect(messages).toHaveLength(3);
+	expect(messages.filter(m => m.includes("dns 1"))).toHaveLength(1);
+	expect(messages.some(m => m.includes("MFA DISABLED"))).toBe(true);
+	expect(messages.some(m => m.includes("MFA enabled"))).toBe(true);
+});
+
+it("rearms early alarms, warns on separate outages despite clock skew and identifies the uncovered interval", async () => {
+	const { env, alarms, deliver, send } = setup();
+	const ns = env.SECURITY_ALERTS!;
+	const key = ns.idFromName("infrastructure-monitor");
+	const monitor = ns.get(key);
+	const start = Date.now();
+	const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+	const report = () => monitor.fetch("https://security.internal/infrastructure", {
+		method: "POST", body: JSON.stringify({ at: Date.now() + 240000, supabase: [{ ref: "a".repeat(16), role: "owner", mfa: true }],
+			cloudflare: { events: [], overflow: false } }),
+	});
+	for (const offset of [0, 7500000]) {
+		clock.mockReturnValue(start + offset);
+		await report();
+		await deliver();
+		await deliver();
+		const deadline = start + offset + 7200000;
+		clock.mockReturnValue(deadline - 1);
+		await deliver();
+		expect(alarms.get(String(key))).toBe(deadline);
+		clock.mockReturnValue(deadline);
+		await deliver();
+		await deliver();
+		expect(alarms.get(String(key))).toBe(deadline + 21600000);
+	}
+	const messages = send.mock.calls.filter(([url]) => url.hostname === "hooks.slack.com").map(([, opts]) => String(opts.body));
+	expect(messages.filter(m => m.includes("stopped reporting"))).toHaveLength(2);
+	expect(messages.filter(m => m.includes("audit gap"))).toHaveLength(1);
 });

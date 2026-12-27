@@ -1,3 +1,4 @@
+import { infrastructureRouter } from "@/security/infrastructure";
 import { Hono } from "hono";
 import { githubSecurityRouter } from "@/security/github";
 import type { Env } from "@/env";
@@ -38,6 +39,7 @@ type WorkersCacheContext = {
 export const internalRouter = new Hono<{ Bindings: Env }>();
 
 internalRouter.route("/", githubSecurityRouter);
+internalRouter.route("/", infrastructureRouter);
 internalRouter.route("/", providerCatalogWebhookRouter);
 internalRouter.route("/", internalProviderCatalogReviewRouter);
 internalRouter.route("/", internalGatewayBenchmarkRouter);
