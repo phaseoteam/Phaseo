@@ -128,6 +128,26 @@ describe("realtime voice client", () => {
     await expect(session.ended).resolves.toMatchObject({ reason: "max_duration_reached", initiated_by: "gateway" });
   });
 
+  test("a paused iterator drains older events before new arrivals after a disconnect", async () => {
+    const { session, socket } = await connect();
+    const events = session[Symbol.asyncIterator]();
+    const first = events.next();
+    socket.receive({ type: "start" });
+    await first;
+    const ready = new Promise<void>((resolve) => session.on("marker", () => resolve()));
+    for (let i = 0; i < 100; i++) socket.receive({ type: "delta", i });
+    socket.receive({ type: "marker" });
+    await ready;
+    expect((await events.next()).value).toEqual({ type: "delta", i: 0 });
+    socket.receive({ type: "last" });
+    socket.serverClose(1011);
+    await expect(session.ended).rejects.toBeInstanceOf(RealtimeSessionClosedError);
+    for (let i = 1; i < 100; i++) expect((await events.next()).value).toEqual({ type: "delta", i });
+    expect((await events.next()).value).toEqual({ type: "marker" });
+    expect((await events.next()).value).toEqual({ type: "last" });
+    expect((await events.next()).done).toBe(true);
+  });
+
   test("end() sends session.end and resolves with the final bill", async () => {
     const { session, socket } = await connect();
     socket.onSend = (message, relay) => {
