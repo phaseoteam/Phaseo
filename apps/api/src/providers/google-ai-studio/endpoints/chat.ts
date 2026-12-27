@@ -4,7 +4,6 @@
 
 import type { ProviderExecuteArgs, AdapterResult } from "../../types";
 import type {
-    Endpoint,
     GatewayCompletionsResponse,
     GatewayUsage,
     GatewayCompletionsChoice,
@@ -163,9 +162,6 @@ async function normalizeMessageContent(
             case "input_video":
                 if (item.video_url) parts.push({ text: `[video:${item.video_url}]` });
                 break;
-            case "tool_call":
-                parts.push({ text: safeStringify(item) });
-                break;
             default:
                 parts.push({ text: safeStringify(item) });
                 break;
@@ -298,25 +294,6 @@ function extractTextParts(parts: any[]) {
     return out;
 }
 
-function buildToolCallFromPart(part: any, idx: number): GatewayToolCall | null {
-    const call = part?.functionCall;
-    if (!call) return null;
-    const name = call.name ?? `function_${idx}`;
-    let args = "";
-    if (typeof call.argsText === "string") args = call.argsText;
-    else if (typeof call.args === "string") args = call.args;
-    else if (call.args !== undefined) args = safeStringify(call.args);
-    else if (call.arguments !== undefined) args = safeStringify(call.arguments);
-    return {
-        id: `${name}_${idx}`,
-        type: "function",
-        function: {
-            name,
-            arguments: args ?? "",
-        },
-    };
-}
-
 function applyFunctionCallDelta(
     call: any,
     store: GatewayToolCall[],
@@ -417,105 +394,6 @@ async function mapGatewayToGoogleRequest(body: ChatCompletionsRequest) {
     if ((body as any).safetySettings) req.safetySettings = (body as any).safetySettings;
     return req;
 }
-
-function mapGoogleUsage(json: any): GatewayUsage | undefined {
-    const responses = Array.isArray(json) ? json : [json];
-
-    // Prefer detailed modality counts when present
-    const mergedMeta: any = {
-        promptTokensDetails: [],
-        candidatesTokensDetails: [],
-        cacheTokensDetails: [],
-        toolUsePromptTokensDetails: [],
-        promptTokenCount: 0,
-        candidatesTokenCount: 0,
-        totalTokenCount: 0,
-        thoughtsTokenCount: 0,
-        cachedContentTokenCount: 0,
-        toolUsePromptTokenCount: 0,
-    };
-
-    for (const r of responses) {
-        const um = r?.usageMetadata;
-        if (!um) continue;
-        mergedMeta.promptTokenCount += um.promptTokenCount ?? 0;
-        mergedMeta.candidatesTokenCount += um.candidatesTokenCount ?? 0;
-        mergedMeta.totalTokenCount += um.totalTokenCount ?? 0;
-        mergedMeta.thoughtsTokenCount += um.thoughtsTokenCount ?? 0;
-        mergedMeta.cachedContentTokenCount += um.cachedContentTokenCount ?? 0;
-        mergedMeta.toolUsePromptTokenCount += um.toolUsePromptTokenCount ?? 0;
-        if (Array.isArray(um.promptTokensDetails)) mergedMeta.promptTokensDetails.push(...um.promptTokensDetails);
-        if (Array.isArray(um.candidatesTokensDetails)) mergedMeta.candidatesTokensDetails.push(...um.candidatesTokensDetails);
-        if (Array.isArray(um.cacheTokensDetails)) mergedMeta.cacheTokensDetails.push(...um.cacheTokensDetails);
-        if (Array.isArray(um.toolUsePromptTokensDetails)) mergedMeta.toolUsePromptTokensDetails.push(...um.toolUsePromptTokensDetails);
-    }
-
-    const usage = normalizeGoogleUsage(mergedMeta);
-    if (usage) {
-        // ensure total_tokens filled if provided
-        if (mergedMeta.totalTokenCount && !usage.total_tokens) usage.total_tokens = mergedMeta.totalTokenCount;
-        return usage as GatewayUsage;
-    }
-    return undefined;
-}
-
-function mapGoogleToGatewayChat(model: string, json: any, meta: { requestId: string; endpoint: Endpoint }): GatewayCompletionsResponse {
-    // Gather both reasoning + assistant into separate choices
-    const responses = Array.isArray(json) ? json : [json];
-    let finish: FinishReason = "stop";
-    const reasoningBuf: string[] = [];
-    const assistantBuf: string[] = [];
-    const toolCalls: GatewayToolCall[] = [];
-    let nativeId: string | null = responses[0]?.responseId ?? null;
-
-    for (const r of responses) {
-        nativeId = r?.responseId ?? nativeId;
-        const cands = r?.candidates ?? [];
-        for (const cand of cands) {
-            const parts = cand?.content?.parts ?? [];
-            for (const part of parts) {
-                const maybeTool = buildToolCallFromPart(part, toolCalls.length);
-                if (maybeTool) {
-                    toolCalls.push(maybeTool);
-                    continue;
-                }
-                for (const { text, type } of extractTextParts([part])) {
-                    (type === "reasoning" ? reasoningBuf : assistantBuf).push(text);
-                }
-            }
-            if (cand?.finishReason) finish = mapFinishReasonGoogle(cand.finishReason);
-        }
-        if (r?.promptFeedback?.blockReason) finish = "content_filter"; // prompt blocked
-    }
-
-    const finalFinish: FinishReason = toolCalls.length ? "tool_calls" : finish;
-
-    const usage = mapGoogleUsage(json);
-    const choices: GatewayCompletionsChoice[] = [];
-    let idx = 0;
-    if (reasoningBuf.length) choices.push({ index: idx++, message: { role: "assistant", content: reasoningBuf.join("") }, finish_reason: finalFinish, reasoning: true });
-    choices.push({
-        index: idx++,
-        message: {
-            role: "assistant",
-            content: assistantBuf.join(""),
-            ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
-        },
-        finish_reason: finalFinish,
-        reasoning: false,
-    });
-
-    return {
-        id: meta.requestId,
-        nativeResponseId: nativeId ?? "",
-        created: Math.floor(Date.now() / 1000),
-        model,
-        provider: "google-ai-studio",
-        choices,
-        ...(usage ? { usage } : {}),
-    };
-}
-
 
 /* ================== Streaming unifier (SSE) ================== */
 
@@ -792,7 +670,6 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
     };
     const req = await mapGatewayToGoogleRequest(modifiedBody);
 
-    const model = args.model;
     const providerModel = args.providerModelSlug || args.model;
     const urlBase = `${resolveGoogleBaseUrl()}/v1beta/models/${encodeURIComponent(providerModel)}`;
     const endpoint = `:streamGenerateContent`;
