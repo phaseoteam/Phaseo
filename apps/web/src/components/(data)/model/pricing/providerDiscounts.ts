@@ -118,9 +118,6 @@ function collectDiscountEntriesFromOtherRules(
 export function collectDiscountEntriesFromSections(
 	sections: ReturnType<typeof buildProviderSections>,
 ) {
-	const textInputs = sections.mediaInputs?.filter((row) => row.mod === "text") ?? [];
-	const imageInputs = sections.mediaInputs?.filter((row) => row.mod === "image") ?? [];
-	const videoInputs = sections.mediaInputs?.filter((row) => row.mod === "video") ?? [];
 	return [
 		...collectDiscountEntriesFromTriple(sections.textTokens),
 		...collectDiscountEntriesFromTriple(sections.audioTokens),
@@ -128,9 +125,7 @@ export function collectDiscountEntriesFromSections(
 		...collectDiscountEntriesFromTriple(sections.videoTokens),
 		...collectDiscountEntriesFromTriple(sections.embeddingTokens),
 		...collectDiscountEntriesFromTriple(sections.decisionTokens),
-		...collectDiscountEntriesFromUsage(textInputs),
-		...collectDiscountEntriesFromUsage(imageInputs),
-		...collectDiscountEntriesFromUsage(videoInputs),
+		...collectDiscountEntriesFromUsage(sections.mediaInputs),
 		...collectDiscountEntriesFromImage(sections.imageGen),
 		...collectDiscountEntriesFromVideo(sections.videoGen),
 		...collectDiscountEntriesFromTiers(sections.requests),

@@ -86,6 +86,22 @@ describe("provider service tier display names", () => {
 		expect(getProviderTableDiscountBadge(sections, discountLabels)).toBe("33% Off");
 	});
 
+	it("includes audio duration discounts in single and mixed input badges", () => {
+		const sections = {
+			providerId: "example", providerName: "Example", logoProviderId: "example", otherRules: [],
+			mediaInputs: [{
+				mod: "audio", label: "Audio", unit: "minute", unitQuantity: 1, unitLabel: "Per minute",
+				price: 0.5, basePrice: 1, isCurrent: true,
+			}],
+		} satisfies ProviderSections;
+		expect(getProviderTableDiscountBadge(sections, discountLabels)).toBe("50% Off");
+		const mixed: ProviderSections = { ...sections, mediaInputs: [...sections.mediaInputs, {
+			mod: "video", label: "Video", unit: "minute", unitQuantity: 1, unitLabel: "Per minute",
+			price: 0.75, basePrice: 1, isCurrent: true,
+		}] };
+		expect(getProviderTableDiscountBadge(mixed, discountLabels)).toBe("Up to 50% off");
+	});
+
 	it("shows introductory character SKU discounts in provider rows", () => {
 		const sections = {
 			mediaInputs: [{ mod: "text", price: 0.022, basePrice: 0.08, discountEndsAt: "2026-10-12T00:00:00.000Z" }],
