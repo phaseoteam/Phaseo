@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { applyEntries, firstMessageId, mergeArchived, mergeChat, mergeDetail, prependEntries, sortChats } from "./chatState";
+import { appendChatPage, applyEntries, firstMessageId, mergeArchived, mergeChat, mergeDetail, prependEntries, sortChats } from "./chatState";
 import type { ClientEvent, DesktopClient } from "./client";
 import { useClientEvents, useConnection } from "./connections";
 import { allModels, type ModelList } from "./newThread";
@@ -41,7 +41,7 @@ export function useDesktopChats(client: DesktopClient | null) {
     setLoadingMore(true);
     try {
       const page = await client.request("list_chats", { cursor });
-      setChats((current) => sortChats([...(current ?? []).filter((chat) => !page.chats.some((entry) => entry.id === chat.id)), ...page.chats]));
+      setChats((current) => sortChats(appendChatPage(current ?? [], page.chats)));
       setCursor(page.cursor);
     } catch (problem) {
       setError(messageOf(problem));
@@ -79,7 +79,7 @@ export function useArchivedChats(client: DesktopClient | null) {
     setLoadingMore(true);
     try {
       const page = await client.request("list_chats", { archived: true, cursor });
-      setChats((current) => [...(current ?? []).filter((chat) => !page.chats.some((entry) => entry.id === chat.id)), ...page.chats]);
+      setChats((current) => appendChatPage(current ?? [], page.chats));
       setCursor(page.cursor);
     } catch (problem) {
       setError(messageOf(problem));

@@ -5,6 +5,12 @@ export function sortChats<T extends PhoneChat>(chats: T[]): T[] {
   return [...chats].sort((a, b) => Number(b.needsYou) - Number(a.needsYou) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** Threads may move between page reads. Keep the incoming copy at its new position. */
+export function appendChatPage(current: PhoneChat[], page: PhoneChat[]): PhoneChat[] {
+  const incoming = new Set(page.map((chat) => chat.id));
+  return [...current.filter((chat) => !incoming.has(chat.id)), ...page];
+}
+
 /** A chat_updated frame applied to the list: replaced in place, or added; an archived chat leaves it. */
 export function mergeChat(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] {
   const index = chats.findIndex((entry) => entry.id === chat.id);
