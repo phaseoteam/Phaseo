@@ -1,6 +1,7 @@
 import { ResponsesSchema } from "@/core/schemas";
 import { admitCustomerRequest } from "@/routes/v1/data/customer-quota";
 import { makeEndpointHandler } from "@/pipeline";
+import { parseUsdToNanos } from "@/pipeline/pricing/money";
 import { ensureRuntimeForBackground } from "@/runtime/env";
 import {
 	ANALYSIS_SYSTEM_PROMPT,
@@ -51,7 +52,7 @@ type AnalysisRunResult =
 			latencyMs: number;
 			inputTokens: number | null;
 			outputTokens: number | null;
-			costUsd: number | null;
+			attemptCosts: Array<number | null>;
 	  }
 	| {
 			ok: false;
@@ -60,7 +61,7 @@ type AnalysisRunResult =
 			latencyMs: number;
 			inputTokens: number | null;
 			outputTokens: number | null;
-			costUsd: number | null;
+			attemptCosts: Array<number | null>;
 	  };
 
 type AnalysisFailureResult = Extract<AnalysisRunResult, { ok: false }>;
@@ -192,15 +193,18 @@ function sumCosts(values: Array<number | null>): number | null {
 	return Number.isFinite(total) ? total : null;
 }
 
-function isBudgetExceeded(run: CouncilRunRecord): boolean {
+function isBudgetExceeded(run: CouncilRunRecord, attemptCosts: Array<number | null> = []): boolean {
 	const budget = run.config.max_budget_usd;
 	if (typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0) {
 		return false;
 	}
-	if (typeof run.total_cost_usd !== "number" || !Number.isFinite(run.total_cost_usd)) {
-		return false;
+	// Missing prices make the reported total unknown, but known spend is still a lower bound.
+	const costs = [...run.steps.map((step) => step.cost_usd), ...attemptCosts];
+	let knownNanos = 0;
+	for (const cost of costs) {
+		if (cost != null && Number.isFinite(cost)) knownNanos += parseUsdToNanos(cost);
 	}
-	return run.total_cost_usd > budget;
+	return knownNanos / 1_000_000_000 > budget;
 }
 
 function createStep(args: {
@@ -390,19 +394,18 @@ async function runAnalysis(args: {
 		},
 	});
 
-	if (firstAttempt.ok) {
-		const parsed = tryParseAnalysis(firstAttempt.text);
-		if (parsed) {
-			return {
-				ok: true,
-				analysis: parsed,
-				rawText: firstAttempt.text,
-				latencyMs: firstAttempt.latencyMs,
-				inputTokens: firstAttempt.inputTokens,
-				outputTokens: firstAttempt.outputTokens,
-				costUsd: firstAttempt.costUsd,
-			};
-		}
+	const parsed = firstAttempt.ok ? tryParseAnalysis(firstAttempt.text) : null;
+	if (parsed || isBudgetExceeded(args.run, [firstAttempt.costUsd])) {
+		const usage = {
+			rawText: firstAttempt.text,
+			latencyMs: firstAttempt.latencyMs,
+			inputTokens: firstAttempt.inputTokens,
+			outputTokens: firstAttempt.outputTokens,
+			attemptCosts: [firstAttempt.costUsd],
+		};
+		return parsed
+			? { ...usage, ok: true, analysis: parsed }
+			: { ...usage, ok: false, error: firstAttempt.error ?? "analysis_failed_to_match_schema" };
 	}
 
 	const repairPrompt = `Return a valid JSON object that matches this schema exactly.
@@ -443,7 +446,7 @@ ${firstAttempt.text}`;
 					(firstAttempt.inputTokens ?? 0) + (repairAttempt.inputTokens ?? 0),
 				outputTokens:
 					(firstAttempt.outputTokens ?? 0) + (repairAttempt.outputTokens ?? 0),
-				costUsd: sumCosts([firstAttempt.costUsd, repairAttempt.costUsd]),
+				attemptCosts: [firstAttempt.costUsd, repairAttempt.costUsd],
 			};
 		}
 	}
@@ -460,7 +463,7 @@ ${firstAttempt.text}`;
 			(firstAttempt.inputTokens ?? 0) + (repairAttempt.inputTokens ?? 0),
 		outputTokens:
 			(firstAttempt.outputTokens ?? 0) + (repairAttempt.outputTokens ?? 0),
-		costUsd: sumCosts([firstAttempt.costUsd, repairAttempt.costUsd]),
+		attemptCosts: [firstAttempt.costUsd, repairAttempt.costUsd],
 	};
 }
 
@@ -635,6 +638,7 @@ export async function runCouncilOrchestration(args: {
 			analysisErrorForStep = analysisResult.error;
 		}
 
+		const exceededAfterAnalysis = isBudgetExceeded(run, analysisResult.attemptCosts);
 		const analysisStep = createStep({
 			stepType: "analysis",
 			stepOrder: run.steps.length + 1,
@@ -643,7 +647,7 @@ export async function runCouncilOrchestration(args: {
 			latencyMs: analysisResult.latencyMs,
 			inputTokens: analysisResult.inputTokens,
 			outputTokens: analysisResult.outputTokens,
-			costUsd: analysisResult.costUsd,
+			costUsd: sumCosts(analysisResult.attemptCosts),
 			error: analysisErrorForStep,
 			outputPreview: previewText(analysisResult.rawText),
 		});
@@ -657,7 +661,7 @@ export async function runCouncilOrchestration(args: {
 		});
 		await putCouncilRun(run);
 
-		if (isBudgetExceeded(run)) {
+		if (exceededAfterAnalysis) {
 			run = await setRunStatus(run, "partial");
 			run = await appendRunEvent(run, "run.partial", {
 				reason: "budget_exceeded_before_fusion",
