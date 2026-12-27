@@ -70,7 +70,6 @@ jobs:
                   python3 - <<'PY'
                   import os
                   import json
-                  import subprocess
 
                   base_url = os.environ["INDEXNOW_BASE_URL"].rstrip("/")
                   urls: set[str] = set()
