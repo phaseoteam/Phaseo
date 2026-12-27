@@ -101,9 +101,7 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
             fileBlob = new Blob([bytes], { type: mimeType });
         }
 
-        if (nativeInputReference && typeof nativeInputReference === "object" && !(nativeInputReference instanceof Blob)) {
-            form.append("input_reference", JSON.stringify(nativeInputReference));
-        } else if (nativeInputReference instanceof Blob) {
+        if (nativeInputReference instanceof Blob) {
             form.append("input_reference", nativeInputReference, typeof (nativeInputReference as File).name === "string" ? (nativeInputReference as File).name : filename);
         } else if (fileBlob) {
             form.append("input_reference", fileBlob, filename);

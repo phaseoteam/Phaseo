@@ -8,7 +8,6 @@ import { ChatCompletionsSchema, type ChatCompletionsRequest } from "@core/schema
 import { resolveCanonicalTokenUsage } from "@core/usage-normalization";
 import { buildAdapterPayload } from "../../utils";
 import { computeBill } from "@pipeline/pricing/engine";
-import type { ResolvedKey } from "../../keys";
 import { openAICompatHeaders, openAICompatUrl, resolveOpenAICompatKey } from "../../openai-compatible/config";
 import { upstreamTestHeaders } from "../../shared/testing";
 import { chatStreamErrorFrame } from "@core/error-object";
@@ -68,9 +67,6 @@ function normalizeMessageContent(content: ChatCompletionsRequest["messages"][num
                 break;
             case "input_video":
                 parts.push(toInputText(`[video:${item.video_url}]`));
-                break;
-            case "tool_call":
-                parts.push(toInputText(coerceString(item)));
                 break;
             default:
                 parts.push(toInputText(coerceString(item)));
@@ -209,7 +205,6 @@ function mapMessageToInputItems(
         }];
     }
 
-    const _exhaustive: never = message as never;
     throw new Error(`Unsupported role in chat message: ${(message as any)?.role ?? "unknown"}`);
 }
 
@@ -268,11 +263,6 @@ function mapFinishReason(raw: unknown): "stop" | "length" | "tool_calls" | "cont
         case "content_filter":
         case "error":
             return value;
-        case "completed":
-        case "done":
-        case null:
-        case undefined:
-            return "stop";
         default:
             return "stop";
     }
@@ -929,115 +919,6 @@ async function bufferOpenAIStreamResponse(
     }
 
     return { normalized, bill, firstFrameMs };
-}
-
-async function execNonStreaming(
-    args: ProviderExecuteArgs,
-    key: string,
-    keyInfo: ResolvedKey,
-    requestPayload: Record<string, unknown>
-): Promise<AdapterResult> {
-    const res = await fetch(openAICompatUrl(args.providerId, "/responses"), {
-        method: "POST",
-        headers: openAICompatHeaders(args.providerId, key, upstreamTestHeaders(args.meta)),
-        body: JSON.stringify(requestPayload),
-    });
-
-    const bill = createBill(res);
-    const json = await res.clone().json().catch(() => null);
-    const normalized = json ? mapOpenAIToGatewayChat(args.model, json, args.meta.requestId) : undefined;
-
-    // Debug: help diagnose empty choices when usage is present
-    if (json && (!normalized || !normalized.choices || !normalized.choices.length)) {
-        try {
-            const outputItems = Array.isArray((json as any).output) ? (json as any).output : [];
-            const outputSummary = outputItems.slice(0, 5).map((item: any, index: number) => ({
-                index,
-                type: item?.type,
-                role: item?.role,
-                status: item?.status,
-                contentTypes: Array.isArray(item?.content)
-                    ? item.content.map((part: any) => part?.type ?? (typeof part?.text === "string" ? "text" : typeof part))
-                    : null,
-            }));
-            console.log("[OpenAI non-stream] No choices extracted from response", {
-                model: args.model,
-                providerModelSlug: args.providerModelSlug,
-                status: res.status,
-                jsonKeys: Object.keys(json as any),
-                hasOutputArray: Array.isArray((json as any).output),
-                outputLength: outputItems.length,
-                outputSummary,
-                outputTextType: typeof (json as any).output_text,
-                statusField: (json as any).status,
-                max_output_tokens: (json as any).max_output_tokens,
-                incomplete_details: (json as any).incomplete_details,
-                rawOutputSample: outputItems.length ? outputItems[0] : null,
-                usage: (json as any).usage,
-            });
-        } catch (logErr) {
-            console.log("[OpenAI non-stream] Failed to log empty-choices debug info", logErr);
-        }
-    }
-
-    if (normalized?.usage) {
-        const priced = computeBill(normalized.usage, args.pricingCard);
-        bill.cost_cents = priced.pricing.total_cents;
-        bill.currency = priced.pricing.currency;
-        bill.usage = priced;
-    } else if (normalized?.usage !== undefined) {
-        bill.usage = normalized.usage;
-    }
-    if (normalized?.choices?.length) {
-        bill.finish_reason = normalized.choices[normalized.choices.length - 1]?.finish_reason ?? null;
-    } else if (json) {
-        bill.finish_reason = mapFinishReasonFromJson(json);
-    }
-
-    return {
-        kind: "completed",
-        upstream: res,
-        bill,
-        normalized,
-        keySource: keyInfo.source,
-        byokKeyId: keyInfo.byokId,
-    };
-}
-
-async function execStreaming(
-    args: ProviderExecuteArgs,
-    key: string,
-    keyInfo: ResolvedKey,
-    requestPayload: Record<string, unknown>
-): Promise<AdapterResult> {
-    const res = await fetch(openAICompatUrl(args.providerId, "/responses"), {
-        method: "POST",
-        headers: openAICompatHeaders(args.providerId, key, upstreamTestHeaders(args.meta)),
-        body: JSON.stringify(requestPayload),
-    });
-
-    if (!res.body) {
-        // Fallback to non-streaming if upstream did not return a stream.
-        return execNonStreaming(args, key, keyInfo, { ...requestPayload, stream: false });
-    }
-
-    const bill = createBill(res);
-    const { response, usageFinalizer } = createOpenAIStreamResponse(res, {
-        model: args.model,
-        pricingCard: args.pricingCard,
-        requestId: args.meta.requestId,
-        bill,
-        debug: args.meta.debug,
-    });
-
-    return {
-        kind: "stream",
-        upstream: response,
-        bill,
-        usageFinalizer,
-        keySource: keyInfo.source,
-        byokKeyId: keyInfo.byokId,
-    };
 }
 
 export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {

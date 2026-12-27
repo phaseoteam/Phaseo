@@ -3,7 +3,7 @@
 // How: Coerces common usage field variants into canonical meter keys.
 
 import {
-	pickFirstFiniteNumber,
+	pickFirstFiniteNumber as pickFirstNumber,
 	resolveCanonicalTokenUsage,
 	resolveRequestCountUsage,
 } from "@core/usage-normalization";
@@ -32,21 +32,6 @@ function withOptionHints(usageRaw: any, options?: TextUsageNormalizationOptions)
 			? { cached_write_tokens_are_subset_of_input: options.cachedWriteTokensAreSubsetOfInput }
 			: {}),
 	};
-}
-
-function pickNumber(source: any, path: string): number | undefined {
-	if (!source || typeof source !== "object") return undefined;
-	const parts = path.split(".");
-	let current: any = source;
-	for (const part of parts) {
-		if (current == null || typeof current !== "object") return undefined;
-		current = current[part];
-	}
-	return typeof current === "number" ? current : undefined;
-}
-
-function pickFirstNumber(source: any, paths: string[]): number | undefined {
-	return pickFirstFiniteNumber(source, paths);
 }
 
 export function normalizeTextUsageForPricing(
