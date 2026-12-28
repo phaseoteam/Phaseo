@@ -62,6 +62,18 @@ describe("parseVeniceChangelog", () => {
 		expect(articles.some((entry) => entry.modelId === "GET /models")).toBe(false);
 	});
 
+	it("limits cancellation subjects and does not confuse launch deadlines with removals", () => {
+		const entries = parseVeniceChangelog([
+			"**December 28, 2026**", "## Model is no longer scheduled for removal",
+			"Unlike `other-model`, `model-two` and `model-three` stay available; see `GET /models`.", "Changed Text",
+			"**December 27, 2026**", "## New model", "Try it by December 31, 2026.", "New Text", "**details**", "* Model: `new-model`",
+			"**December 26, 2026**", "## Retirement", "`old-model` is no longer listed; replaced by `new-model`.", "Removed Text",
+		].join("\n"));
+		expect(entries.filter((entry) => entry.kind === "removal_cancelled").map((entry) => entry.modelId)).toEqual(["model-two", "model-three"]);
+		expect(find(entries, "added", "new-model").removalDate).toBeNull();
+		expect(find(entries, "removed", "old-model").replacementId).toBe("new-model");
+	});
+
 	it("returns one entry per dated model bullet id, for every kind", () => {
 		const kinds = new Set(entries.map((entry) => entry.kind));
 		expect(kinds).toEqual(new Set(["added", "deprecated", "removed", "price_change", "removal_cancelled"]));

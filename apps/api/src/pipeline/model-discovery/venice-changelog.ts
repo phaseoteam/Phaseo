@@ -146,7 +146,7 @@ export function parseVeniceChangelog(markdown: string): VeniceChangelogEntry[] {
 			entries.push(entry);
 		}
 	}
-	return [...entries, ...articles];
+	return Array.from(new Map([...entries, ...articles].map((entry) => [veniceChangelogEntryKey(entry), entry])).values());
 }
 
 function parseVeniceArticles(markdown: string): VeniceChangelogEntry[] {
@@ -169,17 +169,19 @@ function parseVeniceArticles(markdown: string): VeniceChangelogEntry[] {
 			const detail = unescapeMarkdown(rest);
 			const removal = REMOVAL_DATE.exec(detail);
 			const replacement = REPLACEMENT.exec(detail);
-			for (const modelId of ids) entries.push({ date, kind, modelId, modelName: unescapeMarkdown(bullet[1] ?? bullet[2] ?? ""), removalDate: removal ? isoDate(removal[1], removal[2], removal[3]) : byDate ? isoDate(byDate[1], byDate[2], byDate[3]) : null, replacementId: replacement ? (replacement[1] ?? replacement[2]).trim() : null, detail });
+			for (const modelId of ids) entries.push({ date, kind, modelId, modelName: unescapeMarkdown(bullet[1] ?? bullet[2] ?? ""), removalDate: removal ? isoDate(removal[1], removal[2], removal[3]) : byDate && (kind === "deprecated" || kind === "removed") ? isoDate(byDate[1], byDate[2], byDate[3]) : null, replacementId: replacement ? (replacement[1] ?? replacement[2]).trim() : null, detail });
 		}
 		// Some single-model retirement articles have no details list. The subject
 		// is the id immediately before "is no longer listed", not its replacement.
 		if (bullets.length === 0 && kind === "removed") {
 			const subject = /`([^`]+)` is no longer listed/i.exec(prose);
-			const replacement = /Switch to `([^`]+)`/i.exec(prose);
-			if (subject) entries.push({ date, kind, modelId: subject[1], modelName: title, removalDate: null, replacementId: replacement?.[1] ?? null, detail: unescapeMarkdown(prose) });
+			const replacement = /Switch to `([^`]+)`/i.exec(prose) ?? REPLACEMENT.exec(prose);
+			if (subject) entries.push({ date, kind, modelId: subject[1], modelName: title, removalDate: null, replacementId: replacement?.[1] ?? replacement?.[2] ?? null, detail: unescapeMarkdown(prose) });
 		}
 		if (bullets.length === 0 && kind === "removal_cancelled") {
-			for (const match of prose.matchAll(/`([^`]+)`/g)) {
+			const subjectProse = prose.replace(/\bUnlike\s+`[^`]+`\s*,\s*/gi, "");
+			const subjects = /(`[^`]+`(?:\s*(?:,\s*(?:and\s+)?|and\s+)`[^`]+`)*)\s+stays? available\b/i.exec(subjectProse)?.[1] ?? "";
+			for (const match of subjects.matchAll(/`([^`]+)`/g)) {
 				entries.push({ date, kind, modelId: match[1], modelName: title, removalDate: null, replacementId: null, detail: unescapeMarkdown(prose) });
 			}
 		}
