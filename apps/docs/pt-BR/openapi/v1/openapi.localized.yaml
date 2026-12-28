@@ -724,6 +724,8 @@ paths:
       operationId: createChatCompletion
       summary: Criar uma conclusão de chat
       description: Cria uma conclusão para a mensagem de chat.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -748,6 +750,10 @@ paths:
         '200':
           description: Resposta de conclusão de chat
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -778,6 +784,8 @@ paths:
       operationId: createResponse
       summary: Criar uma resposta
       description: Cria uma resposta usando a Responses API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -802,6 +810,10 @@ paths:
         '200':
           description: Resposta
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -985,6 +997,8 @@ paths:
       operationId: createAnthropicMessage
       summary: Criar uma mensagem
       description: Cria uma mensagem usando a API Anthropic Messages.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -1011,6 +1025,10 @@ paths:
         '200':
           description: Resposta da mensagem
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -2457,7 +2475,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: Enviar arquivo
-      description: Envia um arquivo para processamento em lote; informe model para selecionar o provedor. O padrão é OpenAI. Para áudio ou vídeo da OpenAI, use purpose user_data. O limite do espaço de trabalho é 20 MiB, incluindo o conteúdo multipart.
+      description: Envia um arquivo para processamento em lote; informe model para selecionar o provedor. O padrão é OpenAI. Para áudio ou vídeo da OpenAI, use purpose user_data. O limite do espaço de trabalho é 20 MiB, incluindo o conteúdo multipart. Para a Kimi, use provider=moonshotai e purpose=image ou purpose=video.
       parameters:
         - name: model
           in: query
@@ -10747,6 +10765,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: Assinatura de aceitação da Kimi quando a rota direta da Moonshot recebe um nonce.
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Momento da aceitação pela Kimi em milissegundos desde a época Unix.
+      schema:
+        type: string
     PublicRequestId:
       description: Identificador público de solicitação gerado pelo servidor. Em solicitações de inferência, é o ID da geração usado nas respostas e nos registros. Valores x-request-id enviados pelo cliente não o substituem.
       schema:
@@ -10777,6 +10803,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: Envie um novo UUID para solicitar uma assinatura diretamente à Moonshot.
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -12773,11 +12805,21 @@ components:
           enum:
             - image_url
         image_url:
-          type: object
-          properties:
-            url:
-              type: string
-              description: URL HTTP(S) ou URI de dados.
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ChatImageOutputPart:
       type: object
       required:
@@ -12863,9 +12905,18 @@ components:
           type: string
           enum:
             - input_video
+            - video_url
         video_url:
-          type: string
-          format: uri
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     ToolCallContentPart:
       type: object
       required:

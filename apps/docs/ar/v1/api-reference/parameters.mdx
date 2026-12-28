@@ -96,6 +96,27 @@ icon: "sliders-horizontal"
 
 استخدمه لواجهات الدردشة والاستجابات الطويلة. اتركه معطّلًا عندما تريد استجابة JSON واحدة أسهل في إعادة المحاولة والتحليل. قد يختلف بث استدعاءات الأدوات والإخراج المنظّم حسب المزوّد. راجع [البث](../guides/streaming.mdx).
 
+## الصور والفيديو في Kimi
+
+لاستخدام Kimi، حدّد `provider=moonshotai` و`purpose=image` أو `purpose=video`. أرسل معرّف بيانات URI بترميز Base64 أو ارفع ملفًا عبر `POST /v1/files?provider=moonshotai` بالحقلين `file` و`purpose` في طلب متعدد الأجزاء (20 MiB إجمالًا). استخدم المعرّف في مساحة العمل نفسها وببيانات الاعتماد نفسها. لا يقبل Kimi روابط الصور العامة. مثال على `content` في Chat Completions
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+لحذف الملف استخدم `DELETE /v1/files/{id}`
+
+## توقيعات طلبات Kimi
+
+في Chat Completions أو Responses أو Messages، أرسل UUID جديدًا في `X-Msh-Request-Nonce` لتجاوز ذاكرة تخزين الردود. اقرأ ترويستي HTTP‏ `Msh-Request-Timestamp` و`Msh-Request-Signature` حتى عند البث. يخص التوقيع الطلب الأول عند استخدام الأدوات المُدارة.
+
+[تحقّق من التوقيع لدى Kimi](https://platform.kimi.ai/docs/api/signatures-verify)
+
+استخدم مفتاح Kimi وقيمة nonce والطابع الزمني والتوقيع ومعرّف النموذج الأصلي (`kimi-k3.2-flash`). يؤكد التوقيع قبول الطلب ووقته ولا يضمن محتوى الرد أو اكتماله.
+
 ## أخذ العينات
 
 <span id="temperature"></span>

@@ -114,7 +114,7 @@ Use `DELETE /v1/files/{id}` to remove an upload.
 
 ## Kimi request signatures
 
-On Chat Completions, Responses or Messages, send a fresh UUID in `X-Msh-Request-Nonce` to request proof of acceptance by the direct Moonshot API. This bypasses Phaseo's response cache. Read `Msh-Request-Timestamp` and `Msh-Request-Signature` from the HTTP headers, including for streams. If either header is absent, treat the request as unverified.
+On Chat Completions, Responses or Messages, send a fresh UUID in `X-Msh-Request-Nonce` to request proof of acceptance by the direct Moonshot API. This bypasses Phaseo's response cache. Read `Msh-Request-Timestamp` and `Msh-Request-Signature` from the HTTP headers, including for streams. For streams with gateway-managed tools, the signature covers the first upstream request. If either header is absent, treat the request as unverified.
 
 Use [Kimi's verification endpoint](https://platform.kimi.ai/docs/api/signatures-verify) with a Kimi API key, the original nonce, timestamp, signature and upstream model ID (for example, `kimi-k3.2-flash`). A valid signature confirms the model and acceptance time. It does not authenticate the response content or guarantee completion.
 

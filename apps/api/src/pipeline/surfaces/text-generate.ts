@@ -1485,8 +1485,13 @@ async function runTextGeneratePipelineInner(
 			});
 		}
 
+		// A live tool stream commits its HTTP headers before later model rounds.
+		const { provider: initialProvider, upstream: initialUpstream } = exec.result;
+		const signLiveResponse = (response: Response) =>
+			withMoonshotSignature(response, initialProvider, initialUpstream, pre.ctx.meta?.moonshotNonce);
 		const shouldMaterializeInitialStream = !requestedStream || preparedServerTools.config.enabled;
 		if (exec.result.kind === "stream" && shouldMaterializeInitialStream) {
+			liveSink?.ready(signLiveResponse);
 			try {
 				exec.result = await materializeStreamResultToCompleted({
 					protocol,
@@ -1570,7 +1575,7 @@ async function runTextGeneratePipelineInner(
 				req,
 			});
 		}
-		liveSink?.ready();
+		liveSink?.ready(signLiveResponse);
 
 		const serverToolTrace: Array<{
 			id: string;

@@ -96,6 +96,27 @@ Retorna a saída por Server-Sent Events à medida que ela é gerada, em vez de u
 
 Use-o em interfaces de chat e respostas longas. Deixe-o desativado quando quiser uma única resposta JSON, mais simples de repetir e analisar. Chamadas de ferramentas e saída estruturada podem ser transmitidas de forma diferente conforme o provedor. Consulte [Streaming](../guides/streaming.mdx).
 
+## Imagens e vídeos na Kimi
+
+Para a Kimi, use `provider=moonshotai` e `purpose=image` ou `purpose=video`. Envie um URI de dados em base64 ou carregue um arquivo com `POST /v1/files?provider=moonshotai` e os campos multipart `file` e `purpose` (20 MiB no total). Use o ID no mesmo espaço de trabalho com as mesmas credenciais. A Kimi não aceita URLs públicas de imagens. Exemplo de `content` em Chat Completions
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+Exclua o arquivo com `DELETE /v1/files/{id}`
+
+## Assinaturas de solicitações da Kimi
+
+Em Chat Completions, Responses ou Messages, envie um novo UUID em `X-Msh-Request-Nonce` para ignorar o cache de respostas. Leia os cabeçalhos HTTP `Msh-Request-Timestamp` e `Msh-Request-Signature`, inclusive em streaming. Com ferramentas gerenciadas, a assinatura corresponde à primeira solicitação.
+
+[Verifique a assinatura na Kimi](https://platform.kimi.ai/docs/api/signatures-verify)
+
+Use uma chave da Kimi, o nonce, o horário, a assinatura e o modelo original (`kimi-k3.2-flash`). A assinatura confirma a aceitação e o horário, sem garantir o conteúdo nem a conclusão da resposta.
+
 ## Amostragem
 
 <span id="temperature"></span>

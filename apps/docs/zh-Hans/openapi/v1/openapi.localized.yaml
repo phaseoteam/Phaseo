@@ -724,6 +724,8 @@ paths:
       operationId: createChatCompletion
       summary: 创建聊天补全
       description: 为聊天消息创建补全结果。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -748,6 +750,10 @@ paths:
         '200':
           description: 聊天补全响应
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -778,6 +784,8 @@ paths:
       operationId: createResponse
       summary: 创建响应
       description: 使用 Responses API 创建响应。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -802,6 +810,10 @@ paths:
         '200':
           description: 响应
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -985,6 +997,8 @@ paths:
       operationId: createAnthropicMessage
       summary: 创建消息
       description: 使用 Anthropic Messages API 创建消息。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -1011,6 +1025,10 @@ paths:
         '200':
           description: 消息响应
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -2457,7 +2475,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: 上传文件
-      description: 上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。
+      description: 上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。 使用 Kimi 时，指定 provider=moonshotai 和 purpose=image 或 purpose=video。
       parameters:
         - name: model
           in: query
@@ -10747,6 +10765,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: 月之暗面直连路由收到随机数后，由 Kimi 返回的受理签名。
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Kimi 受理请求时的 Unix 时间戳（毫秒）。
+      schema:
+        type: string
     PublicRequestId:
       description: 服务器生成的公开请求标识符。对于推理请求，它是响应和请求日志中使用的生成 ID。客户端提供的 x-request-id 值不会替换它。
       schema:
@@ -10777,6 +10803,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: 发送新的 UUID，向月之暗面直连 API 请求签名。
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -12773,11 +12805,21 @@ components:
           enum:
             - image_url
         image_url:
-          type: object
-          properties:
-            url:
-              type: string
-              description: HTTP(S) URL 或数据 URI。
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ChatImageOutputPart:
       type: object
       required:
@@ -12863,9 +12905,18 @@ components:
           type: string
           enum:
             - input_video
+            - video_url
         video_url:
-          type: string
-          format: uri
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     ToolCallContentPart:
       type: object
       required:

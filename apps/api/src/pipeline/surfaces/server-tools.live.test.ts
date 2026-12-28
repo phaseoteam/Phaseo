@@ -1,3 +1,4 @@
+import { withMoonshotSignature } from "@executors/_shared/text-generate/openai-compat/providers/moonshot-ai/signature";
 import { describe, expect, it } from "vitest";
 import { createManagedToolLiveResponse } from "./server-tools.live";
 import { buildSyntheticServerToolStream } from "./server-tools.stream";
@@ -192,6 +193,24 @@ describe("managed tool live stream", () => {
 			{ type: "message_stop" },
 		]);
 		for (const frame of frames) expect(frame.event).toBe(frame.data.type);
+	});
+
+	it("commits the first Moonshot proof before managed tool rounds start", async () => {
+		const upstream = new Response(null, { headers: { "Msh-Request-Signature": "reqsigv1_first", "Msh-Request-Timestamp": "123" } });
+		const response = await createManagedToolLiveResponse({
+			protocol: "openai.chat.completions",
+			requestId: "req_signed",
+			model: "moonshotai/kimi-k3.2-flash",
+			async run(sink) {
+				sink.ready((res) => withMoonshotSignature(res, "moonshotai", upstream, "nonce"));
+				sink.beginRound();
+				sink.ready(() => new Response("wrong round"));
+				return new Response("data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+			},
+		});
+		expect(response.headers.get("Msh-Request-Signature")).toBe("reqsigv1_first");
+		expect(response.headers.get("Msh-Request-Timestamp")).toBe("123");
+		expect(await response.text()).toContain("[DONE]");
 	});
 
 	it("emits buffered Chat Completions text before the final chunk", async () => {
