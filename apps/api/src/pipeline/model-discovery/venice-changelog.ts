@@ -157,9 +157,10 @@ function parseVeniceArticles(markdown: string): VeniceChangelogEntry[] {
 		const day = DAY_HEADING.exec(lines[0] ?? "");
 		const date = day && isoDate(day[1], day[2], day[3]);
 		const title = lines.find((line) => line.startsWith("## "))?.slice(3);
-		const category = lines.find((line) => /^(New|Removed|Deprecated|Pricing) (?:Text|Images|Video|Audio)(?:\s|$)/.test(line));
+		const category = lines.find((line) => /^(New|Removed|Deprecated|Pricing|Changed) (?:Text|Images|Video|Audio|Decisions)(?:\s|$)/.test(line));
 		if (!date || !title || !category) continue;
-		const kind: VeniceChangelogKind = category.startsWith("New ") ? "added" : category.startsWith("Removed ") ? "removed" : category.startsWith("Deprecated ") ? "deprecated" : "price_change";
+		if (category.startsWith("Changed ") && !/no longer scheduled for removal/i.test(title)) continue;
+		const kind: VeniceChangelogKind = category.startsWith("New ") ? "added" : category.startsWith("Removed ") ? "removed" : category.startsWith("Deprecated ") ? "deprecated" : category.startsWith("Changed ") ? "removal_cancelled" : "price_change";
 		const prose = lines.slice(lines.findIndex((line) => line.startsWith("## ")) + 1, lines.indexOf(category)).join(" ");
 		const byDate = /\bby ([A-Za-z]+) (\d{1,2}), (\d{4})/i.exec(prose);
 		const bullets = lines.map((line) => MODEL_BULLET.exec(line)).filter((match): match is RegExpExecArray => match !== null);
@@ -176,6 +177,11 @@ function parseVeniceArticles(markdown: string): VeniceChangelogEntry[] {
 			const subject = /`([^`]+)` is no longer listed/i.exec(prose);
 			const replacement = /Switch to `([^`]+)`/i.exec(prose);
 			if (subject) entries.push({ date, kind, modelId: subject[1], modelName: title, removalDate: null, replacementId: replacement?.[1] ?? null, detail: unescapeMarkdown(prose) });
+		}
+		if (bullets.length === 0 && kind === "removal_cancelled") {
+			for (const match of prose.matchAll(/`([^`]+)`/g)) {
+				entries.push({ date, kind, modelId: match[1], modelName: title, removalDate: null, replacementId: null, detail: unescapeMarkdown(prose) });
+			}
 		}
 	}
 	return entries;

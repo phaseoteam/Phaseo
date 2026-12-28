@@ -49,10 +49,16 @@ describe("parseVeniceChangelog", () => {
 			"* Model One: `model-one`, input $1 to $2 per 1M tokens",
 			"**December 24, 2026**", "## Planned removals", "Move off these models by December 31, 2026.", "Deprecated Video", "**details**",
 			"* Model Two: `model-two`, replaced by `model-three`",
+			"**December 25, 2026**", "## Model Two is no longer scheduled for removal", "`model-two` and `model-two-fast` stay available.", "Changed Text",
+			"**December 21, 2026**", "## Jev is available", "A decision model.", "New Decisions", "**details**", "* Jev: `jev-1-16`",
 		].join("\n"));
 		expect(find(articles, "removed", "deepseek-v4-pro")).toMatchObject({ replacementId: "deepseek-v4-pro-0813" });
 		expect(find(articles, "price_change", "model-one")).toMatchObject({ date: "2026-12-27", detail: "input $1 to $2 per 1M tokens" });
 		expect(find(articles, "deprecated", "model-two")).toMatchObject({ removalDate: "2026-12-31", replacementId: "model-three" });
+		expect(find(articles, "removal_cancelled", "model-two-fast")).toMatchObject({ date: "2026-12-25" });
+		expect(find(articles, "added", "jev-1-16")).toMatchObject({ date: "2026-12-21" });
+		const selection = selectVeniceChangelogItems({ entries: articles, seenKeys: new Set(), routes: [route("venice:model-two", "model-two")] });
+		expect(selection.items.find((item) => item.entry.kind === "deprecated")?.actions).toEqual([]);
 		expect(articles.some((entry) => entry.modelId === "GET /models")).toBe(false);
 	});
 
