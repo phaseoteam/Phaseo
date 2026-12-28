@@ -2117,7 +2117,7 @@ pub struct ImageConfig {
 }
 
 pub struct ImageContentPart {
-	pub image_url: HashMap<String, String>,
+	pub image_url: String,
 	pub r#type: String,
 }
 

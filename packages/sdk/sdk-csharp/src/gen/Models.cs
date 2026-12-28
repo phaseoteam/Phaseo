@@ -5084,7 +5084,7 @@ public sealed class ImageConfig
 public sealed class ImageContentPart
 {
 	[JsonPropertyName("image_url")]
-	public Dictionary<string, object> ImageUrl { get; set; }
+	public object ImageUrl { get; set; }
 
 	[JsonPropertyName("type")]
 	public string Type { get; set; }
@@ -10023,7 +10023,7 @@ public sealed class VideoContentPart
 	public string Type { get; set; }
 
 	[JsonPropertyName("video_url")]
-	public string VideoUrl { get; set; }
+	public object VideoUrl { get; set; }
 
 }
 

@@ -159,6 +159,11 @@ async function requireBatchApiAccess(auth: AuthSuccess, requestId: string): Prom
 	}, 403);
 }
 
+function isInferenceFile(file: Awaited<ReturnType<typeof getBatchFileMeta>>) {
+	return file?.purpose === "user_data" ||
+		(file?.provider === "moonshotai" && (file.purpose === "image" || file.purpose === "video"));
+}
+
 function resolveUploadProvider(req: Request): { ok: true; providerId: string } | { ok: false; response: Response } {
 	const url = new URL(req.url);
 	const requested =
@@ -249,6 +254,7 @@ async function handleUpload(req: Request) {
 	}
 	const accessDenied = await requireBatchApiAccess(auth, requestId);
 	let isUserData = false;
+	let mediaPurpose: "image" | "video" | undefined;
 	const contentType = req.headers.get("content-type") ?? "";
 	// Read once: cloning a streaming request tees and buffers the unread branch, and
 	// cancelling one branch can wait indefinitely for the other to be consumed.
@@ -268,27 +274,40 @@ async function handleUpload(req: Request) {
 		try {
 			const form = await new Response(uploadBody, { headers: { "Content-Type": contentType } }).formData();
 			const purposes = form.getAll("purpose");
-			if (purposes.includes("user_data") && purposes.length !== 1) return jsonPayload({ error: { type: "validation_error", reason: "ambiguous_file_purpose", message: "Specify exactly one file purpose." } }, 400);
+			if (purposes.length > 1) return jsonPayload({ error: { type: "validation_error", reason: "ambiguous_file_purpose", message: "Specify exactly one file purpose." } }, 400);
 			isUserData = purposes[0] === "user_data";
+			if (purposes[0] === "image" || purposes[0] === "video") {
+				const files = form.getAll("file");
+				const file = files[0];
+				if (files.length !== 1 || !file || typeof file === "string" || !file.size ||
+					file.type === "image/svg+xml" || /\.svgz?$/i.test(file.name) ||
+					(file.type && file.type !== "application/octet-stream" && !file.type.startsWith(purposes[0] + "/"))) {
+					return jsonPayload({ error: { type: "validation_error", reason: "invalid_media_file", message: "Upload one non-empty file matching the media purpose." } }, 400);
+				}
+				mediaPurpose = purposes[0];
+			}
 		} catch {
 			if (accessDenied) return accessDenied;
 		}
 	}
-	if (accessDenied && !isUserData) return accessDenied;
+	if (accessDenied && !isUserData && !mediaPurpose) return accessDenied;
 	const requestedProvider = toText(new URL(req.url).searchParams.get("provider")) ?? toText(req.headers.get("x-phaseo-provider")) ?? toText(req.headers.get("x-ai-stats-provider"));
 	const requestedModel = toText(new URL(req.url).searchParams.get("model")) ?? toText(req.headers.get("x-phaseo-model")) ?? toText(req.headers.get("x-ai-stats-model"));
 	const modelProviders = requestedModel ? resolveBatchProvidersFromModel(requestedModel) : [];
 	if (isUserData && ((requestedProvider && requestedProvider !== "openai") || (!requestedProvider && modelProviders.length > 0 && !modelProviders.includes("openai")))) {
 		return jsonPayload({ error: { type: "validation_error", reason: "unsupported_user_data_provider", message: "User data uploads currently support OpenAI only." } }, 400);
 	}
-	const providerResolution = isUserData ? { ok: true as const, providerId: "openai" } : resolveUploadProvider(req);
+	if (mediaPurpose && (requestedProvider ? requestedProvider !== "moonshotai" : !requestedModel?.startsWith("moonshotai/"))) {
+		return jsonPayload({ error: { type: "validation_error", reason: "unsupported_media_provider", message: "Specify provider=moonshotai for image and video uploads." } }, 400);
+	}
+	const providerResolution = mediaPurpose ? { ok: true as const, providerId: "moonshotai" } : isUserData ? { ok: true as const, providerId: "openai" } : resolveUploadProvider(req);
 	if (providerResolution.ok === false) return providerResolution.response;
 	const providerId = providerResolution.providerId;
 	const uploadModel =
 		toText(new URL(req.url).searchParams.get("model")) ??
 		toText(req.headers.get("x-phaseo-model")) ??
 		toText(req.headers.get("x-ai-stats-model")) ??
-		(isUserData ? "openai/gpt-6.3-astra" : "batch");
+		(mediaPurpose ? "moonshotai/kimi-k3.2-flash" : isUserData ? "openai/gpt-6.3-astra" : "batch");
 	let credential;
 	try {
 		credential = (await resolveBatchSubmissionCredential({
@@ -320,7 +339,7 @@ async function handleUpload(req: Request) {
 	if (uploadBody.byteLength <= 0) {
 		return jsonPayload({ error: { type: "validation_error", reason: "batch_file_empty", message: "The batch file is empty." } }, 400);
 	}
-	if (providerId === "moonshotai") {
+	if (providerId === "moonshotai" && !mediaPurpose) {
 		try {
 			const contentType = req.headers.get("content-type") ?? "";
 			if (!contentType.toLowerCase().startsWith("multipart/form-data")) throw new Error("multipart_required");
@@ -377,7 +396,7 @@ async function handleUpload(req: Request) {
 			await saveBatchFileMeta(auth.workspaceId, fileId, {
 				provider: providerId,
 				status: toText(payload?.status) ?? "uploaded",
-				purpose: toText(payload?.purpose),
+				purpose: mediaPurpose ?? toText(payload?.purpose),
 				filename: toText(payload?.filename),
 				bytes: typeof payload?.bytes === "number" ? payload.bytes : uploadBody.byteLength,
 				keySource: credential.source,
@@ -456,7 +475,7 @@ async function handleRetrieve(req: Request, id: string) {
 		});
 	}
 	const owned = await getBatchFileMeta(auth.workspaceId, fileId);
-	if (accessDenied && owned?.purpose !== "user_data") return accessDenied;
+	if (accessDenied && !isInferenceFile(owned)) return accessDenied;
 	if (!owned) {
 		return err("not_found", {
 			reason: "file_not_found_or_not_owned",
@@ -515,7 +534,7 @@ async function handleRetrieveContent(req: Request, id: string) {
 		});
 	}
 	const owned = await getBatchFileMeta(auth.workspaceId, fileId);
-	if (accessDenied && owned?.purpose !== "user_data") return accessDenied;
+	if (accessDenied && !isInferenceFile(owned)) return accessDenied;
 	if (!owned) {
 		return err("not_found", {
 			reason: "file_not_found_or_not_owned",
@@ -541,7 +560,7 @@ async function handleDelete(req: Request, id: string) {
 	const fileId = String(id ?? "").trim();
 	if (!fileId) return err("validation_error", { reason: "missing_file_id", request_id: requestId, workspace_id: auth.workspaceId });
 	const owned = await getBatchFileMeta(auth.workspaceId, fileId);
-	if (!owned || owned.purpose !== "user_data" || owned.status === "deleted") return err("not_found", { reason: "file_not_found_or_not_owned", request_id: requestId, workspace_id: auth.workspaceId });
+	if (!owned || !isInferenceFile(owned) || owned.status === "deleted") return err("not_found", { reason: "file_not_found_or_not_owned", request_id: requestId, workspace_id: auth.workspaceId });
 	const providerId = owned.provider || OPENAI_BATCH_PROVIDER_ID;
 	const upstream = await fetchProviderBatchApi(providerId, { endpointPath: buildProviderFileDeletePath(providerId, fileId), method: "DELETE", credentialContext: { workspaceId: auth.workspaceId, keySource: owned.keySource, byokKeyId: owned.byokKeyId } });
 	if (upstream.ok) await saveBatchFileMeta(auth.workspaceId, fileId, { ...owned, status: "deleted" });

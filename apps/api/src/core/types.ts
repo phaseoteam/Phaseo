@@ -78,6 +78,7 @@ export type RequestMeta = {
         traceFlags: number;
         traceState?: string | null;
     } | null;
+    moonshotNonce?: string | null;
     testId?: string | null;
     requestMethod?: string | null;
     accept?: string | null;

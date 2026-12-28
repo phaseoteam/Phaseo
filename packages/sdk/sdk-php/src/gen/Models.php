@@ -3715,7 +3715,7 @@ class ImageConfig
 
 class ImageContentPart
 {
-	/** @var array<string, mixed> */
+	/** @var string|array<string, mixed> */
 	public $image_url;
 	/** @var string */
 	public $type;
@@ -7317,7 +7317,7 @@ class VideoContentPart
 {
 	/** @var string */
 	public $type;
-	/** @var string */
+	/** @var string|array<string, mixed> */
 	public $video_url;
 }
 

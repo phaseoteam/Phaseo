@@ -1050,6 +1050,7 @@ export function makeMeta(input: {
         trace,
         requestMetadata,
         otelTraceContext,
+        moonshotNonce: input.req.headers.get("x-msh-request-nonce"),
         testId,
         requestMethod: input.req.method ?? null,
         accept,

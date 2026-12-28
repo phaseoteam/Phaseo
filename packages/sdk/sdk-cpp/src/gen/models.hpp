@@ -2116,7 +2116,7 @@ struct ImageConfig {
 };
 
 struct ImageContentPart {
-	std::map<std::string, std::any> image_url;
+	std::any image_url;
 	std::any type;
 };
 
@@ -4162,7 +4162,7 @@ struct VideoBillingSummary {
 
 struct VideoContentPart {
 	std::any type;
-	std::string video_url;
+	std::any video_url;
 };
 
 struct VideoDeleteResponse {

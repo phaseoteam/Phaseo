@@ -646,7 +646,7 @@ class ChatImageOutputPart(TypedDict):
 class ChatMessage(TypedDict):
 	audio: NotRequired[Optional[Dict[str, Any]]]
 	audios: NotRequired[List[ChatAudioOutputPart]]
-	content: NotRequired[Union[Optional[str], List[Union[TextContentPart, Dict[str, Any], AudioContentPart, VideoContentPart, FileContentPart, ToolCallContentPart]]]]
+	content: NotRequired[Union[Optional[str], List[Union[TextContentPart, ImageContentPart, AudioContentPart, VideoContentPart, FileContentPart, ToolCallContentPart]]]]
 	images: NotRequired[List[ChatImageOutputPart]]
 	name: NotRequired[str]
 	reasoning: NotRequired[str]
@@ -669,7 +669,7 @@ class ChatReasoningDetail(TypedDict):
 class ChatResponseMessage(TypedDict):
 	audio: NotRequired[Dict[str, Any]]
 	audios: NotRequired[List[ChatAudioOutputPart]]
-	content: NotRequired[Union[Optional[str], List[Union[TextContentPart, Dict[str, Any], AudioContentPart, VideoContentPart, FileContentPart, ToolCallContentPart]]]]
+	content: NotRequired[Union[Optional[str], List[Union[TextContentPart, ImageContentPart, AudioContentPart, VideoContentPart, FileContentPart, ToolCallContentPart]]]]
 	images: NotRequired[List[ChatImageOutputPart]]
 	name: NotRequired[str]
 	reasoning: NotRequired[str]
@@ -1882,7 +1882,7 @@ class ImageConfig(TypedDict):
 	super_resolution_references: NotRequired[List[str]]
 
 class ImageContentPart(TypedDict):
-	image_url: Dict[str, Any]
+	image_url: Union[str, Dict[str, Any]]
 	type: Literal["image_url"]
 
 class ImageModerationInput(TypedDict):
@@ -2253,7 +2253,7 @@ class ModerationResult(TypedDict):
 
 class ModerationsRequest(TypedDict):
 	debug: NotRequired[DebugOptions]
-	input: Union[str, List[Union[TextModerationInput, Dict[str, Any]]]]
+	input: Union[str, List[Union[TextModerationInput, ImageModerationInput]]]
 	meta: NotRequired[bool]
 	model: str
 	models: NotRequired[List[str]]
@@ -3714,8 +3714,8 @@ class VideoBillingSummary(TypedDict):
 	total_nanos: NotRequired[Optional[int]]
 
 class VideoContentPart(TypedDict):
-	type: Literal["input_video"]
-	video_url: str
+	type: Literal["input_video", "video_url"]
+	video_url: Union[str, Dict[str, Any]]
 
 class VideoDeleteResponse(TypedDict):
 	deleted: NotRequired[bool]

@@ -102,6 +102,7 @@ export type ExecutorExecuteArgs = {
 		cacheAffinityKey?: string | null;
 		requestUserId?: string | null;
 		trace?: Record<string, unknown> | null;
+		moonshotNonce?: string | null;
 		testId?: string | null;
 		/** The request's key reference; `oauth_…` means `apiKeyId` is an OAuth client ID, not a key. */
 		apiKeyRef?: string | null;

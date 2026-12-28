@@ -4205,7 +4205,7 @@ public final class Models {
 
 	public static class VideoContentPart {
 		public Object type;
-		public String video_url;
+		public Object video_url;
 	}
 
 	public static class VideoDeleteResponse {

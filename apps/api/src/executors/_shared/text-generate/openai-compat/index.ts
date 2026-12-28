@@ -2,6 +2,9 @@
 // Why: Keep IR/SSE behavior consistent without using a generic provider adapter.
 // How: Provider executors supply policy; this module maps wire formats and streams.
 
+import { checkMoonshotMedia } from "./providers/moonshot-ai/media";
+import { isMoonshot } from "./providers/moonshot-ai/quirks";
+import { signatureRequestHeaders } from "./providers/moonshot-ai/signature";
 // OpenAI-Compatible Executor
 // Handles: OpenAI, Groq, DeepSeek, Together, Fireworks, and other OpenAI-compatible providers
 // Uses OpenAI Responses API format upstream for consistency
@@ -239,6 +242,7 @@ export async function executeOpenAIWire(
 			: openAICompatHeaders(args.providerId, keyInfo.key, {
 				...upstreamTestHeaders(args.meta),
 				...sessionAffinityHeaders(args),
+				...signatureRequestHeaders(args.providerId, args.meta.moonshotNonce),
 				...(bytePlusMcpBeta ? { "ark-beta-mcp": "true" } : {}),
 			});
 		const response = await fetchUpstream(args, upstreamUrl, {
@@ -310,7 +314,12 @@ export async function executeOpenAIWire(
 		};
 	};
 
-	let attempt = await sendPayloadWithRetry(route, buildPayloadForRoute(route));
+	const initialPayload = buildPayloadForRoute(route);
+	if (isMoonshot(args.providerId) && keyInfo.source === "gateway") {
+		const denied = await checkMoonshotMedia(initialPayload, args.workspaceId);
+		if (denied) return denied;
+	}
+	let attempt = await sendPayloadWithRetry(route, initialPayload);
 	let res = attempt.response;
 	let requestBody = attempt.requestBody;
 	let mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? requestBody : undefined;

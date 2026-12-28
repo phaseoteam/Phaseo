@@ -1403,7 +1403,9 @@ export async function closeLiveSession(
 export type CreateAnthropicMessageParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
-  headers?: Record<string, never>;
+  headers?: {
+    "X-Msh-Request-Nonce"?: string;
+  };
   body?: {
     cache_control?: {
       scope?: string;
@@ -2878,7 +2880,9 @@ export async function createBatchAlias(
 export type CreateChatCompletionParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
-  headers?: Record<string, never>;
+  headers?: {
+    "X-Msh-Request-Nonce"?: string;
+  };
   body?: {
     cache_control?: {
       scope?: string;
@@ -2949,9 +2953,12 @@ export type CreateChatCompletionParams = {
                 type: "text";
               }
             | {
-                image_url: {
-                  url?: string;
-                };
+                image_url:
+                  | string
+                  | {
+                      detail?: "auto" | "low" | "high" | "original";
+                      url: string;
+                    };
                 type: "image_url";
               }
             | {
@@ -2963,8 +2970,12 @@ export type CreateChatCompletionParams = {
                 type: "input_audio";
               }
             | {
-                type: "input_video";
-                video_url: string;
+                type: "input_video" | "video_url";
+                video_url:
+                  | string
+                  | {
+                      url: string;
+                    };
               }
             | {
                 cache_control?: {
@@ -3401,9 +3412,12 @@ export async function createChatCompletion(
                 type: "text";
               }
             | {
-                image_url: {
-                  url?: string;
-                };
+                image_url:
+                  | string
+                  | {
+                      detail?: "auto" | "low" | "high" | "original";
+                      url: string;
+                    };
                 type: "image_url";
               }
             | {
@@ -3415,8 +3429,12 @@ export async function createChatCompletion(
                 type: "input_audio";
               }
             | {
-                type: "input_video";
-                video_url: string;
+                type: "input_video" | "video_url";
+                video_url:
+                  | string
+                  | {
+                      url: string;
+                    };
               }
             | {
                 cache_control?: {
@@ -3561,9 +3579,12 @@ export async function createChatCompletion(
                   type: "text";
                 }
               | {
-                  image_url: {
-                    url?: string;
-                  };
+                  image_url:
+                    | string
+                    | {
+                        detail?: "auto" | "low" | "high" | "original";
+                        url: string;
+                      };
                   type: "image_url";
                 }
               | {
@@ -3581,8 +3602,12 @@ export async function createChatCompletion(
                   type: "input_audio";
                 }
               | {
-                  type: "input_video";
-                  video_url: string;
+                  type: "input_video" | "video_url";
+                  video_url:
+                    | string
+                    | {
+                        url: string;
+                      };
                 }
               | {
                   cache_control?: {
@@ -7147,7 +7172,9 @@ export async function createRerank(
 export type CreateResponseParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
-  headers?: Record<string, never>;
+  headers?: {
+    "X-Msh-Request-Nonce"?: string;
+  };
   body?: {
     background?: boolean;
     background_options?: {
@@ -34635,7 +34662,7 @@ export type UploadFileParams = {
 };
 
 /**
- * Compatibility alias for `/batches/files`. Uploads a file for batch processing and returns the upstream file metadata. Pass `model` so Phaseo can infer the upstream provider. Defaults to OpenAI for legacy clients that omit both `model` and `provider`. For OpenAI audio or video understanding, upload with purpose `user_data`; the workspace upload limit is 20 MiB including the multipart envelope.
+ * Compatibility alias for `/batches/files`. Uploads a file for batch processing and returns the upstream file metadata. Pass `model` so Phaseo can infer the upstream provider. Defaults to OpenAI for legacy clients that omit both `model` and `provider`. For OpenAI audio or video understanding, upload with purpose `user_data`; the workspace upload limit is 20 MiB including the multipart envelope. For Kimi, set provider=moonshotai and purpose image or video. Use ms:// followed by the returned file ID.
  */
 export async function uploadFile(
   client: Client,

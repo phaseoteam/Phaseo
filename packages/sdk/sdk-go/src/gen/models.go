@@ -2855,7 +2855,7 @@ type ImageConfig struct {
 }
 
 type ImageContentPart struct {
-	ImageUrl map[string]interface{} `json:"image_url"`
+	ImageUrl interface{} `json:"image_url"`
 	Type string `json:"type"`
 }
 
@@ -5822,7 +5822,7 @@ type VideoBillingSummary struct {
 
 type VideoContentPart struct {
 	Type string `json:"type"`
-	VideoUrl string `json:"video_url"`
+	VideoUrl interface{} `json:"video_url"`
 }
 
 type VideoDeleteResponse struct {

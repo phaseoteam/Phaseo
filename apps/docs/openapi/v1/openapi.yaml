@@ -754,6 +754,8 @@ paths:
       operationId: createChatCompletion
       summary: Create chat completion
       description: Creates a completion for the chat message.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -778,6 +780,10 @@ paths:
         '200':
           description: Chat completion response
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -802,6 +808,8 @@ paths:
       operationId: createResponse
       summary: Create response
       description: Creates a response using the Responses API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -826,6 +834,10 @@ paths:
         '200':
           description: Response
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -1022,6 +1034,8 @@ paths:
       operationId: createAnthropicMessage
       summary: Create message
       description: Creates a message using the Anthropic Messages API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -1048,6 +1062,10 @@ paths:
         '200':
           description: Message response
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -2593,7 +2611,8 @@ paths:
         Phaseo can infer the upstream provider. Defaults to OpenAI for legacy
         clients that omit both `model` and `provider`. For OpenAI audio or
         video understanding, upload with purpose `user_data`; the workspace
-        upload limit is 20 MiB including the multipart envelope.
+        upload limit is 20 MiB including the multipart envelope. For Kimi, set
+        provider=moonshotai and purpose image or video. Use ms:// followed by the returned file ID.
       parameters:
         - name: model
           in: query
@@ -11394,6 +11413,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: Kimi acceptance signature when the direct Moonshot route receives a nonce.
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Kimi acceptance time in Unix milliseconds.
+      schema:
+        type: string
     PublicRequestId:
       description: >-
         Server-generated public request identifier. For inference requests, this
@@ -11451,6 +11478,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: Send a fresh UUID to request a signature from the direct Moonshot route.
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -13568,11 +13601,21 @@ components:
           enum:
             - image_url
         image_url:
-          type: object
-          properties:
-            url:
-              type: string
-              description: HTTP(S) URL or data URI.
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ChatImageOutputPart:
       type: object
       required:
@@ -13658,9 +13701,18 @@ components:
           type: string
           enum:
             - input_video
+            - video_url
         video_url:
-          type: string
-          format: uri
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     ToolCallContentPart:
       type: object
       required:

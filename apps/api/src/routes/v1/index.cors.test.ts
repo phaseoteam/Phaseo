@@ -16,6 +16,8 @@ describe("v1 CORS", () => {
 		});
 
 		expect(preflight.status).toBe(204);
+		expect(preflight.headers.get("Access-Control-Allow-Headers")).toContain("X-Msh-Request-Nonce");
+		expect(exposedHeaders(preflight)).toEqual(expect.arrayContaining(["msh-request-timestamp", "msh-request-signature"]));
 		expect(exposedHeaders(preflight)).toContain("x-phaseo-dropped-params");
 		expect(exposedHeaders(preflight)).toContain("x-request-id");
 	});
