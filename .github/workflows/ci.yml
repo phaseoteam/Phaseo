@@ -1048,7 +1048,7 @@ jobs:
 
             - name: Upload private web source maps
               if: steps.web-changes.outputs.deploy == 'true' && steps.web-source-maps.outputs.enabled == 'true'
-              uses: PostHog/upload-source-maps@233e5123a47b709706e351dfd1a01f541e995ebd # v3.0.0
+              uses: PostHog/upload-source-maps@742c5aad95d8e6393f7df012ff28e24b25e6a905 # v3.0.1
               with:
                   directory: apps/web/dist
                   project-id: '81404'
