@@ -724,6 +724,8 @@ paths:
       operationId: createChatCompletion
       summary: チャット補完を作成
       description: チャットメッセージの補完を作成します。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -748,6 +750,10 @@ paths:
         '200':
           description: チャット補完の応答
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -778,6 +784,8 @@ paths:
       operationId: createResponse
       summary: 応答を作成
       description: Responses API を使用して応答を作成します。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -802,6 +810,10 @@ paths:
         '200':
           description: 応答
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -985,6 +997,8 @@ paths:
       operationId: createAnthropicMessage
       summary: メッセージを作成
       description: Anthropic Messages API を使用してメッセージを作成します。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -1011,6 +1025,10 @@ paths:
         '200':
           description: メッセージの応答
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -2457,7 +2475,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: ファイルをアップロード
-      description: バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、model と provider の両方を省略した場合は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。
+      description: バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、model と provider の両方を省略した場合は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。 Kimi では provider=moonshotai と purpose=image または purpose=video を指定します。
       parameters:
         - name: model
           in: query
@@ -2476,6 +2494,7 @@ paths:
               - groq
               - together
               - mistral
+              - moonshotai
         - name: x-ai-stats-provider
           in: header
           required: false
@@ -10747,6 +10766,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: Moonshot の直接ルートがノンスを受け取った際の Kimi の受理署名。
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Kimi が受理した時刻（Unix エポックからのミリ秒）。
+      schema:
+        type: string
     PublicRequestId:
       description: サーバーが生成する公開リクエスト識別子。推論リクエストでは、レスポンスとリクエストログで使用する生成 ID です。クライアントが指定した x-request-id では置き換えられません。
       schema:
@@ -10777,6 +10804,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: Moonshot の直接ルートで署名を要求するには、新しい UUID を送信します。
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -12587,7 +12620,7 @@ components:
               nullable: true
             - type: array
               items:
-                $ref: '#/components/schemas/MessageContentPart'
+                $ref: '#/components/schemas/ChatInputContentPart'
         name:
           type: string
         tool_calls:
@@ -12709,6 +12742,14 @@ components:
           type: string
         data:
           type: string
+    ChatInputContentPart:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentPart'
+        - $ref: '#/components/schemas/ChatInputImagePart'
+        - $ref: '#/components/schemas/AudioContentPart'
+        - $ref: '#/components/schemas/ChatInputVideoPart'
+        - $ref: '#/components/schemas/FileContentPart'
+        - $ref: '#/components/schemas/ToolCallContentPart'
     MessageContentPart:
       oneOf:
         - $ref: '#/components/schemas/TextContentPart'
@@ -12762,6 +12803,32 @@ components:
           $ref: '#/components/schemas/CacheControl'
         prompt_cache_breakpoint:
           $ref: '#/components/schemas/PromptCacheBreakpoint'
+    ChatInputImagePart:
+      type: object
+      required:
+        - type
+        - image_url
+      properties:
+        type:
+          type: string
+          enum:
+            - image_url
+        image_url:
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ImageContentPart:
       type: object
       required:
@@ -12853,6 +12920,28 @@ components:
                 - ogg
                 - pcm16
                 - pcm24
+    ChatInputVideoPart:
+      type: object
+      required:
+        - type
+        - video_url
+      properties:
+        type:
+          type: string
+          enum:
+            - input_video
+            - video_url
+        video_url:
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     VideoContentPart:
       type: object
       required:

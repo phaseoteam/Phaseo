@@ -724,6 +724,8 @@ paths:
       operationId: createChatCompletion
       summary: إنشاء إكمال للمحادثة
       description: ينشئ إكمالًا لرسالة المحادثة.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -748,6 +750,10 @@ paths:
         '200':
           description: استجابة إكمال المحادثة
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -778,6 +784,8 @@ paths:
       operationId: createResponse
       summary: إنشاء استجابة
       description: ينشئ استجابة باستخدام Responses API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -802,6 +810,10 @@ paths:
         '200':
           description: استجابة
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -985,6 +997,8 @@ paths:
       operationId: createAnthropicMessage
       summary: إنشاء رسالة
       description: ينشئ رسالة باستخدام Anthropic Messages API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -1011,6 +1025,10 @@ paths:
         '200':
           description: استجابة الرسالة
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -2457,7 +2475,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: رفع ملف
-      description: ارفع ملفًا للمعالجة الدفعية وحدد model لاختيار المزوّد. الافتراضي هو OpenAI. لصوت OpenAI أو الفيديو استخدم purpose user_data. حد مساحة العمل هو 20 MiB بما في ذلك غلاف multipart.
+      description: ارفع ملفًا للمعالجة الدفعية وحدد model لاختيار المزوّد. الافتراضي هو OpenAI. لصوت OpenAI أو الفيديو استخدم purpose user_data. حد مساحة العمل هو 20 MiB بما في ذلك غلاف multipart. لاستخدام Kimi، حدّد provider=moonshotai وpurpose=image أو purpose=video.
       parameters:
         - name: model
           in: query
@@ -2476,6 +2494,7 @@ paths:
               - groq
               - together
               - mistral
+              - moonshotai
         - name: x-ai-stats-provider
           in: header
           required: false
@@ -10747,6 +10766,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: توقيع قبول Kimi عند تلقّي مسار Moonshot المباشر قيمة nonce.
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: وقت قبول Kimi بالمللي ثانية منذ بداية توقيت Unix.
+      schema:
+        type: string
     PublicRequestId:
       description: معرّف طلب عام ينشئه الخادم. في طلبات الاستدلال، هو معرّف الإنشاء المستخدم في الاستجابات وسجلات الطلبات. لا تستبدله قيم x-request-id التي يرسلها العميل.
       schema:
@@ -10777,6 +10804,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: أرسل UUID جديدًا لطلب توقيع من مسار Moonshot المباشر.
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -12587,7 +12620,7 @@ components:
               nullable: true
             - type: array
               items:
-                $ref: '#/components/schemas/MessageContentPart'
+                $ref: '#/components/schemas/ChatInputContentPart'
         name:
           type: string
         tool_calls:
@@ -12709,6 +12742,14 @@ components:
           type: string
         data:
           type: string
+    ChatInputContentPart:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentPart'
+        - $ref: '#/components/schemas/ChatInputImagePart'
+        - $ref: '#/components/schemas/AudioContentPart'
+        - $ref: '#/components/schemas/ChatInputVideoPart'
+        - $ref: '#/components/schemas/FileContentPart'
+        - $ref: '#/components/schemas/ToolCallContentPart'
     MessageContentPart:
       oneOf:
         - $ref: '#/components/schemas/TextContentPart'
@@ -12762,6 +12803,32 @@ components:
           $ref: '#/components/schemas/CacheControl'
         prompt_cache_breakpoint:
           $ref: '#/components/schemas/PromptCacheBreakpoint'
+    ChatInputImagePart:
+      type: object
+      required:
+        - type
+        - image_url
+      properties:
+        type:
+          type: string
+          enum:
+            - image_url
+        image_url:
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ImageContentPart:
       type: object
       required:
@@ -12853,6 +12920,28 @@ components:
                 - ogg
                 - pcm16
                 - pcm24
+    ChatInputVideoPart:
+      type: object
+      required:
+        - type
+        - video_url
+      properties:
+        type:
+          type: string
+          enum:
+            - input_video
+            - video_url
+        video_url:
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     VideoContentPart:
       type: object
       required:

@@ -1273,6 +1273,24 @@ class ChatImageOutputPart
 	public $type;
 }
 
+class ChatInputContentPart { }
+
+class ChatInputImagePart
+{
+	/** @var string|array<string, mixed> */
+	public $image_url;
+	/** @var string */
+	public $type;
+}
+
+class ChatInputVideoPart
+{
+	/** @var string */
+	public $type;
+	/** @var string|array<string, mixed> */
+	public $video_url;
+}
+
 class ChatMessage
 {
 	/** @var array<string, mixed>|null */

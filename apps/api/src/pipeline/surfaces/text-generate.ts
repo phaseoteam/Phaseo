@@ -2,6 +2,7 @@
 // Why: Isolates text.generate request lifecycle from other surfaces.
 // How: Decodes protocol -> IR, executes provider, encodes response.
 
+import { withMoonshotSignature } from "@executors/_shared/text-generate/openai-compat/providers/moonshot-ai/signature";
 import type { IRChatRequest, IRChatResponse } from "@core/ir";
 import { handleError } from "@core/error-handler";
 import { detectProtocol, detectTextProtocol } from "@protocols/detect";
@@ -1335,17 +1336,19 @@ async function runTextGeneratePipelineInner(
 			// until the provider finishes the whole job.
 			stream: !backgroundSubmit,
 		};
-		const responseCacheEligibility = isResponseCacheEligible({
-			endpoint,
-			background: backgroundSubmit,
-			stream: requestedStream,
-			debugEnabled: Boolean(pre.ctx.meta?.debug?.enabled),
-			hasTools: Array.isArray(pre.ctx.body?.tools) && pre.ctx.body.tools.length > 0,
-			serverToolsEnabled: preparedServerTools.config.enabled,
-			neverStoreContent: pre.ctx.neverStoreContent === true,
-			zeroDataRetention: pre.ctx.zeroDataRetention === true,
-			trustedExecution: getEffectiveRoutingHints(pre.ctx.body).requireTrustedExecution === true,
-		});
+		const responseCacheEligibility = pre.ctx.meta?.moonshotNonce
+			? { eligible: false, reason: "request_signature" }
+			: isResponseCacheEligible({
+				endpoint,
+				background: backgroundSubmit,
+				stream: requestedStream,
+				debugEnabled: Boolean(pre.ctx.meta?.debug?.enabled),
+				hasTools: Array.isArray(pre.ctx.body?.tools) && pre.ctx.body.tools.length > 0,
+				serverToolsEnabled: preparedServerTools.config.enabled,
+				neverStoreContent: pre.ctx.neverStoreContent === true,
+				zeroDataRetention: pre.ctx.zeroDataRetention === true,
+				trustedExecution: getEffectiveRoutingHints(pre.ctx.body).requireTrustedExecution === true,
+			});
 		pre.ctx.responseCache = {
 			enabled: false,
 			status: "bypass",
@@ -1482,8 +1485,13 @@ async function runTextGeneratePipelineInner(
 			});
 		}
 
+		// A live tool stream commits its HTTP headers before later model rounds.
+		const { provider: initialProvider, upstream: initialUpstream } = exec.result;
+		const signLiveResponse = (response: Response) =>
+			withMoonshotSignature(response, initialProvider, initialUpstream, pre.ctx.meta?.moonshotNonce);
 		const shouldMaterializeInitialStream = !requestedStream || preparedServerTools.config.enabled;
 		if (exec.result.kind === "stream" && shouldMaterializeInitialStream) {
+			liveSink?.ready(signLiveResponse);
 			try {
 				exec.result = await materializeStreamResultToCompleted({
 					protocol,
@@ -1567,7 +1575,7 @@ async function runTextGeneratePipelineInner(
 				req,
 			});
 		}
-		liveSink?.ready();
+		liveSink?.ready(signLiveResponse);
 
 		const serverToolTrace: Array<{
 			id: string;
@@ -2081,6 +2089,8 @@ async function runTextGeneratePipelineInner(
 
 		timing.timer.end("execute_total", "execute_start");
 
+		// A synthetic tool stream replaces upstream and its provider headers below.
+		const proofSource = exec.result.upstream;
 		if (
 			preparedServerTools.config.enabled &&
 			requestedStream &&
@@ -2156,12 +2166,13 @@ async function runTextGeneratePipelineInner(
 		pre.ctx.timing = timing.timer.snapshot();
 		pre.ctx.timer = timing.timer;
 
-		return finalizeRequest({
+		const response = await finalizeRequest({
 			pre,
 			exec: { ok: true, result: exec.result },
 			endpoint,
 			timingHeader: header || undefined,
 		});
+		return withMoonshotSignature(response, exec.result.provider, proofSource, pre.ctx.meta?.moonshotNonce);
 	} catch (err) {
 		logPipelineExecutionError("text-generate", err);
 		await (settleServerToolRoundsOnError as (() => Promise<void>) | null)?.();

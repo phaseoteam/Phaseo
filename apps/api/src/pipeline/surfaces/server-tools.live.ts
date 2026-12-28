@@ -11,7 +11,7 @@ type LiveProtocol = Extract<Protocol, StreamProtocol>;
 
 export type ManagedToolLiveSink = {
 	signal: AbortSignal;
-	ready(): void;
+	ready(decorate?: (response: Response) => Response): void;
 	beginRound(): (event: UnifiedStreamEvent) => void;
 	toolResult(item: ServerToolTraceItem): void;
 	markFinalTurnBuffered(): void;
@@ -99,9 +99,9 @@ export async function createManagedToolLiveResponse(args: {
 	const abortController = new AbortController();
 	let closed = false;
 	let readyCalled = false;
-	let resolveReady!: () => void;
+	let resolveReady!: (decorate?: (response: Response) => Response) => void;
 	let resolveEarlyResponse!: (response: Response) => void;
-	const ready = new Promise<void>((resolve) => { resolveReady = resolve; });
+	const ready = new Promise<((response: Response) => Response) | undefined>((resolve) => { resolveReady = resolve; });
 	const earlyResponse = new Promise<Response>((resolve) => { resolveEarlyResponse = resolve; });
 	const responses = args.protocol === "openai.responses";
 	const chat = args.protocol === "openai.chat.completions";
@@ -345,10 +345,10 @@ export async function createManagedToolLiveResponse(args: {
 			flush();
 			const sink: ManagedToolLiveSink = {
 				signal: abortController.signal,
-				ready() {
+				ready(decorate) {
 					if (readyCalled) return;
 					readyCalled = true;
-					resolveReady();
+					resolveReady(decorate);
 				},
 				markFinalTurnBuffered() {
 					finalTurnBuffered = true;
@@ -562,5 +562,5 @@ export async function createManagedToolLiveResponse(args: {
 		},
 	});
 	const liveResponse = new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
-	return Promise.race([ready.then(() => liveResponse), earlyResponse]);
+	return Promise.race([ready.then((decorate) => decorate ? decorate(liveResponse) : liveResponse), earlyResponse]);
 }

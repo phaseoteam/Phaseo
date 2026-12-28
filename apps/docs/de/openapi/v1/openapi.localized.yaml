@@ -724,6 +724,8 @@ paths:
       operationId: createChatCompletion
       summary: Chat-Vervollständigung erstellen
       description: Erstellt eine Vervollständigung für die Chat-Nachricht.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -748,6 +750,10 @@ paths:
         '200':
           description: Antwort der Chat-Vervollständigung
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -778,6 +784,8 @@ paths:
       operationId: createResponse
       summary: Antwort erstellen
       description: Erstellt eine Antwort mit der Responses API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -802,6 +810,10 @@ paths:
         '200':
           description: Antwort
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -985,6 +997,8 @@ paths:
       operationId: createAnthropicMessage
       summary: Nachricht erstellen
       description: Erstellt eine Nachricht mit der Anthropic Messages API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -1011,6 +1025,10 @@ paths:
         '200':
           description: Nachrichtenantwort
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -2457,7 +2475,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: Datei hochladen
-      description: Lädt eine Datei für die Stapelverarbeitung hoch; model bestimmt den Anbieter. Standardmäßig wird OpenAI verwendet. Für OpenAI-Audio oder -Video purpose user_data verwenden. Das Arbeitsbereichslimit beträgt 20 MiB einschließlich Multipart-Hülle.
+      description: Lädt eine Datei für die Stapelverarbeitung hoch; model bestimmt den Anbieter. Standardmäßig wird OpenAI verwendet. Für OpenAI-Audio oder -Video purpose user_data verwenden. Das Arbeitsbereichslimit beträgt 20 MiB einschließlich Multipart-Hülle. Für Kimi verwende provider=moonshotai und purpose=image oder purpose=video.
       parameters:
         - name: model
           in: query
@@ -2476,6 +2494,7 @@ paths:
               - groq
               - together
               - mistral
+              - moonshotai
         - name: x-ai-stats-provider
           in: header
           required: false
@@ -10747,6 +10766,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: Signatur der Annahme durch Kimi, wenn die direkte Moonshot-Route eine Nonce erhält.
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Zeitpunkt der Annahme durch Kimi in Millisekunden seit der Unix-Epoche.
+      schema:
+        type: string
     PublicRequestId:
       description: Vom Server erzeugte öffentliche Anfragekennung. Bei Inferenzanfragen ist dies die Generierungs-ID in Antworten und Anfrageprotokollen. Vom Client übermittelte x-request-id-Werte ersetzen sie nicht.
       schema:
@@ -10777,6 +10804,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: Sende eine neue UUID, um eine Signatur direkt von Moonshot anzufordern.
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -12587,7 +12620,7 @@ components:
               nullable: true
             - type: array
               items:
-                $ref: '#/components/schemas/MessageContentPart'
+                $ref: '#/components/schemas/ChatInputContentPart'
         name:
           type: string
         tool_calls:
@@ -12709,6 +12742,14 @@ components:
           type: string
         data:
           type: string
+    ChatInputContentPart:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentPart'
+        - $ref: '#/components/schemas/ChatInputImagePart'
+        - $ref: '#/components/schemas/AudioContentPart'
+        - $ref: '#/components/schemas/ChatInputVideoPart'
+        - $ref: '#/components/schemas/FileContentPart'
+        - $ref: '#/components/schemas/ToolCallContentPart'
     MessageContentPart:
       oneOf:
         - $ref: '#/components/schemas/TextContentPart'
@@ -12762,6 +12803,32 @@ components:
           $ref: '#/components/schemas/CacheControl'
         prompt_cache_breakpoint:
           $ref: '#/components/schemas/PromptCacheBreakpoint'
+    ChatInputImagePart:
+      type: object
+      required:
+        - type
+        - image_url
+      properties:
+        type:
+          type: string
+          enum:
+            - image_url
+        image_url:
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ImageContentPart:
       type: object
       required:
@@ -12853,6 +12920,28 @@ components:
                 - ogg
                 - pcm16
                 - pcm24
+    ChatInputVideoPart:
+      type: object
+      required:
+        - type
+        - video_url
+      properties:
+        type:
+          type: string
+          enum:
+            - input_video
+            - video_url
+        video_url:
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     VideoContentPart:
       type: object
       required:

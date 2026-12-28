@@ -619,12 +619,16 @@ const TextPartSchema = lazySchema(() => z.object({
     ...ContentCacheMarkFields(),
 }));
 
+function normalizeMediaUrl(value: unknown) {
+    return typeof value === "string" ? { url: value } : value;
+}
+
 const ImageUrlPartSchema = lazySchema(() => z.object({
     type: z.literal("image_url"),
-    image_url: z.object({
+    image_url: z.preprocess(normalizeMediaUrl, z.object({
         url: z.string().min(1),
 		detail: z.enum(["auto", "low", "high", "original"]).optional(),
-    }),
+    })),
     ...ContentCacheMarkFields(),
 }));
 
@@ -648,16 +652,16 @@ const AudioUrlPartSchema = lazySchema(() => z.object({
 
 const InputVideoPartSchema = lazySchema(() => z.object({
     type: z.literal("input_video"),
-    video_url: z.object({
+    video_url: z.preprocess(normalizeMediaUrl, z.object({
         url: z.string().url(),
-    }),
+    })),
 }));
 
 const VideoUrlPartSchema = lazySchema(() => z.object({
     type: z.literal("video_url"),
-    video_url: z.object({
+    video_url: z.preprocess(normalizeMediaUrl, z.object({
         url: z.string().url(),
-    }),
+    })),
 }));
 
 // OpenAI Chat file input: base64 `file_data` (a data URL) or an uploaded

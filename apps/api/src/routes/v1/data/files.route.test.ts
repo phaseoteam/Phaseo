@@ -120,6 +120,32 @@ describe("filesRoutes", () => {
 		vi.unstubAllGlobals();
 	});
 
+	it.each(["image", "video"])("uploads Moonshot %s without batch access", async (purpose) => {
+		state.batchApiEnabled = false;
+		const fetchMock = vi.fn(async () => jsonResponse({ id: "kimi-file" }));
+		vi.stubGlobal("fetch", fetchMock);
+		const { filesRoutes } = await import("./files");
+		const form = new FormData();
+		form.set("purpose", purpose);
+		form.set("file", new File(["abc"], purpose === "image" ? "img.png" : "clip.mp4", { type: purpose === "image" ? "image/png" : "video/mp4" }));
+		const response = await filesRoutes.request("https://example.com/?provider=moonshotai", { method: "POST", body: form });
+		expect(response.status).toBe(200);
+		expect(state.fileMeta.get(fileKey("ws_files_test", "kimi-file"))).toMatchObject({ purpose, provider: "moonshotai", keySource: "gateway" });
+	});
+
+	it.each(["mismatch", "duplicate", "svg"])("rejects invalid Kimi media uploads (%s) before forwarding", async (kind) => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		const { filesRoutes } = await import("./files");
+		const form = new FormData();
+		form.set("purpose", kind === "mismatch" ? "video" : "image");
+		if (kind === "duplicate") form.append("purpose", "batch");
+		form.set("file", new File(["abc"], kind === "svg" ? "file.svg" : "file.png", { type: "image/png" }));
+		const response = await filesRoutes.request("https://example.com/?provider=moonshotai", { method: "POST", body: form });
+		expect(response.status).toBe(400);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
 	it("allows workspace-owned OpenAI user data uploads when Batch is disabled", async () => {
 		state.batchApiEnabled = false;
 		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

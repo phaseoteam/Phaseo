@@ -1225,6 +1225,7 @@ async function attemptProviderWithIR(
 					cacheAffinityKey: upstreamPromptCacheKey?.key ?? null,
 					requestUserId: ctx.meta.requestUserId ?? null,
 					trace: ctx.meta.trace ?? null,
+					moonshotNonce: ctx.meta.moonshotNonce,
 					testId: ctx.meta.testId ?? null,
 					apiKeyRef: ctx.meta.apiKeyRef ?? null,
 					authMethod: ctx.meta.authMethod ?? "api_key",

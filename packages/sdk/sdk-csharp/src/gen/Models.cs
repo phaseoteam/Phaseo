@@ -1773,6 +1773,28 @@ public sealed class ChatImageOutputPart
 
 }
 
+public sealed class ChatInputContentPart { }
+
+public sealed class ChatInputImagePart
+{
+	[JsonPropertyName("image_url")]
+	public object ImageUrl { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class ChatInputVideoPart
+{
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+	[JsonPropertyName("video_url")]
+	public object VideoUrl { get; set; }
+
+}
+
 public sealed class ChatMessage
 {
 	[JsonPropertyName("audio")]

@@ -96,6 +96,27 @@ OpenAI の 12 時間キャッシュを使えないルートでは、プロンプ
 
 チャット UI や長いレスポンスに使います。再試行や解析がしやすい 1 つの JSON レスポンスが必要な場合はオフのままにしてください。ツール呼び出しと構造化出力のストリーミング方法はプロバイダーによって異なります。[ストリーミング](../guides/streaming.mdx)を参照してください。
 
+## Kimi の画像と動画
+
+Kimi では `provider=moonshotai` と `purpose=image` または `purpose=video` を指定します。 Base64 データ URI を送信するか、`POST /v1/files?provider=moonshotai` にマルチパートの `file` と `purpose` を指定してアップロードします（合計 20 MiB まで）。取得した ID は同じワークスペースと認証情報で使用します。Kimi は公開画像 URL に対応していません。Chat Completions の `content` の例
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+削除には次の操作を使います `DELETE /v1/files/{id}`
+
+## Kimi のリクエスト署名
+
+Chat Completions、Responses、Messages で `X-Msh-Request-Nonce` に新しい UUID を指定すると、応答キャッシュを経由しません。ストリーミングでも HTTP ヘッダー `Msh-Request-Timestamp` と `Msh-Request-Signature` を取得できます。マネージドツールでは最初のリクエストが署名対象です。
+
+[Kimi で署名を検証する](https://platform.kimi.ai/docs/api/signatures-verify)
+
+Kimi のキー、ノンス、タイムスタンプ、署名、元のモデル ID（`kimi-k3.2-flash`）を使用します。署名は受理と時刻を証明します。応答の内容や完了は保証しません。
+
 ## サンプリング
 
 <span id="temperature"></span>
