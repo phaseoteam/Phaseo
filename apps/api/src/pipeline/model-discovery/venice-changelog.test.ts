@@ -41,6 +41,21 @@ function find(entries: VeniceChangelogEntry[], kind: VeniceChangelogEntry["kind"
 describe("parseVeniceChangelog", () => {
 	const entries = parseVeniceChangelog(fixture);
 
+	it("reads dated articles, including a retirement without a details list", () => {
+		const articles = parseVeniceChangelog([
+			"**December 28, 2026**", "## DeepSeek V4 Pro is now retired",
+			"Switch to `deepseek-v4-pro-0813`: `deepseek-v4-pro` is no longer listed in `GET /models`.", "Removed Text",
+			"**December 27, 2026**", "## Higher prices", "Two models now cost more.", "Pricing Text", "**details**",
+			"* Model One: `model-one`, input $1 to $2 per 1M tokens",
+			"**December 24, 2026**", "## Planned removals", "Move off these models by December 31, 2026.", "Deprecated Video", "**details**",
+			"* Model Two: `model-two`, replaced by `model-three`",
+		].join("\n"));
+		expect(find(articles, "removed", "deepseek-v4-pro")).toMatchObject({ replacementId: "deepseek-v4-pro-0813" });
+		expect(find(articles, "price_change", "model-one")).toMatchObject({ date: "2026-12-27", detail: "input $1 to $2 per 1M tokens" });
+		expect(find(articles, "deprecated", "model-two")).toMatchObject({ removalDate: "2026-12-31", replacementId: "model-three" });
+		expect(articles.some((entry) => entry.modelId === "GET /models")).toBe(false);
+	});
+
 	it("returns one entry per dated model bullet id, for every kind", () => {
 		const kinds = new Set(entries.map((entry) => entry.kind));
 		expect(kinds).toEqual(new Set(["added", "deprecated", "removed", "price_change", "removal_cancelled"]));
