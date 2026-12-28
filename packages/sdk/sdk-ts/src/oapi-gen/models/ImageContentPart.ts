@@ -1,9 +1,6 @@
 export interface ImageContentPart {
-  image_url:
-    | string
-    | {
-        detail?: "auto" | "low" | "high" | "original";
-        url: string;
-      };
+  image_url: {
+    url?: string;
+  };
   type: "image_url";
 }

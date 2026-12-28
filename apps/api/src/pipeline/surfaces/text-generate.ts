@@ -2089,6 +2089,8 @@ async function runTextGeneratePipelineInner(
 
 		timing.timer.end("execute_total", "execute_start");
 
+		// A synthetic tool stream replaces upstream and its provider headers below.
+		const proofSource = exec.result.upstream;
 		if (
 			preparedServerTools.config.enabled &&
 			requestedStream &&
@@ -2170,7 +2172,7 @@ async function runTextGeneratePipelineInner(
 			endpoint,
 			timingHeader: header || undefined,
 		});
-		return withMoonshotSignature(response, exec.result.provider, exec.result.upstream, pre.ctx.meta?.moonshotNonce);
+		return withMoonshotSignature(response, exec.result.provider, proofSource, pre.ctx.meta?.moonshotNonce);
 	} catch (err) {
 		logPipelineExecutionError("text-generate", err);
 		await (settleServerToolRoundsOnError as (() => Promise<void>) | null)?.();

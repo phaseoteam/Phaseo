@@ -1773,6 +1773,28 @@ public sealed class ChatImageOutputPart
 
 }
 
+public sealed class ChatInputContentPart { }
+
+public sealed class ChatInputImagePart
+{
+	[JsonPropertyName("image_url")]
+	public object ImageUrl { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class ChatInputVideoPart
+{
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+	[JsonPropertyName("video_url")]
+	public object VideoUrl { get; set; }
+
+}
+
 public sealed class ChatMessage
 {
 	[JsonPropertyName("audio")]
@@ -5084,7 +5106,7 @@ public sealed class ImageConfig
 public sealed class ImageContentPart
 {
 	[JsonPropertyName("image_url")]
-	public object ImageUrl { get; set; }
+	public Dictionary<string, object> ImageUrl { get; set; }
 
 	[JsonPropertyName("type")]
 	public string Type { get; set; }
@@ -10023,7 +10045,7 @@ public sealed class VideoContentPart
 	public string Type { get; set; }
 
 	[JsonPropertyName("video_url")]
-	public object VideoUrl { get; set; }
+	public string VideoUrl { get; set; }
 
 }
 

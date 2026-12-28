@@ -1383,6 +1383,18 @@ type ChatImageOutputPart struct {
 	Type string `json:"type"`
 }
 
+type ChatInputContentPart = interface{}
+
+type ChatInputImagePart struct {
+	ImageUrl interface{} `json:"image_url"`
+	Type string `json:"type"`
+}
+
+type ChatInputVideoPart struct {
+	Type string `json:"type"`
+	VideoUrl interface{} `json:"video_url"`
+}
+
 type ChatMessage struct {
 	Audio *map[string]interface{} `json:"audio,omitempty"`
 	Audios *[]map[string]interface{} `json:"audios,omitempty"`
@@ -2855,7 +2867,7 @@ type ImageConfig struct {
 }
 
 type ImageContentPart struct {
-	ImageUrl interface{} `json:"image_url"`
+	ImageUrl map[string]interface{} `json:"image_url"`
 	Type string `json:"type"`
 }
 
@@ -5822,7 +5834,7 @@ type VideoBillingSummary struct {
 
 type VideoContentPart struct {
 	Type string `json:"type"`
-	VideoUrl interface{} `json:"video_url"`
+	VideoUrl string `json:"video_url"`
 }
 
 type VideoDeleteResponse struct {

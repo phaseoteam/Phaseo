@@ -2494,6 +2494,7 @@ paths:
               - groq
               - together
               - mistral
+              - moonshotai
         - name: x-ai-stats-provider
           in: header
           required: false
@@ -12619,7 +12620,7 @@ components:
               nullable: true
             - type: array
               items:
-                $ref: '#/components/schemas/MessageContentPart'
+                $ref: '#/components/schemas/ChatInputContentPart'
         name:
           type: string
         tool_calls:
@@ -12741,6 +12742,14 @@ components:
           type: string
         data:
           type: string
+    ChatInputContentPart:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentPart'
+        - $ref: '#/components/schemas/ChatInputImagePart'
+        - $ref: '#/components/schemas/AudioContentPart'
+        - $ref: '#/components/schemas/ChatInputVideoPart'
+        - $ref: '#/components/schemas/FileContentPart'
+        - $ref: '#/components/schemas/ToolCallContentPart'
     MessageContentPart:
       oneOf:
         - $ref: '#/components/schemas/TextContentPart'
@@ -12794,7 +12803,7 @@ components:
           $ref: '#/components/schemas/CacheControl'
         prompt_cache_breakpoint:
           $ref: '#/components/schemas/PromptCacheBreakpoint'
-    ImageContentPart:
+    ChatInputImagePart:
       type: object
       required:
         - type
@@ -12820,6 +12829,22 @@ components:
                     - low
                     - high
                     - original
+    ImageContentPart:
+      type: object
+      required:
+        - type
+        - image_url
+      properties:
+        type:
+          type: string
+          enum:
+            - image_url
+        image_url:
+          type: object
+          properties:
+            url:
+              type: string
+              description: URL HTTP(S) ou URI de données.
     ChatImageOutputPart:
       type: object
       required:
@@ -12895,7 +12920,7 @@ components:
                 - ogg
                 - pcm16
                 - pcm24
-    VideoContentPart:
+    ChatInputVideoPart:
       type: object
       required:
         - type
@@ -12917,6 +12942,19 @@ components:
                 url:
                   type: string
                   format: uri
+    VideoContentPart:
+      type: object
+      required:
+        - type
+        - video_url
+      properties:
+        type:
+          type: string
+          enum:
+            - input_video
+        video_url:
+          type: string
+          format: uri
     ToolCallContentPart:
       type: object
       required:

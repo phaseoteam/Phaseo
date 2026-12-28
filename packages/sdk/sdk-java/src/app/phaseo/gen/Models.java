@@ -712,6 +712,19 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class ChatInputContentPart {
+	}
+
+	public static class ChatInputImagePart {
+		public Object image_url;
+		public Object type;
+	}
+
+	public static class ChatInputVideoPart {
+		public Object type;
+		public Object video_url;
+	}
+
 	public static class ChatMessage {
 		public Object audio;
 		public java.util.List<Object> audios;
@@ -4205,7 +4218,7 @@ public final class Models {
 
 	public static class VideoContentPart {
 		public Object type;
-		public Object video_url;
+		public String video_url;
 	}
 
 	public static class VideoDeleteResponse {

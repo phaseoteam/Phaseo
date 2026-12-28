@@ -711,6 +711,18 @@ struct ChatImageOutputPart {
 	std::any type;
 };
 
+using ChatInputContentPart = std::any;
+
+struct ChatInputImagePart {
+	std::any image_url;
+	std::any type;
+};
+
+struct ChatInputVideoPart {
+	std::any type;
+	std::any video_url;
+};
+
 struct ChatMessage {
 	std::optional<std::map<std::string, std::any>> audio;
 	std::vector<std::map<std::string, std::any>> audios;
@@ -2116,7 +2128,7 @@ struct ImageConfig {
 };
 
 struct ImageContentPart {
-	std::any image_url;
+	std::map<std::string, std::any> image_url;
 	std::any type;
 };
 
@@ -4162,7 +4174,7 @@ struct VideoBillingSummary {
 
 struct VideoContentPart {
 	std::any type;
-	std::any video_url;
+	std::string video_url;
 };
 
 struct VideoDeleteResponse {

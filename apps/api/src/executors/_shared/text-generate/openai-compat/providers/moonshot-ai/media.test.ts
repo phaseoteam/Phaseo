@@ -35,10 +35,15 @@ describe("Kimi media", () => {
 		expect(payload.messages[0].content).toEqual([{ type, [type]: { url: "ms://abc" } }]);
 		const wire = irToOpenAIChat(decodeOpenAIChatRequest(payload), "kimi-k3.2-flash", "moonshotai");
 		expect(wire.messages[0].content).toEqual(payload.messages[0].content);
-		vi.mocked(getBatchFileMeta).mockResolvedValueOnce({ provider: "moonshotai", keySource: "gateway", purpose });
+		vi.mocked(getBatchFileMeta).mockImplementation(async (workspaceId, fileId) =>
+			workspaceId === "ws" && fileId === "abc"
+				? { provider: "moonshotai", keySource: "gateway", purpose }
+				: null,
+		);
 		expect(await checkMoonshotMedia(wire, "ws")).toBeNull();
 		expect(getBatchFileMeta).toHaveBeenCalledWith("ws", "abc");
 		expect((await checkMoonshotMedia(wire, "other"))?.upstream.status).toBe(404);
+		expect(getBatchFileMeta).toHaveBeenLastCalledWith("other", "abc");
 	});
 });
 

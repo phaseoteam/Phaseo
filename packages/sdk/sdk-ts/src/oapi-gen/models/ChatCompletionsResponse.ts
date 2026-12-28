@@ -37,12 +37,9 @@ export interface ChatCompletionsResponse {
                 type: "text";
               }
             | {
-                image_url:
-                  | string
-                  | {
-                      detail?: "auto" | "low" | "high" | "original";
-                      url: string;
-                    };
+                image_url: {
+                  url?: string;
+                };
                 type: "image_url";
               }
             | {
@@ -54,12 +51,8 @@ export interface ChatCompletionsResponse {
                 type: "input_audio";
               }
             | {
-                type: "input_video" | "video_url";
-                video_url:
-                  | string
-                  | {
-                      url: string;
-                    };
+                type: "input_video";
+                video_url: string;
               }
             | {
                 cache_control?: {

@@ -712,6 +712,18 @@ pub struct ChatImageOutputPart {
 	pub r#type: String,
 }
 
+pub type ChatInputContentPart = JsonValue;
+
+pub struct ChatInputImagePart {
+	pub image_url: String,
+	pub r#type: String,
+}
+
+pub struct ChatInputVideoPart {
+	pub r#type: String,
+	pub video_url: String,
+}
+
 pub struct ChatMessage {
 	pub audio: Option<Option<HashMap<String, String>>>,
 	pub audios: Option<Vec<HashMap<String, String>>>,
@@ -2117,7 +2129,7 @@ pub struct ImageConfig {
 }
 
 pub struct ImageContentPart {
-	pub image_url: String,
+	pub image_url: HashMap<String, String>,
 	pub r#type: String,
 }
 

@@ -1068,6 +1068,17 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     ChatImageOutputPart = Struct.new(:image_url, :mime_type, :type, keyword_init: true)
+    ChatInputContentPart = Object
+    # @!attribute [rw] image_url
+    #   @return [String, Hash{String => Object}]
+    # @!attribute [rw] type
+    #   @return [String]
+    ChatInputImagePart = Struct.new(:image_url, :type, keyword_init: true)
+    # @!attribute [rw] type
+    #   @return [String]
+    # @!attribute [rw] video_url
+    #   @return [String, Hash{String => Object}]
+    ChatInputVideoPart = Struct.new(:type, :video_url, keyword_init: true)
     # @!attribute [rw] audio
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] audios
@@ -2989,7 +3000,7 @@ module Phaseo
     #   @return [Array<String>, nil]
     ImageConfig = Struct.new(:aspect_ratio, :font_inputs, :image_size, :include_rai_reason, :reference_images, :super_resolution_references, keyword_init: true)
     # @!attribute [rw] image_url
-    #   @return [String, Hash{String => Object}]
+    #   @return [Hash{String => Object}]
     # @!attribute [rw] type
     #   @return [String]
     ImageContentPart = Struct.new(:image_url, :type, keyword_init: true)
@@ -5908,7 +5919,7 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     # @!attribute [rw] video_url
-    #   @return [String, Hash{String => Object}]
+    #   @return [String]
     VideoContentPart = Struct.new(:type, :video_url, keyword_init: true)
     # @!attribute [rw] deleted
     #   @return [Boolean, nil]
