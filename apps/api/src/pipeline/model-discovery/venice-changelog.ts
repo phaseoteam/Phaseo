@@ -48,7 +48,7 @@ const BOLD_HEADING = /^\*\*([^*]+)\*\*$/;
 // `* [Name](url): ids…` or `* Name: ids…`. Prose bullets (`* **Feature** — …`) never match.
 const MODEL_BULLET = /^[*-]\s+(?:\[([^\]]+)\]\([^)]*\)|([^:`*[\]]+?)):\s*(`.*)$/;
 const REMOVAL_DATE = /removed on ([A-Za-z]+) (\d{1,2}), (\d{4})/i;
-const REPLACEMENT = /use `([^`]+)` instead/i;
+const REPLACEMENT = /(?:use `([^`]+)` instead|replaced by `([^`]+)`)/i;
 
 /** ISO date for a written date, or null for an impossible one such as February 30. */
 function isoDate(month: string, day: string, year: string): string | null {
@@ -86,6 +86,9 @@ function splitModelIds(text: string): { ids: string[]; rest: string } {
  * section are returned; monthly API prose (`**October 2026**`) and unknown sections are skipped.
  */
 export function parseVeniceChangelog(markdown: string): VeniceChangelogEntry[] {
+	// Newer changelog articles use a dated heading, a title, a category line,
+	// and optional model bullets instead of the older bold section headings.
+	const articles = parseVeniceArticles(markdown);
 	const entries: VeniceChangelogEntry[] = [];
 	const seen = new Set<string>();
 	let date: string | null = null;
@@ -134,13 +137,53 @@ export function parseVeniceChangelog(markdown: string): VeniceChangelogEntry[] {
 				modelId,
 				modelName,
 				removalDate: removal ? isoDate(removal[1], removal[2], removal[3]) : null,
-				replacementId: replacement ? replacement[1].trim() : null,
+				replacementId: replacement ? (replacement[1] ?? replacement[2]).trim() : null,
 				detail,
 			};
 			const key = veniceChangelogEntryKey(entry);
 			if (seen.has(key)) continue;
 			seen.add(key);
 			entries.push(entry);
+		}
+	}
+	return Array.from(new Map([...entries, ...articles].map((entry) => [veniceChangelogEntryKey(entry), entry])).values());
+}
+
+function parseVeniceArticles(markdown: string): VeniceChangelogEntry[] {
+	const entries: VeniceChangelogEntry[] = [];
+	const blocks = markdown.split(/(?=^\*\*[A-Za-z]+ \d{1,2}, \d{4}\*\*\s*$)/m);
+	for (const block of blocks) {
+		const lines = block.split(/\r?\n/).map((line) => line.trim());
+		const day = DAY_HEADING.exec(lines[0] ?? "");
+		const date = day && isoDate(day[1], day[2], day[3]);
+		const title = lines.find((line) => line.startsWith("## "))?.slice(3);
+		const category = lines.find((line) => /^(New|Removed|Deprecated|Pricing|Changed) (?:Text|Images|Video|Audio|Decisions)(?:\s|$)/.test(line));
+		if (!date || !title || !category) continue;
+		if (category.startsWith("Changed ") && !/no longer scheduled for removal/i.test(title)) continue;
+		const kind: VeniceChangelogKind = category.startsWith("New ") ? "added" : category.startsWith("Removed ") ? "removed" : category.startsWith("Deprecated ") ? "deprecated" : category.startsWith("Changed ") ? "removal_cancelled" : "price_change";
+		const prose = lines.slice(lines.findIndex((line) => line.startsWith("## ")) + 1, lines.indexOf(category)).join(" ");
+		const byDate = /\bby ([A-Za-z]+) (\d{1,2}), (\d{4})/i.exec(prose);
+		const bullets = lines.map((line) => MODEL_BULLET.exec(line)).filter((match): match is RegExpExecArray => match !== null);
+		for (const bullet of bullets) {
+			const { ids, rest } = splitModelIds(bullet[3]);
+			const detail = unescapeMarkdown(rest);
+			const removal = REMOVAL_DATE.exec(detail);
+			const replacement = REPLACEMENT.exec(detail);
+			for (const modelId of ids) entries.push({ date, kind, modelId, modelName: unescapeMarkdown(bullet[1] ?? bullet[2] ?? ""), removalDate: removal ? isoDate(removal[1], removal[2], removal[3]) : byDate && (kind === "deprecated" || kind === "removed") ? isoDate(byDate[1], byDate[2], byDate[3]) : null, replacementId: replacement ? (replacement[1] ?? replacement[2]).trim() : null, detail });
+		}
+		// Some single-model retirement articles have no details list. The subject
+		// is the id immediately before "is no longer listed", not its replacement.
+		if (bullets.length === 0 && kind === "removed") {
+			const subject = /`([^`]+)` is no longer listed/i.exec(prose);
+			const replacement = /Switch to `([^`]+)`/i.exec(prose) ?? REPLACEMENT.exec(prose);
+			if (subject) entries.push({ date, kind, modelId: subject[1], modelName: title, removalDate: null, replacementId: replacement?.[1] ?? replacement?.[2] ?? null, detail: unescapeMarkdown(prose) });
+		}
+		if (bullets.length === 0 && kind === "removal_cancelled") {
+			const subjectProse = prose.replace(/\bUnlike\s+`[^`]+`\s*,\s*/gi, "");
+			const subjects = /(`[^`]+`(?:\s*(?:,\s*(?:and\s+)?|and\s+)`[^`]+`)*)\s+stays? available\b/i.exec(subjectProse)?.[1] ?? "";
+			for (const match of subjects.matchAll(/`([^`]+)`/g)) {
+				entries.push({ date, kind, modelId: match[1], modelName: title, removalDate: null, replacementId: null, detail: unescapeMarkdown(prose) });
+			}
 		}
 	}
 	return entries;
