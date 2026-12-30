@@ -126,6 +126,20 @@ function l1Set(key: string, envelope: Envelope<unknown>, bytes: number, checkedA
 	}
 }
 
+// Strict, isolate-only fast path for batched KV readers. No stale-while-revalidate.
+// Keep serialized data so per-request hydration cannot mutate a shared object.
+export function readLocalText(key: string): string | null {
+	const entry = l1Get(`text:${key}`);
+	const value = entry?.envelope.v as { raw: string; expiresAt: number } | undefined;
+	return value && Date.now() < value.expiresAt ? value.raw : null;
+}
+
+export function writeLocalText(key: string, raw: string, expiresAt: number): void {
+	const bytes = raw.length * 2;
+	if (bytes > L1_MAX_BYTES || expiresAt <= Date.now()) return;
+	l1Set(`text:${key}`, { v: { raw, expiresAt }, at: Date.now() }, bytes);
+}
+
 function l2Enabled<T>(options: TieredCacheOptions<T>): options is TieredCacheOptions<T> & { l2: { freshS: number; storeS: number } } {
 	if (!options.l2) return false;
 	if (typeof caches === "undefined") return false;
