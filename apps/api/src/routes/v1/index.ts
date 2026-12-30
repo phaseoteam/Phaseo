@@ -8,9 +8,7 @@ import type { Env } from "@/runtime/types";
 
 import { lazyRouter } from "@/routes/lazy";
 import { EXPOSED_UPSTREAM_RATE_LIMIT_HEADERS } from "@/pipeline/upstream-rate-limit-headers";
-import { RATE_LIMIT_POLICY_HEADERS } from "@core/rate-limit-policies";
-import { DROPPED_PARAMS_HEADER } from "@/pipeline/execute/unsupportedParams";
-import { SPEND_WARNING_HEADER } from "@core/spend-blocks";
+import { RATE_LIMIT_POLICY_HEADERS, DROPPED_PARAMS_HEADER, SPEND_WARNING_HEADER } from "@core/gateway-headers";
 
 export const v1Router = new Hono<Env>();
 

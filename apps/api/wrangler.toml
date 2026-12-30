@@ -1,6 +1,7 @@
 name = "phaseo-gateway"
-main = "src/index.ts"
-minify = true
+main = "dist/gateway/global/index.js"
+no_bundle = true
+find_additional_modules = true
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "web_socket_auto_reply_to_close", "nodejs_als"]
 workers_dev = false
@@ -8,6 +9,15 @@ preview_urls = false
 
 [version_metadata]
 binding = "CF_VERSION_METADATA"
+
+[build]
+command = "node scripts/build-gateway.mjs global"
+watch_dir = ["src", "scripts/build-gateway.mjs", "../../packages/shared/observability"]
+
+[[rules]]
+type = "ESModule"
+globs = ["chunks/*.js"]
+fallthrough = false
 
 [vars]
 GOOGLE_VERTEX_PROJECT_NUMBER = "916177560808"

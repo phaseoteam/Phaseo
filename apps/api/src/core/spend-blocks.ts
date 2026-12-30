@@ -25,7 +25,8 @@ import type { PipelineContext } from "@pipeline/before/types";
 import { isFreePriceCard } from "@pipeline/pricing/free";
 import type { PriceCard } from "@pipeline/pricing";
 
-export const SPEND_WARNING_HEADER = "x-phaseo-spend-warning";
+import { SPEND_WARNING_HEADER } from "./gateway-headers";
+export { SPEND_WARNING_HEADER };
 export const SPEND_BLOCK_SCOPES = ["workspace", "key", "member", "department", "model", "provider"] as const;
 export type SpendBlockScope = (typeof SPEND_BLOCK_SCOPES)[number];
 
