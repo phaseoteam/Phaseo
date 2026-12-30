@@ -1,3 +1,4 @@
+import { countCacheEvent } from "@/cache/metrics";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { platformObservability, recordSettingsFailure } from "./observability";
@@ -13,6 +14,7 @@ describe("web API observability", () => {
     const app = new Hono<{ Bindings: Env }>();
     app.use("*", platformObservability);
     app.get("/settings/:id", c => {
+      countCacheEvent("hit");
       recordSettingsFailure(c, { code: "57014", message: "private query", details: "private customer", hint: "private token" }, "chat_policy_member_guardrails");
       return c.json({ error: "settings_unavailable" }, 503);
     });
@@ -24,7 +26,7 @@ describe("web API observability", () => {
     expect(sent.join()).not.toContain("private");
     const log = JSON.parse(sent.find(body => body.includes('"resourceLogs"'))!);
     const event = JSON.parse(log.resourceLogs[0].scopeLogs[0].logRecords[0].body.stringValue);
-    expect(event).toMatchObject({ event_name: "web.request", route: "/settings/:id", status_code: 503, error_origin: "database", error_kind: "chat_policy_member_guardrails", error_code: "57014" });
+    expect(event).toMatchObject({ cache_hit: 1, event_name: "web.request", route: "/settings/:id", status_code: 503, error_origin: "database", error_kind: "chat_policy_member_guardrails", error_code: "57014" });
     const resource = JSON.parse(sent.find(body => body.includes('"resourceSpans"'))!).resourceSpans[0];
     expect(resource.resource.attributes).toContainEqual({ key: "service.version", value: { stringValue: "fixture-release" } });
     const span = resource.scopeSpans[0].spans[0];

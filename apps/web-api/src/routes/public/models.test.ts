@@ -1673,10 +1673,11 @@ describe("public model routes", () => {
 	});
 
 	it("includes default and standard gateway routes without promoting batch-only offers", async () => {
+		const tiers: unknown[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
-			const tier = JSON.parse(String(init?.body)).p_service_tier;
-			return Response.json(["standard", "default", "batch"].filter((id) => tier === id).map((id) => ({
+			tiers.push(JSON.parse(String(init?.body)).p_service_tier);
+			return Response.json(["standard", "default", "batch"].map((id) => ({
 				provider: { api_provider_id: id, status: "active" },
 				provider_models: [{
 					id, api_provider_id: id, model_id: "thenlper/gte-base", endpoint: "text.embed",
@@ -1685,23 +1686,27 @@ describe("public model routes", () => {
 			})));
 		}));
 		const response = await app.request("https://phaseo.app/api/_web/models/thenlper%2Fgte-base/gateway-metadata-source", {}, env);
+		expect(tiers).toEqual([null]);
 		await expect(response.json()).resolves.toMatchObject({
 			source: { providerModels: [{ provider_id: "standard" }, { provider_id: "default" }] },
 		});
 	});
 
-	it.each(["standard", "default"])("keeps the active %s route and its parameters across tiers", async (activeTier) => {
+	it.each([
+		["standard", false], ["default", false], ["standard", true], ["default", true],
+	] as const)("keeps the active %s route and parameters (stealth group %s)", async (activeTier, stealth) => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
 			const tier = JSON.parse(String(init?.body)).p_service_tier;
-			const active = tier === activeTier;
+			if (stealth && tier === null) return Response.json([{ provider: { api_provider_id: "stealth" }, provider_models: [] }]);
+			const tiers = tier === null ? ["default", "standard"] : [tier];
 			return Response.json([{
 				provider: { api_provider_id: "test", status: "active" },
-				provider_models: [{
+				provider_models: tiers.map((name) => ({
 					id: "test:lab/model", api_provider_id: "test", model_id: "lab/model", endpoint: "text.embed",
-					service_tier: tier, is_active_gateway: active, execution_region: active ? "us" : null,
-					params: active ? { input: true } : {},
-				}],
+					service_tier: name, is_active_gateway: name === activeTier, execution_region: name === activeTier ? "us" : null,
+					params: name === activeTier ? { input: true } : {},
+				})),
 			}]);
 		}));
 		const response = await app.request("https://phaseo.app/api/_web/models/lab%2Fmodel/gateway-metadata-source", {}, env);

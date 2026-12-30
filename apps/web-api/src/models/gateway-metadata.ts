@@ -1,6 +1,6 @@
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
-import { publicProviderDisplayName, publicProviderPayload } from "@/models/provider-identity";
+import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
 import { sharedModelPricingRows } from "@/models/shared-model-queries";
 
 type Row = Record<string, unknown>;
@@ -155,11 +155,15 @@ function availabilityReason(row: Row, capability: Row, provider: Row | null, now
 
 export async function fetchGatewayMetadataSource(env: Env, modelId: string): Promise<GatewayMetadataSource | null> {
 	const client = getDataClient(env);
-	// Filter before the pricing RPC applies provider-level stealth redaction.
-	const v2Pricing = await Promise.all([
-		sharedModelPricingRows(env, modelId, null, "standard"),
-		sharedModelPricingRows(env, modelId, null, "default"),
-	]).then((tiers) => tiers.flat())
+	// Reuse the pricing section's read. A stealth variant redacts its entire provider
+	// group, so only those models need filtering before the database applies redaction.
+	const v2Pricing = await sharedModelPricingRows(env, modelId, null, null)
+		.then(async (all) => {
+			if (!all.some((row) => asRow(row.provider)?.api_provider_id === STEALTH_PROVIDER_ID)) return all;
+			const tiers = await Promise.all(["standard", "default"].map((tier) =>
+				sharedModelPricingRows(env, modelId, null, tier)));
+			return tiers.flat();
+		})
 		.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
 	if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
 		const routeStatusResult = await client
@@ -178,8 +182,10 @@ export async function fetchGatewayMetadataSource(env: Env, modelId: string): Pro
 		for (const payload of v2Pricing.data as Row[]) {
 			const provider = asRow(payload.provider);
 			// Providers use either standard or default for ordinary requests.
-			const ordinary = rows(payload.provider_models).filter((item) =>
-				["standard", "default"].includes(String(item.service_tier ?? "standard")),
+			// Preserve the old standard-then-default tie break for equivalent variants.
+			const variants = rows(payload.provider_models);
+			const ordinary = ["standard", "default"].flatMap((tier) =>
+				variants.filter((item) => (item.service_tier ?? "standard") === tier),
 			);
 			if (ordinary.length === 0) continue;
 			if (provider) providers.push(publicProviderPayload(provider));

@@ -1,3 +1,4 @@
+import { cacheMetrics } from "@/cache/metrics";
 import type { Context, MiddlewareHandler } from "hono";
 import type { Env } from "@/env";
 import { emitLogs, randomHex, safeError, sampled, sendOtlp, telemetryConfig, telemetryEndpoint, traceContext } from "../../../packages/shared/observability/index.mjs";
@@ -34,7 +35,8 @@ export const platformObservability: MiddlewareHandler<{ Bindings: Env }> = async
     headers.set("traceparent", `00-${traceId}-${spanId}-${keepTrace ? "01" : "00"}`);
     c.req.raw = new Request(c.req.raw, { headers });
   } catch { return next(); }
-  await next();
+  const counters: Record<string, number> = {};
+  await cacheMetrics.run(counters, next);
   try {
   const completed = Date.now();
   // A matched template, never a raw path containing customer identifiers.
@@ -43,7 +45,7 @@ export const platformObservability: MiddlewareHandler<{ Bindings: Env }> = async
   const stream = c.res.headers.get("content-type")?.includes("text/event-stream") ?? false;
   const failure: RequestFailure = status >= 500 ? (c.get("platformFailure") ?? (c.error ? safeError(c.error) : {})) : {};
   const event = {
-    ...failure,
+    ...failure, ...counters,
     event_name: "web.request", method: c.req.method, route, stream,
     status_code: status, duration_ms: completed - started, signal: "response_headers",
     outcome: status >= 500 ? "error" : status >= 400 ? "rejected" : stream ? "started" : "success",

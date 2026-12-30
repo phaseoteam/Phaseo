@@ -6,6 +6,7 @@ const FIELDS = new Set([
   'error_summary', 'error_cause_name', 'error_cause_code', 'error_cause_stack',
   'provider', 'model', 'duration_ms', 'ttft_ms', 'provider_ttft_ms', 'attempt_count',
   'attempt_number', 'retryable', 'disconnected', 'job', 'scheduled_at', 'success_at',
+  'cache_hit', 'cache_miss', 'cache_invalidated', 'cache_coalesced', 'cache_fallback', 'cache_unconfirmed', 'cache_write_error',
   'pending_count', 'oldest_pending_seconds', 'failed_count', 'processed_count',
   'ram_available_bytes', 'ram_total_bytes', 'committed_bytes', 'swap_free_bytes', 'swap_total_bytes',
   'swap_in_pages', 'swap_out_pages', 'oom_kills', 'boot_seconds',
