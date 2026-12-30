@@ -101,6 +101,69 @@ try {
     for (const col of ['effective_from', 'effective_to']) assert.ok(plan.includes(table + '_' + col + '_idx'), plan);
   }
   console.log(plan.split('\n').filter(line => line.includes('Index') || line.includes('Execution Time')).join('\n'));
+  // Apply the scoped migration on top of the previous API, retaining snapshot callers.
+  await db.exec(`
+    truncate v2_model_provider_routes, v2_pricing_skus;
+    alter table v2_model_provider_routes add column model_slug text;
+    alter table v2_pricing_skus add column provider_model_id text, add column sku_id uuid primary key;
+    create table v2_pricing_sku_meters(sku_id uuid, price_nanos bigint);
+    create table public_monitor_weekly_usage(id int);
+    create table private.routing_catalogue_revision(singleton boolean primary key, revision bigint);
+    insert into private.routing_catalogue_revision values(true, 1);
+  `);
+  for (const name of ['v2_labs','v2_benchmark_sources','v2_benchmarks','v2_route_capabilities',
+    'v2_route_variants','v2_provider_regions','v2_service_tiers','provider_rate_limits',
+    'provider_catalog_policy_approvals','v2_subscription_plan_model_usage']) {
+    await db.exec(`create table public.${name}(provider_model_id text, updated_at timestamptz)`);
+  }
+  await db.exec(await readFile(new URL('../migrations/20261230120000_scope_public_read_revisions.sql', import.meta.url), 'utf8'));
+  const revisions = () => scalar(`array[
+    get_public_read_revision('pricing','lab/a'),get_public_read_revision('pricing','lab/b'),
+    get_public_read_revision('pricing'),get_public_read_revision('monitor'),
+    get_public_read_revision('subscriptions'),get_public_read_revision('benchmarks')]`);
+  async function changes(sql, expected) {
+    const old = await revisions();
+    await db.exec(sql);
+    const current = await revisions();
+    assert.deepEqual(current.flatMap((value,i) => value === old[i] ? [] : [i]),expected,sql);
+  }
+  // Check lock order before any counter write, including subscription-only changes.
+  await db.exec(`
+    create function require_routing_lock() returns trigger language plpgsql as $lock$
+    begin
+      if not exists (select from pg_locks where pid = pg_backend_pid()
+        and relation = 'private.routing_catalogue_revision'::regclass and mode = 'RowShareLock' and granted)
+      then raise exception 'website counter written before routing lock'; end if;
+      return new;
+    end $lock$;
+    create trigger check_lock before insert or update on private.website_revisions
+      for each row execute function require_routing_lock();
+  `);
+  await changes("insert into v2_benchmarks values ('bench',now())",[5]);
+  await changes("update v2_benchmarks set updated_at=clock_timestamp()",[]);
+  await changes("insert into v2_benchmarks select i::text,now() from generate_series(1,1000) i",[5]);
+  assert.equal(await scalar("(select revision::int from private.website_revisions where domain='benchmarks')"),2);
+  await changes("update v2_providers set status='disabled' where false",[]);
+  await changes("update v2_providers set status=status",[]);
+  await changes("insert into v2_subscription_plan_features values(now(),null)",[4]);
+  await changes("insert into v2_model_provider_routes(provider_model_id,model_slug,effective_from) values('r','lab/a',now())",[0,2,3]);
+  await changes("update v2_model_provider_routes set is_stealth=true",[0,2,3,5]);
+  await changes("insert into v2_pricing_skus values(now(),null,'r','00000000-0000-0000-0000-000000000001')",[0,2,3]);
+  await changes("insert into v2_pricing_sku_meters select sku_id,100 from v2_pricing_skus",[0,2,3]);
+  await changes("update v2_model_provider_routes set model_slug='lab/b'",[0,1,2,3,5]);
+  await changes("delete from v2_pricing_sku_meters",[1,2,3]);
+  await changes("truncate v2_route_variants",[0,1,2,3]);
+  await changes("begin; update v2_providers set status='disabled'; rollback",[]);
+  await changes("update v2_providers set status='disabled'",[0,1,2,3]);
+  await db.exec("begin; update v2_pricing_skus set effective_to=now()+interval '2 milliseconds'");
+  await changes("select pg_sleep(0.006); commit",[1,2,3]);
+  for (const role of ['anon','authenticated','service_role']) {
+    await db.exec('set role ' + role);
+    await assert.rejects(db.exec("delete from private.website_revisions"), /permission denied/);
+    if (role === 'service_role') await revisions();
+    else await assert.rejects(revisions(), /permission denied/);
+    await db.exec('reset role');
+  }
   console.log('Public read snapshot, revision, permissions and projection contracts passed');
 } finally {
   await db.close();

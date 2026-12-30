@@ -1,3 +1,4 @@
+import { cacheMetrics } from "@/cache/metrics";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
 import { sharedCatalogueRevision, sharedModelPricingRows, sharedProviderAttemptHealthRows, sharedStealthProviderIds } from "@/models/shared-model-queries";
@@ -34,7 +35,7 @@ describe("shared model page queries", () => {
 			return Response.json([{ provider: { api_provider_id: "acme" }, pricing_rules: [] }]);
 		}));
 
-		// /pricing and /pricing?shape=source ask for the same rows; gateway metadata asks for the standard tier.
+		// /pricing and /pricing?shape=source ask for the same rows; explicit tier filters still have their own keys.
 		await sharedModelPricingRows(env, "lab/model", null, null);
 		await sharedModelPricingRows(env, "lab/model", null, null);
 		await sharedModelPricingRows(env, "lab/model", null, "standard");
@@ -104,15 +105,35 @@ describe("shared model page queries", () => {
 		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 1 })]);
 		expect(pricingReads).toBe(1);
 		expect(JSON.parse(digestBodies[0])).toEqual({
-			p_kind: "pricing",
+			p_kind: "pricing", p_model_slug: "lab/model",
 		});
-		expect([...store.keys()].some((key) => key.includes(`/digest-payload/v2/model_pricing/`) && key.endsWith(`/${DIGEST_A}`))).toBe(true);
+		expect([...store.keys()].some((key) => key.includes(`/digest-payload/v3/model_pricing/`) && JSON.parse(store.get(key)!).revision === DIGEST_A)).toBe(true);
 
 		// The digest is reused for a minute; once it expires, a changed digest reads fresh rows.
 		digest = DIGEST_B;
-		for (const key of [...store.keys()].filter((key) => key.includes("/payload-digest/v2/"))) store.delete(key);
+		for (const key of [...store.keys()].filter((key) => key.includes("/payload-digest/v3/"))) store.delete(key);
 		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 2 })]);
 		expect(pricingReads).toBe(2);
+	});
+
+	it("counts cold reads, hits and changed revisions separately per model", async () => {
+		const store = fakeColoCache();
+		const counters = {};
+		let first = DIGEST_A;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const body = JSON.parse(String(init?.body));
+			if (String(input).includes("get_public_read_revision")) {
+				return Response.json(body.p_model_slug === "lab/a" ? first : DIGEST_A);
+			}
+			return Response.json([]);
+		}));
+		await cacheMetrics.run(counters, async () => {
+			for (const slug of ["lab/a", "lab/b"]) await sharedModelPricingRows(env, slug, null, null);
+			first = DIGEST_B;
+			for (const key of store.keys()) if (key.includes("/payload-digest/")) store.delete(key);
+			for (const slug of ["lab/a", "lab/b"]) await sharedModelPricingRows(env, slug, null, null);
+		});
+		expect(counters).toEqual({ cache_miss: 3, cache_hit: 1, cache_invalidated: 1 });
 	});
 
 	it("serves but does not store a payload whose digest moved during the download", async () => {
