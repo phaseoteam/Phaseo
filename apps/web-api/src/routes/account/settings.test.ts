@@ -48,6 +48,35 @@ it("leaves workload identity keys off the Keys page", async () => {
 	expect(keyList?.searchParams.get("key_kind")).toBe("neq.workload_identity");
 });
 
+it.each([
+	[false, false, []],
+	[false, true, []],
+	[true, false, ["beta"]],
+	[true, true, ["beta", "alpha"]],
+] as const)("respects BYOK provider channels with beta=%s and alpha=%s", async (beta, alpha, expected) => {
+	vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+		const url = new URL(input instanceof Request ? input.url : String(input));
+		if (url.pathname.endsWith("/workspace_settings")) {
+			expect(url.searchParams.get("select")).toContain("beta_channel_enabled,alpha_channel_enabled");
+			return Response.json([{ beta_channel_enabled: beta, alpha_channel_enabled: alpha }]);
+		}
+		if (url.pathname.endsWith("/v2_providers")) {
+			const statuses = url.searchParams.get("status") ?? "";
+			return Response.json(["beta", "alpha"].filter(status => statuses.includes(status)).map(status => ({
+				provider_slug: status, name: status, status, routable: true, routing_enabled: true, routes: [{}],
+			})));
+		}
+		return authenticatedFetch(input);
+	}));
+	const response = await app.request("https://phaseo.app/api/account/settings/byok?workspaceId=workspace-1", {
+		headers: { authorization: `Bearer ${sessionToken}` },
+	}, env);
+	expect(response.status).toBe(200);
+	const { providers } = await response.json() as { providers: { id: string; available: boolean }[] };
+	expect(providers.map(provider => provider.id)).toEqual(expected);
+	expect(providers.every(provider => provider.available)).toBe(true);
+});
+
 function authenticatedFetch(input: RequestInfo | URL): Response {
 	const url = input instanceof Request ? input.url : String(input);
 	if (url.includes("/auth/v1/user")) {

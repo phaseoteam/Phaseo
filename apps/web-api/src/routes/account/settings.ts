@@ -1171,13 +1171,13 @@ accountSettingsRouter.get("/byok", async (c) => {
 			.gte("month_start", monthStart.toISOString()).lt("month_start", nextMonthStart.toISOString())
 			.order("month_start", { ascending: false }).limit(1),
 		context.client.from("workspace_settings")
-			.select("byok_fallback_enabled")
+			.select("byok_fallback_enabled,beta_channel_enabled,alpha_channel_enabled")
 			.eq("workspace_id", workspaceId)
 			.maybeSingle(),
 		// Keep the outer join so the directory also includes unavailable offers.
 		context.client.from("v2_providers")
 			.select("provider_slug,name,status,offer_label,offer_scope,routable,routing_enabled,listing:metadata->>directory_listing,routes:v2_model_provider_routes(override:metadata->>external_routing_override,model:v2_models!inner(hidden,status),prices:v2_pricing_skus!inner(status))")
-			.in("status", ["active", "external", "not_ready"])
+			.in("status", ["active", "external", "beta", "alpha", "not_ready"])
 			.not("provider_slug", "in", "(inception,inceptron,nextbit)")
 			.eq("routes.routing_enabled", true)
 			.eq("routes.phaseo_status", "enabled")
@@ -1214,6 +1214,13 @@ accountSettingsRouter.get("/byok", async (c) => {
 			allowedModelSlugs: Array.isArray(row.allowed_model_slugs) ? row.allowed_model_slugs.map(String) : [],
 			allowedApiKeyIds: Array.isArray(row.allowed_api_key_ids) ? row.allowed_api_key_ids.map(String) : [],
 		}));
+	const betaEnabled = settingsResult.data?.beta_channel_enabled === true;
+	const alphaEnabled = betaEnabled && settingsResult.data?.alpha_channel_enabled === true;
+	const visibleProviders = (providers.data ?? []).filter(provider => {
+		if (provider.status === "beta") return betaEnabled;
+		if (provider.status === "alpha") return alphaEnabled;
+		return provider.status !== "not_ready" || provider.listing === "true";
+	});
 	const monthlyRequestCount = Number(usageResult.data?.[0]?.request_count ?? 0);
 	return c.json({
 		fallbackEnabled: settingsResult.data?.byok_fallback_enabled === true,
@@ -1222,7 +1229,7 @@ accountSettingsRouter.get("/byok", async (c) => {
 		legacyHiddenTotal: 0,
 		monthlyRequestCount,
 		nextMonthStartIso: nextMonthStart.toISOString(),
-		providers: (providers.data ?? []).filter(provider => provider.status !== "not_ready" || provider.listing === "true").map((provider) => ({
+		providers: visibleProviders.map((provider) => ({
 			id: provider.provider_slug,
 			name: provider.name,
 			label: provider.offer_label,
