@@ -6,8 +6,9 @@
 import { dispatchBackground, getSupabaseAdmin, getCache } from "@/runtime/env";
 import { getProviderResidencyMetadata, getRouteResidencyOverride } from "@/lib/config/providerResidency";
 import { parseRouteAvailabilityPolicy } from "@/lib/config/routeAvailability";
-import { getTextMany, keyVersionToken } from "@/core/kv";
+import { keyVersionToken } from "@/core/kv";
 import { tieredRead } from "@/core/tiered-cache";
+import { parseContextEntry, persistContext, readContextSegments } from "./context.cache";
 import { gatewayCreditCacheKey } from "@/core/gateway-credit-cache";
 import { isDataContributionAccessEnabled } from "@/core/feature-flags";
 import { normalizePrivateModelBaseUrl } from "@/core/private-models";
@@ -37,9 +38,7 @@ import {
 	computeStaticTtl,
 	getProviderPricingKey,
 	isCreditContextLike,
-	isDynamicContextLike,
 	hasConfiguredKeyLimits,
-	isStaticContextLike,
 	isWithinEffectiveWindow,
 	mergeCachedContext,
 	normalizeCapabilityStatus,
@@ -1246,41 +1245,17 @@ export async function fetchGatewayContext(args: {
     if (shouldUseCache) {
         const cacheReadStartedAt = performance.now();
         try {
-            const cachedValues = await getTextMany([
-                dynamicCacheKey,
-                staticCacheKey,
-                creditCacheKey,
-                ...(useContextBundle && !args.internalOnly ? [workspaceBundleCacheKey] : []),
-            ]);
-            const dynamicCachedRaw = cachedValues[dynamicCacheKey] ?? null;
-            const staticCachedRaw = cachedValues[staticCacheKey] ?? null;
-            const creditCachedRaw = cachedValues[creditCacheKey] ?? null;
-            const workspaceBundleRaw = cachedValues[workspaceBundleCacheKey] ?? null;
-            telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
-            const parseJson = (raw: string | null): unknown => {
-                if (!raw) return null;
-                try { return JSON.parse(raw); } catch { return null; }
-            };
-            const dynamicCandidate = parseJson(dynamicCachedRaw);
-            // Request/cost usage changes after every completion. A cached
-            // snapshot can admit subsequent requests past a configured cap,
-            // so only uncapped keys may use the dynamic context snapshot.
-            const dynamicParsed = isDynamicContextLike(dynamicCandidate) &&
-                dynamicCandidate.workspaceId === args.workspaceId &&
-                !hasConfiguredKeyLimits(dynamicCandidate.keyLimit)
-                ? dynamicCandidate
-                : null;
-            const staticCandidate = parseJson(staticCachedRaw);
-            const staticParsed = isStaticContextLike(staticCandidate) && staticCandidate.workspaceId === args.workspaceId
-                ? staticCandidate
-                : null;
+            const { dynamicParsed, staticParsed, creditCachedRaw } = await readContextSegments(
+                args.workspaceId, dynamicCacheKey, staticCacheKey, creditCacheKey,
+            );
             const workspaceBundle = dynamicParsed && !staticParsed && useContextBundle && !args.internalOnly
-                ? usableWorkspaceBundle(parseJson(workspaceBundleRaw), args.workspaceId)
+                ? usableWorkspaceBundle(parseContextEntry(await cache.get(workspaceBundleCacheKey, "text")), args.workspaceId)
                 : null;
+            telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
             if (dynamicParsed && (staticParsed || workspaceBundle)) {
                 let cacheStatus: ContextFetchTelemetry["cacheStatus"] = staticParsed ? "hit" : "model_miss";
                 let creditContext: CreditContextSnapshot | null = null;
-                const creditParsed = parseJson(creditCachedRaw);
+                const creditParsed = parseContextEntry(creditCachedRaw);
                 creditContext = isCreditContextLike(creditParsed) ? creditParsed : null;
                 if (!creditContext) {
                     const creditRefreshStartedAt = performance.now();
@@ -2051,13 +2026,13 @@ export async function fetchGatewayContext(args: {
             const staticPart = splitContextForCache(parsed).static;
             if (shouldUseCache) {
                 const cacheWriteStartedAt = performance.now();
-                const pricingAwareStaticTtl = computeStaticTtl(parsed);
+                const asOf = Date.now();
+                const pricingAwareStaticTtl = computeStaticTtl(parsed, asOf);
                 // Never let the routes outlive the workspace data (BYOK metadata) they were built from.
-                const workspaceRemainingS = Math.floor(WORKSPACE_BUNDLE_TTL_S - (Date.now() - modelMiss.workspace.at) / 1000);
+                const workspaceRemainingS = Math.floor(WORKSPACE_BUNDLE_TTL_S - (asOf - modelMiss.workspace.at) / 1000);
                 if (pricingAwareStaticTtl !== null && workspaceRemainingS >= 60) {
-                    dispatchBackground(cache.put(staticCacheKey, JSON.stringify(staticPart), {
-                        expirationTtl: clampTtl(Math.min(pricingAwareStaticTtl, workspaceRemainingS)),
-                    }).catch(() => undefined));
+                    dispatchBackground(persistContext(staticCacheKey, staticPart,
+                        clampTtl(Math.min(pricingAwareStaticTtl, workspaceRemainingS)), asOf).catch(() => undefined));
                 }
                 telemetry.cacheWriteMs = round3(performance.now() - cacheWriteStartedAt);
             }
@@ -2078,7 +2053,8 @@ export async function fetchGatewayContext(args: {
             try {
                 const split = splitContextForCache(parsed);
                 const dynamicTtl = clampDynamicTtl(computeAdaptiveTtlForDynamic(parsed));
-                const pricingAwareStaticTtl = computeStaticTtl(parsed);
+                const asOf = Date.now();
+                const pricingAwareStaticTtl = computeStaticTtl(parsed, asOf);
                 const staticTtl = pricingAwareStaticTtl === null
                     ? null
                     : clampTtl(isPreset ? Math.min(PRESET_TTL, pricingAwareStaticTtl) : pricingAwareStaticTtl);
@@ -2087,11 +2063,11 @@ export async function fetchGatewayContext(args: {
                 const backgroundCacheWrites: Promise<void>[] = [
                     ...(hasConfiguredKeyLimits(parsed.keyLimit)
                         ? []
-                        : [cache.put(dynamicCacheKey, JSON.stringify(split.dynamic), { expirationTtl: dynamicTtl })]),
+                        : [persistContext(dynamicCacheKey, split.dynamic, dynamicTtl, asOf)]),
                 ];
                 if (staticTtl !== null) {
                     backgroundCacheWrites.push(
-                        cache.put(staticCacheKey, JSON.stringify(split.static), { expirationTtl: staticTtl }),
+                        persistContext(staticCacheKey, split.static, staticTtl, asOf),
                     );
                 }
                 // Only alongside a dynamic entry: a capped key never uses the model-miss path.

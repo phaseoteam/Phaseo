@@ -44,13 +44,13 @@ const KEY = "key-a";
 const call = (model: string, overrides: Record<string, unknown> = {}) =>
     ({ workspaceId: WORKSPACE, apiKeyId: KEY, model, endpoint: "responses", ...overrides });
 
-function snapshot(model: string, at: number) {
+function snapshot(model: string, at: number, endpoints: string[]) {
     const resolved = aliases.get(model) ?? model;
     const provider = resolved.split("/")[0];
     return {
-        version: 1, model, resolvedModel: resolved, endpoints: ["text.generate", "responses"],
+        version: 1, model, resolvedModel: resolved, endpoints,
         checkedAt: at, expiresAt: at + 300_000,
-        variants: ["text.generate", "responses"].map(endpoint => ({
+        variants: endpoints.map(endpoint => ({
             endpoint,
             pricing: { [provider]: { provider, model, endpoint, effective_from: null, effective_to: null, currency: "USD", version: "v1", rules: [] } },
             providers: [{
@@ -97,7 +97,7 @@ beforeEach(() => {
     aliases.clear(); resolutionReads.length = 0;
     state.rpc.mockReset().mockImplementation(async (name: string, params: Record<string, any>) => {
         if (name === "gateway_fetch_request_context_bundle") return bundle(params);
-        if (name === "gateway_fetch_public_catalog_at") return { data: snapshot(params.p_model, Date.parse(params.p_at)), error: null };
+        if (name === "gateway_fetch_public_catalog_at") return { data: snapshot(params.p_model, Date.parse(params.p_at), params.p_endpoints), error: null };
         throw new Error(`Unexpected RPC: ${name}`);
     });
     state.from.mockReset().mockImplementation((table: string) => {
@@ -306,5 +306,92 @@ describe("context for a model the key has not used yet", () => {
         const bypass = await fetchGatewayContext(call("anthropic/model-b", { disableCache: true }));
         expect(bypass.contextTelemetry?.cacheStatus).toBe("bypass");
         expect(rpcCalls("gateway_fetch_request_context_bundle")).toHaveLength(2);
+    });
+});
+
+describe("versioned context in Worker memory", () => {
+    const args = call("openai/model-a");
+    const creditKey = `gateway:credit:${WORKSPACE}`;
+
+    it.each(["responses", "chat.completions", "text.generate"])("reads only credit for 100 warm %s calls and isolates mutations", async endpoint => {
+        const args = call("openai/model-a", { endpoint });
+        const { fetchGatewayContext } = await import("./context");
+        await fetchGatewayContext(args);
+        await drain();
+        expect(state.reads.some(key => key.startsWith("gateway:workspace-bundle:"))).toBe(false);
+        state.reads = [];
+        state.rpc.mockClear();
+        for (let i = 0; i < 100; i++) {
+            const result = await fetchGatewayContext(args);
+            expect(result.contextTelemetry?.cacheStatus).toBe("hit");
+            expect(result.providers).toHaveLength(1);
+            expect(result.key.ok).toBe(true);
+            result.providers.length = 0;
+            result.key.ok = false;
+        }
+        expect(state.reads).toEqual(Array(100).fill(creditKey));
+        expect(state.rpc).not.toHaveBeenCalled();
+    });
+
+    it("observes a credit update and a wallet invalidation while both segments are hot", async () => {
+        const { fetchGatewayContext } = await import("./context");
+        await fetchGatewayContext(args);
+        await drain();
+        const snapshot = JSON.parse(state.store.get(creditKey)!);
+        snapshot.credit.balanceNanos = 0;
+        snapshot.credit.ok = false;
+        state.store.set(creditKey, JSON.stringify(snapshot));
+        expect((await fetchGatewayContext(args)).credit.ok).toBe(false);
+        state.store.delete(creditKey);
+        const refreshed = await fetchGatewayContext(args);
+        expect(refreshed.contextTelemetry?.cacheStatus).toBe("credit_refresh");
+        expect(state.from).toHaveBeenCalledWith("wallets");
+        expect(refreshed.credit.ok).toBe(true);
+    });
+
+    it.each(["key", "workspace"])("uses a new %s version even when the previous entry is still hot", async scope => {
+        const { fetchGatewayContext } = await import("./context");
+        const { setKeyVersion } = await import("@core/kv");
+        await fetchGatewayContext(args);
+        await drain();
+        if (scope === "key") await setKeyVersion("id", KEY, 2);
+        else await (await import("./workspacePolicy")).bumpWorkspacePolicyVersion(WORKSPACE);
+        expect((await fetchGatewayContext(args)).contextTelemetry?.cacheStatus).toBe("miss");
+        expect(rpcCalls("gateway_fetch_request_context_bundle")).toHaveLength(2);
+    });
+
+    it.each(["cacheExpiresAt", "publicCatalogExpiresAt"])("never extends %s when promoting a KV hit", async field => {
+        const { fetchGatewayContext } = await import("./context");
+        await fetchGatewayContext(args);
+        await drain();
+        vi.setSystemTime(Date.now() + 31_000);
+        const route = [...state.store.keys()].find(key => key.startsWith("gateway:static:"))!;
+        const raw = JSON.parse(state.store.get(route)!);
+        raw[field] = Date.now() + 500;
+        state.store.set(route, JSON.stringify(raw));
+        state.reads = [];
+        expect((await fetchGatewayContext(args)).contextTelemetry?.cacheStatus).toBe("hit");
+        expect(state.reads).toContain(route);
+        state.reads = [];
+        await fetchGatewayContext(args);
+        expect(state.reads).toEqual([creditKey]);
+        vi.setSystemTime(Date.now() + 500);
+        expect((await fetchGatewayContext(args)).contextTelemetry?.cacheStatus).toBe("model_miss");
+        expect(state.reads.some(key => key.startsWith("gateway:workspace-bundle:"))).toBe(true);
+    });
+
+    it("does not promote entries written before absolute deadlines were introduced", async () => {
+        const { fetchGatewayContext } = await import("./context");
+        await fetchGatewayContext(args);
+        await drain();
+        vi.setSystemTime(Date.now() + 31_000);
+        const dynamic = [...state.store.keys()].find(key => key.startsWith("gateway:dynamic:"))!;
+        const entry = JSON.parse(state.store.get(dynamic)!);
+        delete entry.cacheExpiresAt;
+        state.store.set(dynamic, JSON.stringify(entry));
+        await fetchGatewayContext(args);
+        state.reads = [];
+        expect((await fetchGatewayContext(args)).contextTelemetry?.cacheStatus).toBe("hit");
+        expect(state.reads).toEqual(expect.arrayContaining([dynamic, creditKey]));
     });
 });
