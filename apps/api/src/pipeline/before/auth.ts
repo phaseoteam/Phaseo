@@ -1,3 +1,5 @@
+import { databaseUnavailable } from "./databaseAvailability";
+import { recordAdmission } from "../telemetry/request-receipt";
 import { getBindings, getSupabaseAdmin, dispatchBackground, configureRuntime, clearRuntime, ensureRuntimeForBackground, getCache } from "@/runtime/env";
 import { keyVersionToken } from "@/core/kv";
 import { getWorkspacePolicyVersionToken } from "@/pipeline/before/workspacePolicy";
@@ -281,6 +283,9 @@ function dispatchAuthenticationUsage(req: Request, task: () => Promise<unknown>)
     else dispatchBackground(task());
 }
 
+// Keep authentication rows and their KV copies free of unrelated settings.
+const AUTH_COLUMNS = "id,workspace_id,status,hash,expires_at,soft_blocked,scopes,created_by,key_kind,oauth_client_id,oauth_user_id,oauth_scopes,oauth_resource,ip_allowlist";
+
 type KeyRow = {
     ip_allowlist?: unknown;
     id: string;
@@ -514,7 +519,7 @@ function cacheKey(kid: string, row: KeyRow, versionToken: string | null): void {
             if (!workspaceVersion) return;
             const { data, error } = await getSupabaseAdmin()
                 .from("keys")
-                .select("*")
+                .select(AUTH_COLUMNS)
                 .eq("kid", kid)
                 .maybeSingle();
             const current = data as KeyRow | null;
@@ -619,12 +624,16 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
     let keyRow: KeyRow | null = null;
     let keyRowSource: "cache" | "db" | null = null;
 
-    const fetchFreshKeyRow = async (): Promise<KeyRow | "db_error" | null> => {
-        const { data, error } = await supabase
+    const fetchFreshKeyRow = async (): Promise<KeyRow | "db_error" | "db_unavailable" | null> => {
+        const start = performance.now();
+        const response = await supabase
             .from("keys")
-            .select("*")
+            .select(AUTH_COLUMNS)
             .eq("kid", parsed.kid)
             .maybeSingle();
+        recordAdmission(req, "auth_db", performance.now() - start);
+        if (databaseUnavailable(response)) return "db_unavailable";
+        const { data, error } = response;
         if (error) return "db_error";
         if (!data) return null;
         return data as KeyRow;
@@ -632,7 +641,9 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
 
     let keyCacheVersion: string | null = null;
     if (useKvCache) {
+        const start = performance.now();
         const cachedLookup = await getCachedKey(parsed.kid);
+        recordAdmission(req, "auth_lookup", performance.now() - start);
         keyCacheVersion = cachedLookup.versionToken;
         if (cachedLookup.value && cachedLookup.value !== "missing") {
             keyRow = cachedLookup.value;
@@ -642,7 +653,7 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
 
     if (!keyRow) {
         const freshKeyRow = await fetchFreshKeyRow();
-        if (freshKeyRow === "db_error") return { ok: false, reason: "db_error" };
+        if (typeof freshKeyRow === "string") return { ok: false, reason: freshKeyRow };
         if (!freshKeyRow) {
             // Do not negative-cache misses in KV to avoid write amplification
             // from high-cardinality invalid key traffic.
@@ -658,7 +669,7 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
     // If cache contains stale status/expiry, re-check from source-of-truth once.
     if (keyRowSource === "cache" && (keyRow.status !== "active" || isExpiredKey(keyRow.expires_at))) {
         const freshKeyRow = await fetchFreshKeyRow();
-        if (freshKeyRow === "db_error") return { ok: false, reason: "db_error" };
+        if (typeof freshKeyRow === "string") return { ok: false, reason: freshKeyRow };
         if (!freshKeyRow) return { ok: false, reason: "key_not_found_or_revoked" };
         keyRow = freshKeyRow;
         keyRowSource = "db";
@@ -694,7 +705,7 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
     // If hash compare failed against cached row, refresh from DB once and retry.
     if (!matchedPepper && keyRowSource === "cache") {
         const freshKeyRow = await fetchFreshKeyRow();
-        if (freshKeyRow === "db_error") return { ok: false, reason: "db_error" };
+        if (typeof freshKeyRow === "string") return { ok: false, reason: freshKeyRow };
         if (!freshKeyRow) return { ok: false, reason: "key_not_found_or_revoked" };
         if (freshKeyRow.status !== "active") return { ok: false, reason: "key_not_found_or_revoked" };
         if (isExpiredKey(freshKeyRow.expires_at)) return { ok: false, reason: "key_expired" };
@@ -723,7 +734,7 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
     // for the cache TTL.
     if (String(keyRow.key_kind ?? "standard") === "oauth_delegated") {
         const freshKeyRow = await fetchFreshKeyRow();
-        if (freshKeyRow === "db_error") return { ok: false, reason: "db_error" };
+        if (typeof freshKeyRow === "string") return { ok: false, reason: freshKeyRow };
         if (!freshKeyRow || freshKeyRow.status !== "active") {
             return { ok: false, reason: "key_not_found_or_revoked" };
         }
@@ -902,7 +913,7 @@ export async function authenticateManagement(
 
     const { data, error } = await supabase
         .from("management_keys")
-        .select("*")
+        .select(AUTH_COLUMNS)
         .eq("kid", parsed.kid)
         .maybeSingle();
 

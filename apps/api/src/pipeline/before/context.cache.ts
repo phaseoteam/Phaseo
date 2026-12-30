@@ -30,8 +30,10 @@ function rememberSegment(key: string, raw: string, entry: object) {
 export async function persistContext(key: string, value: object, expirationTtl: number, asOf: number) {
     const entry = { ...value, cacheExpiresAt: asOf + expirationTtl * 1000 };
     const raw = JSON.stringify(entry);
-    await getCache().put(key, raw, { expirationTtl });
+    // A following request on this isolate need not race KV propagation.
+    // The local copy still expires at the original, versioned deadline.
     rememberSegment(key, raw, entry);
+    await getCache().put(key, raw, { expirationTtl });
 }
 
 // Only versioned segments can use isolate memory. Always include the wallet

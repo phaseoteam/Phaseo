@@ -746,7 +746,7 @@ export async function handleStreamResponse(
             }
             const isByok = (result?.keySource ?? ctx.meta.keySource) === "byok";
             const maybeWriteStickyForUsage = async (usageForSticky: any) => {
-                if (!usageForSticky) return;
+                if (!usageForSticky || cacheAwareRoutingEnabled === false) return;
                 try {
                     await maybeWriteStickyRoutingFromUsage({
                         workspaceId: ctx.workspaceId,

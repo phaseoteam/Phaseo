@@ -9,9 +9,6 @@ import { loadPriceCard } from "@pipeline/pricing/loader";
 import { computeBill } from "@pipeline/pricing/engine";
 import type { PriceCard } from "@pipeline/pricing/types";
 import { ulid } from "@pipeline/before/genId";
-import { fetchGatewayContext } from "@pipeline/before/context";
-import { buildProviderCandidatesWithDiagnostics } from "@pipeline/before/utils";
-import { applyWorkspacePolicy, fetchWorkspacePolicy } from "@pipeline/before/workspacePolicy";
 import { enqueueAsyncGenAiOtlpExport } from "@observability/otlp-export";
 import { isLiveModel, liveConfig, createLiveConfig, priceLiveUsage, assertLiveFinalUsage, livePolicyCandidates, liveVoiceCard, withLiveUsageMeters, LIVE_VOICES, type LiveUsage } from "./live-sessions";
 import {
@@ -1124,6 +1121,10 @@ async function evaluateActiveRealtimePolicy(
 	if (accessReason) return { ok: false, reason: accessReason, spendLimit: false };
 	const live = isLiveModel(session.model_id);
 	const policyModel = live ? liveConfig(session.metadata).backendModel : session.model_id;
+	// The global gateway also exports the relay class. Avoid initializing the
+	// provider registry and schemas until a relay needs an active policy check.
+	const [{ fetchGatewayContext }, { buildProviderCandidatesWithDiagnostics }, { applyWorkspacePolicy, fetchWorkspacePolicy }] =
+		await Promise.all([import("@pipeline/before/context"), import("@pipeline/before/utils"), import("@pipeline/before/workspacePolicy")]);
 	const context = await fetchGatewayContext({
 		workspaceId: session.workspace_id,
 		apiKeyId: session.key_id ?? "00000000-0000-0000-0000-000000000000",

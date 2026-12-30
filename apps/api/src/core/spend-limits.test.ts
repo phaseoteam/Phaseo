@@ -1075,7 +1075,10 @@ describe("spend-limit coordinator", () => {
 			const reads: unknown[][] = [];
 			runtime.readFootprint = (...args) => { reads.push(args); return Promise.resolve(NONE); };
 			try {
-				expect(await startSpendLimitFootprint({ workspaceId: WORKSPACE, keyId: FREE_KEY, slot: createSpendLimitSlot() })).toEqual(NONE);
+				const candidate = { workspaceId: WORKSPACE, keyId: FREE_KEY, slot: createSpendLimitSlot() };
+				const first = startSpendLimitFootprint(candidate);
+				expect(startSpendLimitFootprint(candidate)).toBe(first);
+				expect(await first).toEqual(NONE);
 				expect(reads).toEqual([[WORKSPACE, FREE_KEY]]);
 				const decided = createSpendLimitSlot();
 				decided.decision = Promise.resolve({ outcome: "unavailable", keyLimit: null, admission: null, error: "x" });

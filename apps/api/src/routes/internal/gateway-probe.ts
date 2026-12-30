@@ -66,6 +66,7 @@ gatewayProbeRoutes.post("/", async (c, next) => {
 		total: performance.now() - start,
 	};
 	return Response.json({
+		miss_reason: t?.missReason,
 		timings_ms,
 		simulated: true,
 		cache: context.contextTelemetry?.cacheStatus ?? "unknown",

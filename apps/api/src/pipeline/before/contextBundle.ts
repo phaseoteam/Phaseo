@@ -1,3 +1,4 @@
+import { checkDatabaseResponse } from "./databaseAvailability";
 import * as z from "zod";
 import { getBindingsIfConfigured, getSupabaseAdmin } from "@/runtime/env";
 import { knownCatalogueRevision } from "@core/catalogue-revision";
@@ -106,9 +107,11 @@ function hasPublicProviders(entry: CatalogEntry | null): boolean {
 }
 
 async function fetchSnapshot(model: string, endpoints: string[], at: number): Promise<PublicCatalogSnapshot> {
-    const { data, error } = await getSupabaseAdmin().rpc("gateway_fetch_public_catalog_at", {
+    const response = await getSupabaseAdmin().rpc("gateway_fetch_public_catalog_at", {
         p_model: model, p_endpoints: endpoints, p_at: new Date(at).toISOString(),
     });
+    checkDatabaseResponse(response);
+    const { data, error } = response;
     if (error) throw new Error("gateway_public_catalog_refresh_failed");
     const snapshot = catalogSchema.parse(data);
     if (!matches(snapshot, model, endpoints)) throw new Error("gateway_public_catalog_mismatch");
@@ -197,6 +200,7 @@ export async function loadTextContextBundle(args: {
         endpoint: args.endpoint, include_catalog: false,
     }).then(result => ({ ...result, ms: performance.now() - rpcStarted }));
     const [{ entry, loaded }, rpc] = await Promise.all([catalogPromise, bundlePromise]);
+    checkDatabaseResponse(rpc);
     if (rpc.error) throw new Error(`gateway_context_bundle_error:${rpc.error.message ?? "unknown"}`);
     let rpcMs = rpc.ms;
     const bundle = z.object({
@@ -266,6 +270,8 @@ export async function resolveRequestedModel(model: string): Promise<string> {
                 .eq("provider_slug", model.slice(0, slash)).eq("provider_model_slug", model.slice(slash + 1)).eq("routing_enabled", true)
             : Promise.resolve({ data: [] as RouteRow[], error: null }),
     ]);
+    checkDatabaseResponse(alias);
+    checkDatabaseResponse(route);
     if (alias.error || route.error) throw new Error("gateway_model_resolution_failed");
     const aliased = ((alias.data ?? []) as unknown as AliasRow[]).find(row => typeof row.model_slug === "string")?.model_slug;
     if (aliased) return aliased;

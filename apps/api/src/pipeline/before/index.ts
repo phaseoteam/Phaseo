@@ -1,3 +1,4 @@
+import { admissionSpans } from "../telemetry/request-receipt";
 // lib/gateway/before/index.ts
 // Purpose: Before-stage helpers for auth, validation, and context building.
 // Why: Keeps pre-execution logic centralized and consistent.
@@ -366,6 +367,7 @@ async function runBeforeRequest(
 
     // 1) Auth
     const a = await timer.span("guardAuth", () => guardAuth(req));
+    for (const [name, ms] of Object.entries(admissionSpans(req) ?? {})) timer.record(name, ms);
     if (!a.ok) return a as { ok: false; response: Response };
     const { requestId, workspaceId, apiKeyId, apiKeyRef, apiKeyKid, userId, internal } = a.value;
     // Each report adds to the last, so a later model never drops an earlier ZDR flag.
@@ -989,6 +991,8 @@ async function runBeforeRequest(
         context_private_model: contextTelemetry?.privateModelMs,
         context_byok_hydration: contextTelemetry?.byokHydrationMs,
         context_key_version: contextTelemetry?.keyVersionMs,
+        context_api_key_version: contextTelemetry?.apiKeyVersionMs,
+        context_workspace_version: contextTelemetry?.workspaceVersionMs,
         context_cache_read: contextTelemetry?.cacheReadMs,
         context_catalog_read: contextTelemetry?.catalogReadMs,
         context_credit_refresh: contextTelemetry?.creditRefreshMs,
@@ -1945,6 +1949,8 @@ async function runBeforeRequest(
         debug,
         providerCapabilitiesBeta: betaCapabilities,
         beta,
+        contextMissReason: contextTelemetry?.missReason,
+        spendPath: contextTelemetry?.spendPath,
         beforeContextMs: contextTelemetry?.totalMs ?? null,
         beforeContextCacheStatus: contextTelemetry?.cacheStatus ?? null,
         beforeContextKeyVersionMs: contextTelemetry?.keyVersionMs ?? null,

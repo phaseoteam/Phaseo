@@ -77,6 +77,7 @@ vi.mock("@core/customer-rate-limits", () => ({
 }));
 
 vi.mock("@core/rate-limit-policies", () => ({
+	prepareRateLimitPlan: vi.fn(),
 	guardRateLimitPolicies: (...args: any[]) => policyGuardMock(...args),
 	chargeRateLimitPolicyTokens: (...args: any[]) => policyTokenChargeMock(...args),
 }));

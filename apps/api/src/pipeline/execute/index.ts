@@ -124,7 +124,7 @@ import { sanitizeUrlForLogging } from "@/lib/security/sanitizeUrl";
 import { withoutStackFrames } from "@/lib/safe-json";
 import { extractDownstreamRateLimitHeaders } from "../upstream-rate-limit-headers";
 import { guardFreeRouteQuota, type FreeQuotaTiming } from "@core/customer-rate-limits";
-import { chargeRateLimitPolicyTokens, guardRateLimitPolicies } from "@core/rate-limit-policies";
+import { chargeRateLimitPolicyTokens, guardRateLimitPolicies, prepareRateLimitPlan } from "@core/rate-limit-policies";
 import { applySpendRuleBlocks } from "@core/spend-blocks";
 import { shouldRecordLastUsed } from "@core/last-used-throttle";
 import { applyUpstreamPromptCacheKey, resolveUpstreamPromptCacheKey } from "./prompt-cache-key";
@@ -946,6 +946,8 @@ async function attemptProviderWithIR(
 	// Resolve pricing and enforce customer admission before acquiring a health probe.
 	let pricingCard = candidate.pricingCard ?? null;
 	if (!pricingCard) {
+		// Overlap independent reads. The guard below still owns all quota mutations.
+		prepareRateLimitPlan(ctx);
 		pricingCard = await timing.timer.span(`${attemptPrefix}_load_pricecard`, () =>
 			loadPriceCard(candidate.providerId, candidateApiModelId ?? baseModel, ctx.capability, providerModelSlug, candidate.accessScope === "internal"),
 		);

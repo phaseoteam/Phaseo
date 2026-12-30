@@ -159,6 +159,9 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
         if (downstreamClosed) return;
         downstreamClosed = true;
         ctx.meta.downstreamDisconnected = true;
+        if (typeof ctx.meta.startedAtMs === "number") {
+            ctx.meta.disconnectedMs = Math.max(0, Date.now() - ctx.meta.startedAtMs);
+        }
         if (!onDrainCheckpoint || finalUsageSettled) return;
         for (const delayMs of DRAIN_CHECKPOINT_DELAYS_MS) {
             drainCheckpointTimers.push(setTimeout(() => {
@@ -230,12 +233,20 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
         ctx.protocol === "openai.chat.completions" || ctx.protocol === "openai.responses" || ctx.protocol === "anthropic.messages"
             ? ctx.protocol
             : null;
+    // Successful writes include downstream backpressure, not client receipt.
+    const noteWrite = () => {
+        if (typeof ctx.meta.startedAtMs !== "number") return;
+        const elapsed = Math.max(0, Date.now() - ctx.meta.startedAtMs);
+        ctx.meta.firstStreamWriteMs ??= elapsed;
+        ctx.meta.lastStreamWriteMs = elapsed;
+    };
     const writeJson = async (obj: unknown, eventName?: string | null) => {
         if (downstreamClosed) return;
         const prefix = eventName ? `event: ${eventName}\n` : "";
         const line = `${prefix}data: ${JSON.stringify(obj)}\n\n`;
         try {
             await writer.write(enc.encode(line));
+            noteWrite();
         } catch {
             noteDownstreamClosed();
             return;
@@ -419,6 +430,7 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
                         if (!downstreamClosed) {
                             try {
                                 await writer.write(enc.encode(frame.raw + "\n\n"));
+                                noteWrite();
                             } catch {
                                 noteDownstreamClosed();
                             }
@@ -707,6 +719,7 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
             if (chatTerminal && completed && !downstreamClosed) {
                 try {
                     await writer.write(enc.encode("data: [DONE]\n\n"));
+                    noteWrite();
                 } catch {
                     downstreamClosed = true;
                 }
