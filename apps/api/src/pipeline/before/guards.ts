@@ -1,3 +1,4 @@
+import { DatabaseUnavailable } from "./databaseAvailability";
 // lib/gateway/before/guards.ts
 // Purpose: Before-stage helpers for auth, validation, and context building.
 // Why: Keeps pre-execution logic centralized and consistent.
@@ -254,6 +255,7 @@ const TRANSIENT_DATABASE_ERROR = /statement timeout|lock timeout|\b(?:57014|55P0
 /** True when a context-loading failure is a busy database, which a retry can fix. */
 export function isTransientDatabaseError(error: unknown): boolean {
     for (let current = error, depth = 0; current != null && depth < 4; depth += 1) {
+        if (current instanceof DatabaseUnavailable) return true;
         if (typeof current === "string") return TRANSIENT_DATABASE_ERROR.test(current);
         if (typeof current !== "object") return false;
         const { message, code, cause } = current as { message?: unknown; code?: unknown; cause?: unknown };
@@ -581,6 +583,11 @@ export async function guardAuth(req: Request, options: GuardAuthOptions = {}): P
     });
     if (!auth.ok) {
         const { reason, message } = auth as AuthFailure;
+        if (reason === "db_unavailable") {
+            const response = err("service_unavailable", { reason: "authentication_unavailable", retryable: true, request_id: requestId });
+            response.headers.set("Retry-After", String(CONTEXT_UNAVAILABLE_RETRY_AFTER_SECONDS));
+            return { ok: false, response };
+        }
         return { ok: false, response: err("unauthorised", { reason, ...(message ? { message } : {}), request_id: requestId }) };
     }
     return {
@@ -791,6 +798,9 @@ export async function guardContext(args: {
         const spendLimitStartedAt = performance.now();
         const decision = enforced ? await enforced : null;
         if (enforced && context.contextTelemetry) {
+            context.contextTelemetry.spendPath = decision?.outcome === "unavailable"
+                ? (decision.error === "spend_limit_timeout" ? "timeout" : "unavailable")
+                : decision?.source;
             context.contextTelemetry.spendLimitMs = Math.round((performance.now() - spendLimitStartedAt) * 1000) / 1000;
         }
         if (decision?.outcome === "denied") {
@@ -947,6 +957,8 @@ export function makeMeta(input: {
     debug?: DebugOptions;
     providerCapabilitiesBeta?: boolean;
     beta?: RequestBetaOptions;
+    contextMissReason?: string;
+    spendPath?: string;
     beforeContextMs?: number | null;
     beforeContextCacheStatus?: "hit" | "miss" | "bypass" | "credit_refresh" | "model_miss" | null;
     beforeContextKeyVersionMs?: number | null;
@@ -1031,6 +1043,8 @@ export function makeMeta(input: {
         startedAtMs: input.startedAtMs ?? Date.now(),
         keySource: "gateway",
         byokKeyId: null,
+        contextMissReason: input.contextMissReason,
+        spendPath: input.spendPath,
         beforeContextMs: input.beforeContextMs ?? undefined,
         beforeContextCacheStatus: input.beforeContextCacheStatus ?? undefined,
         beforeContextKeyVersionMs: input.beforeContextKeyVersionMs ?? undefined,

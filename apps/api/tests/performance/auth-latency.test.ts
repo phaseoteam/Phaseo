@@ -77,6 +77,8 @@ const runtime = vi.hoisted(() => {
 
 vi.mock("@/runtime/env", () => ({
 	getBindings: () => runtime.bindings,
+	getBindingsIfConfigured: () => runtime.bindings,
+	ensureRuntimeForBackground: () => () => {},
 	getCache: () => runtime.cache as unknown as KVNamespace,
 	getSupabaseAdmin: () => runtime.supabase,
 	dispatchBackground: (promise: Promise<unknown>) => {
@@ -134,7 +136,8 @@ describe("authenticate warm-cache latency", () => {
 		};
 
 		await runtime.cache.put(`gateway:keyver:kid:${kid}`, "7");
-		await runtime.cache.put(`gateway:key:${kid}:v7`, JSON.stringify(row));
+		await runtime.cache.put(`gateway:workspace-policy-version:${row.workspace_id}`, "3");
+		await runtime.cache.put(`gateway:key:ip-policy-v1:${kid}:v7`, JSON.stringify({ ...row, workspace_cache_version: "v3" }));
 
 		const request = buildRequest(token);
 		const warm = await authenticate(request, { useKvCache: true });

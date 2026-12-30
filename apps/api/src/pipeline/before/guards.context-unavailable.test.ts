@@ -1,3 +1,4 @@
+import { checkDatabaseResponse } from "./databaseAvailability";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { guardContext, isTransientDatabaseError } from "./guards";
 import { fetchGatewayContext } from "./context";
@@ -77,4 +78,14 @@ describe("isTransientDatabaseError", () => {
 	])("treats %s as a real failure", (error) => {
 		expect(isTransientDatabaseError(error)).toBe(false);
 	});
+});
+
+it.each([0, 502, 503, 504, 520, 521, 522, 523, 524])("classifies a Supabase %i as transient", status => {
+    expect.assertions(1);
+    try { checkDatabaseResponse({ status, error: { message: "upstream" } }); }
+    catch (error) { expect(isTransientDatabaseError(error)).toBe(true); }
+});
+it("leaves successful and application errors alone", () => {
+    checkDatabaseResponse({ status: 200, error: null });
+    checkDatabaseResponse({ status: 400, error: { message: "521" } });
 });

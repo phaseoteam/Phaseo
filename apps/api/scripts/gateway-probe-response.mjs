@@ -28,3 +28,9 @@ export async function readProbeResponse(stream) {
 	});
 	return result.status === 200 ? { status: 200, data: JSON.parse(result.body) } : result;
 }
+
+// Leave headroom below the observed 10,000-response disconnect.
+// The largest individual stage is 5,000 requests.
+export function rotateBeforeStage(sent, count) {
+	return sent + count > 9000;
+}

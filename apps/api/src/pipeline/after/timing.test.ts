@@ -373,3 +373,17 @@ describe("recordProviderRound", () => {
 		expect(resolveOutputSpeedWindow(ctx)).toEqual({ durationMs: 11_000, outputTokens: 1_000, reasoningTokens: null, arrivals: null });
 	});
 });
+
+it("keeps post-dispatch milestones separate from the frozen routing snapshot", () => {
+	const ctx = buildContext();
+	Object.assign(ctx.meta, {
+		routingTiming: { auth_lookup: 4, context_workspace_version: 5 },
+		contextMissReason: "model", spendPath: "lease", upstreamHeadersMs: 18,
+		firstStreamWriteMs: 42, lastStreamWriteMs: 65, chargeFinishedMs: 91,
+	});
+	expect(buildResponseTimeline(ctx)).toMatchObject({
+		context_miss_reason: "model", spend_path: "lease",
+		steps: { auth_lookup: 4, context_workspace_version: 5 },
+		milestones: { upstream_headers_ms: 18, first_write_ms: 42, latest_write_ms: 65, charge_finished_ms: 91 },
+	});
+});

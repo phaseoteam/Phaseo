@@ -378,7 +378,11 @@ export function recordShadowSpend(args: {
  * request retried with a fallback model makes a new attempt, so `attempt` keeps its admission
  * (and the coordinator's lease ids derived from it) apart from the previous attempt's.
  */
-export type SpendLimitSlot = { attempt: string; decision: Promise<SpendLimitDecision> | null };
+export type SpendLimitSlot = {
+	attempt: string;
+	decision: Promise<SpendLimitDecision> | null;
+	footprint?: { workspaceId: string; keyId: string; read: Promise<SpendLimitFootprint | null> };
+};
 
 export function createSpendLimitSlot(): SpendLimitSlot {
 	return { attempt: crypto.randomUUID(), decision: null };
@@ -398,10 +402,19 @@ export function startSpendLimitFootprint(args: {
 	try {
 		if (!args.slot || args.slot.decision || args.internal || !args.keyId || !KEY_ID.test(args.keyId)) return null;
 		if (currentMode() !== "enforce") return null;
-		return readSpendLimitFootprint(args.workspaceId, args.keyId).catch((error) => {
+		// Concurrent model candidates share a request slot, never a cross-request I/O promise.
+		const pending = args.slot.footprint;
+		if (pending?.workspaceId === args.workspaceId && pending.keyId === args.keyId) return pending.read;
+		const read = readSpendLimitFootprint(args.workspaceId, args.keyId).catch((error) => {
 			console.warn("spend_limit_footprint_unavailable", { error: error instanceof Error ? error.message : String(error) });
 			return null;
 		});
+		const slot = args.slot;
+		slot.footprint = { workspaceId: args.workspaceId, keyId: args.keyId, read };
+		void read.then(() => {
+			if (slot.footprint?.read === read) slot.footprint = undefined;
+		});
+		return read;
 	} catch {
 		return null;
 	}

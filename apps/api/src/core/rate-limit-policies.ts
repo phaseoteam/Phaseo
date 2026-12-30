@@ -541,8 +541,9 @@ export function chargeRateLimitPolicyTokens(ctx: PipelineContext, usage: unknown
 	}
 }
 
-async function admitRequest(ctx: PipelineContext): Promise<Response | null> {
-	if (!policyQuotaBindings()) return null;
+// Preload only the plan, never a quota admission. Response-cache hits skip execution.
+export function prepareRateLimitPlan(ctx: PipelineContext) {
+	if (ctx.internal || ctx.classifierSubrequest || !policyQuotaBindings()) return null;
 	let pending = pendingLimits.get(ctx);
 	if (!pending) {
 		pending = resolveRequestLimits(ctx).catch((error) => {
@@ -551,7 +552,11 @@ async function admitRequest(ctx: PipelineContext): Promise<Response | null> {
 		});
 		pendingLimits.set(ctx, pending);
 	}
-	const state = await pending;
+	return pending;
+}
+
+async function admitRequest(ctx: PipelineContext): Promise<Response | null> {
+	const state = await prepareRateLimitPlan(ctx);
 	if (!state) return null;
 	const denial = await admitPolicyQuotas({ scopes: policyScopes(state), admissionId: state.admissionId, leases: ctx.rateLimitConcurrency ?? null });
 	if (!denial) return null;

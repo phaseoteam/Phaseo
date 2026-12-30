@@ -195,6 +195,9 @@ export async function recordUsageAndChargeOnce(args: {
 	const lastError = await chargeWithRetries(ctx, inSteps
 		? { kind: "total", totalNanos: Math.round(costNanos), final: true }
 		: { kind: "one_off", costNanos });
+	if (typeof ctx.meta.startedAtMs === "number") {
+		ctx.meta.chargeFinishedMs = Math.max(0, Date.now() - ctx.meta.startedAtMs);
+	}
 	if (!lastError) {
 		meta.__usageChargeRecorded = true;
 		// The amount the wallet confirmed: a failure audit after this still records it (audit.ts).

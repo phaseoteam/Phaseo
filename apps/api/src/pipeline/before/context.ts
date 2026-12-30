@@ -1,3 +1,5 @@
+import { checkDatabaseResponse, DatabaseUnavailable } from "./databaseAvailability";
+import { readLocalText, writeLocalText } from "@/core/tiered-cache";
 // lib/gateway/before/context.ts
 // Purpose: Before-stage helpers for auth, validation, and context building.
 // Why: Keeps pre-execution logic centralized and consistent.
@@ -193,11 +195,13 @@ async function fetchFreshCreditContext(args: {
 	endpoint: string;
 	teamEnrichment?: GatewayContextData["teamEnrichment"];
 }): Promise<CreditContextSnapshot> {
-	const { data, error } = await getSupabaseAdmin()
+	const response = await getSupabaseAdmin()
 		.from("wallets")
 		.select("balance_nanos,reserved_nanos")
 		.eq("workspace_id", args.workspaceId)
 		.maybeSingle();
+	checkDatabaseResponse(response);
+	const { data, error } = response;
 	if (error) {
 		throw new Error(`gateway_credit_refresh_failed:${error.message ?? "unknown"}`);
 	}
@@ -1232,6 +1236,7 @@ export async function fetchGatewayContext(args: {
             versionToken = `${keyVersion}.w${workspaceVersion.replace(/^v/, "")}`;
         } else {
             // A counter could not be read, so any cached entry may predate a change.
+            telemetry.missReason = "version_unavailable";
             shouldUseCache = false;
         }
     }
@@ -1257,8 +1262,11 @@ export async function fetchGatewayContext(args: {
             const { dynamicParsed, staticParsed, creditCachedRaw } = await readContextSegments(
                 args.workspaceId, dynamicCacheKey, staticCacheKey, creditCacheKey,
             );
+            if (!dynamicParsed || !staticParsed) {
+                telemetry.missReason = !dynamicParsed && !staticParsed ? "both" : !dynamicParsed ? "key" : "model";
+            }
             const workspaceBundle = dynamicParsed && !staticParsed && useContextBundle && !args.internalOnly
-                ? usableWorkspaceBundle(parseContextEntry(await cache.get(workspaceBundleCacheKey, "text")), args.workspaceId)
+                ? usableWorkspaceBundle(parseContextEntry(readLocalText(workspaceBundleCacheKey) ?? await cache.get(workspaceBundleCacheKey, "text")), args.workspaceId)
                 : null;
             telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
             if (dynamicParsed && (staticParsed || workspaceBundle)) {
@@ -1310,7 +1318,9 @@ export async function fetchGatewayContext(args: {
                 }
                 modelMiss = { dynamic: dynamicParsed, credit: creditContext, workspace: workspaceBundle! };
             }
-        } catch {
+        } catch (error) {
+            if (error instanceof DatabaseUnavailable) throw error;
+            telemetry.missReason = "cache_error";
             telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
             // ignore cache read failures
         }
@@ -1337,10 +1347,12 @@ export async function fetchGatewayContext(args: {
                 api_key_id: args.apiKeyId,
             };
 
-            const { data, error } = await supabase.rpc(
+            const response = await supabase.rpc(
                 "gateway_fetch_request_context_with_reservations",
                 rpcArgs,
             );
+            checkDatabaseResponse(response);
+            const { data, error } = response;
             if (error) throw new Error(`gateway_context_rpc_error:${error.message ?? "unknown"}`);
             const payload = Array.isArray(data) ? (data.length ? data[0] : null) : data;
             if (!payload) throw new Error("gateway_context_rpc_empty");
@@ -2081,9 +2093,11 @@ export async function fetchGatewayContext(args: {
                 }
                 // Only alongside a dynamic entry: a capped key never uses the model-miss path.
                 if (contextBundle && !contextBundle.workspaceFromCache && !args.internalOnly && !hasConfiguredKeyLimits(parsed.keyLimit)) {
-                    backgroundCacheWrites.push(
-                        cache.put(workspaceBundleCacheKey, JSON.stringify(contextBundle.workspace), { expirationTtl: WORKSPACE_BUNDLE_TTL_S }),
-                    );
+                    const raw = JSON.stringify(contextBundle.workspace);
+                    // Only versioned, uncapped workspaces. Keep the original age check on read.
+                    writeLocalText(workspaceBundleCacheKey, raw, Math.min(Date.now() + 30_000,
+                        contextBundle.workspace.at + (WORKSPACE_BUNDLE_TTL_S - 60) * 1000));
+                    backgroundCacheWrites.push(cache.put(workspaceBundleCacheKey, raw, { expirationTtl: WORKSPACE_BUNDLE_TTL_S }));
                 }
                 if (backgroundCacheWrites.length > 0) {
                     dispatchBackground(

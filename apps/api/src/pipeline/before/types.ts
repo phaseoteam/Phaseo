@@ -338,6 +338,8 @@ export type KeyEnrichment = {
 };
 
 export type ContextFetchTelemetry = {
+    missReason?: "cache_error" | "version_unavailable" | "key" | "model" | "both";
+    spendPath?: "footprint" | "coordinator" | "lease" | "timeout" | "unavailable";
     catalogReadMs?: number;
     catalogCacheStatus?: "hit" | "miss" | "bypass";
     presetAccessMs?: number | null;

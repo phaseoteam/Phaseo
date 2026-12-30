@@ -1,3 +1,4 @@
+import { recordAdmission } from "@pipeline/telemetry/request-receipt";
 import { Hono, type Context, type Handler } from "hono";
 import type { Env } from "@/runtime/types";
 
@@ -8,8 +9,10 @@ export function lazyRouter(prefix: string | null, load: () => Promise<Hono<Env>>
     const mounts = new Map<string, Hono<Env>>();
     const parents = new WeakMap<Request, { context: Context<Env>; unmatched: boolean }>();
     return async (c, next) => {
+        const start = initialized ? null : performance.now();
         initialized ??= load().catch(error => { initialized = undefined; throw error; });
         const router = await initialized;
+        if (start !== null) recordAdmission(c.req.raw, "route_init", performance.now() - start);
         const base = prefix ?? (c.req.routePath.replace(/\/?\*$/, "") || "/");
         let mounted = mounts.get(base);
         if (!mounted) {

@@ -143,7 +143,8 @@ describe("context for a model the key has not used yet", () => {
         await drain();
         expect(rpcCalls("gateway_fetch_request_context_bundle")).toHaveLength(1);
         expect(rpcCalls("gateway_fetch_public_catalog_at").map(entry => entry[1].p_model)).toEqual(["openai/model-a", "anthropic/model-b"]);
-        expect(second.contextTelemetry?.cacheStatus).toBe("model_miss");
+        expect(second.contextTelemetry).toMatchObject({ cacheStatus: "model_miss", missReason: "model" });
+        expect(state.reads.some(key => key.includes("workspace-bundle"))).toBe(false);
         expect(second.resolvedModel).toBe("anthropic/model-b");
         expect(second.providers.map(provider => provider.providerId)).toEqual(["anthropic"]);
         // Workspace data: BYOK metadata from the cached workspace part, settings and account data from the cached entries.
@@ -394,4 +395,21 @@ describe("versioned context in Worker memory", () => {
         expect((await fetchGatewayContext(args)).contextTelemetry?.cacheStatus).toBe("hit");
         expect(state.reads).toEqual(expect.arrayContaining([dynamic, creditKey]));
     });
+});
+
+it("does not retry a failed wallet refresh through the full context RPC", async () => {
+    const { fetchGatewayContext } = await import("./context");
+    await fetchGatewayContext(call("openai/model-a"));
+    await drain();
+    state.store.delete("gateway:credit:" + WORKSPACE);
+    const from = state.from.getMockImplementation()!;
+    state.from.mockImplementation((table: string) => {
+        if (table !== "wallets") return from(table);
+        const query: any = { select: () => query, eq: () => query, maybeSingle: async () => ({
+            status: 521, error: { message: "database unavailable" }, data: null,
+        }) };
+        return query;
+    });
+    await expect(fetchGatewayContext(call("openai/model-a"))).rejects.toThrow("gateway_database_unavailable");
+    expect(rpcCalls("gateway_fetch_request_context_bundle")).toHaveLength(1);
 });

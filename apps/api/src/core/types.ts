@@ -118,6 +118,13 @@ export type RequestMeta = {
 	 * timer and restart attempt numbering) cannot overwrite what routing_ms describes.
 	 */
 	routingTiming?: Record<string, number>;
+	contextMissReason?: string;
+	spendPath?: string;
+	firstStreamWriteMs?: number;
+	lastStreamWriteMs?: number;
+	disconnectedMs?: number;
+	responseEncodedMs?: number;
+	chargeFinishedMs?: number;
 	timeToLatestUpstreamRequestMs?: number;
     upstreamHeadersMs?: number;
 	provider_duration_ms?: number;
