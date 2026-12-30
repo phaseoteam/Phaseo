@@ -10,6 +10,9 @@ BEGIN
   IF TG_OP = 'UPDATE' AND to_jsonb(OLD) - 'updated_at' = to_jsonb(NEW) - 'updated_at' THEN
     RETURN NULL;
   END IF;
+  -- Multi-statement catalogue writers can already hold this lock. Take it
+  -- before any website counter so the later routing trigger cannot invert the order.
+  PERFORM 1 FROM private.routing_catalogue_revision WHERE singleton FOR UPDATE;
   FOREACH topic IN ARRAY TG_ARGV LOOP
     IF topic = 'benchmarks' AND TG_TABLE_NAME = 'v2_model_provider_routes' AND TG_OP <> 'TRUNCATE' THEN
       -- Rankings exclude models served through stealth routes.

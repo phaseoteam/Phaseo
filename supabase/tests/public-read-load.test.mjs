@@ -108,6 +108,8 @@ try {
     alter table v2_pricing_skus add column provider_model_id text, add column sku_id uuid primary key;
     create table v2_pricing_sku_meters(sku_id uuid, price_nanos bigint);
     create table public_monitor_weekly_usage(id int);
+    create table private.routing_catalogue_revision(singleton boolean primary key, revision bigint);
+    insert into private.routing_catalogue_revision values(true, 1);
   `);
   for (const name of ['v2_labs','v2_benchmark_sources','v2_benchmarks','v2_route_capabilities',
     'v2_route_variants','v2_provider_regions','v2_service_tiers','provider_rate_limits',
@@ -125,6 +127,18 @@ try {
     const current = await revisions();
     assert.deepEqual(current.flatMap((value,i) => value === old[i] ? [] : [i]),expected,sql);
   }
+  // Check lock order before any counter write, including subscription-only changes.
+  await db.exec(`
+    create function require_routing_lock() returns trigger language plpgsql as $lock$
+    begin
+      if not exists (select from pg_locks where pid = pg_backend_pid()
+        and relation = 'private.routing_catalogue_revision'::regclass and mode = 'RowShareLock' and granted)
+      then raise exception 'website counter written before routing lock'; end if;
+      return new;
+    end $lock$;
+    create trigger check_lock before insert or update on private.website_revisions
+      for each row execute function require_routing_lock();
+  `);
   await changes("insert into v2_benchmarks values ('bench',now())",[5]);
   await changes("update v2_benchmarks set updated_at=clock_timestamp()",[]);
   await changes("insert into v2_benchmarks select i::text,now() from generate_series(1,1000) i",[5]);
