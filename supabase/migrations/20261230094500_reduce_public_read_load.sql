@@ -118,7 +118,9 @@ BEGIN
     FROM public.get_benchmark_directory() d;
   END IF;
   IF stamp IS DISTINCT FROM public.get_public_read_revision(p_kind) THEN
-    RAISE EXCEPTION 'catalogue changed during snapshot' USING ERRCODE = '40001';
+    -- The build was one consistent statement. Serve it to this caller only,
+    -- leaving the next reader to rebuild against the new revision.
+    RETURN result;
   END IF;
   INSERT INTO private.public_read_snapshots(kind, revision, payload)
     VALUES (p_kind, stamp, result)

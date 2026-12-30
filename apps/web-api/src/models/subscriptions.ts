@@ -189,5 +189,7 @@ export function mergeOrderedPlanLists(lists: Row[][]): Row[] {
 			if (remaining === 0) ready.push(follower);
 		}
 	}
-	return merged;
+	// A rename between cached reads can introduce a cycle. In that case,
+	// preserve every plan once in first-seen order.
+	return merged.length === rows.size ? merged : [...rows.values()];
 }

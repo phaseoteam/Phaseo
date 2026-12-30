@@ -41,6 +41,15 @@ describe("subscription plans for selected models", () => {
 		expect(merged.indexOf("c")).toBeLessThan(merged.indexOf("d"));
 	});
 
+	it("keeps all plans when two catalogue versions disagree about their order", () => {
+		const merged = mergeOrderedPlanLists([
+			[plan("a"), plan("b"), plan("c")],
+			[plan("b"), plan("a")],
+			[plan("d")],
+		]);
+		expect(merged.map(row => row.plan_uuid)).toEqual(["a", "b", "c", "d"]);
+	});
+
 	it("reads only the selected models' plans", async () => {
 		const rpc = vi.fn(async (name: string, args: { p_model_slug: string | null }) => ({
 			data: name !== "get_v2_subscription_catalogue" ? [] : args.p_model_slug === "one"

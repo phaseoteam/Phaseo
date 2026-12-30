@@ -69,6 +69,19 @@ try {
   assert.equal((await monitor())[0].build,2);
   await db.exec("delete from public.artificial_analysis_public_snapshots");
   assert.equal(await scalar('(select count(*) from private.aa_public_models)'),0);
+  // Simulate a catalogue revision advancing inside a cold directory build.
+  await db.exec(`
+    create or replace function public.get_benchmark_directory()
+    returns table(benchmark_id text, model_count bigint) language sql volatile as $$
+      update public.revisions set revision = revision + 1;
+      select 'changed', 3::bigint
+    $$;
+  `);
+  const stored = () => scalar("(select payload from private.public_read_snapshots where kind = 'benchmarks')");
+  const previous = await stored();
+  assert.deepEqual(await scalar("public.get_public_read_snapshot('benchmarks')"), [{benchmark_id:'changed',model_count:3}]);
+  assert.deepEqual(await stored(), previous);
+
   // A scheduled price change invalidates a read even without another write.
   await db.exec("begin; insert into public.v2_pricing_skus values (now() + interval '1 millisecond',null)");
   const priceVersion = () => scalar("public.get_public_read_revision('pricing')");
