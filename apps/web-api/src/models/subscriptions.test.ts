@@ -41,6 +41,15 @@ describe("subscription plans for selected models", () => {
 		expect(merged.indexOf("c")).toBeLessThan(merged.indexOf("d"));
 	});
 
+	it("keeps all plans when two catalogue versions disagree about their order", () => {
+		const merged = mergeOrderedPlanLists([
+			[plan("a"), plan("b"), plan("c")],
+			[plan("b"), plan("a")],
+			[plan("d")],
+		]);
+		expect(merged.map(row => row.plan_uuid)).toEqual(["a", "b", "c", "d"]);
+	});
+
 	it("reads only the selected models' plans", async () => {
 		const rpc = vi.fn(async (name: string, args: { p_model_slug: string | null }) => ({
 			data: name !== "get_v2_subscription_catalogue" ? [] : args.p_model_slug === "one"
@@ -120,7 +129,7 @@ describe("shared subscription catalogue", () => {
 		let catalogueReads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("/rpc/get_public_payload_digest")) return Response.json("d".repeat(32));
+			if (url.includes("/rpc/get_public_read_revision")) return Response.json("d".repeat(32));
 			if (url.includes("/rpc/get_v2_subscription_model_usage")) return usageUp
 				? Response.json([{ plan_uuid: "plan", model_slug: "lab/model", scenario: "standard", monthly_tokens: 1000 }])
 				: Response.json({ message: "down" }, { status: 500 });

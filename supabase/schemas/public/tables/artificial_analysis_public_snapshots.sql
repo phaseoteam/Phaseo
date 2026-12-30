@@ -12,3 +12,7 @@ ALTER TABLE public.artificial_analysis_public_snapshots ENABLE ROW LEVEL SECURIT
 CREATE INDEX artificial_analysis_public_snapshots_latest_idx ON public.artificial_analysis_public_snapshots (major_version DESC, fetched_at DESC);
 REVOKE ALL ON TABLE public.artificial_analysis_public_snapshots FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.artificial_analysis_public_snapshots TO service_role;
+
+CREATE TRIGGER project_aa_public_models
+  AFTER INSERT OR UPDATE OF payload ON public.artificial_analysis_public_snapshots
+  FOR EACH ROW EXECUTE FUNCTION private.on_aa_public_snapshot();

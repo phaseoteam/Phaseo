@@ -16,16 +16,13 @@ describe("public reference-data routes", () => {
 		const row = (index: number) => ({ benchmark_id: `board-${String(index).padStart(4, "0")}`, name: `Board ${index}`, model_count: 3, higher_is_better: true });
 		const fetch = vi.fn(async (input: RequestInfo | URL) => {
 			const url = new URL(String(input));
-			expect(url.pathname).toContain("/rpc/get_benchmark_directory");
-			expect(url.searchParams.get("order")).toBe("benchmark_id.asc");
-			const offset = Number(url.searchParams.get("offset") ?? 0);
-			const count = offset === 0 ? 1_000 : 167;
-			return Response.json(Array.from({ length: count }, (_, index) => row(offset + index)));
+			expect(url.pathname).toContain("/rpc/get_public_read_snapshot");
+			return Response.json(Array.from({ length: 1167 }, (_, index) => row(index)));
 		});
 		vi.stubGlobal("fetch", fetch);
 		const response = await app.request("https://phaseo.app/api/_web/benchmark-directory", {}, env);
 		expect(response.status).toBe(200);
-		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(fetch).toHaveBeenCalledTimes(1);
 		const { benchmarks } = await response.json() as { benchmarks: Array<{ id: string }> };
 		expect(benchmarks).toHaveLength(1_167);
 		expect(benchmarks.at(-1)?.id).toBe("board-1166");
@@ -383,7 +380,7 @@ describe("public reference-data routes", () => {
 					gateway_execution_regions: ["us"],
 				}]), { status: 200 });
 			}
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify([{
 					model_id: "openai/gpt-test",
 					api_model_id: "gpt-test",

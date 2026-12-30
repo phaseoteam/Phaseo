@@ -1,3 +1,4 @@
+import { resolvePublicModelId } from "@/models/public-visibility";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
 import { MODEL_NOT_FOUND_EDGE_TTL_SECONDS } from "@/routes/public/models";
@@ -35,9 +36,14 @@ function eqParam(url: URL, name: string): string | null {
 
 /** A PostgREST stand-in: the visibility tables answer from the fixtures, every data source returns rows. */
 function fakeDatabase() {
-	return vi.fn(async (input: RequestInfo | URL) => {
+	return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(String(input));
 		const path = url.pathname;
+		if (path.endsWith("/rpc/resolve_visible_model")) {
+			const { p_slug } = JSON.parse(String(init?.body));
+			const id = ALIASES.find(a => a.enabled && a.alias_slug === p_slug)?.model_slug ?? p_slug;
+			return Response.json(MODELS.find(m => m.model_slug === id && !m.hidden && m.status !== "disabled")?.model_slug ?? null);
+		}
 		if (path.endsWith("/v2_model_aliases") && url.searchParams.has("alias_slug")) {
 			const slug = eqParam(url, "alias_slug");
 			const enabled = eqParam(url, "enabled");
@@ -55,9 +61,19 @@ function fakeDatabase() {
 function dataRequests(fetchMock: ReturnType<typeof fakeDatabase>) {
 	return fetchMock.mock.calls
 		.map(([input]) => new URL(String(input)))
-		.filter((url) => !(url.pathname.endsWith("/v2_model_aliases") || (url.pathname.endsWith("/v2_models") && url.searchParams.get("select") === "model_slug,hidden,status")))
+		.filter((url) => !(url.pathname.endsWith("/rpc/resolve_visible_model") || url.pathname.endsWith("/v2_model_aliases") || (url.pathname.endsWith("/v2_models") && url.searchParams.get("select") === "model_slug,hidden,status")))
 		.map((url) => url.pathname);
 }
+
+it("shares only overlapping visibility reads and observes a subsequent withdrawal", async () => {
+	const fetchMock = vi.fn().mockResolvedValueOnce(Response.json("acme/model")).mockResolvedValueOnce(Response.json(null));
+	vi.stubGlobal("fetch", fetchMock);
+	const read = () => resolvePublicModelId(env, "Acme/Model");
+	expect(await Promise.all([read(), read()])).toEqual(["acme/model", "acme/model"]);
+	expect(await read()).toBeNull();
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+	vi.unstubAllGlobals();
+});
 
 const SECTIONS = [
 	"pricing",

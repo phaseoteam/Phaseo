@@ -1,4 +1,4 @@
--- Run after the catalogue payload migration. Read-only equivalence checks.
+-- Catalogue read contracts. Snapshot writes are rolled back.
 begin;
 set local statement_timeout = '30s';
 set local work_mem = '1MB';
@@ -102,6 +102,16 @@ begin
     (select * from wrapped except all select * from original)
   ) differences;
   if difference_count <> 0 then raise exception 'Monitor payload differs from row RPC'; end if;
+
+  -- Exercise the new paths against the actual replay schema as well as the
+  -- isolated fixture. No catalogue rows are needed to catch invalid joins.
+  perform public.get_public_read_revision('subscriptions');
+  perform public.get_public_read_revision('pricing');
+  perform public.resolve_visible_model('fixture/unknown');
+  assert jsonb_typeof(public.get_public_read_snapshot('monitor')) = 'array';
+  select coalesce(jsonb_agg(d order by d.benchmark_id), '[]'::jsonb) into expected_payload
+    from public.get_benchmark_directory() d;
+  assert public.get_public_read_snapshot('benchmarks') = expected_payload;
 
   if has_function_privilege('anon', 'public.get_public_models_page_payload(text,text,text)', 'EXECUTE')
     or has_function_privilege('authenticated', 'public.get_public_models_page_payload(text,text,text)', 'EXECUTE')

@@ -271,7 +271,7 @@ describe("sharedModelPricingSources", () => {
 		const digestArgs: unknown[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = String(input);
-			if (url.includes("/rpc/get_public_payload_digest")) {
+			if (url.includes("/rpc/get_public_read_revision")) {
 				digestArgs.push(JSON.parse(String(init?.body ?? "{}")));
 				return Response.json("c".repeat(32));
 			}
@@ -301,10 +301,7 @@ describe("sharedModelPricingSources", () => {
 		expect((await sharedModelPricingSources(env, ["lab/model"])).pricingRows.map((row) => row.rule_id)).toEqual(["m-current"]);
 		expect((await sharedModelPricingSources(env, ["lab/model"], false, true)).pricingRows.map((row) => row.rule_id)).toEqual(["m-current", "m-ending"]);
 		expect(reads.length).toBe(readsAfterFirst);
-		expect(digestArgs[0]).toEqual({
-			p_kind: "model_pricing_sources",
-			p_args: { model_slugs: ["lab/model", "lab/model-fast", "lab/model-flex"], include_internal: false },
-		});
+		expect(digestArgs[0]).toEqual({ p_kind: "pricing" });
 	});
 });
 

@@ -28,7 +28,7 @@ describe("shared model page queries", () => {
 		fakeColoCache();
 		const bodies: string[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			if (String(input).includes("/rpc/get_public_payload_digest")) return Response.json(DIGEST_A);
+			if (String(input).includes("/rpc/get_public_read_revision")) return Response.json(DIGEST_A);
 			expect(String(input)).toContain("/rpc/get_v2_model_pricing");
 			bodies.push(String(init?.body ?? ""));
 			return Response.json([{ provider: { api_provider_id: "acme" }, pricing_rules: [] }]);
@@ -78,7 +78,7 @@ describe("shared model page queries", () => {
 
 	it("serves the pricing section and its source shape from one pricing read", async () => {
 		fakeColoCache();
-		const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).includes("/rpc/get_public_payload_digest")
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).includes("/rpc/get_public_read_revision")
 			? Response.json(DIGEST_A)
 			: Response.json([]));
 		vi.stubGlobal("fetch", fetchMock);
@@ -92,7 +92,7 @@ describe("shared model page queries", () => {
 		let pricingReads = 0;
 		const digestBodies: string[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			if (String(input).includes("/rpc/get_public_payload_digest")) {
+			if (String(input).includes("/rpc/get_public_read_revision")) {
 				digestBodies.push(String(init?.body ?? ""));
 				return Response.json(digest);
 			}
@@ -104,14 +104,13 @@ describe("shared model page queries", () => {
 		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 1 })]);
 		expect(pricingReads).toBe(1);
 		expect(JSON.parse(digestBodies[0])).toEqual({
-			p_kind: "model_pricing",
-			p_args: { model_slug: "lab/model", region: null, service_tier: null, include_external: false },
+			p_kind: "pricing",
 		});
-		expect([...store.keys()].some((key) => key.includes(`/digest-payload/v1/model_pricing/`) && key.endsWith(`/${DIGEST_A}`))).toBe(true);
+		expect([...store.keys()].some((key) => key.includes(`/digest-payload/v2/model_pricing/`) && key.endsWith(`/${DIGEST_A}`))).toBe(true);
 
 		// The digest is reused for a minute; once it expires, a changed digest reads fresh rows.
 		digest = DIGEST_B;
-		for (const key of [...store.keys()].filter((key) => key.includes("/payload-digest/v1/"))) store.delete(key);
+		for (const key of [...store.keys()].filter((key) => key.includes("/payload-digest/v2/"))) store.delete(key);
 		expect(await sharedModelPricingRows(env, "lab/model", null, null)).toEqual([expect.objectContaining({ read: 2 })]);
 		expect(pricingReads).toBe(2);
 	});
@@ -121,7 +120,7 @@ describe("shared model page queries", () => {
 		let digestReads = 0;
 		let pricingReads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("/rpc/get_public_payload_digest")) {
+			if (String(input).includes("/rpc/get_public_read_revision")) {
 				digestReads += 1;
 				return Response.json(digestReads === 1 ? DIGEST_A : DIGEST_B);
 			}
@@ -137,7 +136,7 @@ describe("shared model page queries", () => {
 		const store = fakeColoCache();
 		let pricingReads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("/rpc/get_public_payload_digest")) return Response.json({ message: "down" }, { status: 500 });
+			if (String(input).includes("/rpc/get_public_read_revision")) return Response.json({ message: "down" }, { status: 500 });
 			pricingReads += 1;
 			return Response.json([]);
 		}));

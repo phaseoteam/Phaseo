@@ -1,3 +1,4 @@
+import { sampleDatabaseMemory } from "@/scheduled/database-memory";
 import { monitorAdmins } from "@/security/roster";
 export { SecurityAlert } from "./security/alerts";
 export { ProviderPriceSchedule } from "./routes/account/provider-price-schedule";
@@ -55,6 +56,7 @@ app.onError((error, c) => {
 
 export default Object.assign(app, {
 	async scheduled(event: ScheduledController, env: Env, executionCtx: ExecutionContext): Promise<void> {
+		executionCtx.waitUntil(sampleDatabaseMemory(env));
 		await runWithEgressRoute(`scheduled ${event.cron}`, () => Promise.all([
 			handleProviderCatalogScheduledEvent(event, env, executionCtx),
 			handleSlackAgentChargesScheduledEvent(event, env),

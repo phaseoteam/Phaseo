@@ -55,9 +55,7 @@ export async function sharedCatalogueQuery<T>(env: Env, kind: string, parts: Arr
  * catalogue listings that Phaseo cannot route to, so only the model page's provider table asks
  * for them.
  *
- * A pricing read is 10–260 kB and ran ~35k times a day. The catalogue revision moves many times a
- * day (provider feed syncs, benchmark syncs, edits), so a revision-keyed copy rarely survived until
- * the next crawl of the same model. The content digest only changes when this model's pricing does.
+ * Cache individual results separately while sharing the source revision across pricing reads.
  */
 export function sharedModelPricingRows(
 	env: Env,

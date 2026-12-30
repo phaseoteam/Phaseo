@@ -2,11 +2,11 @@
  * Measures the response bytes this Worker receives from Supabase, to find what drives billed
  * egress. Supabase's logs carry no size for most responses, so each body is counted as it streams
  * through (no copy, no extra read) and totals are kept per incoming route, table or RPC and
- * method. They are written to private.supabase_egress_meter about once a minute per isolate.
+ * method. The egress Durable Object combines the minute batches from active isolates.
  *
  * Kept in sync with apps/api/src/runtime/egress-meter.ts.
  */
-type Totals = { route: string; target: string; method: string; calls: number; bytes: number };
+export type Totals = { route: string; target: string; method: string; calls: number; bytes: number };
 
 const FLUSH_INTERVAL_MS = 60_000;
 const MAX_KEYS = 2_000;

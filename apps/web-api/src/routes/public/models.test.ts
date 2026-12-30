@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe("progressive model catalogue", () => {
-	it.each(["get_public_monitor_rows_payload", "v2_model_provider_routes?", "get_v2_provider_region_map", "v2_providers?"])("bounds a stalled enrichment query: %s", async (stage) => {
+	it.each(["get_public_read_snapshot"])("bounds a stalled enrichment query: %s", async (stage) => {
 		const controller = new AbortController();
 		const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
 		let stalled = false;
@@ -34,7 +34,7 @@ describe("progressive model catalogue", () => {
 					else init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
 				});
 			}
-			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
+			if (String(input).includes("get_public_read_snapshot")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
 			if (!String(input).includes("v2_models?")) return new Response("[]");
 			return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
 		}));
@@ -48,7 +48,7 @@ describe("progressive model catalogue", () => {
 	});
 	it("returns model metadata with incomplete gateway data when monitor enrichment times out", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout" }), { status: 500 });
+			if (String(input).includes("get_public_read_snapshot")) return new Response(JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout" }), { status: 500 });
 			if (String(input).includes("v2_models?")) return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
 			// The BYOK-only lookup runs alongside the monitor enrichment.
 			if (String(input).includes("v2_providers?") || String(input).includes("v2_model_provider_routes?")) return new Response("[]");
@@ -65,7 +65,7 @@ describe("progressive model catalogue", () => {
 	});
 	it("keeps the normal catalogue cache policy when gateway enrichment succeeds", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
+			if (String(input).includes("get_public_read_snapshot")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
 			if (String(input).includes("v2_models?")) return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
 			return new Response("[]");
 		}));
@@ -77,7 +77,7 @@ describe("progressive model catalogue", () => {
 	it("flags models that are callable only with the customer's own provider key", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = new URL(String(input));
-			if (url.pathname.endsWith("/get_public_monitor_rows_payload")) return Response.json([]);
+			if (url.pathname.endsWith("/get_public_read_snapshot")) return Response.json([]);
 			if (url.pathname.endsWith("/v2_models")) return new Response(JSON.stringify([
 				{ model_slug: "anthropic/claude-mythos-5.2", name: "Claude Mythos 5.2", status: "active" },
 				{ model_slug: "openai/daybreak-red-latest", name: "Daybreak Red", status: "active" },
@@ -335,7 +335,7 @@ describe("public model canonical resolution", () => {
 describe("stealth provider filters", () => {
 	it("loads more than 1,000 monitor rows without repeating the RPC", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("get_public_monitor_rows_payload")) {
+			if (String(input).includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify(Array.from({ length: 1001 }, (_, index) => ({
 					model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
 					provider_id: "test", capability_id: "text.generate", capability_status: "active",
@@ -346,62 +346,28 @@ describe("stealth provider filters", () => {
 		vi.stubGlobal("fetch", fetchMock);
 		const result = await fetchGatewayMonitorRows(env);
 		expect(result.size).toBe(1001);
-		expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("get_public_monitor_rows_payload"))).toHaveLength(1);
+		expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("get_public_read_snapshot"))).toHaveLength(1);
 	});
 
-	it("looks up route flags for every chunk concurrently", async () => {
+	it("uses projected flags without follow-up route queries", async () => {
 		const routeCount = 450;
-		let pendingRouteLookups = 0;
-		let maxConcurrentRouteLookups = 0;
-		const routeChunkSizes: number[] = [];
-		const routeFields = new Set<string>();
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
-				return new Response(JSON.stringify(Array.from({ length: routeCount }, (_, index) => ({
-					model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
-					provider_api_model_id: `route-${index}`, provider_id: index >= 447 ? "external-provider" : "test",
-					capability_id: "text.generate", capability_status: "active",
-				}))));
-			}
-			if (url.includes("v2_model_provider_routes")) {
-				const routeIds = decodeURIComponent(url).match(/route-\d+/g) ?? [];
-				routeChunkSizes.push(routeIds.length);
-				pendingRouteLookups += 1;
-				maxConcurrentRouteLookups = Math.max(maxConcurrentRouteLookups, pendingRouteLookups);
-				await new Promise((resolve) => setTimeout(resolve, 5));
-				pendingRouteLookups -= 1;
-				const fields = new URL(url).searchParams.get("select")?.split(",") ?? [];
-				for (const field of fields) routeFields.add(field);
-				const projected = fields.includes("external_routing_override:metadata->external_routing_override");
-				return Response.json(routeIds.map((routeId) => {
-					const override = routeId === "route-449" ? true : routeId === "route-448" ? "true" : null;
-					return {
-						provider_model_id: routeId,
-						is_stealth: routeId === "route-420",
-						...(projected ? { external_routing_override: override } : { metadata: { external_routing_override: override } }),
-					};
-				}));
-			}
-			if (url.includes("v2_providers?")) {
-				return new Response(JSON.stringify([{ provider_slug: "external-provider", status: "external" }]));
-			}
-			return new Response("[]");
+			if (url.includes("get_public_read_snapshot")) return Response.json(Array.from({ length: routeCount }, (_, index) => ({
+				model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
+				provider_api_model_id: `route-${index}`, provider_id: index >= 447 ? "external-provider" : "provider",
+				capability_id: "text.generate", provider_status: index >= 447 ? "external" : "active", is_stealth: index === 420, external_routing_override: index === 449,
+			})));
+			return Response.json([]);
 		});
 		vi.stubGlobal("fetch", fetchMock);
-
 		const result = await fetchGatewayMonitorRows(env);
-
-		expect(routeChunkSizes.sort((left, right) => right - left)).toEqual([200, 200, 50]);
-		expect(maxConcurrentRouteLookups).toBe(3);
-		// Flags from the last chunk still apply: stealth redaction and the
-		// external-provider override.
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(result.get("test/model-420")?.[0]).toMatchObject({ provider: { id: "stealth" } });
 		expect(result.get("test/model-449")?.[0]).toMatchObject({ provider: { id: "external-provider" } });
 		expect(result.has("test/model-447")).toBe(false);
 		expect(result.has("test/model-448")).toBe(false);
 		expect(result.size).toBe(routeCount - 2);
-		expect(routeFields.has("metadata")).toBe(false);
 	});
 
 	it("rebuilds on Worker invocation instead of renewing an inner stale response", async () => {
@@ -435,10 +401,10 @@ describe("stealth provider filters", () => {
 	it("redacts service-role monitor rows before building the public catalogue", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([{
 				model_id: "stealth/preview",
 				model_name: "Preview",
-				provider_api_model_id: "stealth:preview",
+				provider_api_model_id: "stealth:preview", is_stealth: true, execution_regions: ["private-region"],
 				provider_id: "private-provider",
 				api_provider_name: "Private Provider",
 				api_model_id: "stealth/preview",
@@ -459,6 +425,7 @@ describe("stealth provider filters", () => {
 		expect(serialized).toContain('"id":"stealth"');
 		expect(serialized).toContain('"name":"Stealth"');
 		expect(serialized).not.toContain("private-provider");
+		expect(serialized).not.toContain("private-region");
 		expect(serialized).not.toContain("secret-upstream-model");
 		expect(serialized).not.toContain("Private Provider");
 	});
@@ -585,7 +552,7 @@ describe("public model routes", () => {
 			],
 			facets: { statusCounts: { active: 1, coming_soon: 1, not_active: 1 } },
 		});
-		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_monitor_rows_payload"))).toBe(false);
+		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_read_snapshot"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_models_page_payload"))).toBe(true);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_public_models_page_rows"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_model_catalogue_rows"))).toBe(false);
@@ -674,7 +641,7 @@ describe("public model routes", () => {
 			],
 			facets: { statusCounts: { active: 2 } },
 		});
-		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_monitor_rows_payload"))).toBe(false);
+		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_read_snapshot"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("data_models?"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_models_page_payload"))).toBe(true);
 	});
@@ -682,10 +649,10 @@ describe("public model routes", () => {
 	it("serves compact table rows without loading the nested model catalogue", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				const monitorRow = {
 				model_id: "openai/gpt-test", api_model_id: "openai/gpt-test", model_name: "GPT Test",
-				organisation_id: "openai", organisation_name: "OpenAI", provider_id: "openai",
+				organisation_id: "openai", organisation_name: "OpenAI", provider_id: "openai", execution_regions: ["US"],
 				api_provider_name: "OpenAI", capability_id: "responses", capability_status: "active",
 				is_active_gateway: true, input_modalities: ["text"], output_modalities: ["text"],
 				capability_params: { properties: { temperature: { type: "number" } } },
@@ -762,7 +729,7 @@ describe("public model routes", () => {
 	it("keeps free provider offers separate in the compact table projection", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([{
 				model_id: "poolside/laguna-s-2.1",
 				api_model_id: "poolside/laguna-s-2.1:free",
 				model_name: "Laguna S 2.1",
@@ -811,7 +778,7 @@ describe("public model routes", () => {
 		};
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([
 				{ ...base, model_id: "poolside/laguna-s-2.1:free", api_model_id: "poolside/laguna-s-2.1:free",
 					provider_api_model_id: "poolside:laguna:free", is_free_variant: true, model_license: null },
 				{ ...base, model_id: "poolside/laguna-s-2.1", api_model_id: "poolside/laguna-s-2.1",
@@ -844,7 +811,7 @@ describe("public model routes", () => {
 		};
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([
 				{ ...base, model_id: "alibaba/happyhorse-1.0", api_model_id: "alibaba/happyhorse-1.0",
 					model_name: "HappyHorse 1.0", provider_api_model_id: "venice:happyhorse",
 					capability_id: "video.generate", input_price: null, output_price: null,
@@ -924,7 +891,7 @@ describe("public model routes", () => {
 	it("supports the parallel V2 catalogue and rejects unknown versions", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify([]), { status: 200 });
 			}
 			return new Response(
@@ -959,12 +926,13 @@ describe("public model routes", () => {
 	it("preserves provider execution regions in gateway monitor rows", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(
 					JSON.stringify([
 						{
 							model_id: "openai/gpt-test",
 							api_model_id: "gpt-test",
+							execution_regions: ["US","eu"],
 							provider_id: "openai",
 							capability_id: "chat/completions",
 							capability_status: "active",
@@ -1009,12 +977,12 @@ describe("public model routes", () => {
 	it("excludes external providers from models-page monitor rows", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify([
 					{
 						model_id: "google/gemini-3.5-flash",
 						api_model_id: "google/gemini-3.5-flash",
-						provider_id: " OpenRouter ",
+						provider_id: " OpenRouter ", provider_status: "external",
 						capability_id: "text.generate",
 						capability_status: "active",
 						is_active_gateway: false,
