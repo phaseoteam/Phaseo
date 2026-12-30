@@ -37,6 +37,12 @@ it("fails closed before any context work", async () => {
 	expect(context).not.toHaveBeenCalled();
 });
 
+it("accepts a zero-byte POST represented by an empty body stream", async () => {
+	const res = await probe("test-id", "lab/example", "");
+	expect(res.status).toBe(200);
+	expect(await res.json()).toMatchObject({ simulated: true });
+});
+
 it("requires a priced route and propagates admission failures", async () => {
 	context.mockResolvedValueOnce({ ok: false, response: new Response("private", { status: 429 }) });
 	const rejected = await probe();
