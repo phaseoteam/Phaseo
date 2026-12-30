@@ -211,7 +211,10 @@ describe("shared models page rows", () => {
 			payloadCalls.push(url);
 			payloadBodies.push(String(init?.body ?? ""));
 			return new Response(JSON.stringify([
-				{ model_id: "lab-a/model", name: "A", organisation_id: "lab-a" },
+				{ model_id: "lab-a/model", name: "A", organisation_id: "lab-a", pricing_detail_rows: [
+					{ meter_key: "input_text_tokens", price: 2, unit: "token", unit_quantity: 1000000 },
+					{ meter_key: "output_text_tokens", price: 5, unit: "token", unit_quantity: 1000000 },
+				] },
 				{ model_id: "lab-b/model", name: "B", organisation_id: "lab-b" },
 			]));
 		}));
@@ -225,7 +228,22 @@ describe("shared models page rows", () => {
 		expect(all.models.map((row) => row.model_id)).toEqual(["lab-a/model", "lab-b/model"]);
 		expect(lab.models.map((row) => row.model_id)).toEqual(["lab-b/model"]);
 		expect(payloadCalls).toHaveLength(1);
-		expect([...store.keys()]).toEqual(["https://web-api.internal/models-page-rows/v4/42/"]);
+		const [card] = JSON.parse([...store.values()][0]);
+		expect(card.pricing_summary).toMatchObject({ kind: "tokens", input: 2, output: 5 });
+		expect(JSON.stringify(card.pricing_detail_rows)).not.toContain("meter_key");
+		const warm = await fetchModelsPageCatalogue(env, { organisationId: "lab-a", includeMetrics: false });
+		expect(warm.models[0]).toEqual(all.models[0]);
+		expect([...store.keys()]).toEqual(["https://web-api.internal/models-page-rows/v5/42/"]);
+	});
+
+	it("coalesces cold organisation reads without populating the full catalogue", async () => {
+		const { payloadBodies } = stubCatalogue(() => Response.json("42"));
+		const lab = () => fetchModelsPageCatalogue(env, { organisationId: "lab-a", includeMetrics: false });
+		await Promise.all([lab(), lab()]);
+		await lab();
+		await fetchModelsPageCatalogue(env, { organisationId: "lab-b", includeMetrics: false });
+		await fetchModelsPageCatalogue(env, { includeMetrics: false });
+		expect(payloadBodies.map(body => JSON.parse(body).p_organisation_id)).toEqual(["lab-a", "lab-b", null]);
 	});
 
 	it("rebuilds when the catalogue revision changes", async () => {

@@ -333,6 +333,45 @@ describe("public model canonical resolution", () => {
 });
 
 describe("stealth provider filters", () => {
+	it("shares compact snapshots across requests, redacts stealth and rotates on revision", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		let revision = "a".repeat(32);
+		let reads = 0;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const kind = JSON.parse(String(init?.body)).p_kind;
+			if (String(input).includes("get_public_read_revision")) {
+				expect(kind).toBe("monitor");
+				return Response.json(revision);
+			}
+			expect(kind).toBe("monitor_compact");
+			reads++;
+			return Response.json([{ model_id: "lab/a", api_model_id: "lab/a", provider_id: "private",
+				is_stealth: true, capability_id: "text.generate", features: ["tools"],
+				supported_parameters: ["tools", "temperature"], execution_regions: ["us"] }]);
+		}));
+		const controller = new AbortController();
+		const optional = fetchGatewayMonitorRows(env, "v2", controller.signal);
+		const full = fetchGatewayMonitorRows(env);
+		controller.abort();
+		await expect(optional).rejects.toMatchObject({ name: "AbortError" });
+		await full;
+		expect([...store.values()].join("")).not.toContain("private");
+		const rows = await fetchGatewayMonitorRows(env);
+		expect(reads).toBe(1);
+		expect(rows.get("lab/a")?.[0]).toMatchObject({
+			provider: { id: "stealth", features: ["tools"], executionRegions: [], listedInputPrice: null },
+			supportedParameters: ["temperature", "tools"],
+		});
+		revision = "b".repeat(32);
+		for (const key of store.keys()) if (key.includes("/payload-digest/")) store.delete(key);
+		await fetchGatewayMonitorRows(env);
+		expect(reads).toBe(2);
+	});
+
 	it("loads more than 1,000 monitor rows without repeating the RPC", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			if (String(input).includes("get_public_read_snapshot")) {
