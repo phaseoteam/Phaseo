@@ -284,7 +284,7 @@ function dispatchAuthenticationUsage(req: Request, task: () => Promise<unknown>)
 }
 
 // Keep authentication rows and their KV copies free of unrelated settings.
-const AUTH_COLUMNS = "id,workspace_id,status,hash,expires_at,soft_blocked,scopes,created_by,key_kind,oauth_client_id,oauth_user_id,oauth_scopes,oauth_resource,ip_allowlist";
+const INFERENCE_AUTH_COLUMNS = "id,workspace_id,status,hash,expires_at,soft_blocked,scopes,created_by,key_kind,oauth_client_id,oauth_user_id,oauth_scopes,oauth_resource,ip_allowlist";
 
 type KeyRow = {
     ip_allowlist?: unknown;
@@ -519,7 +519,7 @@ function cacheKey(kid: string, row: KeyRow, versionToken: string | null): void {
             if (!workspaceVersion) return;
             const { data, error } = await getSupabaseAdmin()
                 .from("keys")
-                .select(AUTH_COLUMNS)
+                .select(INFERENCE_AUTH_COLUMNS)
                 .eq("kid", kid)
                 .maybeSingle();
             const current = data as KeyRow | null;
@@ -628,7 +628,7 @@ export async function authenticate(req: Request, options: AuthenticateOptions = 
         const start = performance.now();
         const response = await supabase
             .from("keys")
-            .select(AUTH_COLUMNS)
+            .select(INFERENCE_AUTH_COLUMNS)
             .eq("kid", parsed.kid)
             .maybeSingle();
         recordAdmission(req, "auth_db", performance.now() - start);
@@ -913,7 +913,7 @@ export async function authenticateManagement(
 
     const { data, error } = await supabase
         .from("management_keys")
-        .select(AUTH_COLUMNS)
+        .select("id,workspace_id,status,hash,expires_at,soft_blocked,scopes,created_by")
         .eq("kid", parsed.kid)
         .maybeSingle();
 
