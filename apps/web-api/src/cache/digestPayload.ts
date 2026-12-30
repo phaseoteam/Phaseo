@@ -5,6 +5,7 @@ import type { Env } from "@/env";
 
 /** Use separate keys for each shape, even when the invalidation inputs overlap. */
 export type PayloadDigestKind =
+	| "monitor_compact"
 	| "model_pricing"
 	| "subscription_catalogue"
 	| "model_benchmarks"
@@ -23,12 +24,14 @@ const DIGEST_TTL_SECONDS = 60;
 const DIGEST_PAYLOAD_TTL_SECONDS = 24 * 60 * 60;
 
 function domain(kind: PayloadDigestKind) {
+	if (kind === "monitor_compact") return "monitor";
 	if (kind === "subscription_catalogue") return "subscriptions";
 	return kind.includes("benchmark") ? "benchmarks" : "pricing";
 }
 
 async function readDigest(env: Env, kind: PayloadDigestKind, model?: string): Promise<string> {
-	const { data, error } = await getDataClient(env).rpc("get_public_read_revision", { p_kind: domain(kind), ...(model ? { p_model_slug: model } : {}) });
+	const request = getDataClient(env).rpc("get_public_read_revision", { p_kind: domain(kind), ...(model ? { p_model_slug: model } : {}) });
+	const { data, error } = await (kind === "monitor_compact" ? request.abortSignal(AbortSignal.timeout(3_000)) : request);
 	if (error) throw error;
 	const value = String(data ?? "").trim();
 	if (!/^[0-9a-f]{32}$/.test(value)) throw new Error("Invalid payload digest");
@@ -56,6 +59,7 @@ export async function digestValidatedPayload<T>(
 	load: () => Promise<T>,
 ): Promise<T> {
 	const key = argsKey(args);
+	const retention = kind === "monitor_compact" ? 15 * 60 : DIGEST_PAYLOAD_TTL_SECONDS;
 	const model = kind === "model_pricing" ? String(args.model_slug).trim().toLowerCase() : undefined;
 	const scope = model ? `/${encodeURIComponent(model)}` : "";
 	let digest: string;
@@ -67,7 +71,7 @@ export async function digestValidatedPayload<T>(
 		return sharedPayload(`digest-fallback/v1/${kind}/${key}`, DIGEST_TTL_SECONDS, load);
 	}
 	try {
-		return await sharedPayload(`digest-payload/v3/${kind}/${key}`, DIGEST_PAYLOAD_TTL_SECONDS, async () => {
+		return await sharedPayload(`digest-payload/v3/${kind}/${key}`, retention, async () => {
 			const payload = await load();
 			// The digest may be up to a minute old. Store the payload under it only if the database
 			// still reports that digest after the download; otherwise serve it without storing.

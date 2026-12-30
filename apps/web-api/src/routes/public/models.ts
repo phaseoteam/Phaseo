@@ -423,28 +423,47 @@ async function resolveNoticeApiModelId(env: Env, modelId: string): Promise<strin
 
 type ModelsCatalogueVersion = "v1" | "v2";
 
+type KeepAlive = (promise: Promise<unknown>) => void;
+
+async function monitorSnapshot(env: Env, signal?: AbortSignal, keepAlive?: KeepAlive) {
+	const load = async (deadline?: AbortSignal) => {
+		const request = getDataClient(env).rpc("get_public_read_snapshot", { p_kind: "monitor_compact" });
+		const { data, error } = await (deadline ? request.abortSignal(deadline) : request);
+		if (error) throw error;
+		if (!Array.isArray(data)) throw new Error("Invalid monitor catalogue payload");
+		return (data as Record<string, unknown>[]).filter(
+			(row) => String(row.capability_status ?? "").toLowerCase() !== "internal_testing",
+		).map((row) => row.is_stealth !== true ? row : {
+			...row, provider_id: "stealth", execution_regions: [], provider_status: null,
+			api_provider_name: STEALTH_PROVIDER_DISPLAY_NAME, provider_model_slug: row.model_id ?? row.api_model_id,
+			provider_api_model_id: `stealth:${String(row.model_id ?? row.api_model_id ?? "")}`,
+		});
+	};
+	if (!(globalThis as { caches?: { default?: Cache } }).caches?.default) return load(signal);
+	// A metadata caller's six-second deadline must not cancel a concurrent table read.
+	signal?.throwIfAborted();
+	const pending = digestValidatedPayload(env, "monitor_compact", {}, () => load(AbortSignal.timeout(15_000)));
+	if (!signal) return pending;
+	keepAlive?.(pending.catch(() => undefined));
+	let abort!: () => void;
+	const deadline = new Promise<never>((_, reject) => {
+		abort = () => reject(signal.reason);
+		signal.addEventListener("abort", abort, { once: true });
+	});
+	try {
+		return await Promise.race([pending, deadline]);
+	} finally {
+		signal.removeEventListener("abort", abort);
+	}
+}
+
 export async function fetchGatewayMonitorRows(
 	env: Env,
 	_catalogueVersion: ModelsCatalogueVersion = "v2",
 	signal?: AbortSignal,
+	keepAlive?: KeepAlive,
 ): Promise<Map<string, Record<string, unknown>[]>> {
-	const client = getDataClient(env);
-	const request = client.rpc("get_public_read_snapshot", { p_kind: "monitor" });
-	const { data, error } = await (signal ? request.abortSignal(signal) : request);
-	if (error) throw error;
-	if (!Array.isArray(data)) throw new Error("Invalid monitor catalogue payload");
-	const rows = (data as Record<string, unknown>[]).filter(
-		(row) => String(row.capability_status ?? "").toLowerCase() !== "internal_testing",
-	);
-	for (const row of rows) {
-		if (row.is_stealth !== true) continue;
-		row.provider_id = "stealth";
-		row.execution_regions = [];
-		row.provider_status = null;
-		row.api_provider_name = STEALTH_PROVIDER_DISPLAY_NAME;
-		row.provider_model_slug = row.model_id ?? row.api_model_id;
-		row.provider_api_model_id = `stealth:${String(row.model_id ?? row.api_model_id ?? "")}`;
-	}
+	const rows = await monitorSnapshot(env, signal, keepAlive);
 
 	// `:free` variants without a licence of their own use their base model's.
 	const licenseByBaseModelId = new Map<string, string>();
@@ -474,6 +493,9 @@ export async function fetchGatewayMonitorRows(
 		const capabilityId = String(row.capability_id ?? "").trim();
 		if (!modelId || !providerId || !apiModelId || !providerModelId || !capabilityId) continue;
 		const params = row.capability_params;
+		// The compact snapshot omits SQL nulls. Preserve the original numeric
+		// conversion (null becomes zero) without treating unlisted prices as free.
+		const missingNumber = Array.isArray(row.features) ? null : undefined;
 		const monitorRow = {
 			id: `${modelId}::${providerId}::${providerModelId}::${capabilityId}`,
 			model: (() => {
@@ -493,38 +515,38 @@ export async function fetchGatewayMonitorRows(
 				id: providerId,
 				inputPrice: numberOrNull(row.input_price) ?? 0,
 				outputPrice: numberOrNull(row.output_price) ?? 0,
-				standardInputPrice: numberOrNull(row.standard_input_price),
-				standardOutputPrice: numberOrNull(row.standard_output_price),
+				standardInputPrice: numberOrNull(row.standard_input_price ?? missingNumber),
+				standardOutputPrice: numberOrNull(row.standard_output_price ?? missingNumber),
 				standardInputPriceLabel: row.standard_input_price_label ?? null,
 				standardInputPriceUnit: row.standard_input_price_unit ?? null,
 				standardOutputPriceLabel: row.standard_output_price_label ?? null,
 				standardOutputPriceUnit: row.standard_output_price_unit ?? null,
-				fromPrice: numberOrNull(row.from_price),
+				fromPrice: numberOrNull(row.from_price ?? missingNumber),
 				fromPriceUnit: row.from_price_unit ?? null,
 				// Standard per-1M token rates, preferring text and falling back to
 				// audio, image or video tokens; null when the route lists none.
 				listedInputPrice: listedPrice(row.input_price) ?? listedPrice(row.standard_input_price),
 				listedOutputPrice: listedPrice(row.output_price) ?? listedPrice(row.standard_output_price),
 				pricingDetailRows: [],
-				features: gatewayFeatures(params),
+				features: Array.isArray(row.features) ? row.features : gatewayFeatures(params),
 				executionRegions: [...new Set(toStringList(row.execution_regions).map(region => region.toLowerCase()).filter(Boolean))],
 			},
 			endpoint: capabilityId,
 			gatewayStatus: normaliseGatewayStatus(row.capability_status, row.is_active_gateway),
 			inputModalities: toStringList(row.input_modalities).length ? toStringList(row.input_modalities) : toStringList(row.model_input_types),
 			outputModalities: toStringList(row.output_modalities).length ? toStringList(row.output_modalities) : toStringList(row.model_output_types),
-			context: numberOrNull(row.context_length) ?? numberOrNull(row.capability_max_input_tokens) ?? 0,
-			maxOutput: numberOrNull(row.provider_max_output_tokens) ?? numberOrNull(row.capability_max_output_tokens) ?? 0,
+			context: numberOrNull(row.context_length ?? missingNumber) ?? numberOrNull(row.capability_max_input_tokens) ?? 0,
+			maxOutput: numberOrNull(row.provider_max_output_tokens ?? missingNumber) ?? numberOrNull(row.capability_max_output_tokens) ?? 0,
 			quantization: row.quantization_scheme ?? undefined,
-			supportedParameters: supportedParameters(params),
+			supportedParameters: Array.isArray(row.supported_parameters) ? [...row.supported_parameters].sort() : supportedParameters(params),
 			effectiveFrom: row.effective_from ?? undefined,
 			tier: row.is_free_variant ? "free" : normalizeCatalogueTier(row.pricing_tier),
 			added: row.model_release_date ?? undefined,
 			retired: row.model_retirement_date ?? undefined,
-			weeklyTokensModel: numberOrNull(row.weekly_tokens_model),
-			weeklyTokensModelProvider: numberOrNull(row.weekly_tokens_model_provider),
-			weeklyThroughputModel: numberOrNull(row.weekly_throughput_model),
-			weeklyLatencyModel: numberOrNull(row.weekly_latency_model),
+			weeklyTokensModel: numberOrNull(row.weekly_tokens_model ?? missingNumber),
+			weeklyTokensModelProvider: numberOrNull(row.weekly_tokens_model_provider ?? missingNumber),
+			weeklyThroughputModel: numberOrNull(row.weekly_throughput_model ?? missingNumber),
+			weeklyLatencyModel: numberOrNull(row.weekly_latency_model ?? missingNumber),
 		};
 		byModelId.set(modelId, [...(byModelId.get(modelId) ?? []), monitorRow]);
 	}
@@ -953,7 +975,11 @@ publicModelsRouter.get("/", async (c) => {
 		if (gatewayDataComplete) {
 			const enrichmentSignal = AbortSignal.timeout(GATEWAY_ENRICHMENT_TIMEOUT_MS);
 			const byokOnlyLookup = fetchByokOnlyModelIdsSafely(c.env, enrichmentSignal);
-			try { gatewayRowsByModelId = await fetchGatewayMonitorRows(c.env, catalogueVersion, enrichmentSignal); }
+			try {
+				gatewayRowsByModelId = await fetchGatewayMonitorRows(c.env, catalogueVersion, enrichmentSignal, (pending) => {
+					try { c.executionCtx.waitUntil(pending); } catch { /* No Worker context in local tests. */ }
+				});
+			}
 			catch (error) {
 				console.error("[web-api/models] optional gateway enrichment failed", error);
 				gatewayDataComplete = false;

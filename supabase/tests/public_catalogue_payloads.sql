@@ -108,6 +108,7 @@ begin
   perform public.get_public_read_revision('subscriptions');
   perform public.get_public_read_revision('pricing');
   perform public.resolve_visible_model('fixture/unknown');
+  assert jsonb_typeof(public.get_public_read_snapshot('monitor_compact')) = 'array';
   assert jsonb_typeof(public.get_public_read_snapshot('monitor')) = 'array';
   select coalesce(jsonb_agg(d order by d.benchmark_id), '[]'::jsonb) into expected_payload
     from public.get_benchmark_directory() d;

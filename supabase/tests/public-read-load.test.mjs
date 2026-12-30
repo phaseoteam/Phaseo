@@ -164,6 +164,40 @@ try {
     else await assert.rejects(revisions(), /permission denied/);
     await db.exec('reset role');
   }
+  await db.exec(`
+    drop function public.get_monitor_model_rows(boolean);
+    insert into v2_providers values ('other','external');
+    insert into v2_model_provider_routes(provider_model_id,model_slug,is_stealth,metadata) values
+      ('normal','lab/a',false,'{}'),('override','lab/a',false,'{"external_routing_override":true}'),
+      ('secret','lab/a',true,'{}'),('excluded','lab/a',false,'{}');
+    create function public.get_monitor_model_rows(boolean)
+    returns table(model_id text,provider_id text,provider_api_model_id text,capability_id text,capability_status text,capability_params jsonb)
+    language sql as $mock$
+      select case when id='excluded' then 'lab/a' else 'lab/a:free' end,
+        case when id='normal' then 'provider' else 'other' end, id, 'text',
+        case when id='internal' then 'internal_testing' else 'active' end,
+        '{"properties":{"temperature":null,"tools":{},"thinking":{},"web\\nsearch":{}}}'::jsonb
+          || jsonb_build_object('description',repeat('fixture ',128) || chr(10) || 'structured' || chr(9) || 'outputs')
+      from unnest(array['normal','override','secret','excluded','internal']) id
+    $mock$;
+  `);
+  await db.exec(await readFile(new URL('../migrations/20261230154000_compact_monitor_snapshot.sql', import.meta.url), 'utf8'));
+  await db.exec("set role service_role");
+  const compact = await scalar("public.get_public_read_snapshot('monitor_compact')");
+  assert.deepEqual(compact.map(row => row.provider_api_model_id), ['normal','override','secret']);
+  assert.equal(compact[2].is_stealth, true);
+  assert.equal(compact[0].model_license, 'MIT');
+  assert.equal('capability_params' in compact[0], false);
+  assert.deepEqual(compact[0].features, ['reasoning','structured_outputs','tools','web_search']);
+  assert.ok(compact[0].supported_parameters.includes('temperature'));
+  assert.deepEqual(await scalar("public.get_public_read_snapshot('monitor_compact')"),compact);
+  const legacy = await monitor();
+  assert.equal(legacy.length,4);
+  assert.ok(JSON.stringify(compact).length < JSON.stringify(legacy).length / 2);
+  await db.exec("reset role; update v2_providers set status='active' where provider_slug='other'");
+  assert.equal((await scalar("public.get_public_read_snapshot('monitor_compact')")).length,4);
+  await db.exec("set role anon");
+  await assert.rejects(scalar("public.get_public_read_snapshot('monitor_compact')"), /permission denied/);
   console.log('Public read snapshot, revision, permissions and projection contracts passed');
 } finally {
   await db.close();
