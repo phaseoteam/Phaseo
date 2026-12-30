@@ -236,6 +236,16 @@ const GROQ_MINIMUM_BILLED_SECONDS = 10;
  *   length is the `duration` (seconds) of a verbose_json response, else the measured file.
  */
 export function applyProviderSpeechToTextBilling(providerId: string, usage: Record<string, any>): Record<string, any> {
+    if (providerId === "tinfoil") {
+        // Voxtral bills all input tokens together plus a per-request fee. Prefer reported
+        // OpenAI counters over the duration estimate when the server supplies them.
+        const input = finiteNumber(usage.input_tokens) ?? finiteNumber(usage.prompt_tokens) ?? usage.inputTokens;
+        const output = finiteNumber(usage.output_tokens) ?? finiteNumber(usage.completion_tokens) ?? usage.outputTokens;
+        return {
+            ...usage, inputTokens: input, outputTokens: output, totalTokens: input + output,
+            input_text_tokens: input, output_text_tokens: output,
+        };
+    }
     if (providerId === "groq") {
         const seconds = finiteNumber(usage.input_audio_seconds) ?? 0;
         if (seconds < GROQ_MINIMUM_BILLED_SECONDS) {

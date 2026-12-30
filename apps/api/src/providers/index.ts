@@ -41,6 +41,7 @@ const ADAPTERS: Record<string, ProviderAdapter> = {
     azure: AzureAdapter,
     ai21: AI21Adapter,
     akashml: createOpenAICompatibleAdapter("akashml"),
+    tinfoil: createOpenAICompatibleAdapter("tinfoil"),
     primalabs: createOpenAICompatibleAdapter("primalabs"),
     "prime-intellect": createOpenAICompatibleAdapter("prime-intellect"),
     tenstorrent: createOpenAICompatibleAdapter("tenstorrent"),
