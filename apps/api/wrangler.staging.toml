@@ -148,3 +148,11 @@ class_name = "ProviderExperimentDurableObject"
 [[migrations]]
 tag = "v4-provider-experiments"
 new_sqlite_classes = ["ProviderExperimentDurableObject"]
+
+[[durable_objects.bindings]]
+name = "CONFIDENTIAL_AI_SESSIONS"
+class_name = "ConfidentialSession"
+
+[[migrations]]
+tag = "v5-confidential-sessions"
+new_sqlite_classes = ["ConfidentialSession"]

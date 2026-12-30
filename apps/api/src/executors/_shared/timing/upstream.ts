@@ -10,6 +10,8 @@ import type {
 import { observeGatewayStream, type GatewayTimingTrace } from "@pipeline/telemetry/gateway-trace";
 import { getBindingsIfConfigured } from "@/runtime/env";
 
+const defaultTransport: typeof fetch = (input, init) => globalThis.fetch(input, init);
+
 /**
  * A provider did not return response headers within
  * GATEWAY_UPSTREAM_HEADERS_TIMEOUT_MS. Unlike a caller AbortError this is a
@@ -50,10 +52,11 @@ export async function fetchWithHeadersDeadline(
 	input: RequestInfo | URL,
 	init: RequestInit | undefined,
 	timeoutMs: number,
+	transport: typeof fetch = defaultTransport,
 ): Promise<Response> {
-	if (!(timeoutMs > 0)) return globalThis.fetch(input, init);
+	if (!(timeoutMs > 0)) return transport(input, init);
 	const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
-	if (callerSignal?.aborted) return globalThis.fetch(input, init);
+	if (callerSignal?.aborted) return transport(input, init);
 
 	const controller = new AbortController();
 	const forwardCallerAbort = () => controller.abort(callerSignal?.reason);
@@ -65,7 +68,7 @@ export async function fetchWithHeadersDeadline(
 		controller.abort(timeoutError);
 	}, timeoutMs);
 	try {
-		return await globalThis.fetch(input, { ...init, signal: controller.signal });
+		return await transport(input, { ...init, signal: controller.signal });
 	} catch (error) {
 		if (timedOut && !callerSignal?.aborted) throw timeoutError;
 		throw error;
@@ -137,6 +140,7 @@ export function createUpstreamTimingTracker(trace?: GatewayTimingTrace, options:
 		input,
 		init,
 		phase = "provider",
+		transport = defaultTransport,
 	) => {
 		const fetchStartedAt = performance.now();
         const dispatchAtMs = Date.now();
@@ -158,8 +162,8 @@ export function createUpstreamTimingTracker(trace?: GatewayTimingTrace, options:
 				? Math.max(configuredTimeout, options.minimumHeadersTimeoutMs ?? 0)
 				: 0;
 			response = phase === "provider" && options.applyHeadersDeadline && isStreamingProviderRequest(input, init)
-				? await fetchWithHeadersDeadline(input, init, headersTimeout)
-				: await globalThis.fetch(input, init);
+				? await fetchWithHeadersDeadline(input, init, headersTimeout, transport)
+				: await transport(input, init);
 		} catch (error) {
 			// Preserve the original error identity and adapter retry semantics.
 			// Explicit cancellation is not provider downtime.
@@ -216,10 +220,11 @@ export function fetchUpstream(
 	input: RequestInfo | URL,
 	init?: RequestInit,
 	phase: UpstreamFetchPhase = "provider",
+	transport: typeof fetch = defaultTransport,
 ): Promise<Response> {
 	if (args.upstreamTiming) {
-		return args.upstreamTiming.fetch(input, init, phase);
+		return args.upstreamTiming.fetch(input, init, phase, transport);
 	}
 	// Without a tracker the caller's streaming mode is unknown; never apply the deadline.
-	return globalThis.fetch(input, init);
+	return transport(input, init);
 }

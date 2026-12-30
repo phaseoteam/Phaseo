@@ -444,6 +444,14 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 		},
 	},
 	{
+		id: "confidential-ai",
+		adapterBackedOverrides: {
+			"image.generate": false, "image.edit": false, "audio.speech": false,
+			"audio.transcription": false, "audio.translations": false, "video.generate": false,
+			ocr: false, parse: false, "music.generate": false,
+		},
+	},
+	{
 		id: "phala",
 		adapterBackedOverrides: {
 			"image.generate": false,

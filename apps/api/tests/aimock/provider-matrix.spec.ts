@@ -18,6 +18,7 @@ import {
     AIMOCK_VIDEO_PROVIDERS,
 } from "./matrix";
 import {
+    AIMOCK_BASE_URL,
     executeCapabilityScenario,
     executeEmbeddingScenario,
     executeTextProtocol,
@@ -31,6 +32,11 @@ import {
     startAimock,
     stopAimock,
 } from "./harness";
+
+// These matrices exercise the OpenAI wire contract. The provider tests cover the attested transport.
+vi.mock("@providers/confidential-ai/transport", () => ({
+    confidentialFetch: (_input: unknown, init: RequestInit) => fetch(new URL("/v1/chat/completions", AIMOCK_BASE_URL), init),
+}));
 
 const saveVideoJobMetaMock = vi.fn(async () => undefined);
 

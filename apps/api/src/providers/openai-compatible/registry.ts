@@ -58,6 +58,7 @@ import { STEPFUN_OPENAI_COMPAT_CONFIGS } from "../stepfun/config";
 import { VENICE_OPENAI_COMPAT_CONFIGS } from "../venice/config";
 import { CRUSOE_OPENAI_COMPAT_CONFIGS } from "../crusoe/config";
 import { PARASAIL_OPENAI_COMPAT_CONFIGS } from "../parasail/config";
+import { CONFIDENTIAL_AI_CONFIG } from "../confidential-ai/config";
 import { PHALA_OPENAI_COMPAT_CONFIGS } from "../phala/config";
 import { SAMBANOVA_OPENAI_COMPAT_CONFIGS } from "../sambanova/config";
 import { SAKANA_OPENAI_COMPAT_CONFIGS } from "../sakana/config";
@@ -161,6 +162,7 @@ export const OPENAI_COMPAT_CONFIG = {
 	...VENICE_OPENAI_COMPAT_CONFIGS,
 	...CRUSOE_OPENAI_COMPAT_CONFIGS,
 	...PARASAIL_OPENAI_COMPAT_CONFIGS,
+	"confidential-ai": CONFIDENTIAL_AI_CONFIG,
 	...PHALA_OPENAI_COMPAT_CONFIGS,
 	...SAMBANOVA_OPENAI_COMPAT_CONFIGS,
 	...SAKANA_OPENAI_COMPAT_CONFIGS,

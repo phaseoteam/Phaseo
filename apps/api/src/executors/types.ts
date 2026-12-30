@@ -50,6 +50,7 @@ export type ExecutorUpstreamTiming = {
 		input: RequestInfo | URL,
 		init?: RequestInit,
 		phase?: UpstreamFetchPhase,
+		transport?: typeof fetch,
 	) => Promise<Response>;
 	timingFor: (response: Response) => UpstreamResponseTiming | undefined;
 };

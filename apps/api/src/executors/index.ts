@@ -142,6 +142,7 @@ import { executor as nebiusTokenFactoryEuText } from "./nebius-token-factory-eu-
 import { executor as nebiusTokenFactoryUsText } from "./nebius-token-factory-us-central-1/text-generate";
 import { executor as nvidiaText } from "./nvidia/text-generate";
 import { executor as parasailText } from "./parasail/text-generate";
+import { executor as confidentialText } from "./confidential-ai/text-generate";
 import { executor as phalaText } from "./phala/text-generate";
 import { executor as phalaDecisions } from "./phala/decisions";
 import { executor as poolsideText } from "./poolside/text-generate";
@@ -532,6 +533,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	"nebius-token-factory-us-central-1": { "text.generate": nebiusTokenFactoryUsText },
 	nvidia: { "text.generate": nvidiaText },
 	parasail: { "text.generate": parasailText, embeddings: openaiEmbeddings },
+	"confidential-ai": { "text.generate": confidentialText },
 	phala: { "text.generate": phalaText, embeddings: openaiEmbeddings, "decisions.make": phalaDecisions },
 	poolside: { "text.generate": poolsideText },
 	runway: { "video.generate": runwayVideo },
