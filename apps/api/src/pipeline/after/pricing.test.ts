@@ -421,6 +421,26 @@ describe("after/pricing calculatePricing", () => {
 		});
 	});
 
+	it.each([
+		["venice", 0.01, 0.02, 0.03],
+		["alibaba-cloud", 0.008, 0.012, 0.024],
+	] as const)("bills Qwen Image 3.5 references once and selects the %s output tier", (provider, input, low, high) => {
+		const model = "qwen/qwen-image-3.5";
+		const rule = (meter: "input_image" | "output_image", resolution: string, price: number): PriceRule => ({
+			meter, unit: "image", unit_size: 1, price_per_unit: String(price), currency: "USD",
+			pricing_plan: "standard", note: null, priority: 100,
+			match: [{ path: "image_params.resolution", op: "eq", value: resolution, or_group: 1, and_index: 1 }],
+		});
+		const card: PriceCard = {
+			provider, model, endpoint: "image.edit", effective_from: null, effective_to: null, currency: "USD", version: null,
+			rules: [rule("input_image", "1k", input), rule("output_image", "1k", low),
+				rule("input_image", "2k", input), rule("output_image", "2k", high)],
+		};
+		const usage = { input_image: 3, output_image: 1, requests: 1 };
+		expect(calculatePricing(usage, card, { model }).totalNanos).toBe(Math.round((3 * input + low) * 1e9));
+		expect(calculatePricing(usage, card, { model, size: "2048x2048" }).totalNanos).toBe(Math.round((3 * input + high) * 1e9));
+	});
+
 	describe("xAI Grok Imagine Image generation", () => {
 		const imageRule = (resolution: string): PriceRule => ({
 			meter: "output_image", unit: "image", unit_size: 1, price_per_unit: "0.02", currency: "USD",

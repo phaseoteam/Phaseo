@@ -164,6 +164,7 @@ const siliconflowText = lazyExecutor(() => import("./siliconflow/text-generate")
 const siliconflowDecisions = lazyExecutor(() => import("./siliconflow/systemone"));
 const stepfunText = lazyExecutor(() => import("./stepfun/text-generate"));
 const veniceText = lazyExecutor(() => import("./venice/text-generate"));
+const veniceImage = lazyExecutor(() => import("./venice/image-generate"));
 const veniceDecisions = lazyExecutor(() => import("./venice/decisions"));
 const weightsAndBiasesText = lazyExecutor(() => import("./weights-and-biases/text-generate"));
 const metaText = lazyExecutor(() => import("./meta/text-generate"));
@@ -617,7 +618,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	parallel: {
 		"decisions.make": parallelDecisions,
 	},
-	venice: { "text.generate": veniceText, "decisions.make": veniceDecisions },
+	venice: { "text.generate": veniceText, "decisions.make": veniceDecisions, "image.generate": veniceImage, "image.edit": veniceImage },
 	"venice-e2ee": { "text.generate": veniceText },
 	voyage: { embeddings: openaiEmbeddings, rerank: openaiRerank },
 	voyageai: { embeddings: openaiEmbeddings, rerank: openaiRerank },

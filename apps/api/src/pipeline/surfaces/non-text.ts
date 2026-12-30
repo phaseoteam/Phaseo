@@ -193,6 +193,7 @@ function decodeUsage(usage: IRUsage | undefined, endpoint: NonTextEndpoint): Rec
 		"input_audio_minutes",
 		"output_audio_minutes",
 		"audio_minutes",
+		"input_image",
 		"output_image",
 		"output_audio_count",
 		"output_audio_seconds",
