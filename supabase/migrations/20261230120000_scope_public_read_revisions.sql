@@ -1,3 +1,4 @@
+-- phaseo:allow-destructive-migration reason: AFTER TRUNCATE triggers invalidate cached reads if a separate operation truncates a source table. This migration removes no rows.
 -- Website cache revisions are independent of the gateway's compiled routing catalogue.
 -- Empty scope covers shared inputs. The aggregate pricing scope also sees model edits.
 CREATE TABLE private.website_revisions (
