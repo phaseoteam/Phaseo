@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { readStreamBytesWithLimit } from "@core/bounded-stream";
 import { guardAuth, guardContext } from "@pipeline/before/guards";
 import { withRuntime } from "@/routes/utils";
 import type { Env } from "@/runtime/types";
@@ -19,8 +20,16 @@ gatewayProbeRoutes.post("/", async (c, next) => {
 	}
 
 	const model = new URL(req.url).searchParams.get("model");
-	if (!model || !/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._:-]{1,200}$/.test(model) || model.length > 256 || req.body) {
+	if (!model || !/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._:-]{1,200}$/.test(model) || model.length > 256) {
 		return Response.json({ error: "expected_model_only" }, { status: 400 });
+	}
+	// Workers may expose a stream even for Content-Length: 0. Reject actual bytes.
+	if (req.body) {
+		try {
+			await readStreamBytesWithLimit(req.body, 0);
+		} catch {
+			return Response.json({ error: "expected_model_only" }, { status: 400 });
+		}
 	}
 	const result = await guardContext({
 		workspaceId, apiKeyId, requestId, model,
