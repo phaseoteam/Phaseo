@@ -17,8 +17,13 @@ import { normalizeProviderId } from "@/lib/config/providerAliases";
 
 // Literal imports let Wrangler bundle each implementation without initializing it
 // at startup. The module loader caches the implementation and aliases share a wrapper.
-function lazyExecutor(load: () => Promise<{ executor: ProviderExecutor }>): ProviderExecutor {
-	return async args => (await load()).executor(args);
+type RegisteredExecutor = ProviderExecutor & { load: () => Promise<ProviderExecutor> };
+
+function lazyExecutor(importModule: () => Promise<{ executor: ProviderExecutor }>): RegisteredExecutor {
+	let implementation: ProviderExecutor | undefined;
+	const load = async () => implementation ??= (await importModule()).executor;
+	const execute: ProviderExecutor = async args => (implementation ?? await load())(args);
+	return Object.assign(execute, { load });
 }
 
 // Text generation executors (migrated providers only)
@@ -87,13 +92,13 @@ const antDigitalText = lazyExecutor(() => import("./ant-digital/text-generate"))
 const nearaiText = lazyExecutor(() => import("./nearai/text-generate"));
 const digitaloceanText = lazyExecutor(() => import("./digitalocean/text-generate"));
 const inceptronText = lazyExecutor(() => import("./inceptron/text-generate"));
-const standardChat: ProviderExecutor = async args => (await import("./_shared/text-generate/standard-chat")).standardChat(args);
+const standardChat = lazyExecutor(async () => ({ executor: (await import("./_shared/text-generate/standard-chat")).standardChat }));
 const modalText = lazyExecutor(() => import("./modal/text-generate"));
 const assemblyaiSpeech = lazyExecutor(() => import("./assemblyai/audio-speech"));
 const assemblyaiTranscription = lazyExecutor(() => import("./assemblyai/audio-transcription"));
 const speechifySpeech = lazyExecutor(() => import("./speechify/audio-speech"));
-const inworldSpeech: ProviderExecutor = async args => (await import("./inworld")).speech(args);
-const inworldTranscription: ProviderExecutor = async args => (await import("./inworld")).transcription(args);
+const inworldSpeech = lazyExecutor(async () => ({ executor: (await import("./inworld")).speech }));
+const inworldTranscription = lazyExecutor(async () => ({ executor: (await import("./inworld")).transcription }));
 const fishAudioSpeech = lazyExecutor(() => import("./fish-audio/audio-speech"));
 const fishAudioTranscription = lazyExecutor(() => import("./fish-audio/audio-transcription"));
 const lgText = lazyExecutor(() => import("./lg/text-generate"));
@@ -193,7 +198,7 @@ const openaiDecisions = lazyExecutor(() => import("./openai/decisions"));
 const openaiRerank = lazyExecutor(() => import("./openai/rerank"));
 
 const openaiVideo = lazyExecutor(() => import("./openai/video-generate"));
-const nonTextAdapterExecutor: ProviderExecutor = async args => (await import("./_shared/non-text/adapter-bridge")).nonTextAdapterExecutor(args);
+const nonTextAdapterExecutor = lazyExecutor(async () => ({ executor: (await import("./_shared/non-text/adapter-bridge")).nonTextAdapterExecutor }));
 const blackForestLabsImage = lazyExecutor(() => import("./black-forest-labs/image-generate"));
 const blackForestLabsVideo = lazyExecutor(() => import("./black-forest-labs/video-generate"));
 const deepinfraImage = lazyExecutor(() => import("./deepinfra/image-generate"));
@@ -229,7 +234,7 @@ type Capability =
 	| "parse"
 	| "3d.generate"
 	| "music.generate";
-type ProviderCapabilityMap = Partial<Record<Capability, ProviderExecutor>>;
+type ProviderCapabilityMap = Partial<Record<Capability, RegisteredExecutor>>;
 
 const CAPABILITY_ALIASES: Record<string, Capability> = {
 	"text.embed": "embeddings",
@@ -635,7 +640,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	elevenlabs: { "audio.speech": nonTextAdapterExecutor, "audio.transcription": nonTextAdapterExecutor, "music.generate": nonTextAdapterExecutor },
 };
 
-export function resolveProviderExecutor(providerId: string, capability: string): ProviderExecutor | null {
+export function resolveProviderExecutor(providerId: string, capability: string): RegisteredExecutor | null {
 	const normalizedCapability = normalizeCapability(capability);
 	const provider = EXECUTORS_BY_PROVIDER[normalizeProviderId(providerId)];
 	if (provider) {

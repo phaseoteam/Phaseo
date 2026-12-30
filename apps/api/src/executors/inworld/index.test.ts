@@ -12,7 +12,7 @@ function args(providerModelSlug: string, ir: Record<string, unknown>) {
 }
 
 it.each(["inworld-tts-2", "inworld-tts-2-flash"])("synthesizes %s and uses the processed character count", async model => {
-	expect(resolveProviderExecutor("inworld", "audio.speech")).toBe(speech);
+	expect(await resolveProviderExecutor("inworld", "audio.speech")?.load()).toBe(speech);
 	const mock = installFetchMock([{
 		match: url => url === "https://api.inworld.ai/tts/v1/voice",
 		response: jsonResponse({ audioContent: "YWJj", usage: { processedCharactersCount: 3 } }),
@@ -26,7 +26,7 @@ it.each(["inworld-tts-2", "inworld-tts-2-flash"])("synthesizes %s and uses the p
 });
 
 it.each(["inworld/inworld-stt-1.5", "inworld/inworld-stt-1"])("transcribes multipart audio with %s and meters milliseconds", async model => {
-	expect(resolveProviderExecutor("inworld", "audio.transcription")).toBe(transcription);
+	expect(await resolveProviderExecutor("inworld", "audio.transcription")?.load()).toBe(transcription);
 	let form!: FormData;
 	const mock = installFetchMock([{
 		match: (url, init) => { form = init?.body as FormData; return url === "https://api.inworld.ai/stt/v1/transcribe"; },

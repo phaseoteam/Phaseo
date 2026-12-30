@@ -11,8 +11,8 @@ beforeEach(() => setupRuntimeFromEnv({ GATEWAY_PROVIDER_KEYS: JSON.stringify({ F
 afterEach(teardownTestRuntime);
 
 describe("fish-audio audio.speech", () => {
-	it("is registered", () => {
-		expect(resolveProviderExecutor("fish-audio", "audio.speech")).toBe(executor);
+	it("is registered", async () => {
+		expect(await resolveProviderExecutor("fish-audio", "audio.speech")?.load()).toBe(executor);
 	});
 
 	it("sends JSON with the model header, streams the audio and bills UTF-8 bytes", async () => {

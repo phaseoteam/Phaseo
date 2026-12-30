@@ -59,9 +59,9 @@ describe("Nace Drex Max decisions", () => {
 			expect(result.upstream.status).toBe(200);
 		} finally { mock.restore(); }
 	});
-	it("registers only the decisions executor", () => {
-		expect(resolveProviderExecutor("nace", "decisions.make")).toBe(executor);
-		expect(resolveProviderExecutor("nace", "systemone")).toBe(executor);
+	it("registers only the decisions executor", async () => {
+		expect(await resolveProviderExecutor("nace", "decisions.make")?.load()).toBe(executor);
+		expect(await resolveProviderExecutor("nace", "systemone")?.load()).toBe(executor);
 		expect(resolveProviderExecutor("nace", "text.generate")).toBeNull();
 	});
 	it("sends the pinned model and inline images, preserving answers and billed input usage", async () => {

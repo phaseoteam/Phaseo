@@ -46,7 +46,7 @@ describe("video reservation ids", () => {
 		}
 	});
 
-	it("only registers video executors that use the guarded async reservation path", () => {
+	it("only registers video executors that use the guarded async reservation path", async () => {
 		const guardedDirectExecutors = new Set([
 			alibabaVideo,
 			deepinfraVideo,
@@ -69,13 +69,13 @@ describe("video reservation ids", () => {
 			const executor = executors["video.generate"];
 			if (!executor) continue;
 			expect(
-				guardedDirectExecutors.has(executor),
+				guardedDirectExecutors.has(await executor.load()),
 				`${providerId} video.generate must use a reservation-aware async executor`,
 			).toBe(true);
 		}
 
-		expect(resolveProviderExecutor("novita", "video.generation")).toBe(novitaVideo);
-		expect(resolveProviderExecutor("fal", "video.generation")).toBe(falVideo);
+		expect(await resolveProviderExecutor("novita", "video.generation")?.load()).toBe(novitaVideo);
+		expect(await resolveProviderExecutor("fal", "video.generation")?.load()).toBe(falVideo);
 		expect(resolveProviderExecutor("fal-ai", "video.generation")).toBeNull();
 	});
 });
