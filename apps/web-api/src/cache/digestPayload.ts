@@ -30,7 +30,8 @@ function domain(kind: PayloadDigestKind) {
 }
 
 async function readDigest(env: Env, kind: PayloadDigestKind, model?: string): Promise<string> {
-	const { data, error } = await getDataClient(env).rpc("get_public_read_revision", { p_kind: domain(kind), ...(model ? { p_model_slug: model } : {}) });
+	const request = getDataClient(env).rpc("get_public_read_revision", { p_kind: domain(kind), ...(model ? { p_model_slug: model } : {}) });
+	const { data, error } = await (kind === "monitor_compact" ? request.abortSignal(AbortSignal.timeout(3_000)) : request);
 	if (error) throw error;
 	const value = String(data ?? "").trim();
 	if (!/^[0-9a-f]{32}$/.test(value)) throw new Error("Invalid payload digest");

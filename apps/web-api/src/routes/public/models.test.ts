@@ -339,12 +339,14 @@ describe("stealth provider filters", () => {
 			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
 			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
 		} });
+		const signals: AbortSignal[] = [];
 		let revision = "a".repeat(32);
 		let reads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const kind = JSON.parse(String(init?.body)).p_kind;
 			if (String(input).includes("get_public_read_revision")) {
 				expect(kind).toBe("monitor");
+				signals.push(init?.signal as AbortSignal);
 				return Response.json(revision);
 			}
 			expect(kind).toBe("monitor_compact");
@@ -354,11 +356,17 @@ describe("stealth provider filters", () => {
 				supported_parameters: ["tools", "temperature"], execution_regions: ["us"] }]);
 		}));
 		const controller = new AbortController();
-		const optional = fetchGatewayMonitorRows(env, "v2", controller.signal);
+		const background: Promise<unknown>[] = [];
+		const optional = fetchGatewayMonitorRows(env, "v2", controller.signal, task => background.push(task));
 		const full = fetchGatewayMonitorRows(env);
 		controller.abort();
 		await expect(optional).rejects.toMatchObject({ name: "AbortError" });
+		expect(background).toHaveLength(1);
+		await Promise.all(background);
 		await full;
+		expect(signals).toHaveLength(2);
+		expect(signals[0]).not.toBe(signals[1]);
+		expect(signals.every(signal => signal && !signal.aborted)).toBe(true);
 		expect([...store.values()].join("")).not.toContain("private");
 		const rows = await fetchGatewayMonitorRows(env);
 		expect(reads).toBe(1);

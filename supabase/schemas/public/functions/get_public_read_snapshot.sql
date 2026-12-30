@@ -41,7 +41,16 @@ BEGIN
       LEFT JOIN public.get_v2_provider_region_map(NULL) regions ON regions.provider_slug = provider.provider_slug
       WHERE lower(coalesce(m.capability_status,'')) <> 'internal_testing'
     ), visible AS (
-      SELECT *, regexp_replace(lower((m).capability_params::text), '[[:space:]-]+', '_', 'g') AS tokens
+      -- Match the Worker's recursive walk of decoded JSON keys and string values.
+      SELECT *, (
+        SELECT regexp_replace(lower(string_agg(token, '|')), '[[:space:]-]+', '_', 'g')
+        FROM jsonb_path_query((m).capability_params, 'strict $.**') AS nodes(node)
+        CROSS JOIN LATERAL (
+          SELECT jsonb_object_keys(CASE WHEN jsonb_typeof(node) = 'object' THEN node ELSE '{}'::jsonb END) AS token
+          UNION ALL
+          SELECT node #>> '{}' WHERE jsonb_typeof(node) = 'string'
+        ) AS decoded
+      ) AS tokens
       FROM source WHERE provider_status IS DISTINCT FROM 'external' OR override_enabled OR is_stealth
     )
     SELECT coalesce(jsonb_agg(jsonb_strip_nulls(

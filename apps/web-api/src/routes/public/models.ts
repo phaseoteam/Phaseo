@@ -423,7 +423,9 @@ async function resolveNoticeApiModelId(env: Env, modelId: string): Promise<strin
 
 type ModelsCatalogueVersion = "v1" | "v2";
 
-async function monitorSnapshot(env: Env, signal?: AbortSignal) {
+type KeepAlive = (promise: Promise<unknown>) => void;
+
+async function monitorSnapshot(env: Env, signal?: AbortSignal, keepAlive?: KeepAlive) {
 	const load = async (deadline?: AbortSignal) => {
 		const request = getDataClient(env).rpc("get_public_read_snapshot", { p_kind: "monitor_compact" });
 		const { data, error } = await (deadline ? request.abortSignal(deadline) : request);
@@ -442,6 +444,7 @@ async function monitorSnapshot(env: Env, signal?: AbortSignal) {
 	signal?.throwIfAborted();
 	const pending = digestValidatedPayload(env, "monitor_compact", {}, () => load(AbortSignal.timeout(15_000)));
 	if (!signal) return pending;
+	keepAlive?.(pending.catch(() => undefined));
 	let abort!: () => void;
 	const deadline = new Promise<never>((_, reject) => {
 		abort = () => reject(signal.reason);
@@ -458,8 +461,9 @@ export async function fetchGatewayMonitorRows(
 	env: Env,
 	_catalogueVersion: ModelsCatalogueVersion = "v2",
 	signal?: AbortSignal,
+	keepAlive?: KeepAlive,
 ): Promise<Map<string, Record<string, unknown>[]>> {
-	const rows = await monitorSnapshot(env, signal);
+	const rows = await monitorSnapshot(env, signal, keepAlive);
 
 	// `:free` variants without a licence of their own use their base model's.
 	const licenseByBaseModelId = new Map<string, string>();
@@ -971,7 +975,11 @@ publicModelsRouter.get("/", async (c) => {
 		if (gatewayDataComplete) {
 			const enrichmentSignal = AbortSignal.timeout(GATEWAY_ENRICHMENT_TIMEOUT_MS);
 			const byokOnlyLookup = fetchByokOnlyModelIdsSafely(c.env, enrichmentSignal);
-			try { gatewayRowsByModelId = await fetchGatewayMonitorRows(c.env, catalogueVersion, enrichmentSignal); }
+			try {
+				gatewayRowsByModelId = await fetchGatewayMonitorRows(c.env, catalogueVersion, enrichmentSignal, (pending) => {
+					try { c.executionCtx.waitUntil(pending); } catch { /* No Worker context in local tests. */ }
+				});
+			}
 			catch (error) {
 				console.error("[web-api/models] optional gateway enrichment failed", error);
 				gatewayDataComplete = false;

@@ -176,8 +176,8 @@ try {
       select case when id='excluded' then 'lab/a' else 'lab/a:free' end,
         case when id='normal' then 'provider' else 'other' end, id, 'text',
         case when id='internal' then 'internal_testing' else 'active' end,
-        '{"properties":{"temperature":null,"tools":{},"thinking":{},"web-search":{},"json_schema":{}}}'::jsonb
-          || jsonb_build_object('description',repeat('fixture ',128))
+        '{"properties":{"temperature":null,"tools":{},"thinking":{},"web\\nsearch":{}}}'::jsonb
+          || jsonb_build_object('description',repeat('fixture ',128) || chr(10) || 'structured' || chr(9) || 'outputs')
       from unnest(array['normal','override','secret','excluded','internal']) id
     $mock$;
   `);
