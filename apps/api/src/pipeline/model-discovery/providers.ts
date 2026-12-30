@@ -2,6 +2,7 @@ import {
 	OPENAI_COMPAT_CONFIG,
 	type OpenAICompatConfig,
 } from "@providers/openai-compatible/config";
+import { EXTERNAL_BYOK_CHAT_CONFIGS } from "@providers/openai-compatible/external-byok";
 import { documentationProviders } from "./first-party-models";
 
 export type ProviderAuthStyle =
@@ -371,6 +372,8 @@ const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
 const openAICompatProviders = new Map<string, ProviderConfig>();
 for (const config of Object.values(OPENAI_COMPAT_CONFIG)) {
 	if (PROVIDER_ID_ALIASES_TO_SKIP.has(config.providerId)) continue;
+	// External catalogue sync owns these feeds. Keep any explicit native discovery entry.
+	if (Object.hasOwn(EXTERNAL_BYOK_CHAT_CONFIGS, config.providerId)) continue;
 	const provider = buildProviderFromOpenAICompatConfig(config);
 	if (!provider) continue;
 	openAICompatProviders.set(provider.providerId, provider);

@@ -2,4 +2,4 @@
 "@phaseo/gateway-api": patch
 ---
 
-Add support for customer keys on eligible Requesty, NanoGPT, FastRouter, Kilo and Vercel AI Gateway text routes.
+Support customer keys for text generation on five additional external gateways.
