@@ -6,8 +6,7 @@ import type { Env } from "@/runtime/types";
 export function lazyRouter(prefix: string | null, load: () => Promise<Hono<Env>>): Handler<Env> {
     let initialized: Promise<Hono<Env>> | undefined;
     const mounts = new Map<string, Hono<Env>>();
-    const parents = new WeakMap<Request, Context<Env>>();
-    const unmatched = new Response(null, { status: 404 });
+    const parents = new WeakMap<Request, { context: Context<Env>; unmatched: boolean }>();
     return async (c, next) => {
         initialized ??= load().catch(error => { initialized = undefined; throw error; });
         const router = await initialized;
@@ -16,7 +15,7 @@ export function lazyRouter(prefix: string | null, load: () => Promise<Hono<Env>>
         if (!mounted) {
             mounted = new Hono<Env>();
             mounted.use("*", async (child, next) => {
-                const parent = parents.get(child.req.raw);
+                const parent = parents.get(child.req.raw)?.context;
                 if (parent) {
                     child.set("requestId", parent.get("requestId"));
                     child.set("ctx", parent.get("ctx"));
@@ -28,17 +27,24 @@ export function lazyRouter(prefix: string | null, load: () => Promise<Hono<Env>>
                 }
             });
             mounted.route(base, router);
-            mounted.notFound(() => unmatched);
+            // Hono rewraps HEAD responses. Record fall-through on the request
+            // so an explicit 404 from a handler stays terminal.
+            mounted.all("*", child => {
+                const state = parents.get(child.req.raw);
+                if (state) state.unmatched = true;
+                return child.notFound();
+            });
             mounted.onError(error => { throw error; });
             mounts.set(base, mounted);
         }
         let execution: typeof c.executionCtx | undefined;
         try { execution = c.executionCtx; } catch { /* Unit tests may have no Worker context. */ }
-        parents.set(c.req.raw, c);
+        const state = { context: c, unmatched: false };
+        parents.set(c.req.raw, state);
         let response: Response;
         try { response = await mounted.fetch(c.req.raw, c.env, execution); }
         finally { parents.delete(c.req.raw); }
-        if (response !== unmatched) return response;
+        if (!state.unmatched) return response;
         await next();
         return c.res;
     };

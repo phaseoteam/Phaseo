@@ -1,5 +1,6 @@
 name = "phaseo-gateway"
 main = "src/index.ts"
+minify = true
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "web_socket_auto_reply_to_close", "nodejs_als"]
 workers_dev = false

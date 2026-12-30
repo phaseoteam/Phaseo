@@ -96,9 +96,9 @@ async function readSnapshot(workspaceId: string, workspaceVersion: string, entry
     return snapshot;
 }
 
-export async function loadPrivateRouteRow(args: { workspaceId: string; model: string; disableCache?: boolean }): Promise<PrivateRouteRow | null> {
+export async function loadPrivateRouteRow(args: { workspaceId: string; model: string; disableCache?: boolean; versionLookup?: Promise<string | null> }): Promise<PrivateRouteRow | null> {
     // An unreadable workspace version means any cached copy may predate an edit.
-    const workspaceVersion = args.disableCache ? null : await getWorkspacePolicyVersionToken(args.workspaceId);
+    const workspaceVersion = args.disableCache ? null : await (args.versionLookup ?? getWorkspacePolicyVersionToken(args.workspaceId));
     if (workspaceVersion) {
         let entry = entries.get(args.workspaceId);
         if (!entry) {

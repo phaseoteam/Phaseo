@@ -11,8 +11,8 @@ beforeEach(() => setupRuntimeFromEnv({ GATEWAY_PROVIDER_KEYS: JSON.stringify({ S
 afterEach(teardownTestRuntime);
 
 describe("speechify audio.speech", () => {
-	it("is registered", () => {
-		expect(resolveProviderExecutor("speechify", "audio.speech")).toBe(executor);
+	it("is registered", async () => {
+		expect(await resolveProviderExecutor("speechify", "audio.speech")?.load()).toBe(executor);
 	});
 
 	it("maps the request, returns the decoded-ready audio and bills Speechify's character count", async () => {

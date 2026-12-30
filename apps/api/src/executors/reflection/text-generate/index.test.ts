@@ -18,8 +18,8 @@ function args(overrides: Record<string, any> = {}): ExecutorExecuteArgs {
 }
 
 describe("Reflection text executor", () => {
-	it("registers only text generation", () => {
-		expect(resolveProviderExecutor("reflection", "text.generate")).toBe(executor);
+	it("registers only text generation", async () => {
+		expect(await resolveProviderExecutor("reflection", "text.generate")?.load()).toBe(executor);
 		expect(resolveProviderExecutor("reflection", "embeddings")).toBeNull();
 	});
 	it.each(["openai.chat.completions", "openai.responses"])("uses upstream Chat for %s and accounts for reasoning", async protocol => {

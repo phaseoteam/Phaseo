@@ -17,7 +17,7 @@ beforeEach(() => {
 	} });
 	context.mockResolvedValue({ ok: true, value: {
 		providers: [{ pricingCard: { private: true }, adapter: vi.fn() }],
-		context: { contextTelemetry: { cacheStatus: "hit", totalMs: 4 }, secret: "hidden" },
+		context: { contextTelemetry: { cacheStatus: "hit", totalMs: 4, apiKeyVersionMs: 1, workspaceVersionMs: 2, privateModelMs: 3, secret: "hidden" }, secret: "hidden" },
 	} });
 });
 afterEach(() => {
@@ -60,5 +60,10 @@ it("stops at priced candidates and returns only probe metrics", async () => {
 		workspaceId: "workspace", apiKeyId: "test-id", requestId: "request",
 		model: "lab/example", endpoint: "chat.completions", capability: "text.generate",
 	});
-	expect(await res.json()).toEqual({ simulated: true, cache: "hit", context_ms: 4 });
+	expect(await res.json()).toEqual({ simulated: true, cache: "hit", context_ms: 4,
+		timings_ms: {
+			auth: expect.any(Number), context_guard: expect.any(Number), total: expect.any(Number),
+			key_version: 1, workspace_version: 2, private_model: 3,
+		},
+	});
 });

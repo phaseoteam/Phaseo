@@ -12,8 +12,8 @@ beforeEach(() => setupRuntimeFromEnv({ GATEWAY_PROVIDER_KEYS: JSON.stringify({ F
 afterEach(teardownTestRuntime);
 
 describe("fish-audio audio.transcription", () => {
-	it("is registered", () => {
-		expect(resolveProviderExecutor("fish-audio", "audio.transcription")).toBe(executor);
+	it("is registered", async () => {
+		expect(await resolveProviderExecutor("fish-audio", "audio.transcription")?.load()).toBe(executor);
 	});
 
 	it("uploads multipart audio with the model header, maps fields and bills the reported duration", async () => {

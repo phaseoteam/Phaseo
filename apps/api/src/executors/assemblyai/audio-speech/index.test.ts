@@ -11,8 +11,8 @@ beforeEach(() => setupRuntimeFromEnv({ GATEWAY_PROVIDER_KEYS: JSON.stringify({ A
 afterEach(teardownTestRuntime);
 
 describe("assemblyai audio.speech", () => {
-	it("is registered", () => {
-		expect(resolveProviderExecutor("assemblyai", "audio.speech")).toBe(executor);
+	it("is registered", async () => {
+		expect(await resolveProviderExecutor("assemblyai", "audio.speech")?.load()).toBe(executor);
 	});
 
 	it("streams the audio from the OpenAI-shaped route with the bundled key and bills characters", async () => {

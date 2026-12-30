@@ -1,3 +1,6 @@
+import { connect, sensitiveHeaders } from "node:http2";
+import { readProbeResponse } from "./gateway-probe-response.mjs";
+import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const key = process.env.GATEWAY_PROBE_KEY?.trim();
@@ -10,26 +13,42 @@ if (!key || !model || !Number.isInteger(target) || target < 1 || target > 1000) 
 const url = new URL("https://api.phaseo.app/internal/gateway-probe");
 url.searchParams.set("model", model);
 
+// Keep one TLS connection across stages. A closed session stops the run.
+const session = connect(url.origin);
+let disconnected = false;
+session.on("error", () => { disconnected = true; });
+session.on("goaway", () => { disconnected = true; });
+
+async function request() {
+	if (disconnected || session.closed || session.destroyed) throw new Error("session closed");
+	const signal = AbortSignal.timeout(2000);
+	const stream = session.request({
+		":method": "POST", ":path": url.pathname + url.search,
+		authorization: "Bearer " + key, [sensitiveHeaders]: ["authorization"],
+	}, { endStream: true, signal });
+	try {
+		return await readProbeResponse(stream);
+	} finally {
+		stream.close();
+	}
+}
+
 async function stage(rate) {
 	const count = rate === 1 ? 1 : rate * 5;
 	const times = [];
 	const cache = new Map();
 	const active = new Set();
 	let failure;
+	let slowest;
 	const started = performance.now();
 	async function probe() {
 		const start = performance.now();
 		try {
-			const res = await fetch(url, {
-				method: "POST", headers: { authorization: "Bearer " + key },
-				redirect: "error", signal: AbortSignal.timeout(2000),
-			});
-			if (res.status !== 200) {
-				failure ??= "HTTP " + res.status;
-				await res.body?.cancel();
+			const { status, data } = await request();
+			if (status !== 200) {
+				failure ??= "HTTP " + status;
 				return;
 			}
-			const data = await res.json();
 			if (data.simulated !== true || typeof data.cache !== "string") {
 				failure ??= "unexpected response";
 				return;
@@ -37,6 +56,11 @@ async function stage(rate) {
 			cache.set(data.cache, (cache.get(data.cache) ?? 0) + 1);
 			const elapsed = performance.now() - start;
 			times.push(elapsed);
+			if (!slowest || elapsed > slowest.elapsedMs) {
+				const phases = Object.entries(data.timings_ms ?? {}).filter(([, value]) => Number.isFinite(value));
+				slowest = { elapsedMs: elapsed, cache: data.cache, contextMs: data.context_ms,
+					timingsMs: Object.fromEntries(phases) };
+			}
 			if (elapsed > 1000) failure ??= "latency exceeded 1s";
 		} catch {
 			failure ??= "transport or decoding error";
@@ -59,12 +83,19 @@ async function stage(rate) {
 	const p95 = times[Math.ceil(times.length * 0.95) - 1];
 	if (p95 > 500) failure ??= "p95 exceeded 500ms";
 	console.log({ rate, successes: times.length, completedPerSecond: times.length / seconds,
-		p95Ms: p95, cache: Object.fromEntries(cache), failure });
+		p95Ms: p95, slowest, cache: Object.fromEntries(cache), failure });
 	if (failure) throw new Error("Probe stopped: " + failure);
 }
 
-for (const rate of [1, 10, 50, 100, 250, 500, 750, 1000]) {
-	await stage(Math.min(rate, target));
-	if (rate >= target) break;
-	await sleep(2000);
+try {
+	const start = performance.now();
+	await once(session, "remoteSettings", { signal: AbortSignal.timeout(2000) });
+	console.log({ connectionMs: performance.now() - start });
+	for (const rate of [1, 10, 50, 100, 250, 500, 750, 1000]) {
+		await stage(Math.min(rate, target));
+		if (rate >= target) break;
+		await sleep(2000);
+	}
+} finally {
+	session.destroy();
 }

@@ -12,7 +12,9 @@ gatewayProbeRoutes.post("/", async (c, next) => {
 	await next();
 	c.header("Cache-Control", "private, no-store");
 }, withRuntime(async (req, c) => {
+	const start = performance.now();
 	const auth = await guardAuth(req);
+	const authMs = performance.now() - start;
 	if (auth.ok === false) return auth.response;
 	const { workspaceId, apiKeyId, requestId, authMethod, internal } = auth.value;
 	if (!apiKeyId || apiKeyId !== c?.env.GATEWAY_PROBE_KEY_ID?.trim() || authMethod !== "api_key" || internal) {
@@ -31,6 +33,7 @@ gatewayProbeRoutes.post("/", async (c, next) => {
 			return Response.json({ error: "expected_model_only" }, { status: 400 });
 		}
 	}
+	const contextStart = performance.now();
 	const result = await guardContext({
 		workspaceId, apiKeyId, requestId, model,
 		endpoint: "chat.completions", capability: "text.generate",
@@ -38,11 +41,32 @@ gatewayProbeRoutes.post("/", async (c, next) => {
 	if (result.ok === false) {
 		return Response.json({ error: "context_rejected" }, { status: result.response.status });
 	}
+	const contextGuardMs = performance.now() - contextStart;
 	const { providers, context } = result.value;
 	if (!providers.some(provider => provider.pricingCard != null)) {
 		return Response.json({ error: "no_priced_candidate" }, { status: 422 });
 	}
+	const t = context.contextTelemetry;
+	// Explicit allowlist. Parallel phases overlap and must not be summed.
+	const timings_ms = {
+		auth: authMs,
+		context_guard: contextGuardMs,
+		preset: t?.presetAccessMs,
+		key_version: t?.apiKeyVersionMs,
+		workspace_version: t?.workspaceVersionMs,
+		cache_read: t?.cacheReadMs,
+		private_model: t?.privateModelMs,
+		credit_refresh: t?.creditRefreshMs,
+		rpc: t?.rpcMs,
+		catalog: t?.catalogReadMs,
+		enrich: t?.enrichMs,
+		cache_write: t?.cacheWriteMs,
+		byok: t?.byokHydrationMs,
+		spend_limit: t?.spendLimitMs,
+		total: performance.now() - start,
+	};
 	return Response.json({
+		timings_ms,
 		simulated: true,
 		cache: context.contextTelemetry?.cacheStatus ?? "unknown",
 		context_ms: context.contextTelemetry?.totalMs ?? null,

@@ -6,7 +6,6 @@
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
 
-import { inferenceRouter } from "./data";
 import { lazyRouter } from "@/routes/lazy";
 import { EXPOSED_UPSTREAM_RATE_LIMIT_HEADERS } from "@/pipeline/upstream-rate-limit-headers";
 import { RATE_LIMIT_POLICY_HEADERS } from "@core/rate-limit-policies";
@@ -57,7 +56,9 @@ v1Router.use(
     },
 );
 
-v1Router.route("/", inferenceRouter);
+// Keep liveness checks independent of inference and platform initialization.
+v1Router.get("/health", c => c.json({ status: "ok" }));
+v1Router.all("*", lazyRouter(null, async () => (await import("./data")).inferenceRouter));
 v1Router.all("*", lazyRouter(null, async () => {
     const [{ platformRouter }, { experimentsRoutes }] = await Promise.all([
         import("./control"), import("./experiments"),
