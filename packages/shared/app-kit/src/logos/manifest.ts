@@ -1,4 +1,356 @@
 export const logoManifest = {
+	alchemy: { color: "/logos/alchemy.png" },
+	electronhub: { color: "/logos/electronhub.png" },
+	"adaption": {
+		color: "/logos/adaption.png",
+	},
+	"ai-router": {
+		color: "/logos/ai-router.png",
+	},
+	"airy": {
+		light: "/logos/airy-alt.png",
+		dark: "/logos/airy.png",
+	},
+	"aki-io": {
+		color: "/logos/aki-io.png",
+	},
+	"amd": {
+		light: "/logos/amd.png",
+		dark: "/logos/amd-alt.png",
+	},
+	"anyscale": {
+		light: "/logos/anyscale.png",
+		dark: "/logos/anyscale-alt.png",
+	},
+	"async": {
+		color: "/logos/async.png",
+	},
+	"atomic-chat": {
+		color: "/logos/atomic-chat.png",
+	},
+	"auriko": {
+		light: "/logos/auriko.png",
+		dark: "/logos/auriko-alt.png",
+	},
+	"bailing": {
+		light: "/logos/bailing.png",
+		dark: "/logos/bailing-alt.png",
+	},
+	"bitdeer": {
+		color: "/logos/bitdeer.png",
+	},
+	"bland": {
+		color: "/logos/bland.png",
+	},
+	"blueclaw": {
+		light: "/logos/blueclaw.png",
+		dark: "/logos/blueclaw-alt.png",
+	},
+	"boson": {
+		color: "/logos/boson.png",
+	},
+	"breeze-blue": {
+		color: "/logos/breeze-blue.png",
+	},
+	"cartesia": {
+		color: "/logos/cartesia.png",
+	},
+	"celeris": {
+		light: "/logos/celeris.png",
+		dark: "/logos/celeris-alt.png",
+	},
+	"claudinio": {
+		light: "/logos/claudinio.png",
+		dark: "/logos/claudinio-alt.png",
+	},
+	"confidential-ai": {
+		color: "/logos/confidential-ai.png",
+	},
+	"coreweave": {
+		light: "/logos/coreweave.png",
+		dark: "/logos/coreweave-alt.png",
+	},
+	"cortecs": {
+		color: "/logos/cortecs.png",
+	},
+	"daoxe": {
+		light: "/logos/daoxe.png",
+		dark: "/logos/daoxe-alt.png",
+	},
+	"darkbloom": {
+		light: "/logos/darkbloom.png",
+		dark: "/logos/darkbloom-alt.png",
+	},
+	"deepgram": {
+		color: "/logos/deepgram.png",
+	},
+	"dinference": {
+		color: "/logos/dinference.png",
+	},
+	"drun": {
+		light: "/logos/drun.png",
+		dark: "/logos/drun-alt.png",
+	},
+	"ebcloud": {
+		light: "/logos/ebcloud.png",
+		dark: "/logos/ebcloud-alt.png",
+	},
+	"edenai": {
+		light: "/logos/edenai.png",
+		dark: "/logos/edenai-alt.png",
+	},
+	"freemodel": {
+		light: "/logos/freemodel.png",
+		dark: "/logos/freemodel-alt.png",
+	},
+	"frogbot": {
+		color: "/logos/frogbot.png",
+	},
+	"gradium": {
+		color: "/logos/gradium.png",
+	},
+	"greenpt": {
+		light: "/logos/greenpt.png",
+		dark: "/logos/greenpt-alt.png",
+	},
+	"hetzner": {
+		color: "/logos/hetzner.png",
+	},
+	"heygen": {
+		color: "/logos/heygen.png",
+	},
+	"hithink": {
+		light: "/logos/hithink.png",
+		dark: "/logos/hithink-alt.png",
+	},
+	"huawei-maas": {
+		light: "/logos/huawei-maas.png",
+		dark: "/logos/huawei-maas-alt.png",
+	},
+	"humain": {
+		light: "/logos/humain.png",
+		dark: "/logos/humain-alt.png",
+	},
+	"humeai": {
+		color: "/logos/humeai.png",
+	},
+	"iflowcn": {
+		light: "/logos/iflowcn-alt.png",
+		dark: "/logos/iflowcn.png",
+	},
+	"ifm": {
+		color: "/logos/ifm.png",
+	},
+	"inco": {
+		color: "/logos/inco.png",
+	},
+	"inference-coop": {
+		color: "/logos/inference-coop.png",
+	},
+	"inferx": {
+		light: "/logos/inferx.png",
+		dark: "/logos/inferx-alt.png",
+	},
+	"infomaniak": {
+		color: "/logos/infomaniak.png",
+	},
+	"inworld": {
+		color: "/logos/inworld.png",
+	},
+	"juice": {
+		color: "/logos/juice.png",
+	},
+	"kenari": {
+		color: "/logos/kenari.png",
+	},
+	"krafton": {
+		light: "/logos/krafton.png",
+		dark: "/logos/krafton-alt.png",
+	},
+	"kuae-cloud-coding-plan": {
+		light: "/logos/kuae-cloud-coding-plan.png",
+		dark: "/logos/kuae-cloud-coding-plan-alt.png",
+	},
+	"kugelaudio": {
+		color: "/logos/kugelaudio.png",
+	},
+	"langchain": {
+		color: "/logos/langchain.png",
+	},
+	"lingx": {
+		color: "/logos/lingx.png",
+	},
+	"lithos-ai": {
+		color: "/logos/lithos-ai.png",
+	},
+	"llmtr": {
+		color: "/logos/llmtr.png",
+	},
+	"lucidquery": {
+		color: "/logos/lucidquery.png",
+	},
+	"lynkr": {
+		light: "/logos/lynkr.png",
+		dark: "/logos/lynkr-alt.png",
+	},
+	"machgen": {
+		light: "/logos/machgen.png",
+		dark: "/logos/machgen-alt.png",
+	},
+	"magicpath": {
+		light: "/logos/magicpath.png",
+		dark: "/logos/magicpath-alt.png",
+	},
+	"maya-research": {
+		color: "/logos/maya-research.png",
+	},
+	"moark": {
+		light: "/logos/moark.png",
+		dark: "/logos/moark-alt.png",
+	},
+	"model-oracle-ai": {
+		light: "/logos/model-oracle-ai.png",
+		dark: "/logos/model-oracle-ai-alt.png",
+	},
+	"mosi": {
+		color: "/logos/mosi.png",
+	},
+	"multiverse-computing": {
+		color: "/logos/multiverse-computing.png",
+	},
+	"murfai": {
+		color: "/logos/murfai.png",
+	},
+	"nlpearl": {
+		color: "/logos/nlpearl.png",
+	},
+	"nscale": {
+		color: "/logos/nscale.png",
+	},
+	"nunchux": {
+		light: "/logos/nunchux.png",
+		dark: "/logos/nunchux-alt.png",
+	},
+	"oci": {
+		color: "/logos/oci.png",
+	},
+	"openbmb": {
+		color: "/logos/openbmb.png",
+	},
+	"opper": {
+		light: "/logos/opper.png",
+		dark: "/logos/opper-alt.png",
+	},
+	"ornn": {
+		light: "/logos/ornn.png",
+		dark: "/logos/ornn-alt.png",
+	},
+	"pareto-alpha": {
+		color: "/logos/pareto-alpha.png",
+	},
+	"perceptron": {
+		color: "/logos/perceptron.png",
+	},
+	"privatemode-ai": {
+		light: "/logos/privatemode-ai.png",
+		dark: "/logos/privatemode-ai-alt.png",
+	},
+	"prodia": {
+		light: "/logos/prodia.png",
+		dark: "/logos/prodia-alt.png",
+	},
+	"pruna": {
+		color: "/logos/pruna.png",
+	},
+	"qihang-ai": {
+		light: "/logos/qihang-ai.png",
+		dark: "/logos/qihang-ai-alt.png",
+	},
+	"regolo-ai": {
+		color: "/logos/regolo-ai.png",
+	},
+	"replicate": {
+		color: "/logos/replicate.png",
+	},
+	"rime": {
+		color: "/logos/rime.png",
+	},
+	"routing-run": {
+		color: "/logos/routing-run.png",
+	},
+	"runware": {
+		color: "/logos/runware.png",
+	},
+	"salad-cloud": {
+		color: "/logos/salad-cloud.png",
+	},
+	"sensenova": {
+		color: "/logos/sensenova.png",
+	},
+	"silma": {
+		color: "/logos/silma.png",
+	},
+	"smallestai": {
+		light: "/logos/smallestai.png",
+		dark: "/logos/smallestai-alt.png",
+	},
+	"soniox": {
+		color: "/logos/soniox.png",
+	},
+	"subconscious": {
+		color: "/logos/subconscious.png",
+	},
+	"systalyze": {
+		color: "/logos/systalyze.png",
+	},
+	"telnyx": {
+		color: "/logos/telnyx.png",
+	},
+	"the-grid-ai": {
+		light: "/logos/the-grid-ai.png",
+		dark: "/logos/the-grid-ai-alt.png",
+	},
+	"tokenlab": {
+		light: "/logos/tokenlab.png",
+		dark: "/logos/tokenlab-alt.png",
+	},
+	"trustedrouter": {
+		color: "/logos/trustedrouter.png",
+	},
+	"umans-ai": {
+		light: "/logos/umans-ai.png",
+		dark: "/logos/umans-ai-alt.png",
+	},
+	"unorouter": {
+		light: "/logos/unorouter.png",
+		dark: "/logos/unorouter-alt.png",
+	},
+	"vidu": {
+		color: "/logos/vidu.png",
+	},
+	"vivgrid": {
+		light: "/logos/vivgrid.png",
+		dark: "/logos/vivgrid-alt.png",
+	},
+	"vuilabs": {
+		color: "/logos/vuilabs.png",
+	},
+	"wavespeed": {
+		color: "/logos/wavespeed.png",
+	},
+	"xpersona": {
+		color: "/logos/xpersona.png",
+	},
+	"zeldoc": {
+		color: "/logos/zeldoc.png",
+	},
+	"zyphra": {
+		light: "/logos/zyphra-alt.png",
+		dark: "/logos/zyphra.png",
+	},
+	"switchpoint": {
+		color: "/logos/switchpoint.svg",
+	},
 	nace: {
 		light: "/logos/nace_light.svg",
 		dark: "/logos/nace_dark.svg",

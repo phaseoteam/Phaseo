@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "{freeRequests} requests per month with no service fee, then {feePercent}% of the provider-equivalent cost.",
-		"usageResetsAt": "Usage resets at",
+		"monthlyUsageDescription": "Phaseo charges no service fee on the first {freeRequests} completed BYOK requests per workspace each UTC month. After that, Phaseo charges {feePercent}% of the provider-equivalent cost. Your provider bills you directly for model usage.",
+		"usageResetsAt": "Resets",
 		"providerKeysDescription": "Prioritize credentials or keep them as fallbacks for provider requests.",
 		"batchJobsNote": "Batch jobs currently use Phaseo-managed credentials and do not use BYOK keys.",
-		"unknownDate": "Unknown"
+		"unknownDate": "Unknown",
+		"usage": "Monthly usage",
+		"included": "{count} included requests",
+		"remaining": "{count} remaining",
+		"over": "{count} above allowance",
+		"billing": "How billing works",
+		"search": "Search providers",
+		"empty": "No matching providers",
+		"connected": "Connected",
+		"providers": "Providers",
+		"unavailable": "Unavailable",
+		"external": "External provider",
+		"byokUnavailable": "BYOK unavailable",
+		"reason": "No active BYOK route with pricing is available for this provider."
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "Breadcrumb",

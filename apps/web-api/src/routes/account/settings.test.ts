@@ -142,6 +142,14 @@ function authenticatedFetch(input: RequestInfo | URL): Response {
 			event_time: "2026-07-13T00:00:00Z", status: "paid", amount_nanos: 10000000000,
 		}]), { status: 200 });
 	}
+	if (url.includes("v2_providers") && url.includes("v2_pricing_skus")) {
+		return Response.json([
+			{ provider_slug: "wafer-us", name: "Wafer", offer_scope: "regional", offer_label: "US", status: "active", routable: true, routing_enabled: true, routes: [{}] },
+			{ provider_slug: "external", name: "External", status: "external", routable: true, routing_enabled: true, routes: [{ override: "true" }] },
+			{ provider_slug: "private-draft", status: "not_ready", routes: [] },
+			{ provider_slug: "inactive", name: "Inactive", status: "external", routable: true, routing_enabled: true, routes: [{}] },
+		]);
+	}
 	if (url.includes("v2_providers")) {
 		return new Response(JSON.stringify([{
 			api_provider_id: "openai-eu",
@@ -651,7 +659,12 @@ describe("account settings routes", () => {
 			],
 			legacyHiddenTotal: 0,
 			monthlyRequestCount: 1_000_250,
-			paidTierRequests: 900250,
+			paidTierRequests: 750250,
+			providers: [
+				{ id: "wafer-us", label: "US", regional: true, available: true },
+				{ id: "external", external: true, available: true },
+				{ id: "inactive", external: true, available: false },
+			],
 			workspaceId: "workspace-1",
 		});
 		await expect(keys.json()).resolves.toMatchObject({

@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "{freeRequests} Anfragen pro Monat ohne Servicegebühr, danach {feePercent} % der entsprechenden Anbieterkosten.",
-		"usageResetsAt": "Nutzung wird zurückgesetzt am",
+		"monthlyUsageDescription": "Für die ersten {freeRequests} abgeschlossenen BYOK-Anfragen pro Arbeitsbereich und UTC-Monat berechnet Phaseo keine Servicegebühr. Danach fallen {feePercent} % der entsprechenden Anbieterkosten an. Der Anbieter rechnet die Modellnutzung direkt ab.",
+		"usageResetsAt": "Zurücksetzung",
 		"providerKeysDescription": "Lege die Priorität der Zugangsdaten fest oder verwende sie als Fallbacks für Anbieteranfragen.",
 		"batchJobsNote": "Batch-Aufträge verwenden derzeit von Phaseo verwaltete Zugangsdaten und keine BYOK-Schlüssel.",
-		"unknownDate": "Unbekannt"
+		"unknownDate": "Unbekannt",
+		"usage": "Monatliche Nutzung",
+		"included": "{count} enthaltene Anfragen",
+		"remaining": "{count} übrig",
+		"over": "{count} über dem Kontingent",
+		"billing": "So funktioniert die Abrechnung",
+		"search": "Anbieter suchen",
+		"empty": "Keine passenden Anbieter",
+		"connected": "Verbunden",
+		"providers": "Anbieter",
+		"unavailable": "Nicht verfügbar",
+		"external": "Externer Anbieter",
+		"byokUnavailable": "BYOK nicht verfügbar",
+		"reason": "Für diesen Anbieter gibt es keine aktive BYOK-Route mit Preisangaben."
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "Brotkrumennavigation",

@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "{freeRequests} solicitações por mês sem tarifa de serviço; depois, {feePercent}% do custo equivalente do provedor.",
-		"usageResetsAt": "O uso é redefinido em",
+		"monthlyUsageDescription": "A Phaseo não cobra taxa de serviço nas primeiras {freeRequests} solicitações BYOK concluídas por espaço de trabalho a cada mês UTC. Depois, cobra {feePercent}% do custo equivalente do provedor. O provedor cobra diretamente pelo uso do modelo.",
+		"usageResetsAt": "Reinício em",
 		"providerKeysDescription": "Priorize as credenciais ou mantenha-as como alternativas para solicitações ao provedor.",
 		"batchJobsNote": "No momento, os trabalhos em lote usam credenciais gerenciadas pela Phaseo, não chaves BYOK.",
-		"unknownDate": "Desconhecido"
+		"unknownDate": "Desconhecido",
+		"usage": "Uso mensal",
+		"included": "{count} solicitações incluídas",
+		"remaining": "{count} restantes",
+		"over": "{count} acima da franquia",
+		"billing": "Como funciona a cobrança",
+		"search": "Buscar provedores",
+		"empty": "Nenhum provedor encontrado",
+		"connected": "Conectados",
+		"providers": "Provedores",
+		"unavailable": "Indisponíveis",
+		"external": "Provedor externo",
+		"byokUnavailable": "BYOK indisponível",
+		"reason": "Este provedor não tem rotas BYOK ativas com preços definidos."
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "Trilha de navegação",

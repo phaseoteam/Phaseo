@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "每月前 {freeRequests} 次请求免服务费，超出后按提供商等值费用的 {feePercent}% 收取。",
-		"usageResetsAt": "用量重置时间：",
+		"monthlyUsageDescription": "每个工作区每个自然月（UTC）完成的前 {freeRequests} 次 BYOK 请求免收 Phaseo 服务费。超出后，Phaseo 按提供商等价费用的 {feePercent}% 收取服务费。模型使用费由提供商直接收取。",
+		"usageResetsAt": "重置日期",
 		"providerKeysDescription": "设置凭据优先级，或将其保留为提供商请求的备用凭据。",
 		"batchJobsNote": "目前，批处理任务使用 Phaseo 管理的凭据，不使用 BYOK 密钥。",
-		"unknownDate": "未知"
+		"unknownDate": "未知",
+		"usage": "每月用量",
+		"included": "包含 {count} 次请求",
+		"remaining": "剩余 {count} 次",
+		"over": "超出 {count} 次",
+		"billing": "计费方式",
+		"search": "搜索提供商",
+		"empty": "没有匹配的提供商",
+		"connected": "已连接",
+		"providers": "提供商",
+		"unavailable": "不可用",
+		"external": "外部提供商",
+		"byokUnavailable": "BYOK 不可用",
+		"reason": "此提供商没有已定价且可用的 BYOK 路由。"
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "面包屑导航",

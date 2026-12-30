@@ -1,3 +1,4 @@
+import { providerName } from "../providers";
 import { SettingsResourceQuery } from "@/components/(gateway)/settings/PrivateSettingsQuery";
 import type { SettingsByokInitialData, SettingsKeysInitialData } from "@/lib/fetchers/internal/settingsTypes";
 import { Link } from "@/i18n/navigation";
@@ -27,11 +28,13 @@ function ByokProviderPage({ providerId, sampleKeys, catalogProvider, providerMod
 	const providerEntries = providerId === "openai" && sampleKeys === "1"
 		? [...storedProviderEntries, ...OPENAI_SAMPLE_KEYS.map((entry) => ({ ...entry, errorMessage: entry.errorMessage ? t("sampleProviderRejected") : null }))]
 		: storedProviderEntries;
-	if (!catalogProvider && providerEntries.length === 0) notFound();
+	const offer = initialData.providers?.find(item => item.id === providerId);
+	if (!(initialData.providers ? offer?.available : catalogProvider) && providerEntries.length === 0) notFound();
 
 	const provider = {
 		id: providerId,
-		name: String(catalogProvider?.api_provider_name ?? providerId),
+		available: offer?.available ?? !initialData.providers,
+		name: offer ? providerName(offer) : String(catalogProvider?.api_provider_name ?? providerId),
 		logoId: providerId,
 	};
 	const modelOptions = providerModels

@@ -4,98 +4,21 @@ import type { SettingsByokInitialData } from "@/lib/fetchers/internal/settingsTy
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { getLocalizedDocsHref } from "@/lib/docs";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Search } from "lucide-react";
 import ByokProviderRow from "@/components/(gateway)/settings/byok/ByokProviderRow";
 import ResetWindowHover from "@/components/(gateway)/settings/byok/ResetWindowHover";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
 import { Button } from "@/components/ui/button";
-import type { fetchFrontendAPIProviders } from "@/lib/fetchers/frontend/fetchPublicCatalog";
-import { MAX_BYOK_KEYS_PER_PROVIDER } from "@/lib/byok/constants";
-
-type Providers = Awaited<ReturnType<typeof fetchFrontendAPIProviders>>;
+import { useRef, useState } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { providerGroups } from "./providers";
 
 const BYOK_MONTHLY_FREE_REQUESTS = 250_000;
 const BYOK_FEE_PERCENT = 2.5;
 const BYOK_GUIDE_HREF = "https://phaseo.app/docs/v1/guides/routing-and-fallbacks#byok-considerations";
 
-type KeyEntry = {
-	id: string;
-	providerId: string;
-	name: string;
-	prefix?: string;
-	suffix?: string;
-	createdAt: string;
-	lastUsedAt: string | null;
-	enabled: boolean;
-	errorMessage: string | null;
-	alwaysUse: boolean;
-	routingMode: "priority" | "fallback";
-	sortOrder: number;
-	verificationStatus: string | null;
-};
-
-type ProviderItem = {
-	id: string;
-	name: string;
-	logoId: string;
-};
-
-const FALLBACK_PROVIDERS: ProviderItem[] = [
-	{ id: "ai21", name: "AI21", logoId: "ai21" },
-	{ id: "alibaba", name: "Alibaba", logoId: "alibaba" },
-	{ id: "amazon-bedrock", name: "Amazon Bedrock", logoId: "amazon-bedrock" },
-	{ id: "anthropic", name: "Anthropic", logoId: "anthropic" },
-	{ id: "atlas-cloud", name: "Atlas Cloud", logoId: "atlas-cloud" },
-	{ id: "azure", name: "Azure", logoId: "azure" },
-	{ id: "baseten", name: "Baseten", logoId: "baseten" },
-	{ id: "cerebras", name: "Cerebras", logoId: "cerebras" },
-	{ id: "chutes", name: "Chutes", logoId: "chutes" },
-	{ id: "cloudflare", name: "Cloudflare", logoId: "cloudflare" },
-	{ id: "cohere", name: "Cohere", logoId: "cohere" },
-	{ id: "deepinfra", name: "DeepInfra", logoId: "deepinfra" },
-	{ id: "deepseek", name: "DeepSeek", logoId: "deepseek" },
-	{ id: "google-ai-studio", name: "Google AI Studio", logoId: "google-ai-studio" },
-	{ id: "google-vertex", name: "Google Vertex", logoId: "google-vertex" },
-	{ id: "groq", name: "Groq", logoId: "groq" },
-	{ id: "minimax", name: "MiniMax", logoId: "minimax" },
-	{ id: "mistral", name: "Mistral", logoId: "mistral" },
-	{ id: "moonshotai", name: "MoonshotAI", logoId: "moonshotai" },
-	{ id: "novitaai", name: "NovitaAI", logoId: "novitaai" },
-	{ id: "openai", name: "OpenAI", logoId: "openai" },
-	{ id: "parasail", name: "Parasail", logoId: "parasail" },
-	{ id: "suno", name: "Suno", logoId: "suno" },
-	{ id: "together", name: "Together", logoId: "together" },
-	{ id: "weights-and-biases", name: "Weights & Biases", logoId: "weights-and-biases" },
-	{ id: "spacex-ai", name: "SpaceXAI", logoId: "spacex-ai" },
-];
-
-function fmtCompactInt(value: number, locale: string) {
-	return new Intl.NumberFormat(locale, { notation: "compact" }).format(value);
-}
-
-function toTitleCaseFromId(providerId: string) {
-	return providerId
-		.split("-")
-		.filter(Boolean)
-		.map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`)
-		.join(" ");
-}
-
-function formatUtcDateTime(iso: string, locale: string) {
-	const date = new Date(iso);
-	if (Number.isNaN(date.getTime())) return null;
-	return new Intl.DateTimeFormat(locale, {
-		timeZone: "UTC",
-		year: "numeric",
-		month: "short",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: false,
-	}).format(date);
-}
-
-export default function BYOKPage({ providerCatalogData }: { providerCatalogData: Providers }) {
+export default function BYOKPage() {
 	const locale = useLocale();
 	const t = useTranslations("SettingsUI");
 	return (
@@ -113,12 +36,12 @@ export default function BYOKPage({ providerCatalogData }: { providerCatalogData:
 				}
 			/>
 
-			<SettingsResourceQuery resource="byok">{(initialData) => <ByokProvidersSection initialData={initialData} providerCatalogData={providerCatalogData} />}</SettingsResourceQuery>
+			<SettingsResourceQuery resource="byok">{(initialData) => <ByokProvidersSection initialData={initialData} />}</SettingsResourceQuery>
 		</div>
 	);
 }
 
-function ByokProvidersSection({ initialData, providerCatalogData }: { initialData: SettingsByokInitialData; providerCatalogData: Providers }) {
+function ByokProvidersSection({ initialData }: { initialData: SettingsByokInitialData }) {
 	const t = useTranslations("SettingsUI");
 	const locale = useLocale();
 	if (!initialData.workspaceId) {
@@ -131,94 +54,105 @@ function ByokProvidersSection({ initialData, providerCatalogData }: { initialDat
 		);
 	}
 
-	const keysByProvider = new Map<string, KeyEntry[]>();
-	for (const entry of initialData.keyEntries) {
-		const entries = keysByProvider.get(entry.providerId) ?? [];
-		entries.push(entry);
-		keysByProvider.set(entry.providerId, entries);
-	}
-
-	const providerCatalog: ProviderItem[] = providerCatalogData
-		.filter((provider) => Number(provider.active_models ?? 0) > 0)
-		.map((provider) => ({
-			id: String(provider.api_provider_id ?? "").trim(),
-			name:
-				String(provider.api_provider_name ?? "").trim() ||
-				String(provider.api_provider_id ?? "").trim(),
-			logoId: String(provider.api_provider_id ?? "").trim(),
-		}))
-		.filter((provider: ProviderItem) => provider.id.length > 0);
-	const baseProviders = providerCatalog.length > 0 ? providerCatalog : FALLBACK_PROVIDERS;
-
-	const knownProviderIds = new Set(baseProviders.map((provider) => provider.id));
-	const unknownProviders: ProviderItem[] = Array.from(keysByProvider.keys())
-		.filter((providerId) => !knownProviderIds.has(providerId))
-		.sort((a, b) => a.localeCompare(b))
-		.map((providerId) => ({
-			id: providerId,
-			name: toTitleCaseFromId(providerId),
-			logoId: providerId,
-		}));
-	const providerRows = [...baseProviders, ...unknownProviders];
-	const resetAtText = formatUtcDateTime(initialData.nextMonthStartIso, locale) ?? t("byokPageCopy.unknownDate");
-
+	const format = new Intl.NumberFormat(locale).format;
+	const reset = new Date(initialData.nextMonthStartIso);
+	const used = initialData.monthlyRequestCount;
+	const limit = BYOK_MONTHLY_FREE_REQUESTS;
+	const paid = Math.max(0, used - limit);
 	return (
 		<div className="space-y-4">
-			<section className="space-y-5 border-b pb-6">
-				<div>
-					<h2 className="text-base font-semibold">{t("byok.monthlyUsage")}</h2>
-					<p className="mt-1 text-sm text-muted-foreground">
-						{t("byokPageCopy.monthlyUsageDescription", { freeRequests: fmtCompactInt(BYOK_MONTHLY_FREE_REQUESTS, locale), feePercent: new Intl.NumberFormat(locale).format(BYOK_FEE_PERCENT) })}
-					</p>
-				</div>
-				<div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-8">
-					<div>
-						<div className="text-sm text-muted-foreground">{t("byok.usedRequests")}</div>
-						<div className="mt-1 text-2xl font-semibold">{fmtCompactInt(initialData.monthlyRequestCount, locale)}</div>
-					</div>
-					<div>
-						<div className="text-sm text-muted-foreground">{t("byok.freeRemaining")}</div>
-						<div className="mt-1 text-2xl font-semibold">{fmtCompactInt(initialData.freeRemaining, locale)}</div>
-					</div>
-					<div>
-						<div className="text-sm text-muted-foreground">{t("byok.paidTierRequests")}</div>
-						<div className="mt-1 text-2xl font-semibold">{fmtCompactInt(initialData.paidTierRequests, locale)}</div>
-					</div>
-					<div className="sm:col-span-3 text-xs text-muted-foreground">
+			<section className="space-y-2 border-b pb-4">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h2 className="text-base font-semibold">{t("byokPageCopy.usage")}</h2>
+					<span className="text-xs text-muted-foreground">
 						{t("byokPageCopy.usageResetsAt")}{" "}
-						<ResetWindowHover
-							iso={initialData.nextMonthStartIso}
-							triggerText={resetAtText + " UTC"}
-						/>
-						.
-					</div>
+						{Number.isNaN(reset.getTime()) ? t("byokPageCopy.unknownDate") : (
+							<ResetWindowHover iso={initialData.nextMonthStartIso} triggerText={new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(reset) + " UTC"} />
+						)}
+					</span>
 				</div>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm tabular-nums">
+					<span><strong className="font-semibold">{format(used)}</strong> <span className="text-muted-foreground">/ {t("byokPageCopy.included", { count: format(limit) })}</span></span>
+					<span className="text-xs text-muted-foreground">{paid
+						? t("byokPageCopy.over", { count: format(paid) })
+						: t("byokPageCopy.remaining", { count: format(limit - used) })}</span>
+				</div>
+				<div role="meter" aria-label={t("byok.monthlyUsage")} aria-valuenow={Math.min(used, limit)} aria-valuemin={0} aria-valuemax={limit} className="h-1 overflow-hidden rounded-full bg-muted">
+					<div className="h-full rounded-full bg-foreground" style={{ width: Math.min(100, used / limit * 100) + "%" }} />
+				</div>
+				<Collapsible className="text-xs text-muted-foreground">
+					<CollapsibleTrigger className="group flex cursor-pointer items-center gap-1 hover:text-foreground">
+						{t("byokPageCopy.billing")} <ChevronDown className="size-3 group-aria-expanded:rotate-180" />
+					</CollapsibleTrigger>
+					<CollapsibleContent>
+						<p className="mt-2 max-w-3xl leading-relaxed">{t("byokPageCopy.monthlyUsageDescription", { freeRequests: format(limit), feePercent: format(BYOK_FEE_PERCENT) })}</p>
+					</CollapsibleContent>
+				</Collapsible>
 			</section>
 
 			<section className="space-y-2">
 				<div className="px-1">
 					<h2 className="text-base font-semibold">{t("byok.providerKeys")}</h2>
 					<p className="mt-1 text-xs text-muted-foreground">
-						{t("byokPageCopy.providerKeysDescription", { maxKeys: new Intl.NumberFormat(locale).format(MAX_BYOK_KEYS_PER_PROVIDER) })}
+						{t("byokPageCopy.providerKeysDescription")}
 					</p>
 					<p className="mt-1 text-xs text-muted-foreground">
 						{t("byokPageCopy.batchJobsNote")}
 					</p>
 				</div>
 
-				<div className="rounded-md border divide-y">
-					{providerRows.map((provider) => {
-						const entries = keysByProvider.get(provider.id) ?? [];
-						return (
-							<ByokProviderRow
-								key={provider.id}
-								provider={provider}
-								entries={entries}
-							/>
-						);
-					})}
+				<ProviderList data={initialData} />
+			</section>
+		</div>
+	);
+}
+
+function ProviderList({ data }: { data: SettingsByokInitialData }) {
+	const t = useTranslations("SettingsUI.byokPageCopy");
+	const locale = useLocale();
+	const [search, setSearch] = useState("");
+	const list = useRef<HTMLDivElement>(null);
+	const { keys, connected, available, unavailable } = providerGroups(data, search, locale);
+
+	function group(rows: typeof connected, heading?: string) {
+		if (!rows.length) return null;
+		return (
+			<section className="space-y-2">
+				{heading && <h3 className="px-1 text-sm font-medium">{heading} <span className="ms-1 text-xs font-normal text-muted-foreground tabular-nums">{rows.length}</span></h3>}
+				<div className="divide-y rounded-md border">
+					{rows.map(provider => <ByokProviderRow key={provider.id} provider={provider} entries={keys.get(provider.id) ?? []} />)}
 				</div>
 			</section>
+		);
+	}
+
+	return (
+		<div ref={list} className="space-y-5 pt-2">
+			<div className="sticky top-[calc(var(--site-header-height,3.75rem)+var(--site-notice-height,0px)+58px)] z-[9] -mt-2.5 bg-background py-2.5 lg:top-[calc(var(--site-header-height,3.75rem)+var(--site-notice-height,0px)+1px)]">
+				<Search className="pointer-events-none absolute start-3 top-5 size-4 text-muted-foreground" />
+				<Input type="search" value={search} placeholder={t("search")} aria-label={t("search")} className="ps-9"
+					onChange={event => {
+						const bar = event.currentTarget.parentElement;
+						if (list.current && bar) {
+							const distance = list.current.getBoundingClientRect().top - bar.getBoundingClientRect().top - 2;
+							if (distance < 0) window.scrollBy(0, distance);
+						}
+						setSearch(event.target.value);
+					}}
+				/>
+			</div>
+			{!connected.length && !available.length && !unavailable.length && <p role="status" className="p-4 text-center text-sm text-muted-foreground">{t("empty")}</p>}
+			{group(connected, t("connected"))}
+			{group(available, t("providers"))}
+			{unavailable.length > 0 && (
+				<Collapsible className="space-y-2">
+					<CollapsibleTrigger className="group flex w-full items-center gap-2 border-t px-1 pt-4 pb-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+						<ChevronDown className="size-4 -rotate-90 transition-transform group-aria-expanded:rotate-0 motion-reduce:transition-none" />
+						{t("unavailable")} <span className="text-xs font-normal tabular-nums">{unavailable.length}</span>
+					</CollapsibleTrigger>
+					<CollapsibleContent>{group(unavailable)}</CollapsibleContent>
+				</Collapsible>
+			)}
 		</div>
 	);
 }

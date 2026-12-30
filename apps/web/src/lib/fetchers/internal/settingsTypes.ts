@@ -247,7 +247,17 @@ export type ByokKeyEntry = {
 	allowedApiKeyIds: string[];
 };
 
+export type ByokProvider = {
+	id: string;
+	name: string;
+	label?: string | null;
+	regional?: boolean;
+	external: boolean;
+	available: boolean;
+};
+
 export type SettingsByokInitialData = {
+	providers?: ByokProvider[];
 	fallbackEnabled: boolean;
 	freeRemaining: number;
 	keyEntries: ByokKeyEntry[];

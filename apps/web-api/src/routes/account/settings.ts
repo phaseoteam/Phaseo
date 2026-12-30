@@ -118,7 +118,7 @@ const APP_CATEGORIES = new Set([
 const OBSERVABILITY_DESTINATIONS = new Set([
 	"otel_collector", "webhook",
 ]);
-const BYOK_MONTHLY_FREE_REQUESTS = 100_000;
+const BYOK_MONTHLY_FREE_REQUESTS = 250_000;
 
 function normalizeAppCategories(value: unknown): string | null {
 	if (typeof value !== "string") return null;
@@ -1158,7 +1158,8 @@ accountSettingsRouter.get("/byok", async (c) => {
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId });
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-	const [keysResult, usageResult, settingsResult] = await Promise.all([
+	const timestamp = now.toISOString();
+	const [keysResult, usageResult, settingsResult, providers] = await Promise.all([
 		context.client.from("byok_keys")
 			.select("id,provider_id,name,prefix,suffix,created_at,last_used_at,enabled,always_use,routing_mode,sort_order,verification_status,error_message,allowed_model_slugs,allowed_api_key_ids")
 			.eq("workspace_id", workspaceId)
@@ -1173,8 +1174,27 @@ accountSettingsRouter.get("/byok", async (c) => {
 			.select("byok_fallback_enabled")
 			.eq("workspace_id", workspaceId)
 			.maybeSingle(),
+		// Keep the outer join so the directory also includes unavailable offers.
+		context.client.from("v2_providers")
+			.select("provider_slug,name,status,offer_label,offer_scope,routable,routing_enabled,listing:metadata->>directory_listing,routes:v2_model_provider_routes(override:metadata->>external_routing_override,model:v2_models!inner(hidden,status),prices:v2_pricing_skus!inner(status))")
+			.in("status", ["active", "external", "not_ready"])
+			.not("provider_slug", "in", "(inception,inceptron,nextbit)")
+			.eq("routes.routing_enabled", true)
+			.eq("routes.phaseo_status", "enabled")
+			.eq("routes.access_scope", "public")
+			.eq("routes.is_stealth", false)
+			.eq("routes.model.hidden", false)
+			.neq("routes.model.status", "disabled")
+			.in("routes.status", ["active", "degraded"])
+			.in("routes.credential_mode", ["managed_and_byok", "byok_only"])
+			.or("effective_from.is.null,effective_from.lte." + timestamp, { referencedTable: "routes" })
+			.or("effective_to.is.null,effective_to.gt." + timestamp, { referencedTable: "routes" })
+			.eq("routes.prices.status", "active")
+			.lte("routes.prices.effective_from", timestamp)
+			.or("effective_to.is.null,effective_to.gt." + timestamp, { referencedTable: "routes.prices" })
+			.limit(1, { referencedTable: "routes.prices" }),
 	]);
-	if (keysResult.error || usageResult.error || settingsResult.error) {
+	if (keysResult.error || usageResult.error || settingsResult.error || providers.error) {
 		return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
 	const keyEntries = (keysResult.data ?? []).map((row) => ({
@@ -1202,6 +1222,16 @@ accountSettingsRouter.get("/byok", async (c) => {
 		legacyHiddenTotal: 0,
 		monthlyRequestCount,
 		nextMonthStartIso: nextMonthStart.toISOString(),
+		providers: (providers.data ?? []).filter(provider => provider.status !== "not_ready" || provider.listing === "true").map((provider) => ({
+			id: provider.provider_slug,
+			name: provider.name,
+			label: provider.offer_label,
+			regional: provider.offer_scope === "regional",
+			external: provider.status === "external",
+			available: provider.status !== "not_ready" && provider.routable && provider.routing_enabled &&
+				provider.routes.some((route: { override: string | null }) =>
+					provider.status !== "external" || route.override === "true"),
+		})),
 		paidTierRequests: Math.max(0, monthlyRequestCount - BYOK_MONTHLY_FREE_REQUESTS),
 		workspaceId,
 	}, 200, PRIVATE_NO_STORE_HEADERS);
