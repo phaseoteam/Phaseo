@@ -100,6 +100,7 @@ import { SWITCHPOINT_OPENAI_COMPAT_CONFIGS } from "../switchpoint/config";
 import { WAFER_OPENAI_COMPAT_CONFIGS } from "../wafer/config";
 import { TENCENT_CLOUD_OPENAI_COMPAT_CONFIGS } from "../tencent-cloud/config";
 import { PARTICLE_AI_OPENAI_COMPAT_CONFIGS } from "../particle-ai/config";
+import { EXTERNAL_BYOK_CHAT_CONFIGS } from "./external-byok";
 import { OPENROUTER_OPENAI_COMPAT_CONFIGS } from "../openrouter/config";
 
 export const OPENAI_COMPAT_CONFIG = {
@@ -203,6 +204,7 @@ export const OPENAI_COMPAT_CONFIG = {
 	...WAFER_OPENAI_COMPAT_CONFIGS,
 	...TENCENT_CLOUD_OPENAI_COMPAT_CONFIGS,
 	...PARTICLE_AI_OPENAI_COMPAT_CONFIGS,
+	...EXTERNAL_BYOK_CHAT_CONFIGS,
 	...OPENROUTER_OPENAI_COMPAT_CONFIGS,
 	...REFLECTION_OPENAI_COMPAT_CONFIGS,
 } satisfies Record<string, OpenAICompatConfig>;

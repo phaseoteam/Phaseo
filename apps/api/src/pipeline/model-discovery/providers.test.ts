@@ -119,7 +119,7 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 		for (const providerId of ["crossmodel", "digitalocean", "empiriolabs", "llmgateway", "ovhcloud", "fastino", "vercel"]) {
 			expect(providers.has(providerId), providerId).toBe(true);
 		}
-		for (const providerId of ["huggingface", "kilo", "nano-gpt"]) {
+		for (const providerId of ["huggingface", "kilo", "nano-gpt", "fastrouter", "requesty"]) {
 			expect(providers.has(providerId), providerId).toBe(false);
 		}
 		expect(providers.get("ambient")).toMatchObject({
