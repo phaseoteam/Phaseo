@@ -82,3 +82,6 @@ COMMENT ON TABLE "public"."v2_pricing_skus" IS 'Versioned billable SKU attached 
 
 CREATE TRIGGER canonical_pricing_operation BEFORE INSERT OR UPDATE ON public.v2_pricing_skus
 FOR EACH ROW EXECUTE FUNCTION public.normalize_routing_pricing_operation();
+
+CREATE INDEX v2_pricing_skus_effective_from_idx ON public.v2_pricing_skus (effective_from) WHERE effective_from IS NOT NULL;
+CREATE INDEX v2_pricing_skus_effective_to_idx ON public.v2_pricing_skus (effective_to) WHERE effective_to IS NOT NULL;

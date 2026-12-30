@@ -113,3 +113,6 @@ COMMENT ON COLUMN "public"."v2_model_provider_routes"."provider_availability_sta
 COMMENT ON COLUMN "public"."v2_model_provider_routes"."routing_enabled" IS 'Per provider/model routing switch, evaluated together with provider and model status.';
 
 COMMENT ON TABLE "public"."v2_model_provider_routes" IS 'Provider/model combination anchor. Pricing, capabilities, health, and request facts reference provider_model_id.';
+
+CREATE INDEX v2_model_provider_routes_effective_from_idx ON public.v2_model_provider_routes (effective_from) WHERE effective_from IS NOT NULL;
+CREATE INDEX v2_model_provider_routes_effective_to_idx ON public.v2_model_provider_routes (effective_to) WHERE effective_to IS NOT NULL;

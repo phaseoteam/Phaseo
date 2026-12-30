@@ -228,23 +228,14 @@ publicReferenceDataRouter.get("/benchmarks", async (c) => {
 	}
 });
 
-/** The database API's row cap; the directory is read in pages of this size. */
-const DIRECTORY_PAGE_SIZE = 1_000;
-
 /** Every benchmark with public results, aggregated in the database for the benchmarks index. */
 publicReferenceDataRouter.get("/benchmark-directory", async (c) => {
 	try {
-		// The API returns at most a thousand rows per request, and there are more boards than that, so read it in pages.
-		const client = getDataClient(c.env);
-		const rows: Array<Record<string, unknown>> = [];
-		for (let from = 0; ; from += DIRECTORY_PAGE_SIZE) {
-			const { data, error } = await client.rpc("get_benchmark_directory").order("benchmark_id").range(from, from + DIRECTORY_PAGE_SIZE - 1);
-			if (error) throw error;
-			const page = (data ?? []) as Array<Record<string, unknown>>;
-			rows.push(...page);
-			if (page.length < DIRECTORY_PAGE_SIZE) break;
-		}
-		const benchmarks = mapDirectoryRows(rows);
+		// A single ordered JSON array avoids repeating the aggregate for each PostgREST page.
+		const { data, error } = await getDataClient(c.env).rpc("get_public_read_snapshot", { p_kind: "benchmarks" });
+		if (error) throw error;
+		if (!Array.isArray(data)) throw new Error("Invalid benchmark directory snapshot");
+		const benchmarks = mapDirectoryRows(data);
 		return withPublicCache(c.json({ benchmarks }), { ...policy("web-api-benchmarks"), ...PUBLIC_LIVE_DATA_CACHE });
 	} catch (error) {
 		console.error("[web-api/reference] benchmark directory failed", error);

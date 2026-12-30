@@ -83,3 +83,5 @@ CREATE POLICY "v2_benchmark_results_public_select" ON "public"."v2_benchmark_res
   USING (((effective_to IS NULL) OR (effective_to > now())));
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."v2_benchmark_results" TO "anon", "authenticated", "service_role";
+
+CREATE INDEX v2_benchmark_results_expiry_idx ON public.v2_benchmark_results (effective_to) WHERE effective_to IS NOT NULL;

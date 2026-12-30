@@ -10,6 +10,30 @@ const env = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("public compare routes", () => {
+	it("shares a model's benchmark and subscription reads across comparisons", async () => {
+		const cache = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => cache.has(key) ? new Response(cache.get(key)) : undefined,
+			put: async (key: string, value: Response) => { cache.set(key, await value.text()); },
+		} });
+		const reads: string[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input));
+			if (url.pathname.endsWith("/get_public_read_revision")) return Response.json("a".repeat(32));
+			if (url.pathname.endsWith("/v2_benchmark_results")) reads.push("bench:" + url.searchParams.get("model_slug"));
+			if (url.pathname.endsWith("/get_v2_subscription_catalogue")) reads.push("plans:" + JSON.parse(String(init?.body)).p_model_slug);
+			if (url.pathname.endsWith("/v2_models")) return Response.json([{ model_slug: "lab/a", name: "A", status: "active" }]);
+			return Response.json([]);
+		}));
+		for (const peer of ["b", "c"]) {
+			const result = await app.request("https://phaseo.app/api/_web/compare/view?ids=lab%2Fa,lab%2F" + peer, {}, env);
+			expect(result.status).toBe(200);
+		}
+		expect(reads.filter(key => key === "bench:eq.lab/a")).toHaveLength(1);
+		expect(reads.filter(key => key === "plans:lab/a")).toHaveLength(1);
+		expect(reads).toHaveLength(6);
+	});
+
 	it("returns final compare usage from one cached Worker request", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);

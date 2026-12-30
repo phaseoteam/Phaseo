@@ -1,3 +1,4 @@
+import { installSnapshotTable } from './aa-projection-fixture.mjs';
 // Isolated PGlite test for private.prune_artificial_analysis_public_snapshots. Never connects to Supabase.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -37,7 +38,7 @@ try {
       insert into public.v2_models values ('lab/visible', false);
       grant select on public.v2_models to service_role;
     `);
-    await db.exec(await read('../schemas/public/tables/artificial_analysis_public_snapshots.sql'));
+    await installSnapshotTable(db);
     for (const name of ['publish_artificial_analysis_public_snapshot', 'get_artificial_analysis_public_models']) {
         await db.exec(await read(`../schemas/public/functions/${name}.sql`));
     }
@@ -99,7 +100,7 @@ try {
         as $$ insert into cron.job values (p_name, p_schedule, p_command) returning 1::bigint $$;
       create function cron.unschedule(p_name text) returns boolean language sql as $$ delete from cron.job where jobname = p_name returning true $$;
     `);
-    await migrated.exec(await read('../schemas/public/tables/artificial_analysis_public_snapshots.sql'));
+    await installSnapshotTable(migrated);
     await migrated.exec(`begin; ${migration} commit;`);
     const job = (await migrated.query("select schedule, command from cron.job where jobname = 'prune-artificial-analysis-public-snapshots'")).rows[0];
     assert.equal(job.schedule, '37 4 * * 0');

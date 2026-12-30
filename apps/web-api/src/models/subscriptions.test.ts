@@ -120,7 +120,7 @@ describe("shared subscription catalogue", () => {
 		let catalogueReads = 0;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("/rpc/get_public_payload_digest")) return Response.json("d".repeat(32));
+			if (url.includes("/rpc/get_public_read_revision")) return Response.json("d".repeat(32));
 			if (url.includes("/rpc/get_v2_subscription_model_usage")) return usageUp
 				? Response.json([{ plan_uuid: "plan", model_slug: "lab/model", scenario: "standard", monthly_tokens: 1000 }])
 				: Response.json({ message: "down" }, { status: 500 });

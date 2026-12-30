@@ -75,6 +75,14 @@ new_sqlite_classes = ["ProviderPriceSchedule"]
 tag = "security-alert-v1"
 new_sqlite_classes = ["SecurityAlert"]
 
+[[migrations]]
+tag = "egress-batches-v1"
+new_sqlite_classes = ["EgressBatch"]
+
+[[durable_objects.bindings]]
+name = "EGRESS_BATCHES"
+class_name = "EgressBatch"
+
 [[durable_objects.bindings]]
 name = "SECURITY_ALERTS"
 class_name = "SecurityAlert"
@@ -166,6 +174,10 @@ zone_name = "phaseo.app"
 # traces through its own OTLP export (src/observability.ts).
 [observability]
 enabled = false
+
+[[env.staging.durable_objects.bindings]]
+name = "EGRESS_BATCHES"
+class_name = "EgressBatch"
 
 [[env.staging.durable_objects.bindings]]
 name = "SECURITY_ALERTS"

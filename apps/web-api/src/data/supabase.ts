@@ -1,6 +1,6 @@
 import { requestRoute } from "@/requestRoute";
 import { createClient } from "@supabase/supabase-js";
-import { createEgressMeter } from "@/data/egressMeter";
+import { createEgressMeter, type Totals } from "@/data/egressMeter";
 import type { Env } from "@/env";
 
 const meter = createEgressMeter(() => requestRoute.getStore() ?? "(none)");
@@ -19,6 +19,18 @@ export function runWithEgressRoute<T>(route: string, fn: () => T): T {
 export async function flushSupabaseEgress(env: Env, force = false): Promise<void> {
 	const rows = meter.takeIfDue(force);
 	if (!rows) return;
+	try {
+		if (!env.EGRESS_BATCHES) return await writeEgress(env, rows);
+		const stub = env.EGRESS_BATCHES.get(env.EGRESS_BATCHES.idFromName("web-api"));
+		const response = await stub.fetch("https://meter.internal/batch", { method: "POST", body: JSON.stringify(rows) });
+		if (!response.ok) console.warn("[web-api/egress-meter] aggregation failed", response.status);
+	} catch {
+		// A lost reply may already have been counted. Do not retry a non-idempotent write.
+		console.warn("[web-api/egress-meter] aggregation unavailable");
+	}
+}
+
+export async function writeEgress(env: Env, rows: Totals[]) {
 	try {
 		const url = (env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
 		const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();

@@ -2,6 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Env } from "./env";
 import app from "./index";
 import { recordSignInSignal, type SignInSignal } from "./security/signIn";
+export { EgressBatch } from "./data/egressBatch";
 export { SecurityAlert, ProviderPriceSchedule } from "./index";
 
 export default class WebApi extends WorkerEntrypoint<Env> {

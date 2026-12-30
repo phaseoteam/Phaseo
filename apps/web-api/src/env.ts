@@ -1,6 +1,7 @@
 import type { SlackAgentAdminBinding } from "@/lib/slack-agent-admin";
 
 export type Env = {
+	EGRESS_BATCHES?: DurableObjectNamespace;
 	SECURITY_ALERTS?: DurableObjectNamespace;
 	SECURITY_DISCORD_WEBHOOK?: string;
 	SECURITY_SLACK_WEBHOOK?: string;

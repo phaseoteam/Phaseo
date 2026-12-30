@@ -1,3 +1,4 @@
+import { installSnapshotTable } from './aa-projection-fixture.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
@@ -19,7 +20,7 @@ try {
     await db.exec(await read('../migrations/20261019143056_optimize_aa_public_snapshot_reads.sql'));
   }
   else {
-    await db.exec(await read('../schemas/public/tables/artificial_analysis_public_snapshots.sql'));
+    await installSnapshotTable(db);
     for (const name of ['publish_artificial_analysis_public_snapshot','get_artificial_analysis_public_models']) await db.exec(await read(`../schemas/public/functions/${name}.sql`));
   }
   for (const role of ['anon','authenticated']) {

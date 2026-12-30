@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 /**
  * Public plan catalogue reads, shared until their content changes. A model's plans carry every
  * model each plan covers, so a read averages ~60 kB (the whole catalogue is ~1.4 MB), and crawls
- * repeated it ~20k times a day. The digest covers both the plans and their measured usage.
+ * repeated it ~20k times a day. The revision covers both plan data and measured usage.
  */
 /** Carries a catalogue whose usage read failed past the shared cache, so it is served but never stored. */
 class DegradedSubscriptionCatalogue extends Error {

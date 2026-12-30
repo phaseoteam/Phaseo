@@ -423,104 +423,28 @@ async function resolveNoticeApiModelId(env: Env, modelId: string): Promise<strin
 
 type ModelsCatalogueVersion = "v1" | "v2";
 
-async function fetchProviderExecutionRegions(env: Env, providerIds: string[], signal?: AbortSignal) {
-	const regionsByProvider = new Map<string, string[]>();
-	if (providerIds.length === 0) return regionsByProvider;
-	const request = getDataClient(env).rpc("get_v2_provider_region_map", {
-		p_provider_slugs: providerIds,
-	});
-	const { data, error } = await (signal ? request.abortSignal(signal) : request);
-	if (error) throw error;
-	for (const row of (data ?? []) as Record<string, unknown>[]) {
-		const providerId = String(row.provider_slug ?? "").trim();
-		if (!providerId) continue;
-		const regions = toStringList(row.regions)
-			.map((region) => region.toLowerCase())
-			.filter(Boolean);
-		regionsByProvider.set(providerId, [...new Set(regions)]);
-	}
-	return regionsByProvider;
-}
-
-async function fetchProviderStatuses(env: Env, providerIds: string[], signal?: AbortSignal) {
-	const statusesByProvider = new Map<string, string>();
-	const normalizedProviderIds = [
-		...new Set(
-			providerIds
-				.map((providerId) => providerId.trim().toLowerCase())
-				.filter(Boolean),
-		),
-	];
-	if (normalizedProviderIds.length === 0) return statusesByProvider;
-	const request = getDataClient(env)
-		.from("v2_providers")
-		.select("provider_slug,status")
-		.in("provider_slug", normalizedProviderIds);
-	const { data, error } = await (signal ? request.abortSignal(signal) : request);
-	if (error) throw error;
-	for (const row of data ?? []) {
-		const providerId = String(row.provider_slug ?? "").trim();
-		const status = String(row.status ?? "").trim().toLowerCase();
-		if (providerId && status) statusesByProvider.set(providerId, status);
-	}
-	return statusesByProvider;
-}
-
 export async function fetchGatewayMonitorRows(
 	env: Env,
 	_catalogueVersion: ModelsCatalogueVersion = "v2",
 	signal?: AbortSignal,
 ): Promise<Map<string, Record<string, unknown>[]>> {
 	const client = getDataClient(env);
-	const request = client.rpc("get_public_monitor_rows_payload");
+	const request = client.rpc("get_public_read_snapshot", { p_kind: "monitor" });
 	const { data, error } = await (signal ? request.abortSignal(signal) : request);
 	if (error) throw error;
 	if (!Array.isArray(data)) throw new Error("Invalid monitor catalogue payload");
 	const rows = (data as Record<string, unknown>[]).filter(
 		(row) => String(row.capability_status ?? "").toLowerCase() !== "internal_testing",
 	);
-	const monitorRouteIds = [...new Set(rows.map((row) => String(row.provider_api_model_id ?? "").trim()).filter(Boolean))];
-	const stealthRouteIds = new Set<string>();
-	const externalOverrideRouteIds = new Set<string>();
-	// Thousands of routes span dozens of chunks; fetch them concurrently so the
-	// lookups stay within the optional enrichment deadline.
-	const routeChunks: string[][] = [];
-	for (let offset = 0; offset < monitorRouteIds.length; offset += 200) {
-		routeChunks.push(monitorRouteIds.slice(offset, offset + 200));
-	}
-	const routeResults = await Promise.all(routeChunks.map((routeIds) => {
-		const routeRequest = client
-			.from("v2_model_provider_routes")
-			.select("provider_model_id,is_stealth,external_routing_override:metadata->external_routing_override")
-			.in("provider_model_id", routeIds);
-		return signal ? routeRequest.abortSignal(signal) : routeRequest;
-	}));
-	for (const result of routeResults) {
-		if (result.error) throw result.error;
-		for (const route of result.data ?? []) {
-			const routeId = String(route.provider_model_id);
-			if (route.is_stealth === true) stealthRouteIds.add(routeId);
-			if (route.external_routing_override === true) externalOverrideRouteIds.add(routeId);
-		}
-	}
 	for (const row of rows) {
-		if (!stealthRouteIds.has(String(row.provider_api_model_id ?? ""))) continue;
+		if (row.is_stealth !== true) continue;
 		row.provider_id = "stealth";
+		row.execution_regions = [];
+		row.provider_status = null;
 		row.api_provider_name = STEALTH_PROVIDER_DISPLAY_NAME;
 		row.provider_model_slug = row.model_id ?? row.api_model_id;
 		row.provider_api_model_id = `stealth:${String(row.model_id ?? row.api_model_id ?? "")}`;
 	}
-	const providerIds = Array.from(
-		new Set(
-			rows
-				.map((row) => String(row.provider_id ?? "").trim().toLowerCase())
-				.filter(Boolean),
-		),
-	);
-	const [providerRegionsById, providerStatusesById] = await Promise.all([
-		fetchProviderExecutionRegions(env, providerIds, signal),
-		fetchProviderStatuses(env, providerIds, signal),
-	]);
 
 	// `:free` variants without a licence of their own use their base model's.
 	const licenseByBaseModelId = new Map<string, string>();
@@ -539,14 +463,10 @@ export async function fetchGatewayMonitorRows(
 			? `${baseModelId}:free`
 			: baseModelId;
 		const providerId = String(row.provider_id ?? "").trim();
-		const normalizedProviderId = providerId.toLowerCase();
 		// The /models catalogue describes Phaseo availability. External catalogue
 		// providers remain available on model detail pages, but must not inflate
 		// this page's provider counts or hover lists.
-		if (
-			providerStatusesById.get(normalizedProviderId) === "external" &&
-			!externalOverrideRouteIds.has(String(row.provider_api_model_id ?? ""))
-		) continue;
+		if (row.provider_status === "external" && row.external_routing_override !== true) continue;
 		const apiModelId = String(row.api_model_id ?? "").trim();
 		const providerModelId = String(
 			row.provider_api_model_id ?? row.provider_model_slug ?? apiModelId,
@@ -587,7 +507,7 @@ export async function fetchGatewayMonitorRows(
 				listedOutputPrice: listedPrice(row.output_price) ?? listedPrice(row.standard_output_price),
 				pricingDetailRows: [],
 				features: gatewayFeatures(params),
-				executionRegions: providerRegionsById.get(normalizedProviderId) ?? [],
+				executionRegions: [...new Set(toStringList(row.execution_regions).map(region => region.toLowerCase()).filter(Boolean))],
 			},
 			endpoint: capabilityId,
 			gatewayStatus: normaliseGatewayStatus(row.capability_status, row.is_active_gateway),
@@ -761,8 +681,7 @@ function cataloguePolicy(catalogueVersion: ModelsCatalogueVersion, includeVirtua
 		: versionPolicy;
 }
 
-// Gateway enrichment (monitor RPC plus route and provider lookups) averages
-// ~1.5 s and peaks above 4 s. The web client waits 15 s, so allow 6 s.
+// Allow a cold snapshot build without consuming the web client?s full 15 s deadline.
 export const GATEWAY_ENRICHMENT_TIMEOUT_MS = 6_000;
 
 // If enrichment still misses its deadline, cache the metadata-only response

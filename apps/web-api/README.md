@@ -53,3 +53,15 @@ pnpm --filter @phaseo/web-api lint
 pnpm --filter @phaseo/web-api test
 pnpm --filter @phaseo/web-api build
 ```
+
+## Public database load
+
+Apply migration 20261230094500 before deploying the Worker. The new indexes can briefly block catalogue writes. The migration prepares the current Artificial Analysis release of each major version, and later publications populate the projection in the publishing transaction. Keep the old RPCs through the rollback window.
+
+The first monitor or benchmark directory request builds a snapshot. Concurrent builders for that report share a transaction lock. The next read rebuilds on a revision change or after 15 minutes. A changed revision during a build rejects the result. Individual model sections share revision checks for one minute per Cloudflare location. Visibility checks share only in-flight work. Existing HTTP cache lifetimes still apply.
+
+The EGRESS_BATCHES Durable Object combines web API meter submissions for up to one additional minute. Counts are best effort. Compare complete ten-minute buckets from private.supabase_egress_meter for the web-api worker over comparable traffic windows. Track calls and bytes separately. Compare deltas in pg_stat_statements for execution time and temp_blks_written, including both old and new RPC names. Discard intervals spanning a statistics reset.
+
+When PLATFORM_TELEMETRY_ENABLED is true and the Grafana OTLP endpoint and authorization are configured, the minute cron exports database.memory events. Check ram_available_bytes, committed_bytes, swap_free_bytes, and the changes in swap_in_pages, swap_out_pages and oom_kills within a single boot_seconds value. A changed boot time resets counters. An error event means no sample was available. Grafana controls retention.
+
+To roll back application reads, restore the prior Worker code while retaining the registered Durable Object class and migration history. Leave the additive SQL in place. Restore the prior Artificial Analysis reader with a forward migration if its projection is faulty.
