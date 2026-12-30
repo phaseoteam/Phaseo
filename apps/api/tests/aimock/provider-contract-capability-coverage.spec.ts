@@ -13,6 +13,7 @@ const inheritedContractByProvider: Record<string, string> = {
     baidu: "openai",
     doubleword: "openai",
     primalabs: "openai",
+    tinfoil: "openai",
     "prime-intellect": "openai",
     tenstorrent: "openai",
     kt: "openai",

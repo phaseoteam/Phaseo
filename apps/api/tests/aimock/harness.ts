@@ -810,6 +810,15 @@ export function getAimock(): LLMock {
     return aimock;
 }
 
+// Tinfoil has no managed binding. Exercise its workspace key path against loopback.
+function mockByokMeta(providerId: string) {
+    if (providerId !== "tinfoil") return [];
+    return [{
+        id: "aimock-tinfoil", providerId, key: "aimock-test-key",
+        fingerprintSha256: "aimock", keyVersion: null, alwaysUse: true,
+    }];
+}
+
 export async function executeTextProtocol(args: {
     providerId: string;
     protocol: TextProtocol;
@@ -847,7 +856,7 @@ export async function executeTextProtocol(args: {
         capabilityParams: null,
         maxInputTokens: null,
         maxOutputTokens: null,
-        byokMeta: [],
+        byokMeta: mockByokMeta(args.providerId),
         pricingCard: pricingCard(args.providerId, model, endpoint),
         meta: {
             returnMeta: false,
@@ -899,7 +908,7 @@ export async function executeEmbeddingScenario(args: {
         capabilityParams: null,
         maxInputTokens: null,
         maxOutputTokens: null,
-        byokMeta: [],
+        byokMeta: mockByokMeta(args.providerId),
         pricingCard: pricingCard(args.providerId, model, "embeddings"),
         meta: {
             returnMeta: false,
@@ -950,7 +959,7 @@ export async function executeCapabilityScenario(args: {
         capabilityParams: null,
         maxInputTokens: null,
         maxOutputTokens: null,
-        byokMeta: [],
+        byokMeta: mockByokMeta(args.providerId),
         pricingCard: pricingCard(args.providerId, String(model), endpoint),
         meta: {
             returnMeta: false,

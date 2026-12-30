@@ -249,7 +249,7 @@ describe("AIMock provider matrix", () => {
                         model: providerId === "ovhcloud" ? "nvr-tts-en-us" : providerId === "stepfun" ? "stepaudio-2.5-tts" : "tts-1",
                         input,
                         voice: providerId === "ovhcloud" ? "English-US.Female-1" : providerId === "stepfun" ? "zixinnansheng" : "alloy",
-                        responseFormat: providerId === "ovhcloud" ? "wav" : "mp3",
+                        responseFormat: providerId === "ovhcloud" || providerId === "tinfoil" ? "wav" : "mp3",
                     },
                 });
 
