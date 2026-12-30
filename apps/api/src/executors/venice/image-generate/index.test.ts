@@ -20,7 +20,7 @@ function run(body: Record<string, unknown>, providerId = "venice") {
 }
 
 it.each([
-	["generate", {}, { model: "qwen-image-3-5", format: "png", return_binary: true }],
+	["generate", { seed: 0 }, { seed: 0, model: "qwen-image-3-5", format: "png", return_binary: true }],
 	["edit", { image: new Blob(["image"], { type: "image/png" }) }, { model: "qwen-image-3-5-edit", image: "aW1hZ2U=", output_format: "png" }],
 	["multi-edit", { image: ["https://example.org/a.png", "https://example.org/b.png"] }, { modelId: "qwen-image-3-5-edit", images: ["https://example.org/a.png", "https://example.org/b.png"] }],
 ] as const)("maps Venice %s and encodes the binary image", async (action, input, expected) => {
@@ -48,7 +48,7 @@ it("submits ten Alibaba references, pins the default size and counts all images"
 	} finally { mock.restore(); }
 });
 
-it.each([{ response_format: "url" }, { n: 2 }, { size: "4K" }, { size: "1K", resolution: "2K" }, { image: Array(11).fill("a") }, { mask: "mask" }])("rejects unsupported Venice options before fetch", async body => {
+it.each([{ seed: 1000000000 }, { image: "a", seed: 1 }, { response_format: "url" }, { n: 2 }, { size: "4K" }, { size: "1K", resolution: "2K" }, { image: Array(11).fill("a") }, { mask: "mask" }])("rejects unsupported Venice options before fetch", async body => {
 	const mock = installFetchMock([]);
 	try {
 		expect((await run(body)).upstream.status).toBe(400);

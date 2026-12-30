@@ -25,6 +25,10 @@ export const executor: ProviderExecutor = async args => {
 	if (ir.n !== undefined && ir.n !== 1) return fail(400, "Venice returns one image per request.");
 	if (ir.prompt.length > 10000) return fail(400, "Venice accepts prompts up to 10000 characters.");
 	const raw = ir.rawRequest ?? {};
+	if (raw.seed !== undefined) {
+		if (edit) return fail(400, "Venice image edits do not support seed.");
+		if (!Number.isInteger(raw.seed) || Math.abs(raw.seed) > 999999999) return fail(400, "Venice seed must be an integer from -999999999 to 999999999.");
+	}
 	const size = qwenImage35Size(ir.size ?? raw.resolution);
 	if (raw.resolution && qwenImage35Size(raw.resolution)?.resolution !== size?.resolution) return fail(400, "size and resolution disagree.");
 	if (!size || !["1024x1024", "2048x2048"].includes(size.pixels) || raw.width != null || raw.height != null) {
@@ -45,7 +49,7 @@ export const executor: ProviderExecutor = async args => {
 	const body = {
 		prompt: ir.prompt, resolution: size.resolution.toUpperCase(), aspect_ratio: raw.aspect_ratio,
 		...(ir.background && ir.background !== "auto" ? { transparent_background: ir.background === "transparent" } : {}),
-		...(!edit ? { model, format: "png", return_binary: true }
+		...(!edit ? { model, format: "png", return_binary: true, seed: raw.seed }
 			: images.length === 1 ? { model, image: images[0], output_format: "png" }
 			: { modelId: model, images, output_format: "png" }),
 	};
