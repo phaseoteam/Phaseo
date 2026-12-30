@@ -828,6 +828,9 @@ export const logoManifest = {
 		light: "/logos/vercel_light.svg",
 		dark: "/logos/vercel_dark.svg",
 	},
+	verda: {
+		color: "/logos/verda.svg",
+	},
 	voyage: {
 		color: "/logos/voyage.svg",
 	},
