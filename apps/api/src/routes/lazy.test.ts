@@ -29,6 +29,10 @@ describe("lazy route initialization", () => {
         const app = new Hono<Env>();
         app.all("*", lazyRouter("/", async () => new Hono<Env>().get("/owned", c => c.text("private", 404))));
         app.get("*", c => c.text("fallback"));
+        const fallback = await app.request("/other", { method: "HEAD" });
+        expect(fallback.status).toBe(200);
+        expect(fallback.body).toBeNull();
+        expect((await app.request("/owned", { method: "HEAD" })).status).toBe(404);
         expect(await (await app.request("/other")).text()).toBe("fallback");
         expect(await (await app.request("/owned")).text()).toBe("private");
     });

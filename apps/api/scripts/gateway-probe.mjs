@@ -1,4 +1,5 @@
 import { connect, sensitiveHeaders } from "node:http2";
+import { readProbeResponse } from "./gateway-probe-response.mjs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -26,16 +27,7 @@ async function request() {
 		authorization: "Bearer " + key, [sensitiveHeaders]: ["authorization"],
 	}, { endStream: true, signal });
 	try {
-		const [headers] = await once(stream, "response", { signal });
-		const status = headers[":status"];
-		if (status !== 200) return { status };
-		let body = "";
-		stream.setEncoding("utf8");
-		for await (const chunk of stream) {
-			body += chunk;
-			if (body.length > 8192) throw new Error("oversized response");
-		}
-		return { status, data: JSON.parse(body) };
+		return await readProbeResponse(stream);
 	} finally {
 		stream.close();
 	}

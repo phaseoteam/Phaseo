@@ -20,5 +20,6 @@ it("keeps health cheap and dispatches mounted inference and control routes", asy
 	expect(loaded).not.toHaveBeenCalled();
 	expect(await (await app.request("/v1/chat/completions", { method: "POST" })).text()).toBe("fixture");
 	expect(loaded).toHaveBeenCalledTimes(1);
+	expect((await app.request("/v1/health/detail", { method: "HEAD" })).status).toBe(200);
 	expect(await (await app.request("/v1/health/detail")).text()).toBe("detail");
 });
