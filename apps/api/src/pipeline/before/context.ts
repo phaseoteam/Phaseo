@@ -363,6 +363,7 @@ async function hydrateByokKeys(
 }
 
 export async function loadWorkspacePrivateModel(args: {
+	versionLookup?: Promise<string | null>;
 	workspaceId: string;
 	model: string;
 	endpoint: string;
@@ -1162,7 +1163,12 @@ export async function fetchGatewayContext(args: {
         privateModelMs: null,
     };
     const privateStartedAt = performance.now();
-    const privateModelLoad = loadWorkspacePrivateModel(args).then(
+    // Both paths must use the same invalidation token, including a failed (null) read.
+    const versionLookup = args.disableCache ? undefined : getWorkspacePolicyVersionToken(args.workspaceId).then(token => {
+        telemetry.workspaceVersionMs = round3(performance.now() - privateStartedAt);
+        return token;
+    });
+    const privateModelLoad = loadWorkspacePrivateModel({ ...args, versionLookup }).then(
         value => ({ ok: true as const, value }),
         error => ({ ok: false as const, error }),
     ).then(result => {
@@ -1215,8 +1221,11 @@ export async function fetchGatewayContext(args: {
             keyVersionToken("id", args.apiKeyId, {
                 useL1Cache: true,
                 l1TtlMs: CONTEXT_KEY_VERSION_L1_TTL_MS,
+            }).then(token => {
+                telemetry.apiKeyVersionMs = round3(performance.now() - keyVersionStartedAt);
+                return token;
             }),
-            getWorkspacePolicyVersionToken(args.workspaceId),
+            versionLookup,
         ]);
         telemetry.keyVersionMs = round3(performance.now() - keyVersionStartedAt);
         if (keyVersion && workspaceVersion) {

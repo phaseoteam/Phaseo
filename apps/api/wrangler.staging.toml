@@ -1,5 +1,6 @@
 name = "phaseo-gateway-staging"
 main = "src/index.ts"
+minify = true
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "nodejs_als"]
 workers_dev = true
