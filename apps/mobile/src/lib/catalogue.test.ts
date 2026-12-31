@@ -46,6 +46,15 @@ describe("filterModels", () => {
     card("qwen/d:free", { primary_timestamp: 1, organisation_name: "Qwen", lowest_input_price: 0, lowest_output_price: 0 }),
   ];
 
+  it("ranks compact multi-term matches ahead of newer variants and requires every term", () => {
+    const base = card("lab/gpt-5", { primary_timestamp: 1 });
+    const mini = card("lab/gpt-5-mini", { primary_timestamp: 2 });
+    const other = card("other/gpt-5", { primary_timestamp: 3 });
+    const candidates = [other, mini, base];
+    expect(filterModels(candidates, { ...DEFAULT_FILTERS, query: "  LAB  gpt5 " })).toEqual([base, mini]);
+    expect(filterModels(candidates, { ...DEFAULT_FILTERS, query: "   " })).toEqual(candidates);
+  });
+
   it("hides retired models and sorts newest first by default", () => {
     expect(filterModels(models, DEFAULT_FILTERS).map((model) => model.model_id)).toEqual(["google/b", "openai/a", "qwen/d:free"]);
   });
