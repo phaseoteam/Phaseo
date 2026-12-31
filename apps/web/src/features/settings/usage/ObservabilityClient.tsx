@@ -700,8 +700,13 @@ const ObservabilityView = memo(function ObservabilityView({ snapshot: { initial,
 		}),
 	};
 
+	const blocks = [];
+	for (const cell of cells) {
+		if (!cell.bucket || cell.guardrailBlocked <= 0) continue;
+		blocks.push({ bucket: cell.bucket, blocked: cell.guardrailBlocked });
+	}
 	const guardrailMetrics: GuardrailEnforcementMetricsResult = buildGuardrailBlockMetrics({
-		blocks: cells.flatMap((cell) => cell.bucket ? [{ bucket: cell.bucket, blocked: cell.guardrailBlocked }] : []),
+		blocks,
 		timeRange: { from, to },
 		range,
 	});
