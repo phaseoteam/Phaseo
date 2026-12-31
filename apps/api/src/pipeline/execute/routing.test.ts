@@ -943,6 +943,30 @@ describe("routeProviders testing mode", () => {
 		expect(result.diagnostics.routingMode).toBe("price");
 	});
 
+	it("keeps shared meter costs aligned with candidates after price sorting", async () => {
+		const cheap = textPricingCard(0.00001, 0.0001);
+		cheap.rules[1].meter = "output_text_tokens";
+		const result = await routeProviders(
+			[
+				candidate({ providerId: "openai", pricingCard: textPricingCard(0.00004, 0) }),
+				candidate({ providerId: "anthropic", pricingCard: cheap }),
+			],
+			{
+				endpoint: "responses",
+				model: "openai/gpt-4o-mini",
+				workspaceId: "team_123",
+				body: { provider: { sort: "price" } },
+			},
+		);
+
+		expect(result.ranked.map(({ candidate, scoreTrace }) => [
+			candidate.providerId, scoreTrace.inputs.priceMeters, scoreTrace.inputs.comparablePrice,
+		])).toEqual([
+			["anthropic", ["input_text_tokens"], 0.00001],
+			["openai", ["input_text_tokens"], 0.00004],
+		]);
+	});
+
 	it("keeps price dominant over latency and throughput in default routing on v8", async () => {
 		routingAlgorithmSetting = "v8";
 		readHealthManyMock.mockImplementation(() => ({
