@@ -42,3 +42,11 @@ test("status combinations include disabled by default and hide expired keys", ()
 	]);
 	expect(organiseKeys(keys, "none")).toEqual([]);
 });
+
+test("preserves input order for tied timestamps, including the Unix epoch", () => {
+	const first = { last_used_at: "1970-01-01T00:00:00Z" };
+	const second = { last_used_at: "1970-01-01" };
+	const result = organiseKeys([keys[1], first, second, keys[5]], "enabled");
+	expect(result).toEqual([first, second, keys[1], keys[5]]);
+	expect(result[0]).toBe(first);
+});
