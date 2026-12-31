@@ -309,7 +309,7 @@ function applyEdit(relative: string, original: string, edit: Edit) {
 		const hint = /^\s*\d+\t/.test(edit.oldString) ? " Leave out the line-number prefixes that read_file adds." : near >= 0 ? ` Its first line appears at line ${near + 1}; check the lines after it, including whitespace.` : " Read the file again and copy the text exactly, including indentation.";
 		throw new Error(`\`oldString\` was not found in \`${relative}\`.${hint}`);
 	}
-	const lines = found.map(index => lineAt(body, index)), listed = `${lines.slice(0, 10).join(", ")}${lines.length > 10 ? ", …" : ""}`;
+	const lines = found.slice(0, 10).map(index => lineAt(body, index)), listed = `${lines.join(", ")}${found.length > 10 ? ", …" : ""}`;
 	if (found.length > 1 && !edit.replaceAll) throw new Error(`\`oldString\` matches ${found.length} places in \`${relative}\` (lines ${listed}). Include more surrounding lines to make it unique, or set replaceAll.`);
 	let next = "", at = 0;
 	for (const index of edit.replaceAll ? found : found.slice(0, 1)) { next += body.slice(at, index) + newString; at = index + oldString.length; }
