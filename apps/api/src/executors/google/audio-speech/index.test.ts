@@ -262,9 +262,11 @@ describe("google audio.speech executor", () => {
 		expect((result as any).ir?.audio).toMatchObject({ data: "@@not-base64@@", mimeType: "audio/L16;codec=pcm;rate=24000" });
 	});
 
-	it("adds a WAV header when an older model returns raw PCM for a wav request", async () => {
+	it.each([
+		{ encoding: "standard", samples: [1, 0, 2, 0], pcm: "AQACAA==" },
+		{ encoding: "URL-safe", samples: [251, 255, 255, 251], pcm: "-___\n-w" },
+	])("adds a WAV header to $encoding raw PCM without changing samples", async ({ samples, pcm }) => {
 		let capturedBody: any = null;
-		const pcm = Buffer.from([1, 0, 2, 0]).toString("base64");
 		const mock = installFetchMock([
 			{
 				match: (url) => url.includes(":generateContent?key="),
@@ -294,7 +296,7 @@ describe("google audio.speech executor", () => {
 		expect(bytes.subarray(8, 12).toString("ascii")).toBe("WAVE");
 		expect(bytes.readUInt32LE(24)).toBe(24000);
 		expect(bytes.readUInt32LE(40)).toBe(4);
-		expect([...bytes.subarray(44)]).toEqual([1, 0, 2, 0]);
+		expect([...bytes.subarray(44)]).toEqual(samples);
 	});
 
 	it("returns 400 for unsupported Google speech voice", async () => {
