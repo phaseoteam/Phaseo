@@ -1,7 +1,6 @@
 import { constants } from "node:fs";
 import { mkdir, open, opendir, realpath } from "node:fs/promises";
 import path from "node:path";
-import { parse, stringify } from "yaml";
 import { contentHash, writeProjectFile } from "./projectEdits";
 import { resolveProjectPath } from "./projectFiles";
 import { expandPromptCommand, type PromptCommandCatalog, type PromptCommandPreview, type PromptCommandRequest } from "../shared/promptCommands";
@@ -22,6 +21,7 @@ export class PromptCommands {
    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length)); const markdown = source.replace(/^\uFEFF/, ""); let template = markdown, description = "";
    if (markdown.startsWith("---\n") || markdown.startsWith("---\r\n")) {
     const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(markdown); if (!match) throw new Error("Command frontmatter is incomplete.");
+    const { parse } = await import("yaml");
     const data: unknown = parse(match[1], { schema: "failsafe", maxAliasCount: 0, logLevel: "error" }) ?? {};
     if (!data || typeof data !== "object" || Array.isArray(data) || Object.keys(data).some(key => key !== "description")) throw new Error("Command frontmatter supports description only.");
     const value = (data as Record<string, unknown>).description; if (value !== undefined && (typeof value !== "string" || value.length > 240)) throw new Error("Command description must be text up to 240 characters.");
@@ -58,6 +58,7 @@ export class PromptCommands {
   if (request.type !== "save" || typeof request.description !== "string" || request.description.length > 240 || typeof request.template !== "string" || !request.template.trim() || typeof request.expectedHash !== "string") throw new Error("Invalid command fields.");
   if (request.template.includes("\0") || request.description.includes("\0")) throw new Error("Command fields must contain text.");
   if (/!`[^`]*`/.test(request.template)) throw new Error("Shell interpolation is unavailable in saved prompt commands.");
+  const { stringify } = await import("yaml");
   const source = `---\n${stringify({ description: request.description })}---\n${request.template.trim()}\n`; if (Buffer.byteLength(source) > limit) throw new Error("Command files must be text up to 16 KiB.");
   const { root, directory } = this.root(request.scope); await realpath(root);
   // Resolve each directory after creating it, before writing any command content.
