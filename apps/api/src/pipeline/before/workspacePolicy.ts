@@ -821,17 +821,17 @@ export async function fetchWorkspacePolicy(args: {
 		}
 	}
 
-	const guardrails = await fetchEnabledGuardrails(supabase, args.workspaceId, sources.guardrailIds);
+	const routeId = String(routeLinkResult.data?.route_id ?? "").trim();
+	const guardrailsPromise = fetchEnabledGuardrails(supabase, args.workspaceId, sources.guardrailIds);
+	const routeLookup = routeId ? fetchLinkedRoute(supabase, args.workspaceId, routeId) : null;
+	// Observe early route rejections even if guardrails fail. Await the original promise
+	// second so guardrail failures still take precedence without waiting for the route.
+	routeLookup?.catch(() => undefined);
+	const guardrails = await guardrailsPromise;
 
 	let dynamicRoute: DynamicRoutePolicy | null = null;
-	const routeId = String(routeLinkResult.data?.route_id ?? "").trim();
-	if (routeId) {
-		const routeResult = await supabase
-			.from("gateway_dynamic_routes")
-			.select("id,name,version,deployed_version,config,status")
-			.eq("id", routeId)
-			.eq("workspace_id", args.workspaceId)
-			.maybeSingle();
+	if (routeLookup) {
+		const routeResult = await routeLookup;
 		if (routeResult.error) {
 			if (isOptionalDynamicRouteSchemaUnavailable(routeResult.error)) {
 				console.warn("[fetchWorkspacePolicy] dynamic_route_schema_unavailable", {
@@ -866,6 +866,15 @@ export async function fetchWorkspacePolicy(args: {
 		dispatchBackground(getCache().put(kvKey, raw, { expirationTtl: WORKSPACE_POLICY_KV_TTL_SECONDS }));
 	}
 	return policy;
+}
+
+async function fetchLinkedRoute(supabase: ReturnType<typeof getSupabaseAdmin>, workspaceId: string, routeId: string) {
+	return supabase
+		.from("gateway_dynamic_routes")
+		.select("id,name,version,deployed_version,config,status")
+		.eq("id", routeId)
+		.eq("workspace_id", workspaceId)
+		.maybeSingle();
 }
 
 export function applyWorkspacePolicy(args: {
