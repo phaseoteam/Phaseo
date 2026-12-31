@@ -1817,7 +1817,20 @@ def _parse_message_stream_line(line: str) -> Optional[MessageStreamChunk]:
 _SSE_NON_DATA_PREFIXES = ("event:", "id:", "retry:", ":")
 
 
+_SSE_DECODER = json.JSONDecoder()
+
+
 def _parse_sse_json(line: str) -> Optional[Any]:
+    # Decode the common object payload in place, skipping the SSE prefix.
+    if line.startswith("data: {"):
+        try:
+            value, end = _SSE_DECODER.raw_decode(line, 6)
+        except json.JSONDecodeError:
+            return line[5:].strip()
+        if end == len(line) or line[end:].isspace():
+            return value
+        return line[5:].strip()
+
     if not line.startswith("data:") and line.lstrip().startswith(_SSE_NON_DATA_PREFIXES):
         return None
     data = line[5:].strip() if line.startswith("data:") else line.strip()
