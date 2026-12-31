@@ -9,6 +9,7 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const migration = await read('migrations/20261130212000_models_page_payload_snapshot.sql');
 const lifecycleMigration = await read('migrations/20261216113000_models_page_lifecycle_dates.sql');
+const monitorMigration = await read('migrations/20261231093000_optimise_monitor_snapshots.sql');
 const files = [
   'private/tables/public_models_page_snapshot.sql',
   'public/functions/get_public_models_page_payload_live.sql',
@@ -24,6 +25,8 @@ for (const path of files) {
     const [definition, grants] = schemas[path].split('$function$;');
     assert.ok(lifecycleMigration.includes(`${definition}$function$;`), `${path} matches the lifecycle migration`);
     assert.ok(migration.includes(grants.trim()), `${path} grants match the snapshot migration`);
+  } else if (path === 'public/functions/get_public_models_page_payload.sql') {
+    assert.ok(monitorMigration.includes(schemas[path]), `${path} matches the monitor optimisation migration`);
   } else {
     assert.ok(migration.includes(schemas[path]), `${path} matches the migration`);
   }

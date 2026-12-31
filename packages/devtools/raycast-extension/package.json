@@ -63,6 +63,9 @@
     "fix-lint": "ray lint --fix"
   },
   "overrides": {
-    "cross-spawn": "^7.1.2"
+    "cross-spawn": "^7.1.2",
+    "minimatch@^10": "11.0.31",
+    "minimatch@^11": "11.0.31",
+    "esbuild@^0.27": "0.28.1"
   }
 }

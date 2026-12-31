@@ -196,7 +196,7 @@ export function inferImagePricingVariant(usage: ImagePricingUsage): { quality: s
 // to a known tier so the submitted request and its price agree.
 export function qwenImage35Size(size?: string) {
 	const value = size?.trim().toLowerCase() ?? "auto";
-	const pixels = value === "auto" || value === "1k" ? "1024x1024" : value === "2k" ? "2048x2048" : value.replace("*", "x");
+	const pixels = value === "auto" || value === "1k" ? "1024x1024" : value === "2k" ? "2048x2048" : value.replaceAll("*", "x");
 	const dims = parsePixelDimensions(pixels);
 	if (!dims) return;
 	const { width, height } = dims;

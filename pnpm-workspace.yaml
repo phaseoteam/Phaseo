@@ -53,6 +53,14 @@ allowBuilds:
 # Hold dependency installs until versions have been available for 7 days.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
+  # Security fixes and required glob dependencies. Remove after 2027-01-07.
+  - "appdmg@0.6.7"
+  - "glob@15.0.20"
+  - "minimatch@11.0.31"
+  - "@isaacs/nonrecursive-glob-match@1.1.14"
+  - "path-scurry@4.1.8"
+  - "node-forge@1.7.0"
+  - "tar@8.2.3"
   # Isolated OpenUI experiment evaluates the newly released renderer.
   - "@openuidev/*"
   # Security patches for static-path middleware bypasses must not wait a week.
