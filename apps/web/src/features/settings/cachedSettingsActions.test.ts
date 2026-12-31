@@ -19,7 +19,8 @@ for (const name of readerNames) {
 }
 const context = vi.fn();
 vi.doMock("@/lib/fetchers/internal/serverAccountContext", () => ({ getServerAccountContext: context }));
-vi.doMock("@/lib/games/preview", () => ({ catalogueGamesEnabled: async () => false }));
+const catalogueGamesEnabled = vi.fn<() => Promise<boolean>>();
+vi.doMock("@/lib/games/preview", () => ({ catalogueGamesEnabled }));
 // Load after the read-only boundaries are mocked; never call live services in tests.
 const { readCachedSettings } = await import("./cachedSettingsActions");
 const scope = { userId: "alice", workspaceId: "workspace-a" };
@@ -37,6 +38,7 @@ async function expectActionFailure(run: () => Promise<unknown>, message: string)
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	catalogueGamesEnabled.mockResolvedValue(false);
 	context.mockResolvedValue({ ...scope, accessToken: "test-token" });
 	for (const reader of Object.values(readers)) reader.mockResolvedValue({ signedIn: true });
 });
@@ -55,6 +57,47 @@ it("rejects an expired session before calling a reader", async () => {
 it("does not load a different workspace under the previous workspace's key", async () => {
 	expect(await readCachedSettings("apps", { ...scope, workspaceId: "workspace-b" })).toEqual({ denied: 403 });
 	expect(readers.fetchSettingsAppsInitialData).not.toHaveBeenCalled();
+});
+it("denies mismatched profile reads before starting any requests", async () => {
+	expect(await readCachedSettings("profile", { ...scope, userId: "bob" })).toEqual({ denied: 401 });
+	expect(readers.fetchSettingsProfileInitialData).not.toHaveBeenCalled();
+	expect(readers.fetchSettingsProfileUsageSummary).not.toHaveBeenCalled();
+	expect(catalogueGamesEnabled).not.toHaveBeenCalled();
+	expect(readers.fetchSettingsProfileGames).not.toHaveBeenCalled();
+});
+it.each([false, true])("starts identity and usage while the games flag is pending (enabled=%s)", async (enabled) => {
+	const started = Promise.withResolvers<void>();
+	const flag = Promise.withResolvers<boolean>();
+	catalogueGamesEnabled.mockImplementationOnce(() => {
+		started.resolve();
+		return flag.promise;
+	});
+	const profile = { id: scope.userId };
+	const games = { games: [] };
+	readers.fetchSettingsProfileInitialData.mockResolvedValue({ profile });
+	readers.fetchSettingsProfileUsageSummary.mockResolvedValue({ usage: null });
+	readers.fetchSettingsProfileGames.mockResolvedValue({ games, privateField: "hidden" });
+
+	const result = readCachedSettings("profile", { ...scope, workspaceId: null });
+	await started.promise;
+	expect(readers.fetchSettingsProfileInitialData).toHaveBeenCalledTimes(1);
+	expect(readers.fetchSettingsProfileUsageSummary).toHaveBeenCalledTimes(1);
+	expect(readers.fetchSettingsProfileGames).not.toHaveBeenCalled();
+	flag.resolve(enabled);
+	expect(await result).toEqual({
+		data: { profile, signedIn: true, usage: null, gamesEnabled: enabled, games: enabled ? games : null },
+	});
+	expect(readers.fetchSettingsProfileGames).toHaveBeenCalledTimes(enabled ? 1 : 0);
+});
+it("returns a profile denial without waiting for the games flag", async () => {
+	const flag = Promise.withResolvers<boolean>();
+	catalogueGamesEnabled.mockReturnValueOnce(flag.promise);
+	readers.fetchSettingsProfileInitialData.mockRejectedValueOnce(new WebApiError("/profile", 403));
+	try {
+		expect(await readCachedSettings("profile", scope)).toEqual({ denied: 403 });
+	} finally {
+		flag.resolve(false);
+	}
 });
 it("allows account-only settings without a workspace", async () => {
 	expect(await readCachedSettings("account-details", { ...scope, workspaceId: null })).toEqual({ data: { signedIn: true } });

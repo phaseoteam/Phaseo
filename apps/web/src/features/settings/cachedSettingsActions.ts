@@ -46,11 +46,17 @@ async function readBroadcastForm(provider?: string) {
 	return fetchSettingsObservabilityDestinationNewInitialData(provider);
 }
 
-async function readProfile() {
+async function readProfileGames() {
 	const gamesEnabled = await catalogueGamesEnabled();
-	const [identity, { usage }, { games }] = await Promise.all([
-		fetchSettingsProfileInitialData(), fetchSettingsProfileUsageSummary(),
-		gamesEnabled ? fetchSettingsProfileGames() : Promise.resolve({ games: null }),
+	const games = gamesEnabled ? (await fetchSettingsProfileGames()).games : null;
+	return { games, gamesEnabled };
+}
+
+async function readProfile() {
+	const [identity, { usage }, { games, gamesEnabled }] = await Promise.all([
+		fetchSettingsProfileInitialData(),
+		fetchSettingsProfileUsageSummary(),
+		readProfileGames(),
 	]);
 	return { ...identity, usage, games, gamesEnabled, signedIn: Boolean(identity.profile) };
 }
