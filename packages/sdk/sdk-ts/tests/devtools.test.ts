@@ -3,11 +3,43 @@ import { DevToolsWriter } from "../src/devtools/core.js";
 import { TelemetryCapture } from "../src/devtools/telemetry.js";
 import { randomUUID } from "crypto";
 import * as fs from "fs";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const TEST_DIR = `.phaseo-devtools-test-${randomUUID()}`;
 
 describe("DevTools Integration", () => {
+  test("shares exit hooks only while writes are pending and retries a failed flush", async () => {
+    const { TelemetryCapture } = await import("../src/devtools/telemetry.js");
+    const counts = () => (["exit", "SIGINT", "SIGTERM"] as const).map(name => process.listenerCount(name));
+    const initial = counts();
+    vi.useFakeTimers();
+    const captures = [1, 2].map(() => new TelemetryCapture({ enabled: true, directory: TEST_DIR, flushIntervalMs: 50 }));
+    const writes = vi.spyOn(DevToolsWriter.prototype, "writeEntries").mockImplementationOnce(() => { throw new Error("offline"); });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(counts()).toEqual(initial);
+      expect(vi.getTimerCount()).toBe(0);
+      const entry = { type: "responses" as const, timestamp: 0, duration_ms: 1, request: {}, response: {}, error: null, metadata: {} };
+      captures.forEach((capture, index) => capture.capture({ ...entry, id: String(index) }));
+      expect(counts()).toEqual(initial.map(n => n + 1));
+      vi.advanceTimersByTime(50);
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(50);
+      expect(writer.readEntries().map(row => row.id).sort()).toEqual(["0", "1"]);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(counts()).toEqual(initial);
+      captures[0]!.capture({ ...entry, id: "again" });
+      captures[0]!.shutdown();
+      expect(writer.readEntries().some(row => row.id === "again")).toBe(true);
+      expect(counts()).toEqual(initial);
+    } finally {
+      captures.forEach(capture => capture.shutdown());
+      writes.mockRestore();
+      log.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   let client: Phaseo;
   let writer: DevToolsWriter;
 
