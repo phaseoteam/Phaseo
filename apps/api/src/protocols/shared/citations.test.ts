@@ -19,6 +19,16 @@ const claudeWebCitation = {
 const claudeDocumentCitation = { type: "char_location", cited_text: "quote", document_index: 0, start_char_index: 0, end_char_index: 5 };
 
 describe("citation shapes", () => {
+	it("keeps only normalized URL fields without sharing input objects", () => {
+		const raw = { ...responsesCitation, title: "", end_index: Infinity, extra: true };
+		const expected = { url: raw.url, start_index: 0 };
+		const flat = toResponsesAnnotations([raw]);
+		expect(flat).toStrictEqual([{ type: "url_citation", ...expected }]);
+		expect(flat[0]).not.toBe(raw);
+		expect(toChatAnnotations([{ type: "url_citation", url_citation: raw }]))
+			.toStrictEqual([{ type: "url_citation", url_citation: expected }]);
+	});
+
 	it("reads Chat, Responses and Claude citations into one IR form", () => {
 		expect(toIRAnnotations([chatCitation, responsesCitation, claudeWebCitation, claudeDocumentCitation, { type: "unknown" }, null]))
 			.toEqual([responsesCitation, responsesCitation, claudeWebCitation, claudeDocumentCitation]);

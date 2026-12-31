@@ -70,7 +70,7 @@ export function toIRAnnotations(values: unknown): Array<Record<string, any>> {
 }
 
 function asUrlCitation(annotation: Record<string, any>): UrlCitation | null {
-	if (annotation.type === "url_citation") return toIRAnnotation(annotation) as UrlCitation | null;
+	if (annotation.type === "url_citation") return annotation as UrlCitation;
 	// Claude web citations carry a URL; document citations do not.
 	const url = nonEmptyString(annotation.url);
 	return url ? urlCitation(url, annotation.title, undefined, undefined) : null;
