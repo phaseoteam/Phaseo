@@ -158,7 +158,7 @@ accountSettingsTeamsRouter.get("/teams", async (c) => {
 	const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
 	const [teamsResult, membersResult, invitesResult, requestsResult, walletsResult, ssoResult] = await Promise.all([
 		client.from("workspaces").select("id,name,publisher_handle,logo_url").in("id", accessibleIds),
-		client.from("workspace_members").select("workspace_id,user_id,role").in("workspace_id", accessibleIds),
+		client.from("workspace_members").select("workspace_id,user_id,role,users(display_name)").in("workspace_id", accessibleIds),
 		client.from("workspace_invites").select("*,users(display_name)").in("workspace_id", accessibleIds).or(`expires_at.is.null,expires_at.gte.${sevenDaysAgo}`),
 		client.from("workspace_join_requests").select("id,workspace_id,requester_user_id,status,created_at,decided_at,teams:workspaces(name),requester:users!workspace_join_requests_requester_user_id_fkey(user_id,display_name),decider:users!workspace_join_requests_decided_by_fkey(user_id,display_name)").in("workspace_id", accessibleIds).or(`decided_at.is.null,decided_at.gte.${sevenDaysAgo}`),
 		client.from("wallets").select("workspace_id,balance_nanos").in("workspace_id", accessibleIds),
@@ -166,15 +166,11 @@ accountSettingsTeamsRouter.get("/teams", async (c) => {
 	]);
 	if ([teamsResult, membersResult, invitesResult, requestsResult, walletsResult, ssoResult].some((result) => result.error)) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	const teams = (teamsResult.data ?? []).map((row) => ({ id: String(row.id), name: String(row.name), publisherHandle: String(row.publisher_handle ?? "").trim() || null, logoUrl: requestAwareAvatarUrl(c.env, c.req.raw, row.logo_url) })).filter((row) => row.id && row.name);
-	const memberRows = membersResult.data ?? [];
-	const memberIds = Array.from(new Set(memberRows.map((row) => String(row.user_id ?? "")).filter(Boolean)));
-	const usersResult = memberIds.length ? await client.from("users").select("user_id,display_name").in("user_id", memberIds) : { data: [], error: null };
-	if (usersResult.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	const names = new Map((usersResult.data ?? []).map((row) => [row.user_id, row.display_name ?? null]));
 	const membersByTeam: Record<string, unknown[]> = {};
-	for (const row of memberRows) {
+	for (const { users, ...row } of membersResult.data ?? []) {
 		if (!row.workspace_id) continue;
-		(membersByTeam[row.workspace_id] ||= []).push({ ...row, display_name: names.get(row.user_id) ?? null });
+		const profile = Array.isArray(users) ? users[0] : users;
+		(membersByTeam[row.workspace_id] ||= []).push({ ...row, display_name: profile?.display_name ?? null });
 	}
 	const group = (rows: Array<Record<string, unknown>>) => {
 		const grouped: Record<string, unknown[]> = {};
