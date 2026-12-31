@@ -2,6 +2,11 @@ import type { OpenAICompatConfig } from "./types";
 
 // These external chat endpoints accept workspace keys only. No managed key bindings.
 export const EXTERNAL_BYOK_CHAT_CONFIGS = {
+	"decart": {
+		providerId: "decart",
+		baseUrl: "https://api.cogito.decart.ai/v1",
+		supportsResponses: false,
+	},
 	"confidential-ai": {
 		providerId: "confidential-ai",
 		baseUrl: "https://api.confidential.ai/v1",
