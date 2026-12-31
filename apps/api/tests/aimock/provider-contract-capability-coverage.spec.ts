@@ -41,6 +41,13 @@ const inheritedContractByProvider: Record<string, string> = {
 	"particle-ai": "openai",
 	"ionrouter-kimi": "ionrouter",
 	"ionrouter-minimax": "ionrouter",
+	"confidential-ai": "openai",
+	"openinference": "openai",
+	"nextbit": "openai",
+	"celeris": "openai",
+	"modelrun": "openai",
+	"perceptron": "openai",
+	"nscale": "openai",
 	"requesty": "openai",
 	"nano-gpt": "openai",
 	"fastrouter": "openai",
@@ -58,6 +65,8 @@ const providersWithDedicatedNativeContractTests = new Set([
     "elevenlabs",
     "fal",
     "fish-audio", // audio only; executors/fish-audio tests cover the TTS and /v1/asr wire contracts.
+    "krea", // Native submission and job polling in executors/krea/image-generate.
+    "recraft", // Native image contract in executors/recraft/image-generate.
     "mosi", // providers/mosi/audio.test.ts exercises speech, dialogue and transcription through the registry.
     "nace", // decisions only; executors/nace/decisions tests cover the System One wire contract.
     "parallel",

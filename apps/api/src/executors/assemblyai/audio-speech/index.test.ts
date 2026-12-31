@@ -11,6 +11,20 @@ beforeEach(() => setupRuntimeFromEnv({ GATEWAY_PROVIDER_KEYS: JSON.stringify({ A
 afterEach(teardownTestRuntime);
 
 describe("assemblyai audio.speech", () => {
+	it("sends the workspace key and the requested TTS model", async () => {
+		const mock = installFetchMock([{ match: url => url === URL, response: new Response("sound", { headers: { "content-type": "audio/mpeg" } }) }]);
+		try {
+			const result = await executor({
+				...baseArgs({ voice: "aai-kyla" }),
+				providerModelSlug: "assemblyai-tts-1-1",
+				byokMeta: [{ id: "workspace-key", providerId: "assemblyai", key: "customer-key", alwaysUse: true }],
+			});
+			expect(mock.calls[0].headers.Authorization).toBe("Bearer customer-key");
+			expect(mock.calls[0].bodyJson).toMatchObject({ model: "assemblyai-tts-1-1" });
+			expect(result).toMatchObject({ keySource: "byok", byokKeyId: "workspace-key" });
+		} finally { mock.restore(); }
+	});
+
 	it("is registered", async () => {
 		expect(await resolveProviderExecutor("assemblyai", "audio.speech")?.load()).toBe(executor);
 	});

@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resolveProviderExecutor } from "@executors/index";
+import type { ExecutorExecuteArgs } from "@executors/types";
+import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetch";
+import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers/runtime";
+
+beforeEach(() => setupRuntimeFromEnv({ OPENAI_API_KEY: "unrelated" }));
+afterEach(teardownTestRuntime);
+
+const krea = "https://api.krea.ai/generate/image/krea/krea-2/medium-turbo";
+const poll = "https://api.krea.ai/jobs/test-123";
+const recraft = "https://external.api.recraft.ai/v1/images/generations";
+const url = "https://example.org/image.png";
+
+function generate(providerId: string, options = {}, withKey = true) {
+	const providerModelSlug = providerId === "krea" ? "krea-2-medium-turbo" : "recraftv4_1_flash_v2";
+	return resolveProviderExecutor(providerId, "image.generate")!({
+		providerId, providerModelSlug, endpoint: "images.generations", requestId: "test", workspaceId: "test",
+		ir: { model: "canonical", prompt: "Mountains", ...options }, meta: {}, pricingCard: {},
+		byokMeta: withKey ? [{ id: "workspace", providerId, key: "byok", alwaysUse: true }] : [],
+	} as unknown as ExecutorExecuteArgs);
+}
+
+describe.each(["krea", "recraft"])("%s image BYOK", provider => {
+	it("requires a workspace key and rejects edits before sending a request", async () => {
+		await expect(generate(provider, {}, false)).rejects.toThrow(provider + "_key_missing");
+		expect((await generate(provider, { image: url })).upstream.status).toBe(400);
+		expect(resolveProviderExecutor(provider, "image.edit")).toBeNull();
+	});
+});
+
+it("submits once and polls the Krea job with the workspace key", async () => {
+	const mock = installFetchMock([
+		{ match: u => u === krea, response: jsonResponse({ job_id: "test-123" }) },
+		{ match: u => u === poll, response: jsonResponse({ status: "completed", result: { urls: [url] } }) },
+	]);
+	try {
+		const result = await generate("krea");
+		expect(mock.calls.map(c => c.headers.Authorization)).toEqual(["Bearer byok", "Bearer byok"]);
+		expect(mock.calls[0].bodyJson).toEqual({ prompt: "Mountains", aspect_ratio: "1:1", resolution: "1K" });
+		expect(result).toMatchObject({ keySource: "byok", byokKeyId: "workspace", ir: { nativeId: "test-123", data: [{ url }] },
+			bill: { usage: { output_image: 1 } } });
+	} finally { mock.restore(); }
+});
+
+it("prevents replay when Krea accepts the job but polling fails", async () => {
+	const mock = installFetchMock([
+		{ match: u => u === krea, response: jsonResponse({ job_id: "test-123" }) },
+		{ match: u => u === poll, response: new Response(null, { status: 503 }) },
+	]);
+	try {
+		expect(await generate("krea")).toMatchObject({ terminal: true, upstream: { status: 503 } });
+		expect(mock.calls).toHaveLength(2);
+	} finally { mock.restore(); }
+});
+
+it("requests Recraft input privacy and counts the returned base64 images", async () => {
+	const mock = installFetchMock([{ match: u => u === recraft, response: jsonResponse({ data: [{ b64_json: "AQID" }] }) }]);
+	try {
+		const result = await generate("recraft", { responseFormat: "b64_json", n: 2 });
+		expect(mock.calls[0].headers.Authorization).toBe("Bearer byok");
+		expect(mock.calls[0].bodyJson).toMatchObject({ model: "recraftv4_1_flash_v2", n: 2, zdr: true, response_format: "b64_json" });
+		expect(result).toMatchObject({ keySource: "byok", byokKeyId: "workspace", ir: { data: [{ b64Json: "AQID" }] },
+			bill: { usage: { output_image: 1 } } });
+	} finally { mock.restore(); }
+});

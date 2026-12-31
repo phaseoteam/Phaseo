@@ -6,6 +6,23 @@ import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetc
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers/runtime";
 
 const gateways = [
+	["confidential-ai", "https://api.confidential.ai/v1/chat/completions"],
+	["openinference", "https://api.openinference.ai/v1/chat/completions"],
+	["nextbit", "https://api.nextbit256.com/v1/chat/completions"],
+	["celeris", "https://inference.celeris.ai/celeris-1/v1/chat/completions"],
+	["modelrun", "https://api.modular.com/v1/chat/completions"],
+	["perceptron", "https://api.perceptron.inc/v1/chat/completions"],
+	["nscale", "https://inference.api.nscale.com/v1/chat/completions"],
+	["ant-digital", "https://maas-api.antdigital.com/v1/chat/completions"],
+	["digitalocean", "https://inference.do-ai.run/v1/chat/completions"],
+	["inworld", "https://api.inworld.ai/v1/chat/completions"],
+	["nearai", "https://cloud-api.near.ai/v1/chat/completions"],
+	["nvidia", "https://integrate.api.nvidia.com/v1/chat/completions"],
+	["pearl-research", "https://inference.pearlresearch.ai/v1/chat/completions"],
+	["phala", "https://inference.phala.com/v1/chat/completions"],
+	["river", "https://api.river.ai/v1/chat/completions"],
+	["tencent-cloud", "https://tokenhub-intl.tencentcloudmaas.com/v1/chat/completions"],
+	["tenstorrent", "https://console.tenstorrent.com/v1/chat/completions"],
 	["hyperbolic", "https://api.hyperbolic.ai/inference/v1/chat/completions"],
 	["chutes", "https://llm.chutes.ai/v1/chat/completions"],
 	["inceptron", "https://api.inceptron.io/v1/chat/completions"],
@@ -56,7 +73,7 @@ describe.each(gateways)("%s BYOK chat", (providerId, url) => {
 				pricingCard: { rules: [] }, meta: {},
 			} as unknown as ExecutorExecuteArgs);
 			expect(mock.calls).toHaveLength(1);
-			expect(mock.calls[0].headers.Authorization).toBe("Bearer provided-secret");
+			expect(mock.calls[0].headers.Authorization).toBe(providerId === "inworld" ? "Basic provided-secret" : "Bearer provided-secret");
 			expect(mock.calls[0].bodyJson).toMatchObject({ model, stream: true, stream_options: { include_usage: true } });
 			expect(result).toMatchObject({ keySource: "byok", byokKeyId: "user-key" });
 			if (format === "stream") {

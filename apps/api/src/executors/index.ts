@@ -108,6 +108,8 @@ const alibabaImage = lazyExecutor(() => import("./alibaba/image-generate"));
 const modelscopeImage = lazyExecutor(() => import("./modelscope/image-generate"));
 const modelscopeText = lazyExecutor(() => import("./modelscope/text-generate"));
 const ovhcloudSpeech = lazyExecutor(() => import("./ovhcloud/audio-speech"));
+const recraftImage = lazyExecutor(() => import("./recraft/image-generate"));
+const kreaImage = lazyExecutor(() => import("./krea/image-generate"));
 const ovhcloudImage = lazyExecutor(() => import("./ovhcloud/image-generate"));
 const googleTranscription = lazyExecutor(() => import("./google-ai-studio/audio-transcription"));
 const upstageOcr = lazyExecutor(() => import("./upstage/ocr"));
@@ -473,6 +475,15 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 		"image.generate": cloudflareImage,
 		"audio.transcription": cloudflareAudioTranscription,
 	},
+	"confidential-ai": { "text.generate": standardChat },
+	"openinference": { "text.generate": standardChat },
+	"nextbit": { "text.generate": standardChat },
+	"celeris": { "text.generate": standardChat },
+	"modelrun": { "text.generate": standardChat },
+	"perceptron": { "text.generate": standardChat },
+	"nscale": { "text.generate": standardChat },
+	recraft: { "image.generate": recraftImage },
+	krea: { "image.generate": kreaImage },
 	"requesty": { "text.generate": standardChat },
 	tinfoil: {
 		"text.generate": standardChat,
