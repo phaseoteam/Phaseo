@@ -149,6 +149,18 @@ describe("SseParser", () => {
 		expect(() => JSON.parse(frames[0].data)).toThrow();
 	});
 
+	it("preserves raw single lines across later dispatches and flush", () => {
+		const parser = new SseParser();
+		const frames = parser.push("event:  ping  \r\n\r\nid: 7\n\ndata:  {bad\n\ndata");
+		frames.push(...parser.flush());
+		expect(plain(frames)).toEqual([
+			{ event: "ping", data: "", dataLines: 0, raw: "event:  ping  " },
+			{ event: null, data: "", dataLines: 0, raw: "id: 7" },
+			{ event: null, data: " {bad", dataLines: 1, raw: "data:  {bad" },
+			{ event: null, data: "", dataLines: 1, raw: "data" },
+		]);
+	});
+
 	it("follows SSE field rules: one leading space stripped, no-colon fields, unknown fields", () => {
 		const frames = plain(parseSseText("data:nospace\n\ndata:  two\n\ndata\n\nid: 7\nretry: 10\n\nevent:  spaced  \ndata: v\n\n"));
 		expect(frames.map((frame) => [frame.event, frame.data, frame.dataLines])).toEqual([
