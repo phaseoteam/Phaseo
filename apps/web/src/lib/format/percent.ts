@@ -7,6 +7,14 @@ export type PercentPointsOptions = {
 	belowOneLabel?: string;
 };
 
+// Scores and interval bounds usually share one locale and precision.
+let lastPercent: {
+	locale: string;
+	minimumFractionDigits?: number;
+	maximumFractionDigits: number;
+	formatter: Intl.NumberFormat;
+} | undefined;
+
 /**
  * A percentage given in points (57.3 for 57.3%), with the locale's percent sign and spacing: "57.3%", "57,3 %".
  * A fraction (0.573) is not this helper's input.
@@ -20,9 +28,19 @@ export function formatPercentPoints(
 	if (invalidLabel !== undefined && (value == null || !Number.isFinite(value))) return invalidLabel;
 	const points = value as number;
 	if (belowOneLabel !== undefined && points > 0 && points < 1) return belowOneLabel;
-	return new Intl.NumberFormat(locale, {
+	if (
+		lastPercent &&
+		lastPercent.locale === locale &&
+		lastPercent.minimumFractionDigits === minimumFractionDigits &&
+		lastPercent.maximumFractionDigits === maximumFractionDigits
+	) {
+		return lastPercent.formatter.format(points / 100);
+	}
+	const formatter = new Intl.NumberFormat(locale, {
 		style: "percent",
 		...(minimumFractionDigits === undefined ? {} : { minimumFractionDigits }),
 		maximumFractionDigits,
-	}).format(points / 100);
+	});
+	lastPercent = { locale, minimumFractionDigits, maximumFractionDigits, formatter };
+	return formatter.format(points / 100);
 }

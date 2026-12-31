@@ -10,6 +10,13 @@ describe("formatPercentPoints", () => {
 		expect(formatPercentPoints(-12.345, "en-GB", { maximumFractionDigits: 1 })).toBe("-12.3%");
 	});
 
+	it("switches precision between consecutive scores in the same locale", () => {
+		expect(formatPercentPoints(42.25, "en-US", { maximumFractionDigits: 2 })).toBe("42.25%");
+		expect(formatPercentPoints(42.25, "en-US", { maximumFractionDigits: 1 })).toBe("42.3%");
+		expect(formatPercentPoints(42, "en-US", { maximumFractionDigits: 1, minimumFractionDigits: 1 })).toBe("42.0%");
+		expect(formatPercentPoints(42, "en-US", { maximumFractionDigits: 1 })).toBe("42%");
+	});
+
 	it("pads to the minimum digits", () => {
 		expect(formatPercentPoints(99, "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 })).toBe("99.0%");
 		expect(formatPercentPoints(100, "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 })).toBe("100.0%");
