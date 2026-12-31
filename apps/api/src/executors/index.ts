@@ -96,6 +96,7 @@ const standardChat = lazyExecutor(async () => ({ executor: (await import("./_sha
 const modalText = lazyExecutor(() => import("./modal/text-generate"));
 const assemblyaiSpeech = lazyExecutor(() => import("./assemblyai/audio-speech"));
 const assemblyaiTranscription = lazyExecutor(() => import("./assemblyai/audio-transcription"));
+const heygenSpeech = lazyExecutor(() => import("./heygen/audio-speech"));
 const speechifySpeech = lazyExecutor(() => import("./speechify/audio-speech"));
 const inworldSpeech = lazyExecutor(async () => ({ executor: (await import("./inworld")).speech }));
 const inworldTranscription = lazyExecutor(async () => ({ executor: (await import("./inworld")).transcription }));
@@ -356,6 +357,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 		"audio.speech": assemblyaiSpeech,
 		"audio.transcription": assemblyaiTranscription,
 	},
+	heygen: { "audio.speech": heygenSpeech },
 	speechify: {
 		"audio.speech": speechifySpeech,
 	},

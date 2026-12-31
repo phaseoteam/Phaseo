@@ -2195,7 +2195,11 @@ export const AudioSpeechSchema = lazySchema(() => z.object({
 				: compactModel === "elevenv3"
 					? 5000
 					: 10000;
-	if (isElevenLabs && body.input.length > elevenLabsLimit) {
+	if (normalizedModel === "heygen/heygen-voice-1-turbo:free") {
+		if ([...body.input].length > 10_000) {
+			ctx.addIssue({ code: "custom", path: ["input"], message: "HeyGen Turbo Free speech input must be at most 10,000 characters" });
+		}
+	} else if (isElevenLabs && body.input.length > elevenLabsLimit) {
 		ctx.addIssue({ code: "custom", path: ["input"], message: `Speech input must be at most ${elevenLabsLimit} characters for this ElevenLabs model` });
 	} else if (!isElevenLabs && !isMiniMax && !isXAi && body.input.length > 4096) {
 		ctx.addIssue({ code: "custom", path: ["input"], message: "Speech input must be at most 4096 characters for this provider" });

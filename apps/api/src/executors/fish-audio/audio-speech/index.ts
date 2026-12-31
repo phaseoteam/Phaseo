@@ -4,6 +4,7 @@
 // How: Maps the OpenAI speech fields it can honour, refuses the rest before the call, streams the
 // audio through, and bills the UTF-8 bytes of the input text (Fish Audio bills UTF-8 bytes).
 
+import { failIfEmpty } from "@executors/_shared/audio-stream";
 import type { IRAudioSpeechRequest } from "@core/ir";
 import type { ExecutorResult, ProviderExecutor } from "@executors/types";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
@@ -89,26 +90,5 @@ export const executor: ProviderExecutor = async args => {
 		...(args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest ? { mappedRequest: JSON.stringify({ model, ...body }) } : {}),
 	};
 	if (!upstream.ok || !upstream.body) return { kind: "completed", ...common };
-	return { kind: "stream", ...common, stream: failIfEmpty(upstream.body), usageFinalizer: async () => bill };
+	return { kind: "stream", ...common, stream: failIfEmpty(upstream.body, "Fish Audio"), usageFinalizer: async () => bill };
 };
-
-/** Errors a stream that ends before any audio byte, so the stream failure path suppresses billing. */
-export function failIfEmpty(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
-	const reader = source.getReader();
-	let sawAudio = false;
-	return new ReadableStream<Uint8Array>({
-		async pull(controller) {
-			const chunk = await reader.read();
-			if (chunk.done) {
-				if (sawAudio) controller.close();
-				else controller.error(new Error("Fish Audio speech stream ended without audio"));
-				return;
-			}
-			if (chunk.value?.byteLength) sawAudio = true;
-			controller.enqueue(chunk.value);
-		},
-		async cancel(reason) {
-			await reader.cancel(reason).catch(() => undefined);
-		},
-	});
-}
