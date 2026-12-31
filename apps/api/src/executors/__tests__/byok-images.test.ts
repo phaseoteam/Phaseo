@@ -23,6 +23,21 @@ function generate(providerId: string, options = {}, withKey = true) {
 }
 
 describe.each(["krea", "recraft"])("%s image BYOK", provider => {
+	it("prevents replay when the submission response is lost", async () => {
+		const mock = installFetchMock([{
+			match: u => u === (provider === "krea" ? krea : recraft),
+			response: () => { throw new TypeError("connection lost"); },
+		}]);
+		try {
+			const result = await generate(provider);
+			expect(result).toMatchObject({
+				kind: "completed", terminal: true, upstream: { status: 502 },
+				keySource: "byok", byokKeyId: "workspace",
+			});
+			expect(mock.calls.map(call => call.method)).toEqual(["POST"]);
+		} finally { mock.restore(); }
+	});
+
 	it("requires a workspace key and rejects edits before sending a request", async () => {
 		await expect(generate(provider, {}, false)).rejects.toThrow(provider + "_key_missing");
 		expect((await generate(provider, { image: url })).upstream.status).toBe(400);

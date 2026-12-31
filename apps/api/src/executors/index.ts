@@ -182,6 +182,7 @@ const maraText = lazyExecutor(() => import("./mara/text-generate"));
 const rekaText = lazyExecutor(() => import("./reka/text-generate"));
 const streamlakeText = lazyExecutor(() => import("./streamlake/text-generate"));
 const switchpointText = lazyExecutor(() => import("./switchpoint/text-generate"));
+const celerisText = lazyExecutor(() => import("./celeris/text-generate"));
 const upstageText = lazyExecutor(() => import("./upstage/text-generate"));
 const upstageDecisions = lazyExecutor(() => import("./upstage/systemone"));
 const waferText = lazyExecutor(() => import("./wafer/text-generate"));
@@ -478,7 +479,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	"confidential-ai": { "text.generate": standardChat },
 	"openinference": { "text.generate": standardChat },
 	"nextbit": { "text.generate": standardChat },
-	"celeris": { "text.generate": standardChat },
+	"celeris": { "text.generate": celerisText },
 	"modelrun": { "text.generate": standardChat },
 	"perceptron": { "text.generate": standardChat },
 	"nscale": { "text.generate": standardChat },

@@ -24,10 +24,21 @@ export const executor: ProviderExecutor = async args => {
 	const key = resolveProviderKey({ ...args, forceGatewayKey: args.meta.forceGatewayKey }, () => undefined);
 	const headers = { Authorization: "Bearer " + key.key };
 	const common = { keySource: key.source, byokKeyId: key.byokId, bill };
-	const submission = await fetchUpstream(args, "https://api.krea.ai/generate/image/krea/krea-2/" + variant, {
-		method: "POST", redirect: "error", headers: { ...headers, "Content-Type": "application/json" },
-		body: JSON.stringify({ prompt: ir.prompt, aspect_ratio: ratio, resolution: "1K", seed: ir.rawRequest?.seed }),
-	});
+	let submission: Response;
+	try {
+		submission = await fetchUpstream(args, "https://api.krea.ai/generate/image/krea/krea-2/" + variant, {
+			method: "POST", redirect: "error", headers: { ...headers, "Content-Type": "application/json" },
+			body: JSON.stringify({ prompt: ir.prompt, aspect_ratio: ratio, resolution: "1K", seed: ir.rawRequest?.seed }),
+		});
+	} catch {
+		// The provider may have charged for the image before the connection failed.
+		return {
+			kind: "completed", terminal: true, ...common,
+			upstream: Response.json({ error: {
+				type: "upstream_error", message: "Krea submission outcome is uncertain. Do not automatically resubmit.",
+			} }, { status: 502 }),
+		};
+	}
 	if (!submission.ok) return { kind: "completed", upstream: submission, ...common };
 
 	// A successful submission can incur charges even when polling fails. Never replay it.

@@ -24,12 +24,23 @@ export const executor: ProviderExecutor = async args => {
 	};
 	const key = resolveProviderKey({ ...args, forceGatewayKey: args.meta.forceGatewayKey }, () => undefined);
 	const common = { keySource: key.source, byokKeyId: key.byokId, bill };
-	const upstream = await fetchUpstream(args, "https://external.api.recraft.ai/v1/images/generations", {
-		method: "POST", redirect: "error",
-		headers: { Authorization: "Bearer " + key.key, "Content-Type": "application/json" },
-		body: JSON.stringify({ model, prompt: ir.prompt, n, size, response_format: format,
-			image_format: ir.outputFormat ?? "png", random_seed: ir.rawRequest?.seed, zdr: true }),
-	});
+	let upstream: Response;
+	try {
+		upstream = await fetchUpstream(args, "https://external.api.recraft.ai/v1/images/generations", {
+			method: "POST", redirect: "error",
+			headers: { Authorization: "Bearer " + key.key, "Content-Type": "application/json" },
+			body: JSON.stringify({ model, prompt: ir.prompt, n, size, response_format: format,
+				image_format: ir.outputFormat ?? "png", random_seed: ir.rawRequest?.seed, zdr: true }),
+		});
+	} catch {
+		// The provider may have charged for the image before the connection failed.
+		return {
+			kind: "completed", terminal: true, ...common,
+			upstream: Response.json({ error: {
+				type: "upstream_error", message: "Recraft submission outcome is uncertain. Do not automatically resubmit.",
+			} }, { status: 502 }),
+		};
+	}
 	if (!upstream.ok) return { kind: "completed", upstream, ...common };
 	const result = await upstream.clone().json<{ data?: Array<{ url?: string; b64_json?: string }> }>().catch(() => null);
 	const data = result?.data;
