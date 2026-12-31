@@ -1,4 +1,7 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { homeModelPricesQuery } from "@/features/home/page.queries";
 import {
+	Suspense,
 	useEffect,
 	useState,
 	useSyncExternalStore,
@@ -10,7 +13,6 @@ import { IntentLink as Link } from "@/components/navigation/IntentLink";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import {
 	ArrowRight,
-	AudioLines,
 	BadgeCheck,
 	Scale,
 	ImageIcon,
@@ -30,10 +32,7 @@ import {
 	useDisplayFormatters,
 	useDisplayPreferences,
 } from "@/components/providers/DisplayPreferencesProvider";
-import {
-	BETA_OPEN_MODEL_INTEL,
-	type HomeModelPrices,
-} from "./homeModelIntel";
+import { BETA_OPEN_MODEL_INTEL } from "./homeModelIntel";
 
 type Benefit = {
 	id: "database" | "gateway" | "modalities" | "observability";
@@ -795,7 +794,21 @@ function BetaModelHeader({
 	);
 }
 
-function BetaDatabaseVisual({ modelPrices }: { modelPrices: HomeModelPrices }) {
+function ModelPrice({ model }: { model: string }) {
+	const { data } = useSuspenseQuery(homeModelPricesQuery());
+	const currentPrice = data[model];
+	if (!currentPrice) return "—";
+
+	return (
+		<>
+			$<HydratedNumberFlow value={currentPrice.inputPrice} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+			<span className="px-1 text-zinc-400 dark:text-zinc-500">/</span>$
+			<HydratedNumberFlow value={currentPrice.outputPrice} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+		</>
+	);
+}
+
+function BetaDatabaseVisual() {
 	const t = useTranslations("Site.homeQuickstart");
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [nextIndex, setNextIndex] = useState<number | null>(null);
@@ -827,7 +840,6 @@ function BetaDatabaseVisual({ modelPrices }: { modelPrices: HomeModelPrices }) {
 	const currentModel = modelPool[activeIndex] ?? modelPool[0];
 	const incomingModel =
 		nextIndex === null ? currentModel : modelPool[nextIndex] ?? currentModel;
-	const currentPrice = modelPrices[currentModel.model];
 
 	return (
 		<div className="w-full px-4">
@@ -900,15 +912,9 @@ function BetaDatabaseVisual({ modelPrices }: { modelPrices: HomeModelPrices }) {
 							{t("pricingPerMillionTokens")}
 						</span>
 						<p className="mt-1 whitespace-nowrap text-[12px] font-semibold leading-none text-zinc-950 dark:text-zinc-50">
-							{currentPrice ? (
-								<>
-									$<HydratedNumberFlow value={currentPrice.inputPrice} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-									<span className="px-1 text-zinc-400 dark:text-zinc-500">/</span>$
-									<HydratedNumberFlow value={currentPrice.outputPrice} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-								</>
-							) : (
-								"—"
-							)}
+							<Suspense fallback="—">
+								<ModelPrice model={currentModel.model} />
+							</Suspense>
 						</p>
 					</div>
 				</div>
@@ -919,17 +925,15 @@ function BetaDatabaseVisual({ modelPrices }: { modelPrices: HomeModelPrices }) {
 
 function DatabaseVisual({
 	variant = "default",
-	modelPrices,
 }: {
 	variant?: QuickstartVariant;
-	modelPrices: HomeModelPrices;
 }) {
 	const t = useTranslations("Site.homeQuickstart");
 	if (variant === "beta") {
 		return (
 			<VisualStage>
 				<div className="flex h-full w-full items-center justify-center">
-					<BetaDatabaseVisual modelPrices={modelPrices} />
+					<BetaDatabaseVisual />
 				</div>
 			</VisualStage>
 		);
@@ -968,11 +972,9 @@ function DatabaseVisual({
 function BenefitVisual({
 	visual,
 	variant = "default",
-	modelPrices,
 }: {
 	visual: Benefit["visual"];
 	variant?: QuickstartVariant;
-	modelPrices: HomeModelPrices;
 }) {
 	switch (visual) {
 		case "models":
@@ -985,16 +987,14 @@ function BenefitVisual({
 			return <ObservabilityVisual />;
 		case "database":
 		default:
-			return <DatabaseVisual variant={variant} modelPrices={modelPrices} />;
+			return <DatabaseVisual variant={variant} />;
 	}
 }
 
 export default function HomeQuickstartSection({
 	variant = "default",
-	modelPrices = {},
 }: {
 	variant?: QuickstartVariant;
-	modelPrices?: HomeModelPrices;
 }) {
 	const t = useTranslations("Site.homeQuickstart");
 	const locale = useLocale();
@@ -1021,7 +1021,6 @@ export default function HomeQuickstartSection({
 							<BenefitVisual
 								visual={benefit.visual}
 								variant={variant}
-								modelPrices={modelPrices}
 							/>
 						</div>
 						<div className="space-y-4 px-6 py-5 text-left">

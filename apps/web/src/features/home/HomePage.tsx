@@ -25,13 +25,12 @@ import HomeModelUpdatesSection, {
 } from "@/components/landingPage/Home/HomeModelUpdatesSection";
 import HomeOpenSourceSection from "@/components/landingPage/Home/HomeOpenSourceSection";
 import HomeQuickstartSection from "@/components/landingPage/Home/HomeQuickstartSection";
-import { type HomeModelPrices } from "@/components/landingPage/Home/homeModelIntel";
 import HomeReliabilitySection from "@/components/landingPage/Home/HomeReliabilitySection";
 import PartnerLogos from "@/components/landingPage/PartnerLogos/PartnerLogos";
 import { Logo } from "@/components/Logo";
 import { HomepageModelContext } from "@/components/agents/HomepageModelContext";
 import { Button } from "@/components/ui/button";
-import { useSuspenseQueries } from "@tanstack/react-query";
+import { usePrefetchQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslations } from "@/i18n/react";
 import { homePageFlagsQuery } from "./page.functions";
 import { homeModelPricesQuery } from "./page.queries";
@@ -226,12 +225,10 @@ function LandingSecondarySections({ isBeta, showEnterprisePreview, t }: { isBeta
 function LandingPage({
 	isBeta,
 	t,
-	modelPrices,
 	showEnterprisePreview,
 }: {
 	isBeta: boolean;
 	t: HomeTranslator;
-	modelPrices: HomeModelPrices;
 	showEnterprisePreview: boolean;
 }) {
 	return (
@@ -321,10 +318,7 @@ function LandingPage({
 						</div>
 					</div>
 
-					<HomeQuickstartSection
-						variant={isBeta ? "beta" : "default"}
-						modelPrices={modelPrices}
-					/>
+					<HomeQuickstartSection variant={isBeta ? "beta" : "default"} />
 				</section>
 				<LandingSecondarySections isBeta={isBeta} showEnterprisePreview={showEnterprisePreview} t={t} />
 			</div>
@@ -334,9 +328,11 @@ function LandingPage({
 
 export function HomePage() {
 	const t = useTranslations("Site.home");
-	const [{ data: { heroVariant, showEnterprisePreview } }, { data: modelPrices }] = useSuspenseQueries({
-		queries: [homePageFlagsQuery(), homeModelPricesQuery()],
-	});
+	// Start prices alongside the flags, but only suspend the model card's price.
+	usePrefetchQuery(homeModelPricesQuery());
+	const {
+		data: { heroVariant, showEnterprisePreview },
+	} = useSuspenseQuery(homePageFlagsQuery());
 	const softwareApplicationSchema = {
 		"@context": "https://schema.org",
 		"@type": "SoftwareApplication",
@@ -400,7 +396,6 @@ export function HomePage() {
 			<LandingPage
 				isBeta={heroVariant === "experimental"}
 				t={t as unknown as HomeTranslator}
-				modelPrices={modelPrices}
 				showEnterprisePreview={showEnterprisePreview}
 			/>
 		</>
