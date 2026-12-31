@@ -8,11 +8,12 @@ export function getChatThreadActivityTime(thread: ChatThread) {
 	const cachedActivityTime = activityTimeByMessages.get(thread.messages);
 	if (cachedActivityTime !== undefined) return cachedActivityTime;
 
-	const messageTimes = thread.messages
-		.map((message) => Date.parse(message.createdAt))
-		.filter(Number.isFinite);
-	if (messageTimes.length > 0) {
-		const activityTime = Math.max(...messageTimes);
+	let activityTime = -Infinity;
+	for (const message of thread.messages) {
+		const timestamp = Date.parse(message.createdAt);
+		if (timestamp > activityTime) activityTime = timestamp;
+	}
+	if (Number.isFinite(activityTime)) {
 		activityTimeByMessages.set(thread.messages, activityTime);
 		return activityTime;
 	}
