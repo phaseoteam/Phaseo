@@ -28,8 +28,10 @@ export function EpochDashboard({ data }: { data: EpochDashboardData }) {
 	const viewport = useRef<HTMLDivElement>(null), region = useRef<HTMLDivElement>(null), displayed = useRef<EpochMetric | null>(null);
 	const inspection = useDashboardInspection(region);
 	const [sort, setSort] = useState<"score" | "date" | "name">("score"), [ascending, setAscending] = useState(false), [page, setPage] = useState(0);
-	const number = (value: number | null) => value === null ? "—" : value.toLocaleString(locale, { maximumFractionDigits: 2 });
-	const date = (value: string | null) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value)) : "—";
+	const numberFormatter = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale]);
+	const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }), [locale]);
+	const number = (value: number | null) => value === null ? "—" : numberFormatter.format(value);
+	const date = (value: string | null) => value && Number.isFinite(Date.parse(value)) ? dateFormatter.format(new Date(value)) : "—";
 	const organisations = [...new Set(data.rows.map((r) => r.organisation).filter(Boolean))].sort();
 	const candidates = useMemo(() => data.rows.filter((r) => (filters.eciOrg === "all" || r.organisation === filters.eciOrg) && (filters.eciAccess === "all" || r.access === filters.eciAccess) && (filters.eciSince === "all" || (r.date && r.date >= `${filters.eciSince}-01-01`))), [data.rows, filters.eciOrg, filters.eciAccess, filters.eciSince]);
 	const pickerModels = useMemo<BenchmarkPickerModel[]>(() => candidates.map((row) => ({ modelId: row.id, modelName: row.name, creatorId: epochCreatorId(row.organisation), colour: epochColour(row.organisation), isOpenWeights: row.access === "open" })), [candidates]);
