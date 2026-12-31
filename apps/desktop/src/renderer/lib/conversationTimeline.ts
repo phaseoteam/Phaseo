@@ -26,6 +26,18 @@ export function conversationTimeline(messages: Message[], activities: AgentActiv
 		} else if (message.text.trim() || message.attachments?.length) entries.push({ kind: "message", value: message });
 	}
 	// Older activity pages may belong to a user message outside the loaded window.
-	const legacy = [...Array.from(remaining, value => ({ kind: "activity" as const, value })), ...entries];
-	return legacy.map((entry, index) => ({ entry, index })).sort((a, b) => (a.entry.value.timelineOrder ?? a.index) - (b.entry.value.timelineOrder ?? b.index) || a.index - b.index).map(({ entry }) => entry);
+	const legacy = remaining.size ? [...Array.from(remaining, value => ({ kind: "activity" as const, value })), ...entries] : entries;
+	// Most timelines already follow the recorded order, including ties.
+	let previous = -Infinity;
+	for (let index = 0; index < legacy.length; index++) {
+		const order = legacy[index].value.timelineOrder ?? index;
+		if (!(order >= previous)) {
+			return legacy
+				.map((entry, index) => ({ entry, index, order: entry.value.timelineOrder ?? index }))
+				.sort((a, b) => a.order - b.order || a.index - b.index)
+				.map(({ entry }) => entry);
+		}
+		previous = order;
+	}
+	return legacy;
 }

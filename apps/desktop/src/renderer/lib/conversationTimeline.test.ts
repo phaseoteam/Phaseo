@@ -46,3 +46,12 @@ it("preserves overlapping user prefixes, activity order and unmatched entries", 
 		"u2:tool", "unowned", "u", "u:child:tool", "u:reasoning", "u:child", "u:child:tool",
 	]);
 });
+
+it("uses the original index for missing orders and preserves ties when reordering", () => {
+	const messages = [
+		{ id: "late", role: "user", timelineOrder: 3 },
+		{ id: "legacy", role: "user" },
+		{ id: "tie", role: "user", timelineOrder: 1 },
+	] as Message[];
+	expect(conversationTimeline(messages, []).map(entry => entry.value.id)).toEqual(["legacy", "tie", "late"]);
+});
