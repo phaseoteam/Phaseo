@@ -180,6 +180,9 @@ importers:
       '@noble/curves':
         specifier: 1.9.7
         version: 1.9.7
+      '@phaseo/model-announcement-cards':
+        specifier: workspace:*
+        version: link:../../packages/shared/model-announcement-cards
       '@phaseo/phone-protocol':
         specifier: workspace:*
         version: link:../../packages/shared/phone-protocol
@@ -1210,6 +1213,9 @@ importers:
 
   apps/web-api:
     dependencies:
+      '@phaseo/model-announcement-cards':
+        specifier: workspace:*
+        version: link:../../packages/shared/model-announcement-cards
       '@phaseo/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk/sdk-ts
@@ -1785,6 +1791,8 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
+
+  packages/shared/model-announcement-cards: {}
 
   packages/shared/phone-protocol:
     dependencies:

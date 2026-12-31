@@ -137,8 +137,7 @@ describe("runPublicModelAnnouncementCheck", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(NOW);
 		vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-			if (url.endsWith("claude-pending")) throw new Error("timeout");
-			return new Response("card", { headers: { "Content-Type": "image/png" } });
+			return new Response(Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII="), c => c.charCodeAt(0)), { headers: { "Content-Type": "image/png" } });
 		}));
 		mocks.bindings = {};
 		mocks.getSupabaseAdmin.mockReset();
@@ -283,7 +282,7 @@ describe("runPublicModelAnnouncementCheck", () => {
 		]);
 	});
 
-	it("cancels an oversized card without buffering the rest or losing the announcement", async () => {
+	it("cancels an oversized card and leaves the announcement pending", async () => {
 		const models = Array.from({ length: 1 }, (_, index) => ({
 			model_slug: `lab/model-${index}`, name: `Model ${index}`, lab_slug: "lab", hidden: false, status: "active", catalogue_status: "available",
 		}));
@@ -300,9 +299,10 @@ describe("runPublicModelAnnouncementCheck", () => {
 			},
 			cancel,
 		}), { headers: { "content-type": "image/png" } }));
-		expect(await runPublicModelAnnouncementCheck({ runId: "large-card", notify: true })).toMatchObject({ notified: 1 });
+		expect(await runPublicModelAnnouncementCheck({ runId: "large-card", notify: true })).toMatchObject({ notified: 0, pending: 1 });
 		expect(cancel).toHaveBeenCalledOnce();
-		expect(mocks.sendDiscordWebhookPayload.mock.calls[0][2].size).toBe(0);
+		expect(mocks.sendDiscordWebhookPayload).not.toHaveBeenCalled();
+		expect(supabase.updates.at(-1)?.values).toMatchObject({ status: "pending", claim_run_id: null, last_error: expect.stringContaining("OG image not ready") });
 	});
 
 	describe("isTooOldToAnnounce", () => {
@@ -411,7 +411,7 @@ describe("runPublicModelAnnouncementCheck", () => {
 		expect(buildRoleId).toBe("role-model-updates");
 		expect(buildOptions.includeMentions).toBe(true);
 		const images = mocks.sendDiscordWebhookPayload.mock.calls[0]?.[2] as Map<string, Blob>;
-		expect([...images.keys()]).toEqual(["https://phaseo.app/og/models/openai/gpt-new"]);
+		expect([...images.keys()]).toEqual(["https://phaseo.app/og/models/openai/gpt-new", "https://phaseo.app/og/models/anthropic/claude-pending"]);
 		const payload = mocks.sendDiscordWebhookPayload.mock.calls[0]?.[1] as { embeds: Array<{ image: { url: string } }> };
 		expect(payload.embeds.map((embed) => embed.image.url)).toEqual([
 			"https://phaseo.app/og/models/openai/gpt-new",
@@ -433,6 +433,26 @@ describe("runPublicModelAnnouncementCheck", () => {
 				updated_at: expect.any(String),
 			},
 		]);
+	});
+
+	it("sends only ready cards, then retries an unavailable card without resending the first", async () => {
+		const ready = { model_slug: "lab/ready", name: "Ready", lab_slug: "lab", hidden: false, status: "active", catalogue_status: "available" };
+		const waiting = { ...ready, model_slug: "lab/waiting", name: "Waiting" };
+		const old = { model_slug: "lab/old", status: "announced", attempt_count: 0 };
+		const pending = (model: ModelRow) => ({ model_slug: model.model_slug, status: "pending", attempt_count: 0 });
+		const first = buildClient([ready, waiting], [old, pending(ready), pending(waiting)], [pending(ready), pending(waiting)]);
+		mocks.getSupabaseAdmin.mockReturnValue(first.client);
+		mocks.bindings.DISCORD_WEBHOOK_NEW_MODELS_PUBLIC = "https://discord.test/webhook";
+		const valid = () => new Response(Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII="), c => c.charCodeAt(0)), { headers: { "Content-Type": "image/png" } });
+		vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/waiting") ? new Response("not ready", { status: 503 }) : valid()));
+		expect(await runPublicModelAnnouncementCheck({ runId: "first", notify: true })).toMatchObject({ notified: 1, pending: 1 });
+		expect(mocks.sendDiscordWebhookPayload.mock.calls[0]?.[1].embeds.map((embed: {title: string}) => embed.title)).toEqual(["lab/ready"]);
+		expect(first.updates.some(update => JSON.stringify(update.values).includes("OG image not ready"))).toBe(true);
+		const second = buildClient([ready, waiting], [old, { ...pending(ready), status: "announced", catalogue_status_snapshot: "available", public_visibility_snapshot: true }, pending(waiting)], [pending(waiting)]);
+		mocks.getSupabaseAdmin.mockReturnValue(second.client);
+		vi.stubGlobal("fetch", vi.fn(async () => valid()));
+		expect(await runPublicModelAnnouncementCheck({ runId: "second", notify: true })).toMatchObject({ notified: 1, pending: 0 });
+		expect(mocks.sendDiscordWebhookPayload.mock.calls[1]?.[1].embeds.map((embed: {title: string}) => embed.title)).toEqual(["lab/waiting"]);
 	});
 
 	it.each(["available", "preview", "limited_access"])("promotes a baseline model when it becomes %s", async (catalogueStatus) => {

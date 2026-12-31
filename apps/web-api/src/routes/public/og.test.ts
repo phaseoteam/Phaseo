@@ -103,6 +103,30 @@ it("checks model visibility before reading its name", async () => {
 	vi.stubGlobal("fetch", fetchMock);
 	const response = await publicOgRouter.request("https://example.test/og?kind=models&id=hidden/model", {}, env);
 	expect(response.status).toBe(404);
-	expect(fetchMock).toHaveBeenCalledTimes(1);
+	expect(fetchMock).toHaveBeenCalledTimes(2);
 	expect(String(fetchMock.mock.calls[0]?.[0])).toContain("catalog_model_is_public");
+	const fallback = new URL(String(fetchMock.mock.calls[1]?.[0]));
+	expect(fallback.searchParams.get("hidden")).toBe("eq.false");
+	expect(fallback.searchParams.get("catalogue_status")).toBe("eq.announced");
+	expect(fallback.searchParams.get("status")).toBe("in.(draft,coming_soon)");
+	expect(fallback.searchParams.get("announced_at")).toMatch(/^lte\./);
+});
+
+
+it.each([false, true])("renders explicitly announced public models but not stealth routes (stealth=%s)", async (stealth) => {
+	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+		const url = new URL(String(input));
+		if (url.pathname.includes("catalog_model_is_public")) return new Response("false", { status: 200 });
+		if (url.pathname.includes("v2_model_provider_routes")) {
+			expect(url.searchParams.get("is_stealth")).toBe("eq.true");
+			return new Response(JSON.stringify(stealth ? [{ provider_model_id: "private" }] : []), { status: 200 });
+		}
+		expect(url.searchParams.get("hidden")).toBe("eq.false");
+		expect(url.searchParams.get("catalogue_status")).toBe("eq.announced");
+		return new Response(JSON.stringify([{ model_slug: "lab/announced", name: "Announced Model", lab_slug: "lab" }]), { status: 200 });
+	});
+	vi.stubGlobal("fetch", fetchMock);
+	const response = await publicOgRouter.request("https://example.test/og?kind=models&id=lab/announced", {}, env);
+	expect(response.status).toBe(stealth ? 404 : 200);
+	if (!stealth) await expect(response.json()).resolves.toEqual({ payload: { id: "lab/announced", name: "Announced Model", logoId: "lab", badge: "Announced" } });
 });

@@ -1,0 +1,8 @@
+{
+	"name": "@phaseo/model-announcement-cards",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": { ".": "./index.ts" },
+	"sideEffects": false
+}

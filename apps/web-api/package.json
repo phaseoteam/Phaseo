@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+		"@phaseo/model-announcement-cards": "workspace:*",
     "@phaseo/sdk": "workspace:*",
     "@supabase/supabase-js": "^2.106.2",
     "ajv": "^8.20.0",

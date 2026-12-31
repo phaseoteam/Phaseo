@@ -57,6 +57,7 @@
 		"simulate:providers:executor": "vitest run --config tools/provider-simulator/vitest.config.ts tools/provider-simulator/simulate.sim.ts"
 	},
 	"dependencies": {
+		"@phaseo/model-announcement-cards": "workspace:*",
 		"@noble/curves": "1.9.7",
 		"@phaseo/phone-protocol": "workspace:*",
 		"@streamparser/json": "0.0.26",

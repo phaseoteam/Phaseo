@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/runtime/env";
 import { readBindingEnv, toBool } from "./helpers";
 import { buildPublicModelAnnouncementPayload } from "./public-model-announcement-discord";
 import { sendDiscordWebhookPayload } from "./discord-webhook";
+import { fetchModelCards } from "@phaseo/model-announcement-cards";
 import { deliverPrivateModelDiscoveryMessage } from "./private-model-discovery-notifications";
 
 const PUBLIC_ANNOUNCEMENT_BATCH_SIZE = 10;
@@ -242,40 +243,6 @@ function modelPath(modelSlug: string): string {
 
 function modelUrl(modelSlug: string): string {
 	return `${PUBLIC_MODELS_URL}/${modelPath(modelSlug)}`;
-}
-
-const MAX_CARD_BYTES = 512 * 1024;
-
-async function fetchModelCards(urls: string[]): Promise<Map<string, Blob>> {
-	const images = new Map<string, Blob>();
-	await Promise.all(urls.map(async (url) => {
-		try {
-			const response = await fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "manual" });
-			if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "image/png"
-				|| Number(response.headers.get("content-length")) > MAX_CARD_BYTES) {
-				await response.body?.cancel();
-				return;
-			}
-			if (!response.body) return;
-			const reader = response.body.getReader();
-			const chunks: BlobPart[] = [];
-			let size = 0;
-			while (true) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				size += value.byteLength;
-				if (size > MAX_CARD_BYTES) {
-					await reader.cancel();
-					return;
-				}
-				chunks.push(value.slice());
-			}
-			if (size) images.set(url, new Blob(chunks, { type: "image/png" }));
-		} catch {
-			// Keep the original embed URL if the card is temporarily unavailable.
-		}
-	}));
-	return images;
 }
 
 function modelImageUrl(modelSlug: string): string {
@@ -697,6 +664,13 @@ export async function runPublicModelAnnouncementCheck(args: {
 					recheckSkipped += privateModels.length;
 				}
 				batch = batch.filter((_, position) => visibility[position]);
+				// Do not send a broken remote URL. Release only the unready claims:
+				// other ready models can still be announced in this run.
+				const unready = batch.filter(model => !images.has(model.imageUrl));
+				if (unready.length) {
+					await markAttemptFailed(args.runId, unready, "OG image not ready; retry on next check", new Date().toISOString());
+					batch = batch.filter(model => images.has(model.imageUrl));
+				}
 				if (batch.length === 0) continue;
 				const payload = buildPublicModelAnnouncementPayload(
 					batch.map((model) => ({
