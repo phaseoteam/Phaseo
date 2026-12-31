@@ -225,6 +225,46 @@ describe("IPC validation", () => {
 		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 
+	it("resumes indexed usage batches after rollback and restart and picks up later imports", () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-usage-"));
+		const filename = path.join(directory, "workspace.sqlite");
+		let store = new WorkspaceStore(filename);
+		try {
+			const task = store.apply({ type: "create-task", harness: "codex", model: "default", mode: "code" });
+			delete task.usageTotals;
+			store.saveTask(task);
+			store.saveTask({ ...task, id: "second" });
+			store.close();
+			const db = new DatabaseSync(filename);
+			try { db.exec("DROP INDEX task_missing_usage"); } finally { db.close(); }
+			store = new WorkspaceStore(filename);
+			expect(() => store.batch(() => {
+				expect(store.backfillUsageTotals(2)).toBe(2);
+				throw new Error("undo batch");
+			})).toThrow("undo batch");
+			expect(store.backfillUsageTotals(1)).toBe(1);
+			store.close();
+			store = new WorkspaceStore(filename);
+			expect(store.backfillUsageTotals(25)).toBe(1);
+			expect(store.backfillUsageTotals(25)).toBe(0);
+			expect(store.getTask(task.id).updatedAt).toBe(task.updatedAt);
+
+			const connection = new DatabaseSync(filename);
+			try {
+				expect(connection.prepare("PRAGMA user_version").get()).toMatchObject({ user_version: 4 });
+				const plan = connection.prepare("EXPLAIN QUERY PLAN SELECT id FROM tasks WHERE json_extract(data, '$.usageTotals') IS NULL LIMIT ?").all(25);
+				expect(plan.some(row => String(row.detail).includes("task_missing_usage"))).toBe(true);
+				connection.exec("BEGIN IMMEDIATE");
+				expect(store.backfillUsageTotals(25)).toBe(0);
+				connection.exec("UPDATE tasks SET data = json_set(data, '$.usageTotals', NULL) WHERE id = 'second'; COMMIT");
+			} finally { connection.close(); }
+			store.saveTask({ ...task, id: "imported" });
+			expect(store.backfillUsageTotals(25)).toBe(2);
+			expect(store.getTask("second").usageTotals).toEqual({ tokens: 0, costNanos: 0 });
+			expect(store.backfillUsageTotals(25)).toBe(0);
+		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+
 	it("fills in older chats' usage totals from their Phaseo usage reports alone", () => {
 		const store = new WorkspaceStore(":memory:");
 		try {
