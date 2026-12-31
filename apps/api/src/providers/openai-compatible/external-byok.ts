@@ -2,6 +2,41 @@ import type { OpenAICompatConfig } from "./types";
 
 // These external chat endpoints accept workspace keys only. No managed key bindings.
 export const EXTERNAL_BYOK_CHAT_CONFIGS = {
+	"confidential-ai": {
+		providerId: "confidential-ai",
+		baseUrl: "https://api.confidential.ai/v1",
+		supportsResponses: false,
+	},
+	"openinference": {
+		providerId: "openinference",
+		baseUrl: "https://api.openinference.ai/v1",
+		supportsResponses: false,
+	},
+	"nextbit": {
+		providerId: "nextbit",
+		baseUrl: "https://api.nextbit256.com/v1",
+		supportsResponses: false,
+	},
+	"celeris": {
+		providerId: "celeris",
+		baseUrl: "https://inference.celeris.ai/celeris-1/v1",
+		supportsResponses: false,
+	},
+	"modelrun": {
+		providerId: "modelrun",
+		baseUrl: "https://api.modular.com/v1",
+		supportsResponses: false,
+	},
+	"perceptron": {
+		providerId: "perceptron",
+		baseUrl: "https://api.perceptron.inc/v1",
+		supportsResponses: false,
+	},
+	"nscale": {
+		providerId: "nscale",
+		baseUrl: "https://inference.api.nscale.com/v1",
+		supportsResponses: false,
+	},
 	"requesty": {
 		providerId: "requesty",
 		baseUrl: "https://router.requesty.ai/v1",

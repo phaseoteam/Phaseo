@@ -108,6 +108,8 @@ const alibabaImage = lazyExecutor(() => import("./alibaba/image-generate"));
 const modelscopeImage = lazyExecutor(() => import("./modelscope/image-generate"));
 const modelscopeText = lazyExecutor(() => import("./modelscope/text-generate"));
 const ovhcloudSpeech = lazyExecutor(() => import("./ovhcloud/audio-speech"));
+const recraftImage = lazyExecutor(() => import("./recraft/image-generate"));
+const kreaImage = lazyExecutor(() => import("./krea/image-generate"));
 const ovhcloudImage = lazyExecutor(() => import("./ovhcloud/image-generate"));
 const googleTranscription = lazyExecutor(() => import("./google-ai-studio/audio-transcription"));
 const upstageOcr = lazyExecutor(() => import("./upstage/ocr"));
@@ -180,6 +182,7 @@ const maraText = lazyExecutor(() => import("./mara/text-generate"));
 const rekaText = lazyExecutor(() => import("./reka/text-generate"));
 const streamlakeText = lazyExecutor(() => import("./streamlake/text-generate"));
 const switchpointText = lazyExecutor(() => import("./switchpoint/text-generate"));
+const celerisText = lazyExecutor(() => import("./celeris/text-generate"));
 const upstageText = lazyExecutor(() => import("./upstage/text-generate"));
 const upstageDecisions = lazyExecutor(() => import("./upstage/systemone"));
 const waferText = lazyExecutor(() => import("./wafer/text-generate"));
@@ -473,6 +476,15 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 		"image.generate": cloudflareImage,
 		"audio.transcription": cloudflareAudioTranscription,
 	},
+	"confidential-ai": { "text.generate": standardChat },
+	"openinference": { "text.generate": standardChat },
+	"nextbit": { "text.generate": standardChat },
+	"celeris": { "text.generate": celerisText },
+	"modelrun": { "text.generate": standardChat },
+	"perceptron": { "text.generate": standardChat },
+	"nscale": { "text.generate": standardChat },
+	recraft: { "image.generate": recraftImage },
+	krea: { "image.generate": kreaImage },
 	"requesty": { "text.generate": standardChat },
 	tinfoil: {
 		"text.generate": standardChat,

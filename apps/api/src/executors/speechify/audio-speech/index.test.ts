@@ -11,6 +11,17 @@ beforeEach(() => setupRuntimeFromEnv({ GATEWAY_PROVIDER_KEYS: JSON.stringify({ S
 afterEach(teardownTestRuntime);
 
 describe("speechify audio.speech", () => {
+	it("uses the workspace key even when a managed key exists", async () => {
+		const mock = installFetchMock([{ match: url => url === URL, response: jsonResponse({ audio_data: btoa("sound"), billable_characters_count: 5 }) }]);
+		try {
+			const result = await executor({ ...baseArgs({ input: "Hello" }),
+				byokMeta: [{ id: "workspace-key", providerId: "speechify", key: "customer-key", alwaysUse: true }],
+			});
+			expect(mock.calls[0].headers.Authorization).toBe("Bearer customer-key");
+			expect(result).toMatchObject({ keySource: "byok", byokKeyId: "workspace-key" });
+		} finally { mock.restore(); }
+	});
+
 	it("is registered", async () => {
 		expect(await resolveProviderExecutor("speechify", "audio.speech")?.load()).toBe(executor);
 	});
