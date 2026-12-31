@@ -179,6 +179,22 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
         ...adapterPayload,
         model: args.providerModelSlug || adapterPayload.model,
     };
+    if (args.providerId === "tinfoil") {
+        const format = body.response_format ?? body.format;
+        const unsupported = typeof body.voice !== "string" ? "voice"
+            : body.stream_format === "sse" ? "stream_format"
+            : format != null && format !== "wav" ? "response_format" : null;
+        if (unsupported) {
+            return {
+                kind: "completed",
+                upstream: invalidSpeechRequest("Tinfoil requires a named voice and returns binary WAV audio.", unsupported),
+                bill: { cost_cents: 0, currency: "USD" },
+                keySource: keyInfo.source,
+                byokKeyId: keyInfo.byokId,
+            };
+        }
+        body.response_format = "wav";
+    }
     const isMorpheus = args.providerId === "morpheus";
     const isOpenAI = args.providerId === "openai" || args.providerId === "openai-eu";
     if (isOpenAI && body.format !== undefined) {

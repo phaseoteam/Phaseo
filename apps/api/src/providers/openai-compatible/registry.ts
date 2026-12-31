@@ -205,6 +205,13 @@ export const OPENAI_COMPAT_CONFIG = {
 	...TENCENT_CLOUD_OPENAI_COMPAT_CONFIGS,
 	...PARTICLE_AI_OPENAI_COMPAT_CONFIGS,
 	...EXTERNAL_BYOK_CHAT_CONFIGS,
+	// Direct TLS endpoint (audit-time verification). BYOK only, no managed key fallback.
+	tinfoil: {
+		providerId: "tinfoil",
+		baseUrl: "https://inference.tinfoil.sh",
+		pathPrefix: "/v1",
+		supportsResponses: false,
+	},
 	...OPENROUTER_OPENAI_COMPAT_CONFIGS,
 	...REFLECTION_OPENAI_COMPAT_CONFIGS,
 } satisfies Record<string, OpenAICompatConfig>;

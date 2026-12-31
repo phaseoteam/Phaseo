@@ -6,6 +6,7 @@ import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetc
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers/runtime";
 
 const gateways = [
+	["tinfoil", "https://inference.tinfoil.sh/v1/chat/completions"],
 	["requesty", "https://router.requesty.ai/v1/chat/completions"],
 	["nano-gpt", "https://api.nano-gpt.com/api/v1/chat/completions"],
 	["fastrouter", "https://api.fastrouter.ai/api/v1/chat/completions"],

@@ -433,6 +433,13 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 		},
 	},
 	{
+		id: "tinfoil",
+		adapterBackedOverrides: {
+			"image.generate": false,
+			"image.edit": false,
+		},
+	},
+	{
 		id: "parasail",
 		adapterBackedOverrides: {
 			"image.generate": false,
