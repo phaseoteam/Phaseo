@@ -347,14 +347,18 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 	const trustOptions = useMemo(() => {
 		const options = new Map<string, FilterOption>();
 		for (const provider of providers) {
-			for (const claim of provider.claims ?? []) {
+			if (!provider.claims?.length) continue;
+			const seen = new Set<string>();
+			for (const claim of provider.claims) {
 				const value = ["claim", claim.kind, claim.name].join(":");
-				options.set(value, { value, label: claim.name + " \u00b7 " + t(claim.kind), count: 0 });
+				if (seen.has(value)) continue;
+				seen.add(value);
+				const option = options.get(value);
+				if (option) option.count++;
+				else options.set(value, { value, label: claim.name + " \u00b7 " + t(claim.kind), count: 1 });
 			}
 		}
-		return [...options.values()].map(option => ({ ...option,
-			count: providers.filter(provider => matchesProviderPolicy(provider, option.value)).length,
-		})).sort((a, b) => a.label.localeCompare(b.label));
+		return [...options.values()].sort((a, b) => a.label.localeCompare(b.label));
 	}, [providers, t]);
 	const privacyGroups = useMemo(() => ([
 		["trainingSource", "training", trainingLabels],
@@ -375,10 +379,14 @@ export default function APIProvidersDisplay({ providers, showPrimaryHeader = tru
 			.sort((a, b) => a.label.localeCompare(b.label));
 	}, [countryLabel, providers]);
 	const residencyOptions = useMemo(() => {
-		const regions = new Set(providers.flatMap(provider => (provider.default_data_regions ?? []).map(region => region.toLowerCase())));
-		return [...regions].sort().map(region => ({
-			value: "residency:" + region, label: datacenterLabel(region),
-			count: providers.filter(provider => matchesProviderPolicy(provider, "residency:" + region)).length,
+		const counts = new Map<string, number>();
+		for (const provider of providers) {
+			if (!provider.default_data_regions?.length) continue;
+			const regions = new Set(provider.default_data_regions.map(region => region.toLowerCase()));
+			for (const region of regions) counts.set(region, (counts.get(region) ?? 0) + 1);
+		}
+		return [...counts.keys()].sort().map(region => ({
+			value: "residency:" + region, label: datacenterLabel(region), count: counts.get(region)!,
 		}));
 	}, [providers, datacenterLabel]);
 
