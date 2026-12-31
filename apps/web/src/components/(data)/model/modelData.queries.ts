@@ -8,17 +8,16 @@
 // key) that reads the base query through `queryClient.fetchQuery`, so one
 // request feeds every consumer and a timed-out fallback is never cached under
 // the base key.
+import { publicTimeline, publicHeader } from "@/components/(data)/model/sharedLineageReads";
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import {
 	fetchFrontendModelGatewayMetadata,
-	fetchFrontendModelHeader,
 	fetchFrontendModelOverview,
 	fetchFrontendModelPageNotice,
 	fetchFrontendModelPendingApiReleaseState,
 	fetchFrontendModelPerformance,
 	fetchFrontendModelPricing,
 	fetchFrontendModelSubscriptionPlans,
-	fetchFrontendModelTimeline,
 } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import {
 	getHiddenModelHeader,
@@ -61,10 +60,10 @@ export function withOptionalTimeout<T>(
 export const modelHeaderQuery = (modelId: string, includeHidden = false) =>
 	queryOptions({
 		queryKey: [...catalogueModelRoot, "header", modelId, includeHidden] as const,
-		queryFn: () =>
+		queryFn: ({ client }) =>
 			(includeHidden
 				? getHiddenModelHeader({ data: modelId })
-				: fetchFrontendModelHeader(modelId, false)
+				: publicHeader(client, modelId)
 			).catch(() => null),
 	});
 
@@ -135,7 +134,7 @@ export const modelPerformanceQuery = (modelId: string) =>
 export const modelTimelineQuery = (modelId: string) =>
 	queryOptions({
 		queryKey: [...catalogueModelRoot, "timeline", modelId] as const,
-		queryFn: () => fetchFrontendModelTimeline(modelId),
+		queryFn: ({ client }) => publicTimeline(client, modelId),
 	});
 
 /**

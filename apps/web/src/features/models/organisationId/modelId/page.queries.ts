@@ -1,12 +1,11 @@
+import { publicTimeline, publicHeader } from "@/components/(data)/model/sharedLineageReads";
 import { queryOptions } from "@tanstack/react-query";
 import {
 	fetchFrontendModelAvailability,
 	fetchFrontendModelBenchmarkHighlights,
 	fetchFrontendModelGatewayMetadata,
-	fetchFrontendModelHeader,
 	fetchFrontendModelPricing,
 	fetchFrontendModelSubscriptionPlans,
-	fetchFrontendModelTimeline,
 } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import {
 	getModelLineageLinks,
@@ -125,13 +124,13 @@ export const modelPagePrivatePerformanceQuery = (modelId: string, isPrivateModel
 export const modelPageFaqRelatedModelsQuery = (modelId: string, previousModelId: string | null | undefined) =>
 	queryOptions({
 		queryKey: ["model-page", "faq-related-models", modelId, previousModelId ?? null],
-		queryFn: async () => {
-			const timeline = await fetchFrontendModelTimeline(modelId).catch(() => null);
+		queryFn: async ({ client }) => {
+			const timeline = await publicTimeline(client, modelId).catch(() => null);
 			return resolveModelLineageNames(
 				getModelLineageLinks(timeline?.events, previousModelId),
 				async (relatedModelId) =>
 					(
-						await fetchFrontendModelHeader(relatedModelId).catch(() => null)
+						await publicHeader(client, relatedModelId).catch(() => null)
 					)?.name,
 			);
 		},
