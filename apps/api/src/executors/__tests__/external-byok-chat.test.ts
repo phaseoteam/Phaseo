@@ -6,6 +6,11 @@ import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetc
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers/runtime";
 
 const gateways = [
+	["hyperbolic", "https://api.hyperbolic.ai/inference/v1/chat/completions"],
+	["chutes", "https://llm.chutes.ai/v1/chat/completions"],
+	["inceptron", "https://api.inceptron.io/v1/chat/completions"],
+	["pareto-inference", "https://api.paretoinference.com/v1/chat/completions"],
+	["particle-ai", "https://api.particle.ai/v1/chat/completions"],
 	["tinfoil", "https://inference.tinfoil.sh/v1/chat/completions"],
 	["requesty", "https://router.requesty.ai/v1/chat/completions"],
 	["nano-gpt", "https://api.nano-gpt.com/api/v1/chat/completions"],
@@ -18,7 +23,7 @@ beforeAll(() => setupRuntimeFromEnv({ OPENAI_API_KEY: "unrelated-managed-key" })
 afterAll(teardownTestRuntime);
 
 describe.each(gateways)("%s BYOK chat", (providerId, url) => {
-	it("has no Phaseo credential fallback", () => {
+	it("never falls back to an unrelated managed key", () => {
 		expect(() => resolveOpenAICompatKey({ providerId, byokMeta: [] })).toThrow(providerId + "_key_missing");
 	});
 

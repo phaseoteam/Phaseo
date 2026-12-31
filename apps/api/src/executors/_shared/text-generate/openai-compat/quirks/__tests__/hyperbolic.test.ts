@@ -7,7 +7,7 @@ import { irToOpenAIChat } from "../../transform-chat";
 describe("Hyperbolic quirks", () => {
 	it("keeps documented Chat parameters and removes unsupported extensions", () => {
 		const request: Record<string, any> = {
-			model: "deepseek-ai/DeepSeek-R1",
+			model: "glm-5.3-flash",
 			messages: [{ role: "user", content: "hello" }],
 			max_tokens: 512,
 			temperature: 0.5,
@@ -25,6 +25,9 @@ describe("Hyperbolic quirks", () => {
 		hyperbolicQuirks.transformRequest?.({ request, ir: {} as any });
 
 		expect(request).toMatchObject({
+			tools: [{ type: "function" }],
+			response_format: { type: "json_object" },
+			stream_options: { include_usage: true },
 			max_tokens: 512,
 			temperature: 0.5,
 			top_p: 0.9,
@@ -32,14 +35,14 @@ describe("Hyperbolic quirks", () => {
 			min_p: 0.1,
 			repetition_penalty: 1.1,
 		});
-		for (const field of ["tools", "response_format", "reasoning_effort", "service_tier", "stream_options"]) {
+		for (const field of ["reasoning_effort", "service_tier"]) {
 			expect(request[field]).toBeUndefined();
 		}
 	});
 
 	it("accepts Hyperbolic's documented top_k=-1 sentinel", () => {
 		const parsed = ChatCompletionsSchema.safeParse({
-			model: "hyperbolic/deepseek-ai/DeepSeek-R1",
+			model: "hyperbolic/glm-5.3-flash",
 			messages: [{ role: "user", content: "hello" }],
 			top_k: -1,
 		});
@@ -47,7 +50,7 @@ describe("Hyperbolic quirks", () => {
 		if (!parsed.success) return;
 		const ir = decodeOpenAIChatRequest({ ...parsed.data, min_p: 0.15, repetition_penalty: 1.1 } as any);
 		expect(ir).toMatchObject({ topK: -1, minP: 0.15, repetitionPenalty: 1.1 });
-		expect(irToOpenAIChat(ir, "deepseek-ai/DeepSeek-R1", "hyperbolic")).toMatchObject({
+		expect(irToOpenAIChat(ir, "glm-5.3-flash", "hyperbolic")).toMatchObject({
 			top_k: -1,
 			min_p: 0.15,
 			repetition_penalty: 1.1,
