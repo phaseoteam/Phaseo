@@ -1,8 +1,9 @@
 -- Keep one-argument callers (including database snapshots) on aggregate revisions.
-CREATE FUNCTION public.get_public_read_revision(p_kind text, p_model_slug text)
+CREATE OR REPLACE FUNCTION public.get_public_read_revision(p_kind text, p_model_slug text)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
+  topic text := CASE WHEN p_kind = 'monitor_catalogue' THEN 'monitor' ELSE p_kind END;
   boundary timestamptz;
   changes text;
   slug text := nullif(lower(btrim(p_model_slug)), '');
@@ -35,7 +36,7 @@ BEGIN
       FROM public.provider_catalog_sources WHERE last_success_at <= now() - interval '24 hours'))
     INTO boundary FROM windows w CROSS JOIN LATERAL (VALUES(w.effective_from),(w.effective_to)) b(t)
     WHERE t <= now();
-  ELSIF p_kind IN ('pricing','monitor') THEN
+  ELSIF topic IN ('pricing','monitor') THEN
     -- Each max can use a backward index probe. A lateral scan of all price
     -- and route windows here would cost more than the reads this replaces.
     boundary := greatest(
@@ -51,15 +52,11 @@ BEGIN
   END IF;
   SELECT string_agg(domain || ':' || scope || ':' || revision, ',' ORDER BY domain, scope)
     INTO changes FROM private.website_revisions
-    WHERE (domain = p_kind AND scope = '')
-       OR (p_kind = 'monitor' AND domain = 'pricing' AND scope = '')
+    WHERE (domain = topic AND scope = '')
+       OR (topic = 'monitor' AND domain = 'pricing' AND scope = '')
        OR (p_kind = 'pricing' AND domain = 'pricing' AND scope = slug)
-       OR ((p_kind = 'monitor' OR (p_kind = 'pricing' AND slug IS NULL)) AND domain = 'pricing_all' AND scope = '');
-  -- Weekly rollups are bulk refreshed. Keep their existing cheap counter off the write path.
-  IF p_kind = 'monitor' THEN
-    SELECT concat_ws('|', changes, n_tup_ins + n_tup_upd + n_tup_del) INTO changes
-      FROM pg_catalog.pg_stat_all_tables WHERE schemaname = 'public' AND relname = 'public_monitor_weekly_usage';
-  END IF;
+       OR ((topic = 'monitor' OR (p_kind = 'pricing' AND slug IS NULL)) AND domain = 'pricing_all' AND scope = '')
+       OR (p_kind = 'monitor' AND domain = 'monitor_usage' AND scope = '');
   RETURN md5(concat_ws('|', 'scoped', p_kind, slug, changes,
     extract(epoch FROM boundary), extract(epoch FROM pg_postmaster_start_time())));
 END;
