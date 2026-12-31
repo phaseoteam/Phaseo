@@ -30,10 +30,8 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import {
-	codeToHtmlBoth,
-	type ShikiLang,
-} from "@/components/(data)/model/quickstart/shiki";
+import type { ShikiLang } from "./shiki";
+import { useCodeExampleReady } from "./useCodeExampleReady";
 import {
 	ALL_PARAMETERS_DOCS_HREF,
 	getParameterDocsHref,
@@ -328,14 +326,6 @@ function MiniCopyButton({
 	);
 }
 
-function PlainCode({ code }: { code: string }) {
-	return (
-		<pre className="overflow-x-auto p-4 text-sm">
-			<code>{code}</code>
-		</pre>
-	);
-}
-
 function RequestCodePane({
 	code,
 	lang,
@@ -343,26 +333,27 @@ function RequestCodePane({
 	code: string;
 	lang: ShikiLang;
 }) {
-	const [lightHtml, setLightHtml] = useState<string | null>(null);
-	const [darkHtml, setDarkHtml] = useState<string | null>(null);
-	const [error, setError] = useState(false);
+	const [paneRef, ready] = useCodeExampleReady<HTMLDivElement>();
+	const [html, setHtml] = useState<{
+		code: string;
+		lang: ShikiLang;
+		light: string;
+		dark: string;
+	} | null>(null);
 
 	useEffect(() => {
+		if (!ready) return;
 		let mounted = true;
 
 		async function highlight() {
 			try {
+				const { codeToHtmlBoth } = await import("./shiki");
+				if (!mounted) return;
 				const res = await codeToHtmlBoth(code, lang);
-				if (mounted) {
-					setLightHtml(res.light);
-					setDarkHtml(res.dark);
-					setError(false);
-				}
+				if (mounted) setHtml({ code, lang, ...res });
 			} catch (err) {
 				console.error("[Shiki] quickstart highlight failed:", err);
-				if (mounted) {
-					setError(true);
-				}
+				if (mounted) setHtml(null);
 			}
 		}
 
@@ -371,23 +362,23 @@ function RequestCodePane({
 		return () => {
 			mounted = false;
 		};
-	}, [code, lang]);
+	}, [code, lang, ready]);
 
 	return (
-		<div className="overflow-x-auto p-4 text-sm">
-			{!error && lightHtml && darkHtml ? (
+		<div ref={paneRef} className="overflow-x-auto p-4 text-sm">
+			{html && html.code === code && html.lang === lang ? (
 				<>
 					<div
 						className="block dark:hidden [&_.shiki]:bg-transparent! [&_.shiki]:m-0! [&_.shiki]:p-0!"
-						dangerouslySetInnerHTML={{ __html: lightHtml }}
+						dangerouslySetInnerHTML={{ __html: html.light }}
 					/>
 					<div
 						className="hidden dark:block [&_.shiki]:bg-transparent! [&_.shiki]:m-0! [&_.shiki]:p-0!"
-						dangerouslySetInnerHTML={{ __html: darkHtml }}
+						dangerouslySetInnerHTML={{ __html: html.dark }}
 					/>
 				</>
 			) : (
-				<PlainCode code={code} />
+				<pre className="m-0 p-0"><code>{code}</code></pre>
 			)}
 		</div>
 	);
