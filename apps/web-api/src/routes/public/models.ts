@@ -987,11 +987,11 @@ publicModelsRouter.get("/", async (c) => {
 			byokOnlyModelIds = await byokOnlyLookup;
 		}
 		const table = "v2_models";
-		const select = "model_slug,lab_slug,name,description,status,released_at,announced_at,updated_at,input_modalities,output_modalities,organisation:v2_labs!v2_models_lab_slug_fkey(name,metadata)";
-		const createQuery = () => {
+		const select = "model_slug,lab_slug,name,description,status,released_at,announced_at,updated_at,input_modalities,output_modalities,organisation:v2_labs!v2_models_lab_slug_fkey(name,colour:metadata->colour)";
+		const createQuery = (firstPage: boolean) => {
 			let query = getDataClient(c.env)
 				.from(table)
-				.select(select, { count: "exact" })
+				.select(select, firstPage ? { count: "exact" } : {})
 				.eq("hidden", false)
 				.order("name", {
 					ascending: true,
@@ -1012,7 +1012,7 @@ publicModelsRouter.get("/", async (c) => {
 		const rows: Record<string, unknown>[] = [];
 		let count = 0;
 		for (let pageOffset = offset; pageOffset < offset + limit; pageOffset += databasePageSize) {
-			const { data, error, count: pageCount } = await createQuery().range(
+			const { data, error, count: pageCount } = await createQuery(pageOffset === offset).range(
 				pageOffset,
 				Math.min(pageOffset + databasePageSize - 1, offset + limit - 1),
 			);
@@ -1037,7 +1037,7 @@ publicModelsRouter.get("/", async (c) => {
 					organisation: model.organisation && typeof model.organisation === "object"
 						? {
 							name: (model.organisation as Record<string, unknown>).name,
-							colour: ((model.organisation as Record<string, unknown>).metadata as Record<string, unknown> | null)?.colour ?? null,
+							colour: (model.organisation as Record<string, unknown>).colour ?? null,
 						}
 						: null,
 				},
