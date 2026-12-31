@@ -139,24 +139,16 @@ function isRawPcmMimeType(mimeType: string | undefined): boolean {
 	return /^audio\/(?:l16|pcm)\b/i.test(mimeType ?? "");
 }
 
-function base64ToBytes(value: string): Uint8Array {
+function decodePcm(value: string): string {
 	// Google may return URL-safe base64; atob only reads the standard alphabet.
 	const standard = value.replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
 	const padded = standard + "=".repeat((4 - (standard.length % 4)) % 4);
-	return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-	let binary = "";
-	for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-	}
-	return btoa(binary);
+	return atob(padded);
 }
 
 // Google's raw speech audio is 16-bit mono PCM; the rate is in the MIME type (default 24 kHz).
 function wrapPcmAsWav(base64Pcm: string, mimeType: string | undefined): string {
-	const pcm = base64ToBytes(base64Pcm);
+	const pcm = decodePcm(base64Pcm);
 	const rate = Number(/rate=(\d+)/i.exec(mimeType ?? "")?.[1]) || 24000;
 	const header = new DataView(new ArrayBuffer(44));
 	const writeTag = (offset: number, tag: string) => {
@@ -175,10 +167,8 @@ function wrapPcmAsWav(base64Pcm: string, mimeType: string | undefined): string {
 	header.setUint16(34, 16, true);
 	writeTag(36, "data");
 	header.setUint32(40, pcm.length, true);
-	const wav = new Uint8Array(44 + pcm.length);
-	wav.set(new Uint8Array(header.buffer), 0);
-	wav.set(pcm, 44);
-	return bytesToBase64(wav);
+	// atob already returned the binary string btoa needs. Only convert the fixed header.
+	return btoa(String.fromCharCode(...new Uint8Array(header.buffer)) + pcm);
 }
 
 function geminiTtsToIR(
