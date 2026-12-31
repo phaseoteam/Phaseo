@@ -968,6 +968,8 @@ func asSlice(value any) []any {
 
 func asMap(value any) map[string]any {
 	switch typed := value.(type) {
+	case nil:
+		return nil
 	case map[string]any:
 		return typed
 	default:
