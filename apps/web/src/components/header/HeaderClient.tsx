@@ -45,7 +45,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CurrentUserAvatar } from "@/components/ui/current-user-avatar";
-import { getSupportAvailability } from "@/lib/support/schedule";
+import { SupportDot } from "./SupportDot";
 import { ProductFeedbackDialog } from "@/components/feedback/ProductFeedbackButton";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import { isPublicDataPathname } from "@/lib/publicDataRoutes";
@@ -101,14 +101,6 @@ export default function HeaderClient({
 		dark: { label: tTheme("dark"), icon: Moon },
 		system: { label: tTheme("system"), icon: Monitor },
 	} as const;
-	const { isOpen: supportIsOpen } = getSupportAvailability();
-	const supportDotClasses = supportIsOpen
-		? "bg-emerald-500 ring-emerald-400/60"
-		: "bg-amber-500 ring-amber-400/60";
-	const supportDotClass =
-		supportDotClasses
-			.split(" ")
-			.find((value) => value.startsWith("bg-")) ?? "bg-muted-foreground";
 	const [activeWorkspaceId, setActiveTeamId] = useState<string | undefined>(
 		currentTeamId ?? teams[0]?.id,
 	);
@@ -417,23 +409,7 @@ export default function HeaderClient({
 										<LifeBuoy className="h-4 w-4" />
 										<span className="flex min-w-0 flex-1 items-center justify-between gap-3">
 													<span>{t("support")}</span>
-											<span
-												className="relative flex h-2.5 w-2.5 shrink-0"
-												aria-hidden="true"
-											>
-												<span
-													className={cn(
-														"absolute inline-flex h-full w-full animate-ping rounded-full opacity-60",
-														supportDotClass,
-													)}
-												/>
-												<span
-													className={cn(
-														"relative inline-flex h-full w-full rounded-full",
-														supportDotClass,
-													)}
-												/>
-											</span>
+											<SupportDot variant="mobile" />
 										</span>
 									</Link>
 								</DropdownMenuItem>
