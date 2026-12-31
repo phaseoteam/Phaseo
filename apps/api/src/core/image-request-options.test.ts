@@ -3,11 +3,18 @@ import {
 	buildImagePricingRequestOptions,
 	inferImagePricingVariant,
 	normalizeOpenAIImageTokenUsage,
+	qwenImage35Size,
 	resolveImageResolution,
 	resolveImageSize,
 } from "./image-request-options";
 
 describe("image-request-options", () => {
+	it("accepts a single Qwen size separator and rejects extra dimensions", () => {
+		expect(qwenImage35Size("1024*1024")).toEqual({ pixels: "1024x1024", resolution: "1k" });
+		expect(qwenImage35Size("1024**1024")).toBeUndefined();
+		expect(qwenImage35Size("1024*1024*2")).toBeUndefined();
+	});
+
 	it("resolves canonical size from explicit size first", () => {
 		expect(resolveImageSize({ size: "1536x1024" })).toBe("1536x1024");
 	});
