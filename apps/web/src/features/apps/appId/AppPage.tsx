@@ -1,3 +1,5 @@
+import { Suspense, type ReactNode } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getTranslations } from "@/i18n/server";
 import { Activity, BarChart3 } from "lucide-react";
@@ -139,19 +141,33 @@ export default function AppPage() {
 		permanentRedirect(getPublicAppPath(app.title, app.slug));
 	}
 
-	return <AppDetailContent app={app} canonicalAppId={canonicalAppId} t={t} />;
+	return (
+		<AppDetailShell
+			appId={canonicalAppId}
+			app={app}
+			tocItems={[
+				{ id: "usage", label: t("usageOverTime") },
+				{ id: "model-leaderboard", label: t("modelLeaderboard") },
+			]}
+		>
+			<Suspense
+				key={app.id}
+				fallback={
+					<AppUsageSections
+						chart={<Skeleton className="h-[420px] w-full" />}
+						leaderboard={<Skeleton className="h-64 w-full" />}
+					/>
+				}
+			>
+				<AppDetailContent appId={app.id} />
+			</Suspense>
+		</AppDetailShell>
+	);
 }
 
-function AppDetailContent({
-	app,
-	canonicalAppId,
-	t,
-}: {
-	canonicalAppId: string;
-	app: NonNullable<Awaited<ReturnType<typeof fetchFrontendAppDetails>>>;
-	t: ReturnType<typeof useTranslations<"Product.appsDetail">>;
-}) {
-	const { data: rows4w } = useSuspenseQuery(appUsageQuery(app.id, "4w"));
+function AppDetailContent({ appId }: { appId: string }) {
+	const t = useTranslations("Product.appsDetail");
+	const { data: rows4w } = useSuspenseQuery(appUsageQuery(appId, "4w"));
 	const successful4w = rows4w.filter(isSuccessful);
 
 	const rawModelIds = Array.from(
@@ -179,7 +195,7 @@ function AppDetailContent({
 	const canonicalByApi = new Map<string, Set<string>>();
 
 	const { data: providerModels } = useSuspenseQuery(
-		appProviderModelMappingsQuery(app.id, apiLookupIds, normalizedProviderIds),
+		appProviderModelMappingsQuery(appId, apiLookupIds, normalizedProviderIds),
 	);
 	if (apiLookupIds.length > 0) {
 		for (const row of providerModels ?? []) {
@@ -306,19 +322,36 @@ function AppDetailContent({
 		});
 
 	return (
-		<AppDetailShell appId={canonicalAppId} app={app} tocItems={[{ id: "usage", label: t("usageOverTime") }, { id: "model-leaderboard", label: t("modelLeaderboard") }]}>
-			<div className="space-y-10">
-			<section id="usage" className="scroll-mt-36 space-y-3">
-				<div className="flex items-center gap-2">
-					<Activity className="h-5 w-5 text-muted-foreground" />
-					<h2 className="text-xl font-semibold leading-8">{t("usageOverTime")}</h2>
-				</div>
+		<AppUsageSections
+			chart={
 				<AppUsageChart
 					rows={resolvedRows}
 					windowLabel={t("lastFourWeeks")}
 					modelLabels={modelLabels}
 					modelColours={modelColours}
 				/>
+			}
+			leaderboard={
+				<ModelLeaderboard
+					dataByRange={{ month: leaderboardEntries }}
+					defaultRange="month"
+					showRangeControls={false}
+				/>
+			}
+		/>
+	);
+}
+
+function AppUsageSections({ chart, leaderboard }: { chart: ReactNode; leaderboard: ReactNode }) {
+	const t = useTranslations("Product.appsDetail");
+	return (
+		<div className="space-y-10">
+			<section id="usage" className="scroll-mt-36 space-y-3">
+				<div className="flex items-center gap-2">
+					<Activity className="h-5 w-5 text-muted-foreground" />
+					<h2 className="text-xl font-semibold leading-8">{t("usageOverTime")}</h2>
+				</div>
+				{chart}
 			</section>
 
 			<section id="model-leaderboard" className="scroll-mt-36 space-y-3">
@@ -329,13 +362,8 @@ function AppDetailContent({
 				<p className="text-sm text-muted-foreground">
 					{t("leaderboardDescription")}
 				</p>
-				<ModelLeaderboard
-					dataByRange={{ month: leaderboardEntries }}
-					defaultRange="month"
-					showRangeControls={false}
-				/>
+				{leaderboard}
 			</section>
-			</div>
-		</AppDetailShell>
+		</div>
 	);
 }
