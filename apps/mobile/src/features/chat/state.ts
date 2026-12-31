@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { measure } from "@/lib/diagnostics";
 import { kv } from "@/lib/storage";
 import { createStore } from "@/lib/store";
+import { patchChatList } from "./patchChatList";
 import { getChat, listChats, listChatsAsync, setModelSettings, updateChat } from "./db";
 import { cleanSettings, sharedSettings, type ModelSettings } from "./settings";
 import type { Chat } from "./types";
@@ -83,8 +84,6 @@ const listVersion = createStore(0);
 let refreshing = false;
 let refreshAgain = false;
 
-const ordered = (a: Chat, b: Chat) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt;
-
 export function useChats(): Chat[] {
   listVersion.use();
   chatList ??= measure("Chat list read", listChats, (chats) => `${chats.length} chats`);
@@ -112,13 +111,7 @@ const chatVersions = createStore<Record<string, number>>({});
 export function notifyChat(chatId: string) {
   chatVersions.set((current) => ({ ...current, [chatId]: (current[chatId] ?? 0) + 1 }));
   if (!chatList) return;
-  const chat = getChat(chatId);
-  const rest = chatList.filter((entry) => entry.id !== chatId);
-  if (chat) {
-    const at = rest.findIndex((entry) => ordered(chat, entry) <= 0);
-    rest.splice(at === -1 ? rest.length : at, 0, chat);
-  }
-  chatList = rest;
+  chatList = patchChatList(chatList, chatId, getChat(chatId));
   listVersion.set((version) => version + 1);
 }
 
