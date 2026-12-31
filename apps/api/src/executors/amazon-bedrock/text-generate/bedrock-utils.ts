@@ -342,13 +342,19 @@ const BEDROCK_STREAM_ERROR_TYPES: Record<string, string> = {
 export function createBedrockInvokeStreamToSseTransformer(): TransformStream<Uint8Array, Uint8Array> {
 	const encoder = new TextEncoder();
 	const decoder = new TextDecoder();
-	let buffer = new Uint8Array(0);
+	let pending = new Uint8Array(0);
+	let size = 0;
 	return new TransformStream<Uint8Array, Uint8Array>({
 		transform(chunk, controller) {
-			const joined = new Uint8Array(buffer.length + chunk.length);
-			joined.set(buffer, 0);
-			joined.set(chunk, buffer.length);
-			buffer = joined;
+			// Grow from received bytes only, never from an untrusted frame length.
+			if (size + chunk.length > pending.length) {
+				const next = new Uint8Array(Math.max(size + chunk.length, pending.length * 2));
+				next.set(pending.subarray(0, size));
+				pending = next;
+			}
+			pending.set(chunk, size);
+			size += chunk.length;
+			let buffer = pending.subarray(0, size);
 			// Prelude: total length, headers length, prelude CRC. Trailer: message CRC.
 			while (buffer.length >= 12) {
 				const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
@@ -360,9 +366,14 @@ export function createBedrockInvokeStreamToSseTransformer(): TransformStream<Uin
 				if (buffer.length < totalLength) break;
 				const headers = parseEventStreamHeaders(buffer.subarray(12, 12 + headersLength), decoder);
 				const payload = decoder.decode(buffer.subarray(12 + headersLength, totalLength - 4));
-				buffer = buffer.slice(totalLength);
+				buffer = buffer.subarray(totalLength);
 				const sse = eventStreamMessageToSse(headers, payload);
 				if (sse) controller.enqueue(encoder.encode(sse));
+			}
+			// Release completed frames, keeping only a partial next frame between reads.
+			if (buffer.length !== size) {
+				pending = buffer.slice();
+				size = pending.length;
 			}
 		},
 	});

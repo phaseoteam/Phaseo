@@ -3,7 +3,7 @@ import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { execute } from "../index";
 import { decodeAnthropicMessagesRequest } from "@protocols/anthropic-messages/decode";
-import { assertBedrockMantleBaseUrl } from "../bedrock-utils";
+import { assertBedrockMantleBaseUrl, createBedrockInvokeStreamToSseTransformer } from "../bedrock-utils";
 import { installFetchMock, jsonResponse } from "../../../../../tests/helpers/mock-fetch";
 import { setupRuntimeFromEnv, setupTestRuntime, teardownTestRuntime } from "../../../../../tests/helpers/runtime";
 import { parseSseJson, readSseFrames, sseResponse } from "../../../../../tests/helpers/sse";
@@ -645,6 +645,27 @@ describe("amazon-bedrock text executor", () => {
 		} finally {
 			mock.restore();
 		}
+	});
+
+	it("keeps packed events in order across a partial header and fragmented UTF-8 payload", async () => {
+		const events = [
+			{ type: "message_start" },
+			{ type: "ping" },
+			{ type: "content_block_delta", delta: { text: "🌍".repeat(1024) } },
+			{ type: "message_stop" },
+		];
+		const frames = events.map(invokeChunkFrame);
+		const data = concatBytes(frames);
+		const split = frames[0]!.length + frames[1]!.length + 5;
+		const stream = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(data.subarray(0, split));
+				for (let i = split; i < data.length; i += 83) controller.enqueue(data.subarray(i, i + 83));
+				controller.close();
+			},
+		});
+		const response = new Response(stream.pipeThrough(createBedrockInvokeStreamToSseTransformer()));
+		expect(parseSseJson(await readSseFrames(response))).toEqual(events);
 	});
 
 	it("turns a bedrock-runtime stream exception into an error event", async () => {
