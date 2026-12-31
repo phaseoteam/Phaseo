@@ -92,6 +92,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { getModalityTone } from "@/lib/models/modalityStyles";
+import { modelFacetSources, type FilterDimension } from "./modelFacetSources";
 import { modelOutputFilterValues } from "@/lib/models/modelCapabilities";
 import { getTierFilterMeta } from "@/lib/models/tierFilterStyles";
 import { parseCatalogueTierFilters } from "@/lib/models/catalogueTierFilters";
@@ -107,6 +108,7 @@ import { ModelCardsSkeletonGrid } from "./ModelsPageSkeleton";
 import { LicenseFilterList, useLicenseGroupLabel, useWeightsLabel } from "./LicenseFilterList";
 import {
 	MODEL_WEIGHTS,
+	hasLicenseSelection,
 	matchesLicenseSelection,
 	matchesModelWeights,
 	modelWeights,
@@ -173,22 +175,6 @@ type PreparedModel = {
 	throughputWeek: number | null;
 	latencyWeek: number | null;
 };
-
-type FilterDimension =
-	| "statuses"
-	| "endpoints"
-	| "inputModalities"
-	| "outputModalities"
-	| "features"
-	| "tiers"
-	| "contextMin"
-	| "supportedParameters"
-	| "providers"
-	| "regions"
-	| "creators"
-	| "licenses"
-	| "weights"
-	| "years";
 
 const SORT_OPTION_KEYS: Record<ModelsSortOption, string> = {
 	newest: "sortNewest",
@@ -1124,10 +1110,21 @@ function ModelsDisplayContent({
 			};
 		}
 
-		const withAllExcept = (dimension: FilterDimension) =>
-			preparedModels.filter((prepared) =>
-				matchesPreparedModel(prepared, { exclude: dimension }),
-			);
+		const withAllExcept = modelFacetSources(preparedModels, matchesPreparedModel, {
+			statuses: effectiveSelectedStatuses.length > 0,
+			endpoints: selectedEndpoints.length > 0,
+			inputModalities: selectedInputModalities.length > 0,
+			outputModalities: selectedOutputModalities.length > 0,
+			features: selectedFeatures.length > 0,
+			tiers: selectedTiers.length > 0,
+			supportedParameters: selectedSupportedParameters.length > 0,
+			providers: selectedProviders.length > 0,
+			regions: selectedRegions.length > 0,
+			creators: selectedCreators.length > 0,
+			licenses: hasLicenseSelection(licenseSelection),
+			weights: selectedWeights.length > 0,
+			years: selectedYears.length > 0,
+		});
 
 		const statusSource = withAllExcept("statuses");
 		const statusCounts: Record<GatewayStatusFilter, number> = {
@@ -1241,8 +1238,10 @@ function ModelsDisplayContent({
 		baseSupportedParameterOptions,
 		baseTierOptions,
 		baseYearOptions,
+		effectiveSelectedStatuses,
 		facets.statusCounts,
 		isPreview,
+		licenseSelection,
 		matchesPreparedModel,
 		preparedModels,
 		sidebarCountsReady,
