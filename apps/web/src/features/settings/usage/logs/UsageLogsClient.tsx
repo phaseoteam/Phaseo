@@ -12,32 +12,37 @@ import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
 import { WebApiError } from "@/lib/web-api/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
-import AsyncJobsPanel from "@/components/(gateway)/usage/AsyncJobsPanel";
-import SessionsPanel from "@/components/(gateway)/usage/SessionsPanel";
 import UsageLogsToolbar from "@/components/(gateway)/usage/UsageLogsToolbar";
 import UsageViewFilters from "@/components/(gateway)/usage/UsageViewFilters";
 import RequestLabelFilter from "@/components/(gateway)/usage/RequestLabelFilter";
 import LabelFilterSummary from "@/components/(gateway)/usage/LabelFilterSummary";
 import InvestigateGeneration from "@/components/(gateway)/usage/UsageHeader/InvestigateGeneration";
-import UpstreamRequestsTable from "@/components/(gateway)/usage/UpstreamRequestsTable";
 import {
 	getUsageRangeParamKeys,
 	parseUsageDateInput,
 	parseUsageRangePreset,
 	resolveUsageTimeRange,
-	type UsageLogsViewKey,
 } from "@/lib/gateway/usage/timeRange";
 
-import RequestsSection from "@/components/(gateway)/usage/RequestsSection";
-import RouteRequestDetailDialog, {
-	RouteRequestDetailErrorDialog,
-} from "@/components/(gateway)/usage/RouteRequestDetailDialog";
+import type AsyncJobsPanel from "@/components/(gateway)/usage/AsyncJobsPanel";
+import type SessionsPanel from "@/components/(gateway)/usage/SessionsPanel";
+import type UpstreamRequestsTable from "@/components/(gateway)/usage/UpstreamRequestsTable";
+import type RequestsSection from "@/components/(gateway)/usage/RequestsSection";
 import type { RequestRow } from "@/features/gateway/usage/server-actions";
 
-function parseView(view?: string | null): UsageLogsViewKey {
-	const v = (view ?? "").toLowerCase();
-	return v === "logs" || v === "upstream" || v === "jobs" || v === "sessions" ? v : "logs";
-}
+// Keep panel imports in the route entries so inactive views stay out of the initial bundle.
+export type UsageLogsRoute =
+	| {
+			view: "logs";
+			Panel: typeof RequestsSection;
+			detail?: {
+				requestId: string;
+				dialogs: typeof import("@/components/(gateway)/usage/RouteRequestDetailDialog");
+			};
+	  }
+	| { view: "jobs"; jobKind: "video" | "batch"; Panel: typeof AsyncJobsPanel }
+	| { view: "sessions"; Panel: typeof SessionsPanel }
+	| { view: "upstream"; Panel: typeof UpstreamRequestsTable };
 
 function buildLogsRequestHref(
 	searchParams: Record<string, string | string[] | undefined>,
@@ -104,23 +109,19 @@ function buildSampleSourceRows(rows: RequestRow[]): RequestRow[] {
 
 export default function UsageLogsClient({
 	scope: initialScope,
-	selectedRequestId = null,
-	selectedView,
-	forcedJobKind,
+	route,
 }: {
 	scope: AccountQueryScope;
-	selectedRequestId?: string | null;
-	selectedView?: UsageLogsViewKey;
-	forcedJobKind?: "video" | "batch";
+	route: UsageLogsRoute;
 }) {
 	const searchParams = useSearchParams();
 	const scope = { ...initialScope, workspaceId: searchParams.get("workspaceId")?.trim() || initialScope.workspaceId };
 	const normalized = new URLSearchParams(searchParams);
-	if (selectedView) normalized.set("view", selectedView);
-	if (forcedJobKind) normalized.set("job_kind", forcedJobKind);
+	normalized.set("view", route.view);
+	if (route.view === "jobs") normalized.set("job_kind", route.jobKind);
 	normalized.delete("request");
 	// Request pagination is fetched separately, against this same time snapshot.
-	if (selectedView === "logs") normalized.delete("page");
+	if (route.view === "logs") normalized.delete("page");
 	const serialized = normalized.toString();
 	const sp = useMemo(() => readUsageSearchParams(new URLSearchParams(serialized)), [serialized]);
 	const preset = parseUsageRangePreset(firstSearchParam(sp.usage_preset));
@@ -139,20 +140,22 @@ export default function UsageLogsClient({
 		if (initialData.data.providerNameEntries) initialData.data.providerNameEntries = initialData.data.providerNameEntries.map(([providerId, providerName]) => [providerId, resolveProviderDisplayName({ providerId, providerName })]);
 		return { initialData, timeRange };
 	});
-	return <PrivateUsageQuery query={query} scope={scope} live={preset === "live"}>{({ initialData, timeRange }) => <UsageLogsView initialData={initialData} timeRange={timeRange} sp={sp} selectedRequestId={selectedRequestId} selectedView={selectedView} forcedJobKind={forcedJobKind} scope={scope} />}</PrivateUsageQuery>;
+	return <PrivateUsageQuery query={query} scope={scope} live={preset === "live"}>{({ initialData, timeRange }) => <UsageLogsView initialData={initialData} timeRange={timeRange} sp={sp} route={route} scope={scope} />}</PrivateUsageQuery>;
 }
 
-const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, selectedRequestId, selectedView, forcedJobKind, scope }: {
+const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, route, scope }: {
 	initialData: SettingsUsageLogsInitialData;
 	timeRange: { from: string; to: string };
 	sp: UsageSearchParams;
-	selectedRequestId: string | null;
-	selectedView?: UsageLogsViewKey;
-	forcedJobKind?: "video" | "batch";
+	route: UsageLogsRoute;
 	scope: AccountQueryScope;
 }) {
 	const t = useTranslations("SettingsUI");
 	const locale = useLocale();
+	const { view, Panel } = route;
+	const forcedJobKind = route.view === "jobs" ? route.jobKind : undefined;
+	const detail = route.view === "logs" ? route.detail : undefined;
+	const selectedRequestId = detail?.requestId ?? null;
 	const detailQuery = usePrivateUsageQuery(scope, "request-detail", { request: selectedRequestId ?? "" }, firstSearchParam(sp.usage_preset) === "live", (signal) => fetchPrivateUsageRequest(selectedRequestId!, scope, signal), Boolean(selectedRequestId));
 
 	if (initialData.loadState === "failed") {
@@ -188,19 +191,11 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 		);
 	}
 
-	const view = selectedView ?? parseView(
-		typeof sp?.view === "string"
-			? sp?.view
-			: Array.isArray(sp?.view)
-				? sp?.view?.[0]
-				: undefined,
-	);
 	const rangeKeys = getUsageRangeParamKeys();
 	const preset = parseUsageRangePreset(firstSearchParam(sp?.[rangeKeys.preset]));
 	const customFrom = parseUsageDateInput(firstSearchParam(sp?.[rangeKeys.from]));
 	const customTo = parseUsageDateInput(firstSearchParam(sp?.[rangeKeys.to]));
 	const sessionFilter = firstSearchParam(sp?.session)?.trim() || null;
-	const jobKindFilter = firstSearchParam(sp?.job_kind)?.trim() || null;
 	const jobStatusFilter = firstSearchParam(sp?.job_status)?.trim() || null;
 	const jobProviderFilter = firstSearchParam(sp?.job_provider)?.trim() || null;
 	const sessionAppFilter = firstSearchParam(sp?.session_app)?.trim() || null;
@@ -242,7 +237,7 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 			providerMetadata={new Map(data?.providerMetadataEntries ?? [])}
 		/>;
 		content = (
-			<UpstreamRequestsTable
+			<Panel
 				settingsTargetId="request-column-settings"
 				rows={filteredRows}
 				modelMetadata={new Map(data?.modelMetadataEntries ?? [])}
@@ -259,13 +254,13 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 		filters = (
 			<UsageViewFilters
 				view="jobs"
-				lockJobKind={Boolean(forcedJobKind)}
+				lockJobKind
 				providers={data.jobProviders}
 				providerNames={providerNames}
 			/>
 		);
 		content = (
-			<AsyncJobsPanel
+			<Panel
 				settingsTargetId="request-column-settings"
 				initialJobs={data.recentJobs}
 				title={t("strings.Async jobs" as never)}
@@ -279,11 +274,7 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 				variant="logs"
 				timeRange={timeRange}
 				showRefreshButton={false}
-				kindFilter={forcedJobKind ?? (
-					jobKindFilter === "video" || jobKindFilter === "batch"
-						? jobKindFilter
-						: null
-				)}
+				kindFilter={forcedJobKind}
 				statusFilter={jobStatusFilter}
 				providerFilter={jobProviderFilter}
 			/>
@@ -309,7 +300,7 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 		);
 
 		content = (
-			<SessionsPanel
+			<Panel
 				settingsTargetId="request-column-settings"
 				initialSessions={data.sessions}
 				initialAppMetadata={appMetadata}
@@ -374,7 +365,7 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 						isSampled={data.labelSummary.isSampled}
 					/>
 				) : null}
-				<RequestsSection
+				<Panel
 					columnSettingsTargetId="request-column-settings"
 					apiKeys={data.availableKeys}
 					timeRange={timeRange}
@@ -395,7 +386,8 @@ const UsageLogsView = memo(function UsageLogsView({ initialData, timeRange, sp, 
 			</>
 		);
 
-		if (selectedRequestId) {
+		if (detail && selectedRequestId) {
+			const { default: RouteRequestDetailDialog, RouteRequestDetailErrorDialog } = detail.dialogs;
 			const investigated = detailQuery.data;
 			if (!detailQuery.isError && investigated?.success && investigated.data) {
 				const rows: Array<{ request_id: string }> =
