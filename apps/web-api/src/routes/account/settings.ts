@@ -1184,7 +1184,7 @@ accountSettingsRouter.get("/byok", async (c) => {
 			.eq("routes.access_scope", "public")
 			.eq("routes.is_stealth", false)
 			.eq("routes.model.hidden", false)
-			.neq("routes.model.status", "disabled")
+			.in("routes.model.status", ["active", "available", "deprecated", "retired"])
 			.in("routes.status", ["active", "degraded"])
 			.in("routes.credential_mode", ["managed_and_byok", "byok_only"])
 			.or("effective_from.is.null,effective_from.lte." + timestamp, { referencedTable: "routes" })

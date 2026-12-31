@@ -10,6 +10,18 @@ const locales = ["en-GB", "es-ES", "fr-FR", "de-DE", "pt-BR", "ja", "zh-Hans", "
 const translator = (locale: typeof locales[number]) => createTranslator({locale, messages: JSON.parse(fs.readFileSync(path.join(__dirname, "../../messages", locale, "settings-ui.json"), "utf8")) as typeof englishMessages, onError: (error) => { throw error; }});
 
 describe("BYOK localized display boundaries", () => {
+	it.each(locales)("formats the remaining monthly allowance in %s", (locale) => {
+		const t = translator(locale);
+		for (const count of [0, 1, 2, 250000]) {
+			const label = t("byokPageCopy.remaining" as never, { count } as never);
+			const number = new Intl.NumberFormat(locale).format(count);
+			expect(label).toContain(number);
+			if (["es-ES", "fr-FR", "pt-BR"].includes(locale)) {
+				expect(label).toBe(number + (count === 1 ? " restante" : " restantes"));
+			}
+		}
+	});
+
 	it.each(locales)("renders key management labels, warnings, and counts in %s", (locale) => {
 		const t = translator(locale);
 		for (const key of ["apiKeyTitle", "managementKeyNote", "gatewayKeyNote"]) {

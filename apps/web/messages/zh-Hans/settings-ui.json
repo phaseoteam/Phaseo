@@ -4765,7 +4765,7 @@
 		"unknownDate": "未知",
 		"usage": "每月用量",
 		"included": "包含 {count} 次请求",
-		"remaining": "剩余 {count} 次",
+		"remaining": "{count, plural, other {剩余 # 次}}",
 		"over": "超出 {count} 次",
 		"billing": "计费方式",
 		"search": "搜索提供商",

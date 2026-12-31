@@ -4765,7 +4765,7 @@
 		"unknownDate": "Unknown",
 		"usage": "Monthly usage",
 		"included": "{count} included requests",
-		"remaining": "{count} remaining",
+		"remaining": "{count, plural, other {# remaining}}",
 		"over": "{count} above allowance",
 		"billing": "How billing works",
 		"search": "Search providers",

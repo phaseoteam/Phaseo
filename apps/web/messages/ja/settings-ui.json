@@ -4765,7 +4765,7 @@
 		"unknownDate": "不明",
 		"usage": "月間使用量",
 		"included": "対象リクエスト {count} 件",
-		"remaining": "残り {count} 件",
+		"remaining": "{count, plural, other {残り # 件}}",
 		"over": "超過 {count} 件",
 		"billing": "料金の仕組み",
 		"search": "プロバイダーを検索",

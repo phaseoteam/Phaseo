@@ -172,6 +172,7 @@ function authenticatedFetch(input: RequestInfo | URL): Response {
 		}]), { status: 200 });
 	}
 	if (url.includes("v2_providers") && url.includes("v2_pricing_skus")) {
+		expect(new URL(url).searchParams.get("routes.model.status")).toBe("in.(active,available,deprecated,retired)");
 		return Response.json([
 			{ provider_slug: "wafer-us", name: "Wafer", offer_scope: "regional", offer_label: "US", status: "active", routable: true, routing_enabled: true, routes: [{}] },
 			{ provider_slug: "external", name: "External", status: "external", routable: true, routing_enabled: true, routes: [{ override: "true" }] },

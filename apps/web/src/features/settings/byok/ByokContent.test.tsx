@@ -18,7 +18,7 @@ vi.mock("@/components/(gateway)/settings/PrivateSettingsQuery", () => ({
 }));
 vi.mock("@/i18n/react", () => ({
 	useLocale: () => "en-GB",
-	useTranslations: () => (key: string, values?: { count?: string }) => key + (values?.count ?? ""),
+	useTranslations: () => (key: string, values?: { count?: number | string }) => key + (values?.count ?? ""),
 }));
 vi.mock("@/i18n/navigation", () => ({ Link: "a", useRouter: () => ({}) }));
 vi.mock("@/components/Logo", () => ({ Logo: () => null }));
@@ -26,7 +26,8 @@ vi.mock("@/lib/docs", () => ({ getLocalizedDocsHref: () => "/docs" }));
 vi.mock("@/components/(gateway)/settings/byok/ResetWindowHover", () => ({ default: () => null }));
 
 it.each([
-	[0, "remaining250,000"],
+	[0, "remaining250000"],
+	[249999, "remaining1"],
 	[250000, "remaining0"],
 	[250001, "over1"],
 ] as const)("renders usage at %i requests and keeps unavailable providers collapsed", (used, expected) => {

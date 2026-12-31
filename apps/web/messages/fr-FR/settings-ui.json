@@ -4765,7 +4765,7 @@
 		"unknownDate": "Inconnu",
 		"usage": "Utilisation mensuelle",
 		"included": "{count} requêtes incluses",
-		"remaining": "{count} restantes",
+		"remaining": "{count, plural, =1 {# restante} other {# restantes}}",
 		"over": "{count} hors forfait",
 		"billing": "Comprendre la facturation",
 		"search": "Rechercher un fournisseur",

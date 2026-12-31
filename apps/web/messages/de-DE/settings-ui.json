@@ -4765,7 +4765,7 @@
 		"unknownDate": "Unbekannt",
 		"usage": "Monatliche Nutzung",
 		"included": "{count} enthaltene Anfragen",
-		"remaining": "{count} übrig",
+		"remaining": "{count, plural, other {# übrig}}",
 		"over": "{count} über dem Kontingent",
 		"billing": "So funktioniert die Abrechnung",
 		"search": "Anbieter suchen",

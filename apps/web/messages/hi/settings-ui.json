@@ -4765,7 +4765,7 @@
 		"unknownDate": "अज्ञात",
 		"usage": "मासिक उपयोग",
 		"included": "{count} अनुरोध शामिल",
-		"remaining": "{count} शेष",
+		"remaining": "{count, plural, other {# शेष}}",
 		"over": "सीमा से {count} अधिक",
 		"billing": "बिलिंग कैसे काम करती है",
 		"search": "प्रदाता खोजें",

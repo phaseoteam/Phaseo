@@ -4765,7 +4765,7 @@
 		"unknownDate": "غير معروف",
 		"usage": "الاستخدام الشهري",
 		"included": "{count} طلب مشمول",
-		"remaining": "المتبقي {count}",
+		"remaining": "{count, plural, other {المتبقي #}}",
 		"over": "فوق الحد {count}",
 		"billing": "آلية الفوترة",
 		"search": "البحث عن مزوّد",

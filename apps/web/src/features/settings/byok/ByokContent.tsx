@@ -75,7 +75,7 @@ function ByokProvidersSection({ initialData }: { initialData: SettingsByokInitia
 					<span><strong className="font-semibold">{format(used)}</strong> <span className="text-muted-foreground">/ {t("byokPageCopy.included", { count: format(limit) })}</span></span>
 					<span className="text-xs text-muted-foreground">{paid
 						? t("byokPageCopy.over", { count: format(paid) })
-						: t("byokPageCopy.remaining", { count: format(limit - used) })}</span>
+						: t("byokPageCopy.remaining", { count: limit - used })}</span>
 				</div>
 				<div role="meter" aria-label={t("byok.monthlyUsage")} aria-valuenow={Math.min(used, limit)} aria-valuemin={0} aria-valuemax={limit} className="h-1 overflow-hidden rounded-full bg-muted">
 					<div className="h-full rounded-full bg-foreground" style={{ width: Math.min(100, used / limit * 100) + "%" }} />

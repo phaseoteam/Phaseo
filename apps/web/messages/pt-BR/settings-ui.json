@@ -4765,7 +4765,7 @@
 		"unknownDate": "Desconhecido",
 		"usage": "Uso mensal",
 		"included": "{count} solicitações incluídas",
-		"remaining": "{count} restantes",
+		"remaining": "{count, plural, =1 {# restante} other {# restantes}}",
 		"over": "{count} acima da franquia",
 		"billing": "Como funciona a cobrança",
 		"search": "Buscar provedores",
