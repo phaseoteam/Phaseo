@@ -1,5 +1,5 @@
 import type { GatewayHeroVariant } from "@/lib/statsig/shared";
 
-export async function getGatewayHeroVariant(): Promise<GatewayHeroVariant> {
+export function getGatewayHeroVariant(): GatewayHeroVariant {
 	return "experimental";
 }

@@ -1,5 +1,5 @@
 import { IntentLink as Link } from "@/components/navigation/IntentLink";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import {
 	ArrowRight,
 	CalendarOff,
@@ -32,6 +32,7 @@ import { HomepageModelContext } from "@/components/agents/HomepageModelContext";
 import { Button } from "@/components/ui/button";
 import { usePrefetchQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslations } from "@/i18n/react";
+import { getGatewayHeroVariant } from "@/lib/flags/gatewayHero";
 import { homePageFlagsQuery } from "./page.functions";
 import { homeModelPricesQuery } from "./page.queries";
 import Script from "@/components/script";
@@ -129,7 +130,12 @@ function DatabaseStatsFallback() {
 	);
 }
 
-function LandingSecondarySections({ isBeta, showEnterprisePreview, t }: { isBeta: boolean; showEnterprisePreview: boolean; t: HomeTranslator }) {
+function EnterprisePreview({ children }: { children: ReactNode }) {
+	const { data } = useSuspenseQuery(homePageFlagsQuery());
+	return data.showEnterprisePreview ? children : null;
+}
+
+function LandingSecondarySections({ isBeta, t }: { isBeta: boolean; t: HomeTranslator }) {
 	return (
 		<>
 			<section className="space-y-6 border-b border-zinc-200/80 pb-20 dark:border-zinc-800/80">
@@ -157,11 +163,9 @@ function LandingSecondarySections({ isBeta, showEnterprisePreview, t }: { isBeta
 					</p>
 				</div>
 				<div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
-					{PRICING_POINTS.filter(
-						(point) => showEnterprisePreview || point.title !== "selfServeEnterprise",
-					).map((point) => {
+					{PRICING_POINTS.map((point) => {
 						const Icon = point.icon;
-						return (
+						const card = (
 							<div
 								key={point.title}
 								className="space-y-4 border-t border-zinc-200/80 pt-5 dark:border-zinc-800/80"
@@ -179,6 +183,11 @@ function LandingSecondarySections({ isBeta, showEnterprisePreview, t }: { isBeta
 								</p>
 							</div>
 						);
+						return point.title === "selfServeEnterprise" ? (
+							<Suspense key={point.title} fallback={null}>
+								<EnterprisePreview>{card}</EnterprisePreview>
+							</Suspense>
+						) : card;
 					})}
 				</div>
 				<div className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
@@ -225,11 +234,9 @@ function LandingSecondarySections({ isBeta, showEnterprisePreview, t }: { isBeta
 function LandingPage({
 	isBeta,
 	t,
-	showEnterprisePreview,
 }: {
 	isBeta: boolean;
 	t: HomeTranslator;
-	showEnterprisePreview: boolean;
 }) {
 	return (
 		<div className="container mx-auto mt-16 mb-20 px-4 sm:mt-20 sm:px-6 lg:px-8">
@@ -320,7 +327,7 @@ function LandingPage({
 
 					<HomeQuickstartSection variant={isBeta ? "beta" : "default"} />
 				</section>
-				<LandingSecondarySections isBeta={isBeta} showEnterprisePreview={showEnterprisePreview} t={t} />
+				<LandingSecondarySections isBeta={isBeta} t={t} />
 			</div>
 		</div>
 	);
@@ -328,11 +335,9 @@ function LandingPage({
 
 export function HomePage() {
 	const t = useTranslations("Site.home");
-	// Start prices alongside the flags, but only suspend the model card's price.
 	usePrefetchQuery(homeModelPricesQuery());
-	const {
-		data: { heroVariant, showEnterprisePreview },
-	} = useSuspenseQuery(homePageFlagsQuery());
+	usePrefetchQuery(homePageFlagsQuery());
+	const heroVariant = getGatewayHeroVariant();
 	const softwareApplicationSchema = {
 		"@context": "https://schema.org",
 		"@type": "SoftwareApplication",
@@ -396,7 +401,6 @@ export function HomePage() {
 			<LandingPage
 				isBeta={heroVariant === "experimental"}
 				t={t as unknown as HomeTranslator}
-				showEnterprisePreview={showEnterprisePreview}
 			/>
 		</>
 	);
