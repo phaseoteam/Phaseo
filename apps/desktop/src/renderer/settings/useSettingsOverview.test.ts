@@ -14,7 +14,7 @@ vi.mock("react", async original => ({
 
 function bridge() {
 	const unsubscribe = vi.fn();
-	const onOverviewChange = vi.fn((_listener: (next: WorkspaceOverview) => void) => unsubscribe);
+	const onOverviewChange = vi.fn<(listener: (next: WorkspaceOverview) => void) => typeof unsubscribe>(() => unsubscribe);
 	const overview = vi.fn(async () => emptyOverview());
 	vi.stubGlobal("window", { phaseoDesktop: { workspace: { overview, onOverviewChange } } });
 	return { overview, onOverviewChange, unsubscribe };
