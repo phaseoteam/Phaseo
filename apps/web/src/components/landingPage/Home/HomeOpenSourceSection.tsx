@@ -1,3 +1,4 @@
+import { useCodeExampleReady } from "@/components/(data)/model/quickstart/useCodeExampleReady";
 import { IntentLink as Link } from "@/components/navigation/IntentLink";
 import Image from "@/components/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -11,10 +12,9 @@ import {
 	MessageSquare,
 	TerminalSquare,
 } from "lucide-react";
-import {
-	codeToTokensBoth,
-	type CodeTokensWithThemesResult,
-	type ShikiLang,
+import type {
+	CodeTokensWithThemesResult,
+	ShikiLang,
 } from "@/components/(data)/model/quickstart/shiki";
 import { Logo } from "@/components/Logo";
 import { GitHubBrandIcon } from "@/components/icons/SocialBrandIcons";
@@ -347,6 +347,7 @@ function getTokenStyle(token: Token): CSSProperties {
 }
 
 function FirstPromptCodeBlock({
+	shouldHighlight,
 	activeSnippet,
 	snippetId,
 	modelId,
@@ -354,6 +355,7 @@ function FirstPromptCodeBlock({
 	variant,
 	onSelectSnippet,
 }: {
+	shouldHighlight: boolean;
 	activeSnippet: FirstPromptSnippet;
 	snippetId: SnippetId;
 	modelId: string;
@@ -372,11 +374,14 @@ function FirstPromptCodeBlock({
 			: null;
 
 	useEffect(() => {
+		if (!shouldHighlight) return;
 		let mounted = true;
 		setTokens(null);
 
 		async function highlight() {
 			try {
+				const { codeToTokensBoth } = await import("@/components/(data)/model/quickstart/shiki");
+				if (!mounted) return;
 				const rendered = await codeToTokensBoth(
 					activeSnippet.code(modelId),
 					activeSnippet.lang
@@ -394,7 +399,7 @@ function FirstPromptCodeBlock({
 		return () => {
 			mounted = false;
 		};
-	}, [activeSnippet, modelId]);
+	}, [activeSnippet, modelId, shouldHighlight]);
 
 	useEffect(() => {
 		return () => {
@@ -645,6 +650,7 @@ export default function HomeOpenSourceSection({
 }) {
 	const t = useTranslations("Site.homeOpenSourceMarketing");
 	const locale = useLocale();
+	const [sectionRef, started] = useCodeExampleReady<HTMLElement>();
 	const [snippetId, setSnippetId] = useState<SnippetId>("curl");
 	const [modelIndex, setModelIndex] = useState(0);
 	const [modelTickerIndex, setModelTickerIndex] = useState(0);
@@ -698,7 +704,7 @@ export default function HomeOpenSourceSection({
 	}, [variant]);
 
 	useEffect(() => {
-		if (isModelTickerSliding) return;
+		if (!started || isModelTickerSliding) return;
 
 		const timeout = window.setTimeout(() => {
 			const nextTickerIndex = (modelTickerIndex + 1) % CTA_TICKER_PAIRS.length;
@@ -710,6 +716,7 @@ export default function HomeOpenSourceSection({
 			window.clearTimeout(timeout);
 		};
 	}, [
+		started,
 		isModelTickerSliding,
 		modelTickerIndex,
 	]);
@@ -732,7 +739,7 @@ export default function HomeOpenSourceSection({
 	]);
 
 	useEffect(() => {
-		if (variant !== "beta") return;
+		if (!started || variant !== "beta") return;
 
 		const targetModelId = ROTATING_MODEL_IDS[modelIndex] ?? ROTATING_MODEL_IDS[0];
 
@@ -774,10 +781,10 @@ export default function HomeOpenSourceSection({
 		return () => {
 			window.clearTimeout(timeout);
 		};
-	}, [displayedModelId, modelAnimationPhase, modelIndex, variant]);
+	}, [displayedModelId, modelAnimationPhase, modelIndex, started, variant]);
 
 	return (
-		<section className="w-full pb-4">
+		<section ref={sectionRef} className="w-full pb-4">
 			<div className="space-y-6">
 				<div className="space-y-4 text-center">
 					<h2 className="text-3xl font-semibold tracking-[-0.04em] text-zinc-950 dark:text-zinc-50 sm:text-4xl">
@@ -802,6 +809,7 @@ export default function HomeOpenSourceSection({
 							})}
 						</p>
 						<FirstPromptCodeBlock
+							shouldHighlight={started}
 							activeSnippet={activeSnippet}
 							snippetId={snippetId}
 							modelId={activeModelId}
