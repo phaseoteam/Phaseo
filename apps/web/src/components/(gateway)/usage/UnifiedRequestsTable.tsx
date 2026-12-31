@@ -67,7 +67,7 @@ import { cn } from "@/lib/utils";
 import { Logo } from "@/components/Logo";
 import UsageEntityLink from "./UsageEntityLink";
 import { TimestampHoverCard } from "@/components/display/TimestampHoverCard";
-import { formatWordyDateTime } from "@/lib/gateway/usage/timeFormatting";
+import { createWordyDateTimeFormatter } from "@/lib/gateway/usage/timeFormatting";
 import { registerUsageViewRefresher } from "@/lib/gateway/usage/refreshBus";
 import {
 	buildUsageDisplay,
@@ -337,6 +337,7 @@ export default function UnifiedRequestsTable({
 	const t = useTranslations("SettingsUI");
 	const tCards = useTranslations("Common.ui.hoverCards");
 	const locale = useLocale();
+	const formatTimestamp = createWordyDateTimeFormatter({ includeTime: true, locale });
 	const queryClient = useQueryClient();
 	const privateQuery = usePrivateUsageRefresh();
 	const scope = privateQuery?.scope;
@@ -1115,10 +1116,7 @@ export default function UnifiedRequestsTable({
 														)}
 													</span>
 													<TimestampHoverCard value={row.created_at}>
-														{formatWordyDateTime(row.created_at, {
-															includeTime: true,
-															locale,
-														})}
+														{formatTimestamp(row.created_at)}
 													</TimestampHoverCard>
 												</TableCell>
 											),
