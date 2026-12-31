@@ -34,7 +34,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { Logo } from "@/components/Logo";
 import { useOpenDetail } from "@/components/shell/SplitStack";
 import { Button, confirm, Header, Icon, Row, Screen, Section, Text, toast } from "@/components/ui";
-import { readStorageReport } from "@/features/chat/deviceStorage";
+import { readStorageSummary } from "@/features/chat/deviceStorage";
 import { useLayout } from "@/hooks/useLayout";
 import { FULL_VERSION_LABEL, VERSION_LABEL } from "@/lib/appInfo";
 import { formatBytes, formatNumber, formatUsd, nanosToUsd } from "@/lib/format";
@@ -91,8 +91,7 @@ export function AccountMenu() {
   // Chats change in Chat, so the figure is read again whenever the menu comes back into view.
   useFocusEffect(useCallback(() => {
     try {
-      const report = readStorageReport();
-      setStorage({ chats: report.chats, bytes: report.totalBytes });
+      setStorage(readStorageSummary());
     } catch {
       setStorage(null);
     }
