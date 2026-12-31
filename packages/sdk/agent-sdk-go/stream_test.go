@@ -55,3 +55,16 @@ func TestGatewayStreamScannerGrowth(t *testing.T) {
 		t.Fatal("unexpected stream after scanner growth")
 	}
 }
+
+func TestStreamAdapterFallbackText(t *testing.T) {
+	body := "data: " + `{"type":"response.output_text.delta","delta":"caf\u00e9"}` + "\n\n" +
+		"data: " + `{"type":"response.reasoning.delta","delta":"skip"}` + "\n\n"
+	client := fixtureClient(strings.Repeat(body, 1024) + "data: [DONE]\n\n")
+	response, err := (streamClientAdapter{client: client}).Generate(context.Background(), ModelRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Message.Role != "assistant" || response.Message.Content != strings.Repeat("caf\u00e9", 1024) {
+		t.Fatal("unexpected fallback message")
+	}
+}
