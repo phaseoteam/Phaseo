@@ -62,6 +62,14 @@ export function searchScore(model: ModelCard, query: string): number {
   return scoreTerms(model, searchTerms(query));
 }
 
+function hasWordPrefix(name: string, term: string) {
+  if (/[\s\-_.]/.test(term)) return false;
+  for (let i = name.indexOf(term, 1); i !== -1; i = name.indexOf(term, i + 1)) {
+    if (/[\s\-_.]/.test(name.charAt(i - 1))) return true;
+  }
+  return false;
+}
+
 function scoreTerms(model: ModelCard, terms: ReturnType<typeof searchTerms>): number {
   if (!terms.length) return 1;
   const name = normalise(modelName(model));
@@ -69,15 +77,15 @@ function scoreTerms(model: ModelCard, terms: ReturnType<typeof searchTerms>): nu
   const slug = id.split("/").at(-1) ?? id;
   const org = normalise(organisationName(model));
   const haystack = `${name} ${id} ${org}`;
-  const compactHaystack = compactForm(haystack);
+  let compactHaystack: string | undefined;
   let score = 0;
   for (const { term, compactTerm } of terms) {
     if (name === term || slug === term) score += 100;
     else if (name.startsWith(term) || slug.startsWith(term)) score += 60;
-    else if (name.split(/[\s\-_.]+/).some((word) => word.startsWith(term))) score += 40;
+    else if (hasWordPrefix(name, term)) score += 40;
     else if (org.startsWith(term)) score += 25;
     else if (haystack.includes(term)) score += 15;
-    else if (compactTerm && compactHaystack.includes(compactTerm)) score += 10;
+    else if (compactTerm && (compactHaystack ??= compactForm(haystack)).includes(compactTerm)) score += 10;
     else return 0;
   }
   // Prefer shorter names among equal matches (the base model over its variants).
