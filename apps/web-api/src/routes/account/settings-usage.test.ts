@@ -118,15 +118,17 @@ describe("account usage settings routes", () => {
 	});
 
 	it("resolves provider model slugs to canonical model metadata", async () => {
+		const selects: string[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);
+			if (url.includes("/v2_")) selects.push(new URL(url).searchParams.get("select") ?? "");
+			if (url.includes("v2_providers")) return Response.json([{ api_provider_id: "google", colour: "#123456" }]);
 			if (url.includes("/auth/v1/user")) return Response.json({ id: "user-1" });
 			if (url.includes("workspace_members")) return Response.json([{ role: "admin" }]);
 			if (url.includes("/workspaces")) return Response.json([{ owner_user_id: "user-1" }]);
 			if (url.includes("v2_model_provider_routes")) {
 				return Response.json([{
 					model_id: "google/veo-3.1-fast",
-					api_model_id: "google/veo-3.1-fast",
 					provider_model_id: "veo-route-1",
 					provider_model_slug: "veo-3.1-fast-generate-001",
 				}]);
@@ -136,24 +138,29 @@ describe("account usage settings routes", () => {
 					model_id: "google/veo-3.1-fast",
 					name: "Veo 3.1 Fast",
 					organisation_id: "google",
-					organisation: { name: "Google" },
+					organisation: { name: "Google", colour: { light: "#fff", dark: "#000" } },
 				}]);
 			}
 			return Response.json([]);
 		}));
 
 		const response = await app.request(
-			"https://phaseo.app/api/account/settings/usage/metadata?workspaceId=workspace-1&models=veo-3.1-fast-generate-001",
+			"https://phaseo.app/api/account/settings/usage/metadata?workspaceId=workspace-1&models=veo-3.1-fast-generate-001&providers=google",
 			{ headers: { authorization: "Bearer session-token" } },
 			env,
 		);
 		expect(response.status).toBe(200);
 		const payload = await response.json() as any;
+		expect(selects.filter((fields) => fields.includes("v2_labs(name,colour:metadata->colour)"))).toHaveLength(2);
+		expect(selects).toContainEqual(expect.stringContaining("prompt_training_policy,colour:metadata->colour"));
+		for (const fields of selects) expect(fields).not.toMatch(/,metadata\b|api_model_id:model_slug/);
+		expect(payload.providerMetadataEntries).toEqual([["google", expect.objectContaining({ colour: "#123456" })]]);
 		expect(payload.modelMetadataEntries).toEqual(expect.arrayContaining([
 			["veo-3.1-fast-generate-001", expect.objectContaining({
 				canonicalModelId: "google/veo-3.1-fast",
 				modelName: "Veo 3.1 Fast",
 				organisationId: "google",
+				organisationColour: { light: "#fff", dark: "#000" },
 			})],
 		]));
 	});

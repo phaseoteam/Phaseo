@@ -76,13 +76,14 @@ export async function metadataForIds(context: Awaited<ReturnType<typeof requireA
 	const providerIds = Array.from(new Set(args.providers ?? [])).filter(Boolean);
 	// Only UUIDs reach the filter; apps from other workspaces are named only when they are public.
 	const appIds = Array.from(new Set(args.apps ?? [])).filter((id) => typeof id === "string" && UUID_PATTERN.test(id));
-	const routeSelect = "api_model_id:model_slug,model_id:model_slug,provider_model_id,provider_model_slug,provider_slug";
+	const modelSelect = "model_id:model_slug,name,organisation_id:lab_slug,organisation:v2_labs(name,colour:metadata->colour)";
+	const routeSelect = "model_id:model_slug,provider_model_id,provider_model_slug,provider_slug";
 	const [modelsResult, routesByModelResult, routesByProviderSlugResult, routesByProviderIdResult, providersResult, appsResult] = await Promise.all([
-		modelIds.length ? context.userClient.from("v2_models").select("model_id:model_slug,name,organisation_id:lab_slug,organisation:v2_labs(name,metadata)").in("model_slug", modelIds) : Promise.resolve({ data: [], error: null }),
+		modelIds.length ? context.userClient.from("v2_models").select(modelSelect).in("model_slug", modelIds) : Promise.resolve({ data: [], error: null }),
 		modelIds.length ? context.userClient.from("v2_model_provider_routes").select(routeSelect).in("model_slug", modelIds) : Promise.resolve({ data: [], error: null }),
 		modelIds.length ? context.userClient.from("v2_model_provider_routes").select(routeSelect).in("provider_model_slug", modelIds) : Promise.resolve({ data: [], error: null }),
 		modelIds.length ? context.userClient.from("v2_model_provider_routes").select(routeSelect).in("provider_model_id", modelIds) : Promise.resolve({ data: [], error: null }),
-		providerIds.length ? context.userClient.from("v2_providers").select("api_provider_id:provider_slug,api_provider_name:name,provider_family_id:provider_family_slug,offer_label,offer_scope,prompt_training_policy,metadata").in("provider_slug", providerIds) : Promise.resolve({ data: [], error: null }),
+		providerIds.length ? context.userClient.from("v2_providers").select("api_provider_id:provider_slug,api_provider_name:name,provider_family_id:provider_family_slug,offer_label,offer_scope,prompt_training_policy,colour:metadata->colour").in("provider_slug", providerIds) : Promise.resolve({ data: [], error: null }),
 		appIds.length ? context.client.from("api_apps").select("id,title,app_key,image_url").in("id", appIds).or(`workspace_id.eq.${context.workspaceId},is_public.eq.true`) : Promise.resolve({ data: [], error: null }),
 	]);
 	const routeRows = [
@@ -93,11 +94,11 @@ export async function metadataForIds(context: Awaited<ReturnType<typeof requireA
 	const requestedProviders = new Set(providerIds.map((provider) => provider.toLowerCase()));
 	const mappingCandidates = new Map<string, Set<string>>();
 	for (const route of routeRows) {
-		const canonicalId = route.model_id ?? route.api_model_id;
+		const canonicalId = route.model_id;
 		if (typeof canonicalId !== "string" || !canonicalId) continue;
 		const routeProvider = typeof route.provider_slug === "string" ? route.provider_slug.trim().toLowerCase() : null;
 		if (requestedProviders.size > 0 && routeProvider && !requestedProviders.has(routeProvider)) continue;
-		for (const alias of [route.api_model_id, route.model_id, route.provider_model_slug, route.provider_model_id]) {
+		for (const alias of [route.model_id, route.provider_model_slug, route.provider_model_id]) {
 			if (typeof alias !== "string" || !modelIds.includes(alias)) continue;
 			const candidates = mappingCandidates.get(alias) ?? new Set<string>();
 			candidates.add(canonicalId);
@@ -110,7 +111,7 @@ export async function metadataForIds(context: Awaited<ReturnType<typeof requireA
 		mappings.set(alias, { model_id: Array.from(candidates)[0] });
 	}
 	const canonicalIds = Array.from(new Set(Array.from(mappings.values()).map((row) => row.model_id).filter(Boolean)));
-	const mappedModelsResult = canonicalIds.length ? await context.userClient.from("v2_models").select("model_id:model_slug,name,organisation_id:lab_slug,organisation:v2_labs(name,metadata)").in("model_slug", canonicalIds) : { data: [], error: null };
+	const mappedModelsResult = canonicalIds.length ? await context.userClient.from("v2_models").select(modelSelect).in("model_slug", canonicalIds) : { data: [], error: null };
 	const canonical = new Map<string, Record<string, unknown>>();
 	for (const row of [...(modelsResult.data ?? []), ...(mappedModelsResult.data ?? [])]) {
 		if (row.model_id) canonical.set(row.model_id, row);
@@ -118,7 +119,7 @@ export async function metadataForIds(context: Awaited<ReturnType<typeof requireA
 	const modelMetadata = new Map<string, Record<string, unknown>>();
 	const addModel = (key: string, row: Record<string, any>, canonicalModelId = row.model_id ?? key) => {
 		const organisation = Array.isArray(row.organisation) ? row.organisation[0] : row.organisation;
-		modelMetadata.set(key, { canonicalModelId, organisationId: row.organisation_id ?? "", organisationName: organisation?.name ?? row.organisation_id ?? "", organisationColour: organisation?.metadata?.colour ?? null, modelName: row.name ?? key });
+		modelMetadata.set(key, { canonicalModelId, organisationId: row.organisation_id ?? "", organisationName: organisation?.name ?? row.organisation_id ?? "", organisationColour: organisation?.colour ?? null, modelName: row.name ?? key });
 	};
 	for (const [id, row] of canonical) addModel(id, row);
 	for (const [alias, mapping] of mappings) {
@@ -129,7 +130,7 @@ export async function metadataForIds(context: Awaited<ReturnType<typeof requireA
 	const providerMetadata = new Map<string, Record<string, unknown>>();
 	for (const provider of providersResult.data ?? []) {
 		providerNames.set(provider.api_provider_id, provider.api_provider_name ?? provider.api_provider_id);
-		providerMetadata.set(provider.api_provider_id, { id: provider.api_provider_id, name: provider.api_provider_name ?? provider.api_provider_id, colour: provider.metadata?.colour ?? null, providerFamilyId: provider.provider_family_id ?? null, offerLabel: provider.offer_label ?? null, offerScope: provider.offer_scope ?? null, promptTrainingPolicy: provider.prompt_training_policy ?? null });
+		providerMetadata.set(provider.api_provider_id, { id: provider.api_provider_id, name: provider.api_provider_name ?? provider.api_provider_id, colour: provider.colour ?? null, providerFamilyId: provider.provider_family_id ?? null, offerLabel: provider.offer_label ?? null, offerScope: provider.offer_scope ?? null, promptTrainingPolicy: provider.prompt_training_policy ?? null });
 	}
 	const appMetadata = new Map<string, Record<string, unknown>>();
 	const appNames = new Map<string, string>();
