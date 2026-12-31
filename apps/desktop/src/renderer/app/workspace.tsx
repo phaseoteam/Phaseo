@@ -21,7 +21,7 @@ export type SettingsPage = "general" | "appearance" | "chat" | "diffs" | "thread
 /** Factory's pages in Settings. */
 export type FactorySettingsPage = "factory-repositories" | "factory-issues" | "factory-pulls" | "factory-notes" | "factory-checking";
 /** A comparison: the chats one prompt was sent to side by side. Its chats share a group of kind "compare" (shared/threadGroups.ts). */
-export type CompareGroup = { id: string; title: string; taskIds: string[]; createdAt: string };
+export type CompareGroup = { id: string; title: string; taskIds: string[]; createdAt: string; updatedAt: string };
 /** "New chat in group": the group a new chat joins when it is sent. It is kept while the person switches project. */
 export type NewChatGroup = Pick<TaskGroup, "id" | "name">;
 
@@ -51,7 +51,7 @@ type WorkspaceState = {
 	/** Opens a comparison; a Code fan-out stays in Code. */
 	openCompare: (id?: string, mode?: WorkspaceMode) => void;
 	compareGroups: CompareGroup[];
-	saveCompareGroup: (group: CompareGroup) => Promise<unknown>;
+	saveCompareGroup: (group: Omit<CompareGroup, "updatedAt">) => Promise<unknown>;
 	removeCompareGroup: (id: string) => void;
 	newChatGroup?: NewChatGroup;
 	setNewChatGroup: (group?: NewChatGroup) => void;
@@ -224,7 +224,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
 	// Comparisons are the chats that share a compare group, newest first.
 	const compareGroups = useMemo<CompareGroup[]>(() => groupsIn(overview.tasks, task => task.group?.kind === "compare")
-		.map(({ group, members }) => ({ id: group.id, title: group.name, taskIds: members.map(task => task.id), createdAt: group.since ?? members[0].createdAt }))
+		.map(({ group, members }) => {
+			const createdAt = group.since ?? members[0].createdAt;
+			const updatedAt = members.map(task => task.updatedAt ?? createdAt).sort().at(-1)!;
+			return { id: group.id, title: group.name, taskIds: members.map(task => task.id), createdAt, updatedAt };
+		})
 		.sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [overview.tasks]);
 	// Comparisons used to live only in this window's storage: once the workspace has loaded, they move into chat groups,
 	// and the old list is dropped once every one of them has moved.

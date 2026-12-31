@@ -154,7 +154,7 @@ function ChatList({ viewport }: { viewport: HTMLDivElement | null }) {
 	type Item = { kind: "row"; row: GroupedRow<TaskOverview>; at: string } | { kind: "compare"; group: CompareGroup; at: string };
 	const items: Item[] = [
 		...groupRows(chats.filter(task => !inPinned(task)), groupOf).map(row => ({ kind: "row" as const, row, at: row.kind === "task" ? row.task.updatedAt : groupPlace(row.group, row.members) })),
-		...groups.map(group => ({ kind: "compare" as const, group, at: group.taskIds.map(id => overview.tasks.find(task => task.id === id)?.updatedAt ?? group.createdAt).sort().at(-1)! })),
+		...groups.map(group => ({ kind: "compare" as const, group, at: group.updatedAt })),
 	].sort((a, b) => b.at.localeCompare(a.at));
 	const buckets = new Map<string, Item[]>();
 	const now = new Date();
