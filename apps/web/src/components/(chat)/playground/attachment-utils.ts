@@ -37,13 +37,27 @@ function readFileAsDataUrl(file: File): Promise<string> {
 	});
 }
 
+// Compare models prepare the same files concurrently. Only share pending reads
+// so later sends can retry failures and we don't retain encoded file contents.
+const pendingReads = new WeakMap<File, Promise<string>>();
+
+function readRequestAttachment(file: File) {
+	const pending = pendingReads.get(file);
+	if (pending) return pending;
+	const read = readFileAsDataUrl(file).finally(() => {
+		pendingReads.delete(file);
+	});
+	pendingReads.set(file, read);
+	return read;
+}
+
 export async function prepareAttachments(
 	files: File[],
 ): Promise<PreparedAttachment[]> {
 	if (!files.length) return [];
 	return Promise.all(
 		files.map(async (file) => {
-			const dataUrl = await readFileAsDataUrl(file);
+			const dataUrl = await readRequestAttachment(file);
 			const mimeType = file.type || "application/octet-stream";
 			return {
 				name: file.name,
