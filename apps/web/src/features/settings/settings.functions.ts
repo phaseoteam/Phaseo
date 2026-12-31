@@ -12,8 +12,8 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 		import("@/lib/fetchers/internal/serverAccountContext"),
 		import("@/lib/flags"),
 	]);
-	const initialData = await fetchSettingsLayoutInitialData();
 	const account = await getServerAccountContext();
+	const initialData = await fetchSettingsLayoutInitialData(account);
 	if (!initialData.signedIn) return { signedIn: false as const };
 	const [showWebhooks, showEnterprise, showAutoRouting, showClassifiers, showSlackAgent, showWorkloadIdentity, showAccountSessions] = await Promise.all([
 		flags.webhookSettingsEnabled(),
