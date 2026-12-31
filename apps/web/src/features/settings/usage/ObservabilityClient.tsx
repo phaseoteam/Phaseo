@@ -78,30 +78,30 @@ function advanceBucket(date: Date, range: ObservabilityRange): Date {
 	return d;
 }
 
-function formatBucketLabel(date: Date, range: ObservabilityRange, locale: string): string {
+function bucketLabelFormatter(range: ObservabilityRange, locale: string): Intl.DateTimeFormat {
 	if (range === "1h") {
 		return new Intl.DateTimeFormat(locale, {
 			hour: "2-digit",
 			minute: "2-digit",
-		}).format(date);
+		});
 	}
 	if (range === "1d") {
 		return new Intl.DateTimeFormat(locale, {
 			hour: "2-digit",
 			day: "numeric",
 			month: "short",
-		}).format(date);
+		});
 	}
 	if (range === "1w" || range === "1m") {
 		return new Intl.DateTimeFormat(locale, {
 			day: "numeric",
 			month: "short",
-		}).format(date);
+		});
 	}
 	return new Intl.DateTimeFormat(locale, {
 		month: "short",
 		year: "numeric",
-	}).format(date);
+	});
 }
 
 function buildEmptySeries(args: {
@@ -113,6 +113,7 @@ function buildEmptySeries(args: {
 	const from = new Date(args.from);
 	const to = new Date(args.to);
 	if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return [];
+	const formatter = bucketLabelFormatter(args.range, args.locale);
 	const points: ObservabilitySeriesPoint[] = [];
 	for (
 		let cursor = floorToBucket(from, args.range);
@@ -121,7 +122,7 @@ function buildEmptySeries(args: {
 	) {
 		points.push({
 			bucket: cursor.toISOString(),
-			label: formatBucketLabel(cursor, args.range, args.locale),
+			label: formatter.format(cursor),
 			value: 0,
 		});
 	}
@@ -218,6 +219,8 @@ function makeRankedItems(args: {
 	}
 
 	return Array.from(current.entries())
+		.sort((a, b) => b[1].tokens - a[1].tokens)
+		.slice(0, args.limit ?? 6)
 		.map(([id, values]) => ({
 			id,
 			label: args.getLabel(id),
@@ -236,9 +239,7 @@ function makeRankedItems(args: {
 				to: args.to,
 				getValue: (cell) => cell.tokens,
 			}),
-		}))
-		.sort((a, b) => b.tokens - a.tokens)
-		.slice(0, args.limit ?? 6);
+		}));
 }
 
 function buildTimeSeriesBreakdown(args: {
@@ -348,11 +349,12 @@ function buildExploreRows(args: {
 	appLabel: (id: string | null) => string;
 	modelLabel: (id: string | null) => string;
 }): ObservabilityExploreRow[] {
+	const formatter = bucketLabelFormatter(args.range, args.locale);
 	const grouped = new Map<string, ObservabilityExploreRow>();
 	for (const cell of args.cells) {
 		const bucketStart = cellBucket(cell, args.range);
 		if (!bucketStart) continue;
-		const bucket = formatBucketLabel(new Date(bucketStart), args.range, args.locale);
+		const bucket = formatter.format(new Date(bucketStart));
 		const model = args.modelLabel(cell.modelId);
 		const apiKey = args.keyLabel(cell.keyId);
 		const app = args.appLabel(cell.appId);
