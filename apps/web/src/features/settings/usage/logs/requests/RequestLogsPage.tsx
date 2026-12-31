@@ -1,3 +1,4 @@
+import RequestsSection from "@/components/(gateway)/usage/RequestsSection";
 import { getTranslations } from "@/i18n/server";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { UsageLogsRoutePage } from "../UsageLogsContent";
@@ -8,5 +9,5 @@ export async function getRequestLogsMetadata(): Promise<PageMetadata> {
 }
 
 export default function RequestLogsPage() {
-	return <UsageLogsRoutePage view="logs" />;
+	return <UsageLogsRoutePage view="logs" Panel={RequestsSection} />;
 }
