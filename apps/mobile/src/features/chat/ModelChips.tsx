@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { Logo } from "@/components/Logo";
 import { HorizontalScroll, Icon, Text } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import type { ModelLabel } from "./Messages";
 import { useModelLabels } from "./models";
 import { changedSettingsCount, type ModelSettings } from "./settings";
 
@@ -22,8 +23,7 @@ export function useOpenModelPicker(chatId: string | null) {
  * Up to three lab logos overlapping. `bare` draws each logo at full size without its tile, as the composer's model
  * button does: a tile shrinks the logo to two thirds, which is too small to read at a button's icon size.
  */
-export function ModelLogoStack({ models, size = 18, bare }: { models: string[]; size?: number; bare?: boolean }) {
-  const labels = useModelLabels();
+export function ModelLogoStack({ models, labels, size = 18, bare }: { models: string[]; labels: ModelLabel; size?: number; bare?: boolean }) {
   const shown = models.slice(0, 3);
   return (
     <View className="flex-row items-center">
