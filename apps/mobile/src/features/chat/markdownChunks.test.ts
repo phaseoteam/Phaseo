@@ -11,6 +11,14 @@ const longAnswer = (bytes: number, seed = 1) => {
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 
 describe("blocks", () => {
+  test("recognizes whitespace-only separators within the streaming tail", () => {
+    const prefix = "Earlier\n\n";
+    const tail = "Heading\nrow\n\u00a0\t\r\n";
+    expect(blockStarts(prefix + tail, prefix.length)).toEqual([]);
+    expect(blockStarts(prefix + tail + "Next", prefix.length)).toEqual([prefix.length + tail.length]);
+    expect(blockStarts(prefix + "row\nrow\nrow", prefix.length)).toEqual([]);
+  });
+
   test("keeps code indentation and trims only the finished block's trailing whitespace", () => {
     const code = "~~~txt\n" + " ".repeat(8192) + "aligned\n~~~";
     const text = code + "\t\u00a0\r\n\r\nAfter  ";
