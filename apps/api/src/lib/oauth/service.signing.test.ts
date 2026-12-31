@@ -200,6 +200,20 @@ describe("OAuth signing key sets", () => {
 		expect((await validateLocalAccessToken(token.access_token)).valid).toBe(true);
 	});
 
+	it("does not leak private key material in malformed JSON errors", async () => {
+		const secretFragment = "super-secret-fragment";
+		for (const [binding, value] of [
+			["PHASEO_OAUTH_PRIVATE_JWKS", `[{"kty":"RSA","d":"${secretFragment}"`],
+			["PHASEO_OAUTH_PRIVATE_JWK", `{"kty":"RSA","d":"${secretFragment}"`],
+		] as const) {
+			configure({ [binding]: value });
+			const error = await issueMcpUpstreamToken(input).catch((caught: unknown) => caught);
+			expect(error).toBeInstanceOf(Error);
+			expect((error as Error).message).toBe(`${binding} must be valid JSON`);
+			expect((error as Error).message).not.toContain(secretFragment);
+		}
+	});
+
 	it("fails loudly on misconfigured key sets", async () => {
 		configure({ PHASEO_OAUTH_PRIVATE_JWKS: JSON.stringify([rsaKey, { ...rsaKey, kid: "rsa-1" }]) });
 		await expect(issueMcpUpstreamToken(input)).rejects.toThrow("Duplicate kid");

@@ -24,67 +24,57 @@ type JwsAlgorithmSpec = {
 	kty: "RSA" | "EC";
 	crv?: string;
 	importParams: RsaHashedImportParams | EcKeyImportParams;
-	signParams: AlgorithmIdentifier | RsaPssParams | EcdsaParams;
-	verifyParams: AlgorithmIdentifier | RsaPssParams | EcdsaParams;
+	params: AlgorithmIdentifier | RsaPssParams | EcdsaParams;
 };
 
 const ALGORITHMS: Record<JwsAlg, JwsAlgorithmSpec> = {
 	RS256: {
 		kty: "RSA",
 		importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-		signParams: { name: "RSASSA-PKCS1-v1_5" },
-		verifyParams: { name: "RSASSA-PKCS1-v1_5" },
+		params: { name: "RSASSA-PKCS1-v1_5" },
 	},
 	RS384: {
 		kty: "RSA",
 		importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-384" },
-		signParams: { name: "RSASSA-PKCS1-v1_5" },
-		verifyParams: { name: "RSASSA-PKCS1-v1_5" },
+		params: { name: "RSASSA-PKCS1-v1_5" },
 	},
 	RS512: {
 		kty: "RSA",
 		importParams: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-512" },
-		signParams: { name: "RSASSA-PKCS1-v1_5" },
-		verifyParams: { name: "RSASSA-PKCS1-v1_5" },
+		params: { name: "RSASSA-PKCS1-v1_5" },
 	},
 	PS256: {
 		kty: "RSA",
 		importParams: { name: "RSA-PSS", hash: "SHA-256" },
-		signParams: { name: "RSA-PSS", saltLength: 32 },
-		verifyParams: { name: "RSA-PSS", saltLength: 32 },
+		params: { name: "RSA-PSS", saltLength: 32 },
 	},
 	PS384: {
 		kty: "RSA",
 		importParams: { name: "RSA-PSS", hash: "SHA-384" },
-		signParams: { name: "RSA-PSS", saltLength: 48 },
-		verifyParams: { name: "RSA-PSS", saltLength: 48 },
+		params: { name: "RSA-PSS", saltLength: 48 },
 	},
 	PS512: {
 		kty: "RSA",
 		importParams: { name: "RSA-PSS", hash: "SHA-512" },
-		signParams: { name: "RSA-PSS", saltLength: 64 },
-		verifyParams: { name: "RSA-PSS", saltLength: 64 },
+		params: { name: "RSA-PSS", saltLength: 64 },
 	},
 	ES256: {
 		kty: "EC",
 		crv: "P-256",
 		importParams: { name: "ECDSA", namedCurve: "P-256" },
-		signParams: { name: "ECDSA", hash: "SHA-256" },
-		verifyParams: { name: "ECDSA", hash: "SHA-256" },
+		params: { name: "ECDSA", hash: "SHA-256" },
 	},
 	ES384: {
 		kty: "EC",
 		crv: "P-384",
 		importParams: { name: "ECDSA", namedCurve: "P-384" },
-		signParams: { name: "ECDSA", hash: "SHA-384" },
-		verifyParams: { name: "ECDSA", hash: "SHA-384" },
+		params: { name: "ECDSA", hash: "SHA-384" },
 	},
 	ES512: {
 		kty: "EC",
 		crv: "P-521",
 		importParams: { name: "ECDSA", namedCurve: "P-521" },
-		signParams: { name: "ECDSA", hash: "SHA-512" },
-		verifyParams: { name: "ECDSA", hash: "SHA-512" },
+		params: { name: "ECDSA", hash: "SHA-512" },
 	},
 };
 
@@ -186,7 +176,7 @@ export async function signJws(
 	alg: JwsAlg,
 ): Promise<Uint8Array<ArrayBuffer>> {
 	const spec = ALGORITHMS[alg];
-	const signature = await crypto.subtle.sign(spec.signParams, privateKey, new TextEncoder().encode(signingInput));
+	const signature = await crypto.subtle.sign(spec.params, privateKey, new TextEncoder().encode(signingInput));
 	return new Uint8Array(signature);
 }
 
@@ -197,5 +187,5 @@ export async function verifyJws(
 	alg: JwsAlg,
 ): Promise<boolean> {
 	const spec = ALGORITHMS[alg];
-	return crypto.subtle.verify(spec.verifyParams, publicKey, signature, new TextEncoder().encode(signingInput));
+	return crypto.subtle.verify(spec.params, publicKey, signature, new TextEncoder().encode(signingInput));
 }

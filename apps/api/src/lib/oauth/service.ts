@@ -312,10 +312,20 @@ export function normalizeUserCode(value: string): string {
 	return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(.{4})(.+)$/, "$1-$2");
 }
 
+function parseJsonBinding(raw: string, bindingName: string): unknown {
+	try {
+		return JSON.parse(raw);
+	} catch {
+		// Never surface the parser message: V8 includes a snippet of the input,
+		// which would leak private key material into logs and telemetry.
+		throw new Error(`${bindingName} must be valid JSON`);
+	}
+}
+
 function configuredPrivateJwks(bindings: ReturnType<typeof getBindings>): Jwk[] {
 	const rawJwks = String(bindings.PHASEO_OAUTH_PRIVATE_JWKS ?? "").trim();
 	if (rawJwks) {
-		const parsed: unknown = JSON.parse(rawJwks);
+		const parsed = parseJsonBinding(rawJwks, "PHASEO_OAUTH_PRIVATE_JWKS");
 		if (
 			!Array.isArray(parsed) ||
 			parsed.length === 0 ||
@@ -327,7 +337,7 @@ function configuredPrivateJwks(bindings: ReturnType<typeof getBindings>): Jwk[] 
 	}
 	const rawJwk = String(bindings.PHASEO_OAUTH_PRIVATE_JWK ?? "").trim();
 	if (rawJwk) {
-		const parsed: unknown = JSON.parse(rawJwk);
+		const parsed = parseJsonBinding(rawJwk, "PHASEO_OAUTH_PRIVATE_JWK");
 		if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
 			throw new Error("PHASEO_OAUTH_PRIVATE_JWK must be a JSON private JWK");
 		}

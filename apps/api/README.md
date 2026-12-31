@@ -161,19 +161,26 @@ it, such as `PS256` for an RSA-PSS key; an RSA key without `alg` defaults to `RS
 Supported algorithms are `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`,
 `ES256`, `ES384` and `ES512`.
 
+Cloudflare caps one Worker secret at 5 KB. A compact RSA-4096 private JWK is about
+3.2 KB, so two cannot fit in one `PHASEO_OAUTH_PRIVATE_JWKS`; check the combined JSON
+size before rotating and use smaller RSA keys or EC keys if needed.
+
 To rotate:
 
 1. Add the new private JWK to `PHASEO_OAUTH_PRIVATE_JWKS` alongside the old key while
-   leaving the old key active, and deploy. Wait for the JWKS cache window so verifiers
-   have both keys before any token is signed with the new one. When migrating from
-   `PHASEO_OAUTH_PRIVATE_JWK`, give the old key its existing published `kid` in the
-   array (`phaseo-oauth-v1` if it had none) so outstanding tokens still verify.
-2. Set `PHASEO_OAUTH_ACTIVE_KID` to the new `kid` and deploy. Keep
-   `PHASEO_OAUTH_SIGNING_ALGS` on the web app aligned with the API's
-   `access_token_signing_alg_values_supported` (active key first, retired
-   verification algorithms after) while both keys are published.
+   leaving the old key active, set the web app's `PHASEO_OAUTH_SIGNING_ALGS` to both
+   algorithms (old active first, new after), and deploy. Wait out the API/web discovery
+   and JWKS cache windows (API metadata and JWKS are 5 minutes; web discovery is 1 hour
+   plus stale-while-revalidate) so verifiers have both keys and algorithms before any
+   token is signed with the new key. When migrating from `PHASEO_OAUTH_PRIVATE_JWK`,
+   give the old key its existing published `kid` in the array (`phaseo-oauth-v1` if it
+   had none) so outstanding tokens still verify.
+2. Set `PHASEO_OAUTH_ACTIVE_KID` to the new `kid` and update the web app's
+   `PHASEO_OAUTH_SIGNING_ALGS` to the new algorithm first and the old algorithm after,
+   then deploy.
 3. Keep the old key published until the longest token lifetime (delegated access
-   tokens last 7 days) has passed, then remove it and deploy.
+   tokens last 7 days) has passed, then remove it, drop the old algorithm from web
+   discovery, and deploy.
 
 Store private JWKs as deployment secrets; never commit them or log their values.
 Web OAuth discovery reads `PHASEO_OAUTH_SIGNING_ALGS` (comma-separated; default
