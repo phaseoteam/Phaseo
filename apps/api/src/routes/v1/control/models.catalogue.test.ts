@@ -3162,3 +3162,24 @@ describe("fetchCatalogue service tiers", () => {
         expect(batchModel?.providers[0]?.service_tiers).toEqual(["priority", "standard"]);
     });
 });
+
+describe("mergeParamDetails", () => {
+    it("deduplicates and sorts string options across providers", async () => {
+        const { mergeParamDetails } = await import("./models.catalogue");
+        const result = mergeParamDetails(
+            { size: { values: ["medium", "large"], providers: ["b"] } },
+            { size: { values: ["small", "large"], providers: ["a"] } },
+        );
+        expect(result.size).toEqual({ values: ["large", "medium", "small"], providers: ["a", "b"] });
+    });
+
+    it("keeps distinct scalar types and merges equivalent structured options", async () => {
+        const { mergeParamDetails } = await import("./models.catalogue");
+        const result = mergeParamDetails(
+            { option: { values: [1, { size: 2 }] } },
+            { option: { values: ["1", { size: 2 }] } },
+        );
+        expect(result.option.values).toHaveLength(3);
+        expect(result.option.values).toEqual(expect.arrayContaining([1, "1", { size: 2 }]));
+    });
+});

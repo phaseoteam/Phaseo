@@ -16,7 +16,7 @@ import {
     type OfferServiceTier,
     type PricingMeterSummary,
     type PricingSummary,
-    type SupportedParamDetail,
+    mergeParamDetails,
     type SupportedParamDetails,
 } from "./models.catalogue";
 import { buildFeedResponse, parseFeedFormat, type FeedItem } from "./models.feeds";
@@ -390,38 +390,6 @@ function toModelOffer(
         pricing: model.provider_pricing?.[provider.api_provider_id]
             ?? scopePricingSummary(model.pricing, new Set([provider.api_provider_id])),
     };
-}
-
-function mergeParamDetail(a: SupportedParamDetail, b: SupportedParamDetail): SupportedParamDetail {
-    const merged: SupportedParamDetail = { ...a, ...b };
-    const values = [
-        ...(Array.isArray(a.values) ? a.values : []),
-        ...(Array.isArray(b.values) ? b.values : []),
-    ];
-    if (values.length > 0) {
-        merged.values = Array.from(new Set(values.map((value) => JSON.stringify(value))))
-            .map((value) => JSON.parse(value))
-            .sort((left, right) => String(left).localeCompare(String(right)));
-    }
-    const providers = [
-        ...(Array.isArray(a.providers) ? a.providers : []),
-        ...(Array.isArray(b.providers) ? b.providers : []),
-    ].filter((provider): provider is string => typeof provider === "string" && provider.length > 0);
-    if (providers.length > 0) {
-        merged.providers = Array.from(new Set(providers)).sort((left, right) => left.localeCompare(right));
-    }
-    return merged;
-}
-
-function mergeParamDetails(...items: Array<SupportedParamDetails | undefined | null>): SupportedParamDetails {
-    const out: SupportedParamDetails = {};
-    for (const item of items) {
-        if (!item) continue;
-        for (const [name, detail] of Object.entries(item)) {
-            out[name] = out[name] ? mergeParamDetail(out[name], detail) : { ...detail };
-        }
-    }
-    return out;
 }
 
 function detailsForParamNames(params: string[], providerId: string): SupportedParamDetails {

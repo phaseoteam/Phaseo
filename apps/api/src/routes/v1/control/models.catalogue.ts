@@ -629,9 +629,10 @@ function mergeParamDetail(a: SupportedParamDetail, b: SupportedParamDetail): Sup
         ...(Array.isArray(b.values) ? b.values : []),
     ];
     if (values.length > 0) {
-        merged.values = Array.from(new Set(values.map((value) => JSON.stringify(value))))
-            .map((value) => JSON.parse(value))
-            .sort((left, right) => String(left).localeCompare(String(right)));
+        const unique = values.every((value) => typeof value === "string")
+            ? Array.from(new Set(values))
+            : Array.from(new Set(values.map((value) => JSON.stringify(value)))).map((value) => JSON.parse(value));
+        merged.values = unique.sort((left, right) => String(left).localeCompare(String(right)));
     }
     const providers = [
         ...(Array.isArray(a.providers) ? a.providers : []),
