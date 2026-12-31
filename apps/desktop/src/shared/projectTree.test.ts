@@ -5,6 +5,12 @@ import { isRefName, validateGitDiffRequest } from "./gitDiff";
 const files = ["README.md", "src/app.ts", "src/lib/util.ts", "src/lib/b.ts", "docs/guide.md", "src2/x.ts"];
 
 describe("project tree", () => {
+	it("sorts numbers naturally and breaks case ties before truncating", () => {
+		const files = ["file10", "file2", "File2", "file3", "dir10/a", "dir2/b"];
+		const result = projectTreeEntries(files, { type: "list", directory: "" }, 5);
+		expect(result.entries.map(entry => entry.name)).toEqual(["dir2", "dir10", "File2", "file2", "file3"]);
+		expect(result.truncated).toBe(true);
+	});
 	it("lists one folder's children, folders first, by name", () => {
 		expect(projectTreeEntries(files, { type: "list", directory: "" }).entries.map(entry => `${entry.directory ? "d" : "f"}:${entry.path}`)).toEqual(["d:docs", "d:src", "d:src2", "f:README.md"]);
 		expect(projectTreeEntries(files, { type: "list", directory: "src" }).entries.map(entry => entry.name)).toEqual(["lib", "app.ts"]);
