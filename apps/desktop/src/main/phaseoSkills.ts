@@ -1,6 +1,5 @@
 import { constants } from "node:fs";
 import { open, opendir } from "node:fs/promises";
-import { parse } from "yaml";
 import { resolveProjectPath } from "./projectFiles";
 import { contentHash } from "./projectEdits";
 import type { NativeAction, NativeActionEntry } from "../shared/nativeActions";
@@ -68,6 +67,7 @@ export class PhaseoSkills {
    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length));
    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(source.replace(/^\uFEFF/, ""));
    if (!frontmatter) throw new Error("Skill requires YAML name and description frontmatter.");
+   const { parse } = await import("yaml");
    const metadata: unknown = parse(frontmatter[1], { schema: "failsafe", maxAliasCount: 0, logLevel: "error" });
    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) throw new Error("Invalid skill frontmatter.");
    const fields = metadata as Record<string, unknown>;
