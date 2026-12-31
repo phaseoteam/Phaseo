@@ -296,10 +296,10 @@ const PROVIDER_PROFILES: ProviderProfile[] = [
 			paramPolicy: {
 				supportedParams: ["n", "top_k", "min_p", "repetition_penalty", "logprobs", "top_logprobs"],
 				unsupportedParams: [
-					"tools", "tool_choice", "parallel_tool_calls", "max_tool_calls",
-					"response_format", "reasoning", "modalities", "image_config",
+					"parallel_tool_calls", "max_tool_calls",
+					"reasoning", "modalities", "image_config",
 					"prompt_cache_key", "prompt_cache_retention", "service_tier",
-					"metadata", "background", "safety_identifier", "stream_options",
+					"metadata", "background", "safety_identifier",
 				],
 			},
 		},

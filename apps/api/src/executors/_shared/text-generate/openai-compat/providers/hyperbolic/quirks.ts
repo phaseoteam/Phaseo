@@ -1,11 +1,8 @@
 import type { ProviderQuirks } from "../../quirks/types";
 
 const UNSUPPORTED_CHAT_FIELDS = [
-	"tools",
-	"tool_choice",
 	"parallel_tool_calls",
 	"max_tool_calls",
-	"response_format",
 	"reasoning_effort",
 	"reasoning",
 	"thinking",
@@ -19,7 +16,6 @@ const UNSUPPORTED_CHAT_FIELDS = [
 	"metadata",
 	"background",
 	"safety_identifier",
-	"stream_options",
 ] as const;
 
 export const hyperbolicQuirks: ProviderQuirks = {
