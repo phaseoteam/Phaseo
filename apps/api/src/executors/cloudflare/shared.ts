@@ -1,4 +1,5 @@
 import { getBindings } from "@/runtime/env";
+import { encodeBase64 } from "@executors/_shared/media/remote-media";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import { resolveOpenAICompatKey } from "@providers/openai-compatible/config";
@@ -38,14 +39,7 @@ export function unwrapCloudflareResult(payload: any): any {
 	return payload && typeof payload === "object" && "result" in payload ? payload.result : payload;
 }
 
-export function arrayBufferToBase64(buffer: ArrayBuffer): string {
-	const bytes = new Uint8Array(buffer);
-	let binary = "";
-	for (let index = 0; index < bytes.length; index += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-	}
-	return btoa(binary);
-}
+export const arrayBufferToBase64 = encodeBase64;
 
 export async function blobToBase64(blob: Blob): Promise<string> {
 	return arrayBufferToBase64(await blob.arrayBuffer());

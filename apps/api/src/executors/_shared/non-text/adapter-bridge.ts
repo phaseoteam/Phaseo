@@ -2,6 +2,7 @@
 // Why: Keeps non-text execution on the IR path without going through adapter registry dispatch.
 // How: Converts endpoint IR <-> provider payloads and calls provider endpoint executors directly.
 
+import { encodeBase64 } from "../media/remote-media";
 import type {
 	IRAudioSpeechRequest,
 	IRAudioSpeechResponse,
@@ -150,17 +151,6 @@ function normalizeUsage(raw: any, fallbackRequests: boolean = true): IRUsage | u
 	};
 
 	return usage as IRUsage;
-}
-
-function base64FromBuffer(buffer: ArrayBuffer): string {
-	const bytes = new Uint8Array(buffer);
-	let binary = "";
-	const chunk = 0x8000;
-	for (let i = 0; i < bytes.length; i += chunk) {
-		const slice = bytes.subarray(i, i + chunk);
-		binary += String.fromCharCode(...slice);
-	}
-	return btoa(binary);
 }
 
 function withDefinedValues<T extends Record<string, any>>(value: T): Partial<T> {
@@ -478,7 +468,7 @@ async function adapterResultToIR(
 			let mimeType = payload?.mime_type ?? payload?.audio?.mimeType;
 			if (!audioBase64) {
 				const buffer = await (payload?.upstream as Response).clone().arrayBuffer();
-				audioBase64 = base64FromBuffer(buffer);
+				audioBase64 = encodeBase64(buffer);
 				mimeType = payload?.upstream?.headers?.get("content-type") ?? mimeType;
 			}
 			const speechInput =
