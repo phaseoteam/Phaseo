@@ -12,6 +12,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,10 +67,33 @@ public final class AgentSdk {
   public interface StreamingModelClient extends ModelClient { Iterable<ModelStreamEvent> stream(ModelRequest request) throws Exception; }
   public interface StateAccessor { RunResult load(String runId) throws Exception; void save(RunResult result) throws Exception; }
   public static final class StreamResult {
-    private final List<AgentEvent> events = new ArrayList<>(); private final CompletableFuture<RunResult> result = new CompletableFuture<>();
+    private List<AgentEvent> events = new ArrayList<>();
+    private boolean shared;
+    private final CompletableFuture<RunResult> result = new CompletableFuture<>();
 	private volatile Thread worker;
-    private synchronized void push(AgentEvent event){events.add(event);notifyAll();} private void complete(RunResult value,Throwable error){if(error==null)result.complete(value);else result.completeExceptionally(error);synchronized(this){notifyAll();}}
-    public RunResult getResult(){return result.join();} public synchronized List<AgentEvent> fullStream(){while(!result.isDone())try{wait();}catch(InterruptedException error){Thread.currentThread().interrupt();break;}return List.copyOf(events);} public List<String> textStream(){return fullStream().stream().filter(item->item.type().equals("response.output_text.delta")).map(item->String.valueOf(item.details().get("delta"))).toList();}
+    private synchronized void push(AgentEvent event) {
+      // A cancelled or interrupted reader may still hold a partial snapshot.
+      if (shared) {
+        events = new ArrayList<>(events);
+        shared = false;
+      }
+      events.add(event);
+      notifyAll();
+    }
+    private void complete(RunResult value,Throwable error){if(error==null)result.complete(value);else result.completeExceptionally(error);synchronized(this){notifyAll();}}
+    public RunResult getResult(){return result.join();}
+    public synchronized List<AgentEvent> fullStream() {
+      while (!result.isDone()) {
+        try { wait(); }
+        catch (InterruptedException error) { Thread.currentThread().interrupt(); break; }
+      }
+      if (!shared) {
+        events = Collections.unmodifiableList(events);
+        shared = true;
+      }
+      return events;
+    }
+    public List<String> textStream(){return fullStream().stream().filter(item->item.type().equals("response.output_text.delta")).map(item->String.valueOf(item.details().get("delta"))).toList();}
 	public void cancel(){Thread current=worker;if(current!=null)current.interrupt();result.cancel(true);synchronized(this){notifyAll();}}
   }
   public record ModelRetryConfig(int maxRetries, Duration backoff) {
