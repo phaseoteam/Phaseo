@@ -4,7 +4,7 @@ const mockDb = testDatabase();
 jest.mock("expo-sqlite", () => ({ openDatabaseSync: () => mockDb }));
 
 // eslint-disable-next-line import/first
-import { appendDeltas, copyMessages, createChat, db, deleteMessagesFrom, finishMessage, insertMessage, newerPage, newestMatch, newestPage, olderPage, pageAround, recoverInterrupted, saveSummary, threadSize, threadTail, type MessagePage } from "./db";
+import { appendDeltas, copyMessages, createChat, db, deleteMessagesFrom, finishMessage, insertMessage, listChats, listChatsAsync, newerPage, newestMatch, newestPage, olderPage, pageAround, recoverInterrupted, saveSummary, threadSize, threadTail, type MessagePage } from "./db";
 // eslint-disable-next-line import/first
 import type { ChatMessage } from "./types";
 
@@ -27,6 +27,16 @@ beforeAll(() => {
   db();
   seed("long", 100, ["m/one"]);
   seed("multi", 30, ["m/one", "m/two", "m/three"]);
+});
+
+test("history gives each chat independent defaults and preserves saved model settings", async () => {
+  const defaults = listChats().filter((chat) => chat.id === "long" || chat.id === "multi");
+  expect(defaults.map((chat) => chat.modelSettings)).toEqual([{}, {}]);
+  expect(defaults[0].modelSettings).not.toBe(defaults[1].modelSettings);
+
+  const modelSettings = { "m/one": { temperature: 0.5 } };
+  createChat({ id: "configured", title: "", models: ["m/one"], modelSettings, workspaceId: null, createdAt: 1, updatedAt: 1 });
+  expect((await listChatsAsync()).find((chat) => chat.id === "configured")?.modelSettings).toEqual(modelSettings);
 });
 
 describe("conversation pages", () => {
