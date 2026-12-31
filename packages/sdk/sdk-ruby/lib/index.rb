@@ -460,9 +460,12 @@ module PhaseoSdk
                  else [] end
         { name: name.to_s, value: value, status: status, supported_by: supported_by, accepted_by: accepted_by, unsupported_by: unsupported_by, constraints: constraints, issues: issues }
       end
+      accepted_ids = parameters.map { |parameter| parameter[:accepted_by].to_h { |candidate| [candidate[:id], true] } }
       matching_routes = routes.filter_map do |route|
         reference = parameter_route_reference(route)
-        reference if parameters.all? { |parameter| parameter[:accepted_by].any? { |candidate| candidate[:id] == reference[:id] } }
+        id = reference[:id]
+        # Hash keys use eql?, while numeric IDs previously matched with ==.
+        reference if accepted_ids.all? { |ids| id.is_a?(String) ? ids.key?(id) : ids.each_key.include?(id) }
       end
       issues = []
       issues << "No active routable model endpoints matched the filters" if routes.empty?
