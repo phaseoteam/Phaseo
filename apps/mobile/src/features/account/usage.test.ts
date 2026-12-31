@@ -7,6 +7,17 @@ describe("usage buckets", () => {
   // 19 Oct 2026 14:37 on the phone's clock (tests use local dates, so any time zone works).
   const now = new Date(2026, 9, 19, 14, 37);
 
+  test("groups repeated timestamps across models without carrying totals into the next chart", () => {
+    const range = usageRange("7d", now);
+    const cells = Array.from({ length: 10 }, (_, i) => ({ ...cell(now, 3), modelId: String(i) }));
+    cells.splice(1, 0, { ...cell(new Date(2026, 9, 18), 5), modelId: "other" });
+    const buckets = usageBuckets(cells, range);
+    expect(buckets.at(-1)).toMatchObject({ costNanos: 30, requests: 10, tokens: 1000 });
+    expect(buckets.at(-2)?.costNanos).toBe(5);
+    expect(usageBuckets(cells, range)).toEqual(buckets);
+    expect(usageBuckets(cells, range).at(-1)).not.toBe(buckets.at(-1));
+  });
+
   test("7 days touch 8 calendar days, each starting at local midnight", () => {
     const starts = bucketStarts(usageRange("7d", now));
     expect(starts).toHaveLength(8);

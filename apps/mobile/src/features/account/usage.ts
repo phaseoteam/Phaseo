@@ -49,18 +49,25 @@ export function usageBuckets(cells: UsageCell[], range: UsageRange): UsageBucket
   const starts = bucketStarts(range);
   const buckets = starts.map((start) => ({ start, costNanos: 0, requests: 0, tokens: 0 }));
   if (!buckets.length) return buckets;
+  // Models and keys often share a timestamp. Skip the map for sparse charts.
+  const byTimestamp = cells.length > buckets.length ? new Map<string, UsageBucket>() : null;
   for (const cell of cells) {
-    const at = cell.bucket ? Date.parse(cell.bucket) : NaN;
-    if (!Number.isFinite(at)) continue;
-    // The bucket that starts at or before the cell (an exact match unless the time zone changed meanwhile).
-    let low = 0;
-    let high = starts.length - 1;
-    while (low < high) {
-      const middle = (low + high + 1) >> 1;
-      if (starts[middle]! <= at) low = middle;
-      else high = middle - 1;
+    if (!cell.bucket) continue;
+    let bucket = byTimestamp?.get(cell.bucket);
+    if (!bucket) {
+      const at = Date.parse(cell.bucket);
+      if (!Number.isFinite(at)) continue;
+      // The bucket that starts at or before the cell (an exact match unless the time zone changed meanwhile).
+      let low = 0;
+      let high = starts.length - 1;
+      while (low < high) {
+        const middle = (low + high + 1) >> 1;
+        if (starts[middle]! <= at) low = middle;
+        else high = middle - 1;
+      }
+      bucket = buckets[low]!;
+      byTimestamp?.set(cell.bucket, bucket);
     }
-    const bucket = buckets[low]!;
     bucket.costNanos += cell.costNanos;
     bucket.requests += cell.requests;
     bucket.tokens += cell.tokens;
