@@ -26,6 +26,9 @@ export function isHttpUrl(value: string): boolean {
 
 export function encodeBase64(buffer: ArrayBuffer | Uint8Array): string {
 	const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+	if ("toBase64" in bytes && typeof bytes.toBase64 === "function") {
+		return bytes.toBase64();
+	}
 	const maybeBuffer = (globalThis as any)?.Buffer;
 	if (maybeBuffer) {
 		return maybeBuffer.from(bytes).toString("base64");
