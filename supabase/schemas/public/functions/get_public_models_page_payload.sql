@@ -15,11 +15,10 @@ CREATE OR REPLACE FUNCTION public.get_public_models_page_payload (
   -- under the catalogue revision that write produced, so it must never be pre-write data.
   select coalesce(
     (
-      select case when p_organisation_id is null then snapshot.payload else coalesce((
-        select jsonb_agg(item.value order by item.ordinality)
-        from jsonb_array_elements(snapshot.payload) with ordinality as item(value, ordinality)
-        where item.value->>'organisation_id' = p_organisation_id
-      ), '[]'::jsonb) end
+      select case when p_organisation_id is null then snapshot.payload else
+        jsonb_path_query_array(snapshot.payload, '$[*] ? (@.organisation_id == $org)',
+          jsonb_build_object('org', p_organisation_id))
+      end
       from private.public_models_page_snapshot snapshot
       where p_region is null and p_service_tier is null
         and snapshot.singleton and snapshot.valid_until > now()
