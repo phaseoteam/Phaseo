@@ -493,66 +493,70 @@ function mapIRContentToOpenAI(content: IRContentPart[], providerId?: string): an
 		return content[0].text;
 	}
 
-	return content.flatMap((part) => {
-		if (part.type === "text") {
-			return mapTextPartToOpenAI(part);
+	const parts: any[] = [];
+	content.forEach((part) => parts.push(mapChatPart(part, providerId)));
+	return parts;
+}
+
+function mapChatPart(part: IRContentPart, providerId?: string) {
+	if (part.type === "text") {
+		return mapTextPartToOpenAI(part);
+	}
+
+	if (part.type === "file") {
+		if (isMistralProvider(providerId)) return mapFilePartToMistral(part);
+		const mapped = mapFilePartToOpenAIChat(part);
+		// Chat Completions has no file-by-URL field. Dropping the document would let the model
+		// answer without it, so fail this attempt instead: routing then tries a provider that can
+		// carry it, and the client gets an explicit error if none can.
+		if (!mapped) {
+			throw Object.assign(
+				new Error("This provider's Chat Completions API cannot take a file by URL; send the file as file_data or file_id."),
+				{ code: "unsupported_parameter", param: "file" },
+			);
 		}
+		return mapped;
+	}
 
-		if (part.type === "file") {
-			if (isMistralProvider(providerId)) return [mapFilePartToMistral(part)];
-			const mapped = mapFilePartToOpenAIChat(part);
-			// Chat Completions has no file-by-URL field. Dropping the document would let the model
-			// answer without it, so fail this attempt instead: routing then tries a provider that can
-			// carry it, and the client gets an explicit error if none can.
-			if (!mapped) {
-				throw Object.assign(
-					new Error("This provider's Chat Completions API cannot take a file by URL; send the file as file_data or file_id."),
-					{ code: "unsupported_parameter", param: "file" },
-				);
-			}
-			return [mapped];
-		}
+	if (part.type === "image") {
+		// Chat Completions has no image file_id; OpenAI's executor sends such
+		// requests through Responses, and routing keeps them off other hosts.
+		if (part.source === "id") throw unsupportedImageFileIdError("Chat Completions");
+		const detail = imageDetailForProvider(part.detail, providerId);
+		const url = part.source === "url" ? part.data : `data:${part.mimeType || "image/jpeg"};base64,${part.data}`;
+		return {
+			type: "image_url",
+			image_url: { url, ...(detail ? { detail } : {}) },
+			...cacheMarkFields(part.cacheControl),
+		};
+	}
 
-		if (part.type === "image") {
-			// Chat Completions has no image file_id; OpenAI's executor sends such
-			// requests through Responses, and routing keeps them off other hosts.
-			if (part.source === "id") throw unsupportedImageFileIdError("Chat Completions");
-			const detail = imageDetailForProvider(part.detail, providerId);
-			const url = part.source === "url" ? part.data : `data:${part.mimeType || "image/jpeg"};base64,${part.data}`;
-			return {
-				type: "image_url",
-				image_url: { url, ...(detail ? { detail } : {}) },
-				...cacheMarkFields(part.cacheControl),
-			};
-		}
+	if (part.type === "audio") {
+		const inputAudio = part.source === "url"
+			? { url: part.data, ...(part.format ? { format: part.format } : {}) }
+			: { data: part.data, format: part.format || "wav" };
+		return {
+			type: "input_audio",
+			input_audio: inputAudio,
+			...(part.cacheControl?.type === "prompt_cache_breakpoint"
+				? { prompt_cache_breakpoint: promptCacheBreakpointValue(part.cacheControl) }
+				: {}),
+		};
+	}
 
-		if (part.type === "audio") {
-			const inputAudio = part.source === "url"
-				? { url: part.data, ...(part.format ? { format: part.format } : {}) }
-				: { data: part.data, format: part.format || "wav" };
-			return {
-				type: "input_audio",
-				input_audio: inputAudio,
-				...(part.cacheControl?.type === "prompt_cache_breakpoint"
-					? { prompt_cache_breakpoint: promptCacheBreakpointValue(part.cacheControl) }
-					: {}),
-			};
-		}
+	if (part.type === "provider_block") return { ...part.block };
 
-		if (part.type === "provider_block") return { ...part.block };
+	// The Chat part for video is `video_url` on every host that documents
+	// one (DeepInfra, Novita, Z.ai, Venice, Friendli, io.net, SambaNova, ...).
+	if (part.type === "video") {
+		return {
+			type: "video_url",
+			video_url: { url: part.url },
+		};
+	}
 
-		// The Chat part for video is `video_url` on every host that documents
-		// one (DeepInfra, Novita, Z.ai, Venice, Friendli, io.net, SambaNova, ...).
-		if (part.type === "video") {
-			return {
-				type: "video_url",
-				video_url: { url: part.url },
-			};
-		}
-
-		// Fallback
-		return { type: "text", text: String(part) };
-	});
+	// Fallback
+	return { type: "text", text: String(part) };
 }
 
 /**
