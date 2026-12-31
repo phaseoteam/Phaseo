@@ -10,7 +10,7 @@ import {
 } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-type AssetGrid = typeof import("./BrandMenuAssets").default;
+import BrandMenuAssets from "./BrandMenuAssets";
 
 type BrandMenuTriggerProps = {
 	onContextMenu?: (event: MouseEvent) => void;
@@ -22,25 +22,12 @@ export function BrandMenu({
 }: {
 	children: ReactElement<BrandMenuTriggerProps>;
 }) {
-	const [Assets, setAssets] = useState<AssetGrid | null>(null);
-	const [loadFailed, setLoadFailed] = useState(false);
 	const { resolvedTheme } = useTheme();
 	const [open, setOpen] = useState(false);
-	const loadAssets = () => {
-		setLoadFailed(false);
-		void import("./BrandMenuAssets").then(
-			(module) => setAssets(() => module.default),
-			() => setLoadFailed(true),
-		);
-	};
-	const openBrandMenu = () => {
-		if (!Assets) loadAssets();
-		setOpen(true);
-	};
 	const trigger = cloneElement(children, {
 		onContextMenu: (event: MouseEvent) => {
 			event.preventDefault();
-			openBrandMenu();
+			setOpen(true);
 		},
 		onKeyDown: (event: KeyboardEvent) => {
 			if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
@@ -48,7 +35,7 @@ export function BrandMenu({
 			}
 
 			event.preventDefault();
-			openBrandMenu();
+			setOpen(true);
 		},
 	});
 
@@ -68,24 +55,17 @@ export function BrandMenu({
 			>
 				<BrandMenuContent
 					initialTheme={resolvedTheme === "dark" ? "dark" : "light"}
-					Assets={Assets}
-					loadFailed={loadFailed}
-					retry={loadAssets}
 				/>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }
 
-function BrandMenuContent({ initialTheme, Assets, loadFailed, retry }: {
+function BrandMenuContent({ initialTheme }: {
 	initialTheme: "light" | "dark";
-	Assets: AssetGrid | null;
-	loadFailed: boolean;
-	retry: () => void;
 }) {
 	const t = useTranslations("Site.brandMenu");
 	const themeT = useTranslations("Common.theme");
-	const errors = useTranslations("Common.errors");
 	const [assetTheme, setAssetTheme] = useState(initialTheme);
 
 	return (
@@ -120,18 +100,7 @@ function BrandMenuContent({ initialTheme, Assets, loadFailed, retry }: {
 					</button>
 				</div>
 			</div>
-			{Assets ? (
-				<Assets assetTheme={assetTheme} />
-			) : loadFailed ? (
-				<button type="button" className="w-full rounded-md py-2 text-sm" onClick={retry}>
-					{errors("tryAgain")}
-				</button>
-			) : (
-				<div aria-busy="true" className="grid grid-cols-1 gap-2 min-[22rem]:grid-cols-2">
-					<div className="h-[calc(6rem+3px)] rounded-lg bg-muted" />
-					<div className="h-[calc(6rem+3px)] rounded-lg bg-muted" />
-				</div>
-			)}
+			<BrandMenuAssets assetTheme={assetTheme} />
 		</>
 	);
 }
