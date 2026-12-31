@@ -107,7 +107,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       secondFactorPending = Boolean(factorId);
       setState({ session: next, factorId, ready: true });
     };
-    void supabase.auth.getSession().then(({ data }) => apply(data.session));
+    // INITIAL_SESSION includes the restored session (or null). A separate getSession
+    // would repeat the secure storage read and the MFA check on launch.
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { void apply(next); });
     // Refresh tokens only while the app is in the foreground; the session itself
     // persists until the user signs out, so they sign in once.
