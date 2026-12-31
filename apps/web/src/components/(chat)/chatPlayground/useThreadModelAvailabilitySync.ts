@@ -8,7 +8,7 @@ import {
 	isGeneratedDefaultSystemPrompt,
 	nowIso,
 } from "@/components/(chat)/playground/chat-playground-core";
-import { threadUsesHiddenModel } from "@/lib/chat/modelAccess";
+import { hiddenModelIdSet, threadUsesHiddenModel } from "@/lib/chat/modelAccess";
 import {
 	upsertChat,
 	type ChatModelSettings,
@@ -205,8 +205,9 @@ export function useThreadModelAvailabilitySync({
 		let cancelled = false;
 		(async () => {
 			// Chats on a model this workspace's rules hide stay as saved: moving them would lose their settings for good.
+			const hidden = hiddenModelIdSet(modelAccess);
 			const normalizedThreads = threads.map((thread) =>
-				threadUsesHiddenModel(modelAccess, thread)
+				threadUsesHiddenModel(modelAccess, thread, hidden)
 					? { thread, changed: false }
 					: normalizeThreadForAvailableModels(thread),
 			);
