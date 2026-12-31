@@ -165,9 +165,14 @@ test("scoped polling shares one devtools session without accumulating listeners"
     })), { devtools: { enabled: true } });
     const counts = events.map(event => process.listenerCount(event));
     const pending = client.withOptions({ timeoutMs: 2000 }).videos.wait("v1", { intervalMs: 250 });
+    await vi.advanceTimersByTimeAsync(0);
+    const active = events.map(event => process.listenerCount(event));
+    expect(active).toEqual(counts.map(count => count + 1));
     await vi.advanceTimersByTimeAsync(500);
     await pending;
     expect(sessions).toHaveBeenCalledTimes(1);
+    expect(events.map(event => process.listenerCount(event))).toEqual(active);
+    await vi.advanceTimersByTimeAsync(500);
     expect(events.map(event => process.listenerCount(event))).toEqual(counts);
     mock.assertDone();
   } finally {
