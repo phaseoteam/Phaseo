@@ -314,6 +314,67 @@ describe("versioned context in Worker memory", () => {
     const args = call("openai/model-a");
     const creditKey = `gateway:credit:${WORKSPACE}`;
 
+    it("reads the workspace once across model switches but checks credit every time", async () => {
+        const { fetchGatewayContext } = await import("./context");
+        await fetchGatewayContext(args); await drain();
+        vi.setSystemTime(Date.now() + 31_000);
+        state.reads = [];
+        for (let i = 0; i < 10; i++) {
+            if (i === 1) {
+                const snapshot = JSON.parse(state.store.get(creditKey)!);
+                snapshot.credit.balanceNanos = 0;
+                snapshot.credit.ok = false;
+                state.store.set(creditKey, JSON.stringify(snapshot));
+            }
+            const result = await fetchGatewayContext(call(`openai/switch-${i}`));
+            await drain();
+            expect(result.contextTelemetry?.cacheStatus).toBe("model_miss");
+            expect(result.credit.ok).toBe(i === 0);
+        }
+        expect(state.reads.filter(key => key === creditKey)).toHaveLength(10);
+        expect(state.reads.filter(key => key.startsWith("gateway:workspace-bundle:"))).toHaveLength(1);
+        expect(rpcCalls("gateway_fetch_request_context_bundle")).toHaveLength(1);
+    });
+
+    it("never slides the 30s local cap or the original workspace freshness cutoff", async () => {
+        const { fetchGatewayContext } = await import("./context");
+        const start = Date.now();
+        await fetchGatewayContext(args); await drain();
+        const key = [...state.store.keys()].find(key => key.startsWith("gateway:workspace-bundle:"))!;
+        const switchAt = async (ms: number, reads: number, status = "model_miss") => {
+            vi.setSystemTime(start + ms);
+            state.reads = [];
+            const result = await fetchGatewayContext(call(`openai/model-${ms}`));
+            await drain();
+            expect(result.contextTelemetry?.cacheStatus).toBe(status);
+            expect(state.reads.filter(entry => entry === key)).toHaveLength(reads);
+        };
+        await switchAt(31_000, 1);
+        await switchAt(60_999, 0);
+        await switchAt(61_000, 1);
+        await switchAt(239_998, 1);
+        await switchAt(239_999, 0);
+        await switchAt(240_000, 1); // Exactly 60s left is still usable from KV.
+        await switchAt(240_001, 1, "miss");
+    });
+
+    it.each(["malformed", "other workspace", "future", "unavailable"])("falls back on %s workspace KV data", async reason => {
+        const { fetchGatewayContext } = await import("./context");
+        await fetchGatewayContext(args); await drain();
+        vi.setSystemTime(Date.now() + 31_000);
+        const key = [...state.store.keys()].find(key => key.startsWith("gateway:workspace-bundle:"))!;
+        const bundle = JSON.parse(state.store.get(key)!);
+        if (reason === "unavailable") state.failingPrefixes = [key];
+        if (reason === "malformed") state.store.set(key, "{");
+        if (reason === "other workspace") state.store.set(key, JSON.stringify({ ...bundle, workspaceId: "other" }));
+        if (reason === "future") state.store.set(key, JSON.stringify({ ...bundle, at: Date.now() + 1 }));
+        const result = await fetchGatewayContext(call("openai/model-b"));
+        await drain();
+        expect(state.reads).toContain(key);
+        expect(result.contextTelemetry?.cacheStatus).toBe("miss");
+        expect(rpcCalls("gateway_fetch_request_context_bundle")).toHaveLength(2);
+    });
+
     it.each(["responses", "chat.completions", "text.generate"])("reads only credit for 100 warm %s calls and isolates mutations", async endpoint => {
         const args = call("openai/model-a", { endpoint });
         const { fetchGatewayContext } = await import("./context");
@@ -354,6 +415,9 @@ describe("versioned context in Worker memory", () => {
         const { fetchGatewayContext } = await import("./context");
         const { setKeyVersion } = await import("@core/kv");
         await fetchGatewayContext(args);
+        await drain();
+        vi.setSystemTime(Date.now() + 31_000);
+        expect((await fetchGatewayContext(call("openai/model-b"))).contextTelemetry?.cacheStatus).toBe("model_miss");
         await drain();
         if (scope === "key") await setKeyVersion("id", KEY, 2);
         else await (await import("./workspacePolicy")).bumpWorkspacePolicyVersion(WORKSPACE);

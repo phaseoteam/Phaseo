@@ -92,11 +92,22 @@ const WORKSPACE_BUNDLE_TTL_S = 300;
 type DynamicContextEntry = Parameters<typeof mergeCachedContext>[0]["dynamic"];
 
 /** A cached workspace bundle for this workspace with at least a minute (the KV minimum TTL) left. */
-function usableWorkspaceBundle(value: unknown, workspaceId: string): WorkspaceBundle | null {
-	const bundle = parseWorkspaceBundle(value);
+async function readWorkspaceBundle(key: string, workspaceId: string): Promise<WorkspaceBundle | null> {
+	const local = readLocalText(key);
+	const raw = local ?? await getCache().get(key, "text");
+	if (!raw) return null;
+	const bundle = parseWorkspaceBundle(parseContextEntry(raw));
 	if (!bundle || bundle.workspaceId !== workspaceId) return null;
 	const ageS = (Date.now() - bundle.at) / 1000;
-	return ageS >= 0 && ageS <= WORKSPACE_BUNDLE_TTL_S - 60 ? bundle : null;
+	if (ageS < 0 || ageS > WORKSPACE_BUNDLE_TTL_S - 60) return null;
+	// A concurrent RPC may have populated this isolate during the KV read.
+	if (local === null && readLocalText(key) === null) rememberWorkspaceBundle(key, raw, bundle);
+	return bundle;
+}
+
+function rememberWorkspaceBundle(key: string, raw: string, bundle: WorkspaceBundle) {
+	writeLocalText(key, raw, Math.min(Date.now() + 30_000,
+		bundle.at + (WORKSPACE_BUNDLE_TTL_S - 60) * 1000));
 }
 
 const PRESET_TTL = 120;      // 2 minutes
@@ -1266,7 +1277,7 @@ export async function fetchGatewayContext(args: {
                 telemetry.missReason = !dynamicParsed && !staticParsed ? "both" : !dynamicParsed ? "key" : "model";
             }
             const workspaceBundle = dynamicParsed && !staticParsed && useContextBundle && !args.internalOnly
-                ? usableWorkspaceBundle(parseContextEntry(readLocalText(workspaceBundleCacheKey) ?? await cache.get(workspaceBundleCacheKey, "text")), args.workspaceId)
+                ? await readWorkspaceBundle(workspaceBundleCacheKey, args.workspaceId)
                 : null;
             telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
             if (dynamicParsed && (staticParsed || workspaceBundle)) {
@@ -2095,8 +2106,7 @@ export async function fetchGatewayContext(args: {
                 if (contextBundle && !contextBundle.workspaceFromCache && !args.internalOnly && !hasConfiguredKeyLimits(parsed.keyLimit)) {
                     const raw = JSON.stringify(contextBundle.workspace);
                     // Only versioned, uncapped workspaces. Keep the original age check on read.
-                    writeLocalText(workspaceBundleCacheKey, raw, Math.min(Date.now() + 30_000,
-                        contextBundle.workspace.at + (WORKSPACE_BUNDLE_TTL_S - 60) * 1000));
+                    rememberWorkspaceBundle(workspaceBundleCacheKey, raw, contextBundle.workspace);
                     backgroundCacheWrites.push(cache.put(workspaceBundleCacheKey, raw, { expirationTtl: WORKSPACE_BUNDLE_TTL_S }));
                 }
                 if (backgroundCacheWrites.length > 0) {
