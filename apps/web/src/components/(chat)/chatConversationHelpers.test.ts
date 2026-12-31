@@ -1,12 +1,40 @@
 import { describe, it, expect } from "vitest";
 import {
+	extractGeneratedAudioUrl,
 	extractGeneratedImageUrls,
+	extractGeneratedVideoUrl,
 	isGeneratedDataImage,
+	mayContainGeneratedMedia,
 	sanitizeGeneratedImageSrc,
 	stripMarkdownLink,
 	normalizeAttachmentFile,
 	normalizeAttachmentFiles,
 } from "./chatConversationHelpers";
+
+describe("mayContainGeneratedMedia", () => {
+	it("skips prose and incomplete links without a media marker", () => {
+		for (const text of ["", "Hello!", "**Costs** $5", "[video result](https:/"]) {
+			expect(mayContainGeneratedMedia(text)).toBe(false);
+		}
+	});
+
+	it.each([
+		"Watch HTTPS://example.org/demo.MP4?start=1",
+		"[Generated audio](http://example.org/track)",
+		"[Image result](https://example.org/plot)",
+		"![chart](data:image/png;base64,AAAA)",
+		"![first](https://example.org/a.png) ![second](https://example.org/b.png)",
+	])("preserves media matches at every streaming prefix of %s", (reply) => {
+		for (let end = 0; end <= reply.length; end++) {
+			const text = reply.slice(0, end);
+			if (mayContainGeneratedMedia(text)) continue;
+			expect(extractGeneratedVideoUrl(text)).toBeNull();
+			expect(extractGeneratedAudioUrl(text)).toBeNull();
+			expect(extractGeneratedImageUrls(text)).toEqual([]);
+		}
+		expect(mayContainGeneratedMedia(reply)).toBe(true);
+	});
+});
 
 describe("normalizeAttachmentFile", () => {
 	it("infers HEIC and AVIF image types when dragged files have no MIME type", () => {

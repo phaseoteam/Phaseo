@@ -196,6 +196,12 @@ export function buildModelLink(modelId: string) {
 	return getModelDetailsHref(org, normalizedModelId) ?? "#";
 }
 
+// All generated media patterns require an HTTP(S) URL except Markdown
+// images, which can also carry data URLs. Partial replies are checked anew.
+export function mayContainGeneratedMedia(content: string): boolean {
+	return content.includes("://") || content.includes("![");
+}
+
 export function extractGeneratedVideoUrl(content: string): string | null {
 	const markdownMatch = content.match(
 		/\[[^\]]*(generated video|open generated video|video result|open result)[^\]]*\]\((https?:\/\/[^)\s]+)\)/i,

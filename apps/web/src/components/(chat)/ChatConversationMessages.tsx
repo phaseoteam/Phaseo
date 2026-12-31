@@ -111,6 +111,7 @@ import {
 	getOrgId,
 	inferAudioMimeType,
 	isInternalModelId,
+	mayContainGeneratedMedia,
 	sanitizeHttpMediaUrl,
 	stripMarkdownLink,
 } from "./chatConversationHelpers";
@@ -732,27 +733,28 @@ export function ChatConversationMessages({
 				}
 			}
 			const showRequestError = Boolean(messageRequestError);
-			const videoUrl = isUser
-				? null
-				: sanitizeHttpMediaUrl(extractGeneratedVideoUrl(content));
+			const checkMedia = !isUser && mayContainGeneratedMedia(content);
+			const videoUrl = checkMedia
+				? sanitizeHttpMediaUrl(extractGeneratedVideoUrl(content))
+				: null;
 			const contentWithoutVideoLink = videoUrl
 				? stripMarkdownLink(content, videoUrl)
 				: content;
-			const audioUrl = isUser
-				? null
-				: sanitizeHttpMediaUrl(
+			const audioUrl = checkMedia
+				? sanitizeHttpMediaUrl(
 						extractGeneratedAudioUrl(contentWithoutVideoLink),
-					);
+					)
+				: null;
 			const contentWithoutAudioLink = audioUrl
 				? stripMarkdownLink(contentWithoutVideoLink, audioUrl)
 				: contentWithoutVideoLink;
-			const imageUrls = isUser
-				? []
-				: [...new Set(
+			const imageUrls = checkMedia
+				? [...new Set(
 						extractGeneratedImageUrls(contentWithoutAudioLink)
 							.map((url) => sanitizeGeneratedImageSrc(url))
 							.filter((url): url is string => Boolean(url)),
-					)];
+					)]
+				: [];
 			const contentWithoutMediaLinks = imageUrls.reduce(
 				(content, url) => stripMarkdownLink(content, url),
 				contentWithoutAudioLink,
