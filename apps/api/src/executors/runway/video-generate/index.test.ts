@@ -86,6 +86,22 @@ describe("runway video executor", () => {
 		state.saveVideoJobMetaError = null;
 	});
 
+	it("submits with the workspace key and records the key for polling", async () => {
+		const mock = installFetchMock([{
+			match: url => url.endsWith("/v1/text_to_video"),
+			response: jsonResponse({ id: "byok_task", status: "RUNNING" }),
+		}]);
+		try {
+			const args = buildArgs({ model: "gen4.5", prompt: "A boat", duration: 6, aspectRatio: "16:9" });
+			args.byokMeta = [{ id: "workspace-key", providerId: "runway", keyVersion: null, fingerprintSha256: "test", key: "customer-key", alwaysUse: true }];
+			const result = await execute(args);
+			expect(new Headers(mock.calls[0].headers).get("authorization")).toBe("Bearer customer-key");
+			expect(result).toMatchObject({ keySource: "byok", byokKeyId: "workspace-key" });
+			expect(saveVideoJobMetaMock).toHaveBeenCalledWith("team_test", args.requestId,
+				expect.objectContaining({ providerTaskId: "byok_task", byokKeyId: "workspace-key" }), "byok_task", "in_progress");
+		} finally { mock.restore(); }
+	});
+
 	it("submits async runway task and stores upstream task id", async () => {
 		let capturedBody: any = null;
 		let capturedHeaders: Headers | null = null;

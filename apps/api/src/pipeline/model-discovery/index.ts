@@ -28,6 +28,7 @@ import {
 	loadLatestDiscordNotificationFingerprint,
 	loadPricingPageStates,
 	readBindingEnv,
+	officialDiscoveryKey,
 	resolveDiscoveryApiKey,
 	runPricingMonitorCheck,
 	shouldRunPricingMonitor,
@@ -657,7 +658,7 @@ async function processProvider(
 	addedMaxAgeMs = 0,
 ): Promise<ProviderProcessingResult> {
 	const requiresApiKey = !["none", "optional_bearer"].includes(provider.authStyle ?? "bearer");
-	const apiKey = resolveDiscoveryApiKey(provider);
+	const apiKey = resolveDiscoveryApiKey(provider) ?? officialDiscoveryKey(provider);
 	if (requiresApiKey && !apiKey) {
 		return emptyProviderProcessingResult({
 			providerId: provider.providerId,

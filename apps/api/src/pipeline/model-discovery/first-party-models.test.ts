@@ -1,10 +1,21 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fetchDocumentationIds } from "./first-party-models";
-import { assertSafeDiscoverySnapshot, fetchProviderModels, fetchProviderModelsPayload } from "./helpers";
+import { assertSafeDiscoverySnapshot, fetchProviderModels, fetchProviderModelsPayload, officialDiscoveryKey } from "./helpers";
 import { weeklyCoverage, weeklySlot } from "./weekly-coverage";
 
-vi.mock("@/runtime/env", () => ({ getBindings: () => ({ ANTHROPIC_TEAM_API_KEY: "team", META_MODEL_API_KEY: "meta-key", GATEWAY_PROVIDER_KEYS: JSON.stringify({ ANTHROPIC_API_KEY: "rotated" }) }) }));
-afterEach(() => { vi.unstubAllGlobals(); });
+const discoveryKeys = vi.hoisted(() => ({} as Record<string, string>));
+vi.mock("@/runtime/env", () => ({
+	getBindings: () => ({
+		...discoveryKeys,
+		ANTHROPIC_TEAM_API_KEY: "team",
+		META_MODEL_API_KEY: "meta-key",
+		GATEWAY_PROVIDER_KEYS: JSON.stringify({ ANTHROPIC_API_KEY: "rotated" }),
+	}),
+}));
+afterEach(() => {
+	vi.unstubAllGlobals();
+	for (const key of Object.keys(discoveryKeys)) delete discoveryKeys[key];
+});
 
 it.each([
 	["baidu-docs", ["<tr>\n<td>ERNIE 5.1</td>\n<td>ernie-5.1</td>"], ["ernie-5.1"]],
@@ -147,4 +158,22 @@ it.each([
 	expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "manual", headers: { Authorization: "Bearer " + alternate } });
 	await expect(fetchProviderModelsPayload({ ...provider, modelsEndpoint: "https://example.org" }, primary)).rejects.toThrow("HTTP 401");
 	expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it.each([
+	["anthropic", "anthropic", "https://api.anthropic.com/v1/models", "DISCOVERY_ANTHROPIC_KEY"],
+	["meta", "bearer", "https://api.meta.ai/v1/models", "DISCOVERY_META_KEY"],
+] as const)("uses %s discovery credentials only on the official endpoint", async (providerId, authStyle, modelsEndpoint, name) => {
+	discoveryKeys[name] = "discovery";
+	const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 }))
+		.mockImplementation(() => Response.json({ data: [{ id: "a" }] }));
+	vi.stubGlobal("fetch", fetcher);
+	const provider = { providerId, providerName: providerId, authStyle, modelsEndpoint };
+	expect(officialDiscoveryKey(provider)).toBe("discovery");
+	expect(officialDiscoveryKey({ ...provider, modelsEndpoint: "https://example.org" })).toBeNull();
+	await fetchProviderModelsPayload(provider, "original");
+	await fetchProviderModelsPayload({ ...provider, modelsEndpoint: "https://example.org" }, "original");
+	expect(fetcher.mock.calls[0][1].redirect).toBe("manual");
+	expect(fetcher.mock.calls.map(([, init]) => init.headers.Authorization))
+		.toEqual(["Bearer discovery", "Bearer original", "Bearer original"]);
 });

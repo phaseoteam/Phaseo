@@ -206,6 +206,16 @@ describe("build-provider-key-bundle.mjs", () => {
 	const scriptPath: string = "../../scripts/build-provider-key-bundle.mjs";
 	const load = () => import(/* @vite-ignore */ scriptPath);
 
+	it("isolates gateway discovery credentials from inference and regional deployments", async () => {
+		const { discoveryKeys } = await load();
+		const env = { ANTHROPIC_API_KEY: "team", MODEL_API_KEY: "meta", ANTHROPIC_PERSONAL_API_KEY: "personal" };
+		expect(discoveryKeys("regional", env)).toEqual({});
+		const discovery = discoveryKeys("global", env);
+		expect(discovery).toEqual({ DISCOVERY_ANTHROPIC_KEY: "team", DISCOVERY_META_KEY: "meta" });
+		setupRuntimeFromEnv({ ANTHROPIC_API_KEY: "original", GATEWAY_PROVIDER_KEYS: JSON.stringify(discovery) } as any);
+		expect(getBindings()).toMatchObject({ ...discovery, ANTHROPIC_API_KEY: "original" });
+	});
+
 	it("packs keys into parts under the byte limit, first fit, and reports what did not fit", async () => {
 		const { packParts } = await load();
 		const bundle = { A_API_KEY: "a".repeat(40), B_API_KEY: "b".repeat(40), C_API_KEY: "c".repeat(10) };
@@ -227,8 +237,9 @@ describe("build-provider-key-bundle.mjs", () => {
 	});
 
 	it("keeps each part under Cloudflare's 5 KB secret limit and uses no more parts than there are bindings", async () => {
-		const { MAX_PART_BYTES, MAX_PARTS, PART_BINDINGS } = await load();
+		const { MAX_PART_BYTES, DISCOVERY_PART_BYTES, MAX_PARTS, PART_BINDINGS } = await load();
 		expect(MAX_PART_BYTES).toBeLessThan(5000);
+		expect(DISCOVERY_PART_BYTES).toBeLessThan(5000);
 		expect(PART_BINDINGS).toEqual([...GATEWAY_PROVIDER_KEYS_PART_BINDINGS]);
 		for (const max of Object.values(MAX_PARTS) as number[]) expect(max).toBeLessThanOrEqual(PART_BINDINGS.length);
 	});
