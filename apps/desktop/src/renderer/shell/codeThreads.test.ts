@@ -133,3 +133,13 @@ describe("moving on after parking several chats at once", () => {
 		expect(nextAfterParking(sections, "b")?.id).toBe("c");
 	});
 });
+
+it("sorts settled chats by settlement time, preserving fallback timestamps and ties", () => {
+	const old = task("old", { settledOverride: "settled", settledAt: iso(-10), updatedAt: iso(-1) });
+	const first = task("first", { settledOverride: "settled", settledAt: "invalid", updatedAt: iso(-5) });
+	const second = task("second", { settledOverride: "settled", settledAt: iso(-5) });
+	const latest = task("latest", { settledOverride: "settled", updatedAt: iso(-2) });
+	const { settled } = codeSections([old, first, second, latest], projects, "", now);
+	expect(settled).toEqual([latest, first, second, old]);
+	expect(settled[1]).toBe(first);
+});

@@ -80,7 +80,12 @@ export function codeSections(tasks: TaskOverview[], projects: Project[], scope: 
 	else sections.active = sort(sections.active, (a, b) => Number(b.orderKey === undefined) - Number(a.orderKey === undefined) || keyed(a, b) || activeOrder(b) - activeOrder(a) || b.createdAt.localeCompare(a.createdAt));
 	sections.working.sort((a, b) => workingOrder(b) - workingOrder(a) || a.id.localeCompare(b.id));
 	sections.snoozed.sort((a, b) => time(a.snoozedUntil) - time(b.snoozedUntil));
-	sections.settled.sort((a, b) => (time(b.settledAt) || time(b.updatedAt)) - (time(a.settledAt) || time(a.updatedAt)));
+	if (sections.settled.length > 1) {
+		sections.settled = sections.settled
+			.map(task => ({ task, at: time(task.settledAt) || time(task.updatedAt) }))
+			.sort((a, b) => b.at - a.at)
+			.map(entry => entry.task);
+	}
 	return sections;
 }
 
