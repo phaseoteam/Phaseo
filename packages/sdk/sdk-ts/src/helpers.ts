@@ -313,6 +313,15 @@ export async function downloadTo(stream: ReadableStream<Uint8Array>, destination
 /** Strings are content, never implicitly interpreted as filesystem paths. */
 export function toFile(input: Blob | BufferSource | string, name = "upload", type = "application/octet-stream"): File {
   if (input instanceof File) return input;
-  const content = ArrayBuffer.isView(input) ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength).slice() : input;
+  let content: BlobPart;
+  if (ArrayBuffer.isView(input)) {
+    const { buffer, byteOffset, byteLength } = input;
+    // File snapshots ordinary views itself. Shared and resizable storage needs a fixed copy.
+    content = buffer instanceof ArrayBuffer && !("resizable" in buffer && buffer.resizable)
+      ? new Uint8Array(buffer, byteOffset, byteLength)
+      : new Uint8Array(buffer, byteOffset, byteLength).slice();
+  } else {
+    content = input;
+  }
   return new File([content], name, { type: input instanceof Blob && input.type ? input.type : type });
 }

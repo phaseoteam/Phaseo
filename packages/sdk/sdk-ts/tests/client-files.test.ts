@@ -1,9 +1,19 @@
 import { describe, expect, test, vi } from "vitest";
-import { Phaseo } from "../src/index.js";
+import { Phaseo, toFile } from "../src/index.js";
 import { Client, PhaseoHttpError } from "../src/runtime/client.js";
 import { uploadFile } from "../src/oapi-gen/client/default.js";
 
 describe("Phaseo file content helpers", () => {
+  test("snapshots only the requested upload bytes before the caller reuses the buffer", async () => {
+    for (const buffer of [new ArrayBuffer(8), new SharedArrayBuffer(8)]) {
+      const bytes = new Uint8Array(buffer);
+      bytes.set([99, 1, 2, 3, 4, 98]);
+      const file = toFile(new DataView(buffer, 1, 4), "data.bin");
+      bytes.fill(0);
+      expect(Array.from(new Uint8Array(await file.arrayBuffer()))).toEqual([1, 2, 3, 4]);
+    }
+  });
+
   test("keeps audio URL transcription requests as JSON", async () => {
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       expect(JSON.parse(String(init?.body))).toMatchObject({ model: "test", audio_url: "https://example.test/audio.wav" });
