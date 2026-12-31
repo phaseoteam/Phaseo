@@ -243,9 +243,12 @@ export function checkParameterSupport(
     return { name, value, status, supportedBy, acceptedBy, unsupportedBy, constraints, issues };
   });
 
-  const matchingRoutes = routes
-    .filter(route => parameters.every(parameter => parameter.acceptedBy.some(candidate => candidate.id === routeReference(route).id)))
-    .map(routeReference);
+  let matchingRoutes = routes.map(routeReference);
+  for (const parameter of parameters) {
+    if (!matchingRoutes.length) break;
+    const acceptedIds = new Set(parameter.acceptedBy.map(candidate => candidate.id));
+    matchingRoutes = matchingRoutes.filter(route => acceptedIds.has(route.id));
+  }
   const issues: string[] = [];
   if (routes.length === 0) issues.push("No active routable model endpoints matched the filters");
   else if (matchingRoutes.length === 0 && parameters.length > 0) issues.push("No active route supports all requested parameter values together");

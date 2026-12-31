@@ -270,14 +270,12 @@ def check_parameter_support(
             "issues": issues,
         })
 
-    matching_routes = [
-        _parameter_route_reference(route)
-        for route in routes
-        if all(
-            any(candidate["id"] == _parameter_route_reference(route)["id"] for candidate in parameter["accepted_by"])
-            for parameter in parameters
-        )
-    ]
+    matching_routes = [_parameter_route_reference(route) for route in routes]
+    for parameter in parameters:
+        if not matching_routes:
+            break
+        accepted_ids = {candidate["id"] for candidate in parameter["accepted_by"]}
+        matching_routes = [route for route in matching_routes if route["id"] in accepted_ids]
     issues: list[str] = []
     if not routes:
         issues.append("No active routable model endpoints matched the filters")
