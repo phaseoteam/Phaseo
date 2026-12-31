@@ -168,23 +168,29 @@ size before rotating and use smaller RSA keys or EC keys if needed.
 To rotate:
 
 1. Add the new private JWK to `PHASEO_OAUTH_PRIVATE_JWKS` alongside the old key while
-   leaving the old key active, set the web app's `PHASEO_OAUTH_SIGNING_ALGS` to both
-   algorithms (old active first, new after), and deploy. Wait out the API/web discovery
-   and JWKS cache windows (API metadata and JWKS are 5 minutes; web discovery is 1 hour
-   plus stale-while-revalidate) so verifiers have both keys and algorithms before any
-   token is signed with the new key. When migrating from `PHASEO_OAUTH_PRIVATE_JWK`,
-   give the old key its existing published `kid` in the array (`phaseo-oauth-v1` if it
-   had none) so outstanding tokens still verify.
-2. Set `PHASEO_OAUTH_ACTIVE_KID` to the new `kid` and update the web app's
-   `PHASEO_OAUTH_SIGNING_ALGS` to the new algorithm first and the old algorithm after,
-   then deploy.
+   leaving the old key active, set the web app's `PHASEO_OAUTH_SIGNING_ALGS` to the
+   API's advertised algorithm list including both old and new algorithms (old active
+   first, new after; one copy if they share an algorithm), and deploy. Wait out the
+   API/web discovery and JWKS cache windows (API metadata and JWKS are 5 minutes; web
+   discovery is 1 hour plus stale-while-revalidate) so verifiers have both keys and
+   algorithms before any token is signed with the new key. When migrating from
+   `PHASEO_OAUTH_PRIVATE_JWK`, give the old key its existing published `kid` in the
+   array (`phaseo-oauth-v1` if it had none) so outstanding tokens still verify.
+2. Set `PHASEO_OAUTH_ACTIVE_KID` to the new `kid`, copy the API's advertised algorithm
+   list to the web app's `PHASEO_OAUTH_SIGNING_ALGS` (new first, old after), and
+   deploy.
 3. Keep the old key published until the longest token lifetime (delegated access
-   tokens last 7 days) has passed, then remove it, drop the old algorithm from web
-   discovery, and deploy.
+   tokens last 7 days) has passed, then remove it, copy the API's advertised algorithm
+   list to the web app's `PHASEO_OAUTH_SIGNING_ALGS` (do not drop an algorithm the
+   remaining active key still uses), and deploy.
 
 Store private JWKs as deployment secrets; never commit them or log their values.
-Web OAuth discovery reads `PHASEO_OAUTH_SIGNING_ALGS` (comma-separated; default
-`RS256`) and publishes it as `access_token_signing_alg_values_supported`.
+Set `PHASEO_OAUTH_SIGNING_ALGS` as a `phaseo-web` Worker secret (for example with
+`pnpm --filter @phaseo/web exec wrangler secret put PHASEO_OAUTH_SIGNING_ALGS`), not a
+dashboard-only variable: the production web deploy preserves Worker secrets and would
+replace a dashboard-only variable, reverting discovery to `RS256`. Web OAuth discovery
+reads `PHASEO_OAUTH_SIGNING_ALGS` (comma-separated; default `RS256`) and publishes it
+as `access_token_signing_alg_values_supported`.
 
 ## Observability incident triage
 
