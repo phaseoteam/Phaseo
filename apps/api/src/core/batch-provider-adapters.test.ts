@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../tests/helpers/runtime";
+import { installFetchMock } from "../../tests/helpers/mock-fetch";
 
 import {
 	batchMetaFromProviderPayload,
@@ -11,11 +12,38 @@ import {
 	extractGoogleResponseFileName,
 	extractMistralInlineOutputs,
 	fetchProviderFileContent,
+	fetchProviderBatchOutputEntries,
 	normalizeProviderBatchPayload,
 	normalizeProviderBatchStatus,
 	parseProviderBatchInputEntries,
 	parseProviderBatchListPage,
 } from "./batch-provider-adapters";
+
+it("preserves batch usage, errors and row order across fragmented provider output", async () => {
+	setupRuntimeFromEnv({ OPENAI_API_KEY: "test" });
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			const encoder = new TextEncoder();
+			controller.enqueue(encoder.encode('{"custom_id":"one","response":{"body":{"text":"'));
+			for (let i = 0; i < 64; i++) controller.enqueue(encoder.encode("x".repeat(1024)));
+			controller.enqueue(encoder.encode('","usage":{"total_tokens":7}}}}\r\n\n{"error":{"message":"failed"}}\n{"custom_id":"th'));
+			controller.enqueue(encoder.encode('ree","response":{"body":{"model":"test"}}}'));
+			controller.close();
+		},
+	});
+	const mock = installFetchMock([{ match: url => url.endsWith("/files/output/content"), response: new Response(body) }]);
+	try {
+		const entries = await fetchProviderBatchOutputEntries({ provider: "openai", outputFileId: "output" });
+		expect(entries).toEqual([
+			{ custom_id: "one", response: { status_code: 200, body: { usage: { total_tokens: 7 } } } },
+			{ custom_id: "response-2", error: { message: "failed" } },
+			{ custom_id: "three", response: { status_code: 200, body: { model: "test" } } },
+		]);
+	} finally {
+		mock.restore();
+		teardownTestRuntime();
+	}
+});
 
 describe("batch provider status normalization", () => {
 	it("uses Alibaba Cloud's OpenAI-compatible Files and Batch lifecycle", () => {
