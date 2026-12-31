@@ -57,12 +57,16 @@ export const batchApiFlag = statsigGate(BATCH_API_GATE);
 
 export const gatewayIoLoggingFlag = statsigGate(GATEWAY_IO_LOGGING_GATE);
 
-export async function webhookSettingsEnabled(): Promise<boolean> {
+async function gateOrAdmin(gate: () => Promise<boolean>, admin = isAdminViewer()): Promise<boolean> {
 	const [gateEnabled, isAdmin] = await Promise.all([
-		batchApiFlag().catch(() => false),
-		isAdminViewer().catch(() => false),
+		gate().catch(() => false),
+		admin.catch(() => false),
 	]);
 	return gateEnabled || isAdmin;
+}
+
+export async function webhookSettingsEnabled(): Promise<boolean> {
+	return gateOrAdmin(batchApiFlag);
 }
 
 export const autoRoutingFlag = statsigGate(AUTO_ROUTING_GATE);
@@ -94,11 +98,17 @@ export async function accountSessionsEnabled(): Promise<boolean> {
  * see it anyway, to test with their own Slack app; web-api still checks roles.
  */
 export async function slackAgentSettingsEnabled(): Promise<boolean> {
-	const [gateEnabled, isAdmin] = await Promise.all([
-		slackAgentFlag().catch(() => false),
-		isAdminViewer().catch(() => false),
+	return gateOrAdmin(slackAgentFlag);
+}
+
+/** Share the role lookup only within this sidebar load. */
+export async function settingsSidebarIntegrationFlags() {
+	const admin = isAdminViewer();
+	const [showWebhooks, showSlackAgent] = await Promise.all([
+		gateOrAdmin(batchApiFlag, admin),
+		gateOrAdmin(slackAgentFlag, admin),
 	]);
-	return gateEnabled || isAdmin;
+	return { showWebhooks, showSlackAgent };
 }
 
 export const presetExperimentsFlag = statsigGate(PRESET_EXPERIMENTS_GATE);
