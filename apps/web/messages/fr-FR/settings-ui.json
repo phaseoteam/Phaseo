@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "{freeRequests} requêtes par mois sans frais de service, puis {feePercent} % du coût équivalent chez le fournisseur.",
-		"usageResetsAt": "Réinitialisation de l’utilisation :",
+		"monthlyUsageDescription": "Phaseo ne facture aucuns frais de service pour les {freeRequests} premières requêtes BYOK terminées par espace de travail chaque mois UTC. Au-delà, les frais sont de {feePercent} % du coût équivalent chez le fournisseur. Celui-ci facture directement l’utilisation du modèle.",
+		"usageResetsAt": "Réinitialisation le",
 		"providerKeysDescription": "Définissez la priorité des identifiants ou gardez-les comme solutions de secours pour les requêtes au fournisseur.",
 		"batchJobsNote": "Les tâches par lot utilisent actuellement les identifiants gérés par Phaseo, et non les clés BYOK.",
-		"unknownDate": "Inconnu"
+		"unknownDate": "Inconnu",
+		"usage": "Utilisation mensuelle",
+		"included": "{count} requêtes incluses",
+		"remaining": "{count, plural, =1 {# restante} other {# restantes}}",
+		"over": "{count} hors forfait",
+		"billing": "Comprendre la facturation",
+		"search": "Rechercher un fournisseur",
+		"empty": "Aucun fournisseur correspondant",
+		"connected": "Connectés",
+		"providers": "Fournisseurs",
+		"unavailable": "Indisponibles",
+		"external": "Fournisseur externe",
+		"byokUnavailable": "BYOK indisponible",
+		"reason": "Ce fournisseur ne dispose d’aucune route BYOK active avec tarif."
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "Fil d’Ariane",

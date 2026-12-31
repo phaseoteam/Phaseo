@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "{freeRequests} अनुरोध प्रति माह पर कोई सेवा शुल्क नहीं; इसके बाद प्रदाता के समतुल्य शुल्क का {feePercent}% लागू होगा।",
-		"usageResetsAt": "उपयोग रीसेट होने का समय:",
+		"monthlyUsageDescription": "Phaseo हर UTC महीने में प्रति वर्कस्पेस पहले {freeRequests} पूरे हुए BYOK अनुरोधों पर कोई सेवा शुल्क नहीं लेता। उसके बाद प्रदाता की समतुल्य लागत का {feePercent}% शुल्क लगता है। मॉडल के उपयोग का बिल प्रदाता सीधे भेजता है।",
+		"usageResetsAt": "रीसेट की तारीख",
 		"providerKeysDescription": "क्रेडेंशियल की प्राथमिकता तय करें या उन्हें प्रदाता अनुरोधों के लिए फ़ॉलबैक के रूप में रखें।",
 		"batchJobsNote": "फ़िलहाल बैच जॉब Phaseo-प्रबंधित क्रेडेंशियल का उपयोग करते हैं, BYOK कुंजियों का नहीं।",
-		"unknownDate": "अज्ञात"
+		"unknownDate": "अज्ञात",
+		"usage": "मासिक उपयोग",
+		"included": "{count} अनुरोध शामिल",
+		"remaining": "{count, plural, other {# शेष}}",
+		"over": "सीमा से {count} अधिक",
+		"billing": "बिलिंग कैसे काम करती है",
+		"search": "प्रदाता खोजें",
+		"empty": "कोई मेल खाता प्रदाता नहीं मिला",
+		"connected": "कनेक्ट किए गए",
+		"providers": "प्रदाता",
+		"unavailable": "अनुपलब्ध",
+		"external": "बाहरी प्रदाता",
+		"byokUnavailable": "BYOK अनुपलब्ध",
+		"reason": "इस प्रदाता के लिए कोई सक्रिय BYOK रूट तय कीमत के साथ उपलब्ध नहीं है।"
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "नेविगेशन पथ",

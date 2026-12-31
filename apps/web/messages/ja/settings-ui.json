@@ -4758,11 +4758,24 @@
 		}
 	},
 	"byokPageCopy": {
-		"monthlyUsageDescription": "月間 {freeRequests} 件まではサービス手数料がかかりません。それ以降は、プロバイダー相当額の {feePercent}% がかかります。",
-		"usageResetsAt": "使用量のリセット日時：",
+		"monthlyUsageDescription": "UTC の各月、ワークスペースごとに完了した BYOK リクエストの最初の {freeRequests} 件は Phaseo の手数料が無料です。以降はプロバイダーの料金相当額の {feePercent}% がかかります。モデル利用料はプロバイダーが直接請求します。",
+		"usageResetsAt": "リセット日",
 		"providerKeysDescription": "認証情報の優先順位を設定するか、プロバイダーへのリクエスト用のフォールバックとして保持します。",
 		"batchJobsNote": "現在、バッチジョブでは Phaseo 管理の認証情報を使用し、BYOK キーは使用しません。",
-		"unknownDate": "不明"
+		"unknownDate": "不明",
+		"usage": "月間使用量",
+		"included": "対象リクエスト {count} 件",
+		"remaining": "{count, plural, other {残り # 件}}",
+		"over": "超過 {count} 件",
+		"billing": "料金の仕組み",
+		"search": "プロバイダーを検索",
+		"empty": "一致するプロバイダーはありません",
+		"connected": "接続済み",
+		"providers": "プロバイダー",
+		"unavailable": "利用不可",
+		"external": "外部プロバイダー",
+		"byokUnavailable": "BYOK 利用不可",
+		"reason": "このプロバイダーには料金が設定された有効な BYOK ルートがありません。"
 	},
 	"byokProviderPageCopy": {
 		"breadcrumb": "パンくずリスト",

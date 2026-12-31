@@ -88,7 +88,7 @@ function SortableKeyRow({ entry, index, count, provider, modelOptions, apiKeyOpt
 	entry: ByokKeyEntry;
 	index: number;
 	count: number;
-	provider: { id: string; name: string };
+	provider: { id: string; name: string; available?: boolean };
 	modelOptions: Option[];
 	apiKeyOptions: Option[];
 	disabled: boolean;
@@ -119,7 +119,7 @@ function SortableKeyRow({ entry, index, count, provider, modelOptions, apiKeyOpt
 }
 
 function KeySection({ provider, mode, entries, modelOptions, apiKeyOptions, saving, expandedId, draftMode, onToggle, onAdd, onCancelDraft, onMove }: {
-	provider: { id: string; name: string };
+	provider: { id: string; name: string; available?: boolean };
 	mode: "priority" | "fallback";
 	entries: ByokKeyEntry[];
 	modelOptions: Option[];
@@ -143,7 +143,7 @@ function KeySection({ provider, mode, entries, modelOptions, apiKeyOptions, savi
 					<div className="flex items-center gap-2"><h2 className="text-base font-semibold">{isPriority ? t("byokControls.prioritized") : t("byokControls.fallback")}</h2><span className="text-xs tabular-nums text-muted-foreground">{entries.length}/{MAX_BYOK_KEYS_PER_MODE}</span></div>
 					<p className="mt-0.5 text-sm text-muted-foreground">{isPriority ? t("byokControls.prioritizedDescription") : t("byokControls.fallbackDescription")}</p>
 				</div>
-				<Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={atLimit} onClick={() => onAdd(mode)}>{atLimit ? t("byokControls.keyLimitReached") : t("byokControls.addKey")}</Button>
+				{provider.available !== false && <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={atLimit} onClick={() => onAdd(mode)}>{atLimit ? t("byokControls.keyLimitReached") : t("byokControls.addKey")}</Button>}
 			</div>
 			<SortableContext items={entries.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
 				{entries.length === 0 ? (
@@ -183,7 +183,7 @@ export function reorderByokEntries(entries: ByokKeyEntry[], activeId: string, ov
 	return [...unaffected, ...nextSource, ...normalizedTarget];
 }
 
-export default function ByokProviderKeys({ provider, entries, modelOptions, apiKeyOptions }: { provider: { id: string; name: string }; entries: ByokKeyEntry[]; modelOptions: Option[]; apiKeyOptions: Option[] }) {
+export default function ByokProviderKeys({ provider, entries, modelOptions, apiKeyOptions }: { provider: { id: string; name: string; available?: boolean }; entries: ByokKeyEntry[]; modelOptions: Option[]; apiKeyOptions: Option[] }) {
 	const t = useTranslations("SettingsUI");
 	const write = useSettingsWrite();
 	const [displayEntries, setDisplayEntries] = useState(() => [...entries].sort((a, b) => a.sortOrder - b.sortOrder));
