@@ -55,7 +55,7 @@ const parseJson = <T,>(value: string | null, fallback: T): T => {
   try { return JSON.parse(value) as T; } catch { return fallback; }
 };
 
-const toChat = (row: ChatRow): Chat => ({ id: row.id, title: row.title, models: parseJson(row.models, []), modelSettings: parseJson<Record<string, ModelSettings>>(row.model_settings, {}), pinned: row.pinned === 1, workspaceId: row.workspace_id, preview: row.preview, createdAt: row.created_at, updatedAt: row.updated_at });
+const toChat = (row: ChatRow): Chat => ({ id: row.id, title: row.title, models: parseJson(row.models, []), modelSettings: row.model_settings === "{}" ? {} : parseJson<Record<string, ModelSettings>>(row.model_settings, {}), pinned: row.pinned === 1, workspaceId: row.workspace_id, preview: row.preview, createdAt: row.created_at, updatedAt: row.updated_at });
 
 export const toMessage = (row: MessageRow): ChatMessage => ({
   id: row.id,
