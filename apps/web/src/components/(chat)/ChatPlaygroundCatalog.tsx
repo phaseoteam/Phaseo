@@ -11,7 +11,15 @@ import { applyChatEffectivePolicy, type ChatEffectivePolicy } from "@/lib/chat/e
 import { applyModelAccess, type ModelAccess } from "@/lib/chat/modelAccess";
 import { webQueryKeys } from "@/lib/query/queryKeys";
 
-export default function ChatPlaygroundCatalog({ previewModels, internalModels, effectivePolicy, modelAccess = null, modelParam, promptParam, activeWorkspaceId }: {
+export function useChatPlaygroundCatalog() {
+	return useQuery({
+		queryKey: webQueryKeys.public.chatGatewayModels(),
+		queryFn: ({ signal }) => fetchFrontendGatewayModels({ credentials: "same-origin", signal }),
+	});
+}
+
+export default function ChatPlaygroundCatalog({ catalogue, previewModels, internalModels, effectivePolicy, modelAccess = null, modelParam, promptParam, activeWorkspaceId }: {
+	catalogue: ReturnType<typeof useChatPlaygroundCatalog>;
 	previewModels: GatewaySupportedModel[];
 	internalModels: GatewaySupportedModel[];
 	effectivePolicy: ChatEffectivePolicy | null;
@@ -22,7 +30,6 @@ export default function ChatPlaygroundCatalog({ previewModels, internalModels, e
 	activeWorkspaceId?: string | null;
 }) {
 	const t = useTranslations("Common.errors");
-	const catalogue = useQuery({ queryKey: webQueryKeys.public.chatGatewayModels(), queryFn: () => fetchFrontendGatewayModels({ credentials: "same-origin" }) });
 	const models = useMemo(() => {
 		const publicModels = catalogue.data ?? [];
 		const catalogueIds = new Set(publicModels.map((model) => model.modelId));

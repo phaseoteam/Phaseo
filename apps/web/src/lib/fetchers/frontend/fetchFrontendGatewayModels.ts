@@ -7,7 +7,7 @@ function withProviderDisplayName(model: GatewaySupportedModel): GatewaySupported
 }
 
 /** `ids` limits the catalogue to those `modelId`s, for pages that show a few models. */
-export async function fetchFrontendGatewayModels({ ids, ...options }: { credentials?: RequestCredentials; ids?: readonly string[] } = {}): Promise<GatewaySupportedModel[]> {
+export async function fetchFrontendGatewayModels({ ids, ...options }: { credentials?: RequestCredentials; ids?: readonly string[]; signal?: AbortSignal } = {}): Promise<GatewaySupportedModel[]> {
 	const filter = ids ? `&ids=${encodeURIComponent([...new Set(ids)].sort().join(","))}` : "";
 	return (await fetchPublicWebApi<{ models: GatewaySupportedModel[] }>(
 		`/api/_web/gateway/models?available_only=true${filter}`,
