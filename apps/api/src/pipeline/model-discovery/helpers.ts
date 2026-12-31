@@ -1062,6 +1062,16 @@ function toHex(buffer: ArrayBuffer): string {
 	return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+export function officialDiscoveryKey(provider: ProviderConfig): string | null {
+	if (provider.authStyle === "anthropic" && resolveProviderModelsEndpoint(provider) === "https://api.anthropic.com/v1/models") {
+		return readBindingEnv(["DISCOVERY_ANTHROPIC_KEY"]);
+	}
+	if (provider.providerId === "meta" && resolveProviderModelsEndpoint(provider) === "https://api.meta.ai/v1/models") {
+		return readBindingEnv(["DISCOVERY_META_KEY"]);
+	}
+	return null;
+}
+
 /**
  * Fetches a provider's raw /models response; extraction is per provider entry. The body is hashed before
  * it is decoded, so a sweep can skip parsing a list that has not changed since it was last processed.
@@ -1184,6 +1194,8 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 
 		const anthropic = provider.authStyle === "anthropic" && url === "https://api.anthropic.com/v1/models";
 		const meta = provider.providerId === "meta" && url === "https://api.meta.ai/v1/models";
+		const discoveryKey = officialDiscoveryKey(provider);
+		if (discoveryKey) headers.Authorization = "Bearer " + discoveryKey;
 		const request = () => fetch(url, {
 			method: "GET", headers: { ...headers }, signal: controller.signal,
 			...(anthropic || meta ? { redirect: "manual" as const } : {}),
@@ -1195,8 +1207,8 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 			const alternatives = anthropic
 				? [readBindingEnv(["ANTHROPIC_TEAM_API_KEY"]), readBundledProviderKey("ANTHROPIC_API_KEY", getBindings())]
 				: [readBindingEnv(["META_MODEL_API_KEY"])];
-			for (const key of new Set(alternatives)) {
-				if (!key || key === apiKey || isPlaceholderValue(key)) continue;
+			for (const key of new Set([apiKey, ...alternatives])) {
+				if (!key || key === (discoveryKey ?? apiKey) || isPlaceholderValue(key)) continue;
 				await response.body?.cancel();
 				headers.Authorization = `Bearer ${key}`;
 				response = await request();
