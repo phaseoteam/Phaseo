@@ -1,31 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadDesktopFlags } from "./DesktopFlags";
 
-const sdk = vi.hoisted(() => ({ initialize: vi.fn(), gate: vi.fn(), construct: vi.fn(), shutdown: vi.fn() }));
-vi.mock("@statsig/js-client", () => ({ StatsigClient: class {
+const sdk = { initialize: vi.fn(), gate: vi.fn(), construct: vi.fn(), shutdown: vi.fn() };
+const loadSdk = vi.fn(() => ({ StatsigClient: class {
 	constructor(...args: unknown[]) { sdk.construct(...args); }
 	initializeAsync = sdk.initialize;
 	getFeatureGate = sdk.gate;
 	shutdown = sdk.shutdown;
 } }));
-import { loadDesktopFlags } from "./DesktopFlags";
 
 describe("desktop feature flags", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.doMock("@statsig/js-client", loadSdk);
+		vi.stubGlobal("fetch", vi.fn());
 		vi.stubEnv("VITE_STATSIG_CLIENT_KEY", "client-owned-fixture");
 		vi.stubGlobal("localStorage", { getItem: () => "owned-anonymous-id", setItem: vi.fn() });
 		vi.stubGlobal("window", { addEventListener: vi.fn() });
 		sdk.initialize.mockResolvedValue(undefined);
 	});
-	afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-	it("does not initialize without a public client key", async () => {
-		vi.stubEnv("VITE_STATSIG_CLIENT_KEY", "");
+	afterEach(() => { vi.doUnmock("@statsig/js-client"); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+	it.each(["", "invalid"])("skips the SDK without a public client key (%s)", async key => {
+		vi.stubEnv("VITE_STATSIG_CLIENT_KEY", key);
 		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: true });
-		expect(sdk.construct).not.toHaveBeenCalled();
+		expect(loadSdk).not.toHaveBeenCalled();
 	});
 	it.each([true, false])("uses a recognized remote gate: %s", async value => {
 		sdk.gate.mockReturnValue({ value, details: { reason: "Network:Recognized" } });
 		expect(await loadDesktopFlags()).toEqual({ browserSuggestions: value });
+		expect(loadSdk).toHaveBeenCalledOnce();
 		expect(sdk.gate).toHaveBeenCalledWith("desktop_browser_suggestions");
 		expect(sdk.initialize).toHaveBeenCalledWith({ timeoutMs: 2000 });
 		expect(sdk.construct).toHaveBeenCalledWith("client-owned-fixture", expect.objectContaining({ userID: "owned-anonymous-id" }), expect.objectContaining({ loggingEnabled: "disabled", includeCurrentPageUrlWithEvents: false }));
