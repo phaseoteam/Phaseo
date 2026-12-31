@@ -32,7 +32,7 @@ import { SwapTeam } from "@/lib/workspace/actions";
 import { confirmWorkspaceSwitch } from "@/lib/workspace/switchGuard";
 import { CurrentUserAvatar } from "../ui/current-user-avatar";
 import { cn } from "@/lib/utils";
-import { getLondonInfo, getSupportAvailability } from "@/lib/support/schedule";
+import { SupportDot } from "./SupportDot";
 import { toast } from "sonner";
 import { useThemeChoice } from "@/components/theme/useThemeChoice";
 import { ProductFeedbackDialog } from "@/components/feedback/ProductFeedbackButton";
@@ -85,24 +85,6 @@ export default function TeamSwitcher({
 		dark: { icon: Moon },
 		system: { icon: Monitor },
 	} as const;
-	const { isOpen: supportIsOpen, minutesUntilNextWindow } =
-		getSupportAvailability();
-	const supportDotClasses = supportIsOpen
-		? "bg-emerald-500 ring-emerald-400/60"
-		: "bg-amber-500 ring-amber-400/60";
-
-	useEffect(() => {
-		const { isoLike, day, minutes } = getLondonInfo();
-		console.log(
-			"[workspace-switcher] London",
-			isoLike,
-			`day=${day}`,
-			`minuteOfDay=${minutes}`,
-			`open=${supportIsOpen}`,
-			`wait=${minutesUntilNextWindow ?? "n/a"}`
-		);
-	}, [supportIsOpen, minutesUntilNextWindow]);
-
 	useEffect(() => {
 		setIsProfileMenuOpen(false);
 	}, [pathname]);
@@ -329,32 +311,7 @@ export default function TeamSwitcher({
 								<LifeBuoy className="h-4 w-4" />
 								<span>{tNav("support")}</span>
 							</div>
-							<span
-								className="relative flex h-2.5 w-2.5"
-								aria-hidden="true"
-							>
-								{supportIsOpen && (
-									<span
-										className={`absolute inline-flex h-full w-full animate-ping rounded-full ${
-											supportDotClasses
-												.split(" ")
-												.find((c) =>
-													c.startsWith("ring-")
-												)
-												?.replace("ring-", "bg-")
-												.replace("/60", "") || ""
-										} opacity-75`}
-									></span>
-								)}
-								<span
-									className={`relative inline-flex h-full w-full rounded-full ${
-										supportDotClasses
-											.split(" ")
-											.find((c) => c.startsWith("bg-")) ||
-										""
-									}`}
-								></span>
-							</span>
+							<SupportDot variant="desktop" />
 						</Link>
 					</DropdownMenuItem>
 					{!isPublicDataPage ? (
