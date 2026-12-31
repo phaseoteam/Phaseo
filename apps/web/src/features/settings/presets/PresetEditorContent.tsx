@@ -9,8 +9,8 @@ import { ProductFeedbackButton } from "@/components/feedback/ProductFeedbackButt
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
-import type { fetchFrontendAPIProviders, fetchFrontendModels } from "@/lib/fetchers/frontend/fetchPublicCatalog";
-type Props = { presetSlug?: string; models: Awaited<ReturnType<typeof fetchFrontendModels>>; providers: Awaited<ReturnType<typeof fetchFrontendAPIProviders>> };
+import type { ComponentProps } from "react";
+type Props = Pick<ComponentProps<typeof PresetForm>, "models" | "providers"> & { presetSlug?: string };
 
 export default function PresetEditorContent(props: Props) {
 	return <SettingsResourceQuery resource="presets">{(initialData) => <PresetDetailContent {...props} initialData={initialData} />}</SettingsResourceQuery>;

@@ -8,8 +8,12 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import ByokProviderKeys, { type ByokKeyEntry } from "@/components/(gateway)/settings/byok/ByokProviderKeys";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
 import { Button } from "@/components/ui/button";
-import type { fetchFrontendAPIProviderHeader, fetchFrontendAPIProviderModels } from "@/lib/fetchers/frontend/fetchPublicCatalog";
-type Props = { providerId: string; sampleKeys?: string; catalogProvider: Awaited<ReturnType<typeof fetchFrontendAPIProviderHeader>>; providerModels: Awaited<ReturnType<typeof fetchFrontendAPIProviderModels>> };
+type Props = {
+	providerId: string;
+	sampleKeys?: string;
+	catalogProvider: { api_provider_name: string } | null;
+	providerModels: { model_id: string; model_name: string }[];
+};
 
 const OPENAI_SAMPLE_KEYS: ByokKeyEntry[] = [
 	{ id: "sample-openai-primary", providerId: "openai", name: "Production Primary", prefix: "sk-pro", suffix: "8A2f", lastUsedAt: "2026-08-09T20:42:00.000Z", enabled: true, errorMessage: null, alwaysUse: true, routingMode: "priority", sortOrder: 0, verificationStatus: "format_valid_strict", sample: true },
@@ -38,7 +42,6 @@ function ByokProviderPage({ providerId, sampleKeys, catalogProvider, providerMod
 		logoId: providerId,
 	};
 	const modelOptions = providerModels
-		.filter((model) => model.is_active_gateway !== false)
 		.map((model) => ({ value: model.model_id, label: model.model_name || model.model_id }))
 		.sort((left, right) => left.label.localeCompare(right.label));
 	const apiKeyOptions = (keysData.teamsWithKeys.find((workspace) => workspace.id === keysData.initialWorkspaceId)?.keys ?? [])
