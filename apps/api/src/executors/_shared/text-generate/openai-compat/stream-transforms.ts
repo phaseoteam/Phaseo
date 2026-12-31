@@ -1580,15 +1580,26 @@ function assignStreamedOutputIndexes(
 	choiceStates: Map<number, ResponsesStreamChoiceState>,
 	allocateIndex: () => number,
 ): Array<{ index: number; item: any; streamed: boolean }> {
-	const tools = [...choiceStates.values()].flatMap((entry) => [...entry.toolCalls.values()]);
-	const toolIndexByCallId = new Map(tools.map((tool) => [tool.id, tool.outputIndex]));
+	const toolIndexes: number[] = [];
+	const toolIndexByCallId = new Map<string, number>();
+	for (const entry of choiceStates.values()) {
+		for (const tool of entry.toolCalls.values()) {
+			toolIndexes.push(tool.outputIndex);
+			toolIndexByCallId.set(tool.id, tool.outputIndex);
+		}
+	}
+	let nextTool = 0;
 	const firstChoice = choiceStates.get(0) ?? choiceStates.values().next().value;
 	const used = new Set<number>();
 	const streamedIndexFor = (item: any): number | undefined => {
 		if (item?.type === "function_call") {
 			const byId = toolIndexByCallId.get(item.call_id ?? item.id);
 			if (byId !== undefined && !used.has(byId)) return byId;
-			return tools.map((tool) => tool.outputIndex).find((index) => !used.has(index));
+			while (nextTool < toolIndexes.length) {
+				const index = toolIndexes[nextTool++]!;
+				if (!used.has(index)) return index;
+			}
+			return undefined;
 		}
 		if (item?.type === "message") return firstChoice?.messageOutputIndex;
 		if (item?.type === "reasoning") {
