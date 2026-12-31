@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAgent } from "./agent";
+import { createAgentStreamResult } from "./stream-result";
 
 // A failed run must reach whatever the caller awaits or iterates, and nothing else may reject unhandled.
 const unhandled = vi.fn();
@@ -18,6 +19,31 @@ function failingStreamClient(error: unknown) {
 		},
 	};
 }
+
+it("keeps independent delta readers ordered through cancellation and replay", async () => {
+	const reason = new Error("cancel");
+	const stream = createAgentStreamResult({
+		async execute(signal, emit) {
+			const fields = { runId: "run", agentId: "agent", timestamp: "", stepIndex: 0 };
+			await emit({ ...fields, type: "response.output_text.delta", delta: "" });
+			await emit({ ...fields, type: "response.reasoning.delta", delta: "why" });
+			await emit({ ...fields, type: "response.output_text.delta", delta: "end" });
+			if (!signal.aborted) await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+			throw signal.reason;
+		},
+	});
+	const text = stream.getTextStream()[Symbol.asyncIterator]();
+	const reasoning = stream.getReasoningStream()[Symbol.asyncIterator]();
+	await expect(text.next()).resolves.toEqual({ value: "", done: false });
+	await expect(reasoning.next()).resolves.toEqual({ value: "why", done: false });
+	await expect(text.next()).resolves.toEqual({ value: "end", done: false });
+	await stream.cancel(reason);
+	await expect(text.next()).rejects.toBe(reason);
+	await expect(reasoning.next()).rejects.toBe(reason);
+	const replay = stream.getReasoningStream()[Symbol.asyncIterator]();
+	await expect(replay.next()).resolves.toEqual({ value: "why", done: false });
+	await expect(replay.next()).rejects.toBe(reason);
+});
 
 describe("failed agent streams", () => {
 	it.each([0, false, "", null, undefined])("propagate %j after partial output and on replay", async (reason) => {
