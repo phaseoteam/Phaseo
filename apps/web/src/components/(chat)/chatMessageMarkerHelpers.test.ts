@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
 	CHAT_TIME_SEPARATOR_GAP_MS,
+	findMessageAtOrBefore,
 	formatChatTimeSeparator,
 	formatModelChangeMarker,
 	shouldShowChatTimeSeparator,
@@ -45,4 +46,13 @@ describe("chat message marker helpers", () => {
 			title: "Models changed to GPT-5.6, Claude Opus, Gemini Pro",
 		});
 	});
+});
+
+it("uses the current prompt and the nearest earlier assistant for model markers", () => {
+	const messages = ["user", "assistant", "assistant", "user", "tool", "assistant"].map(role => ({ role }));
+	expect(findMessageAtOrBefore(messages, 3, "user")).toBe(messages[3]);
+	expect(findMessageAtOrBefore(messages, 5, "user")).toBe(messages[3]);
+	expect(findMessageAtOrBefore(messages, 4, "assistant")).toBe(messages[2]);
+	expect(findMessageAtOrBefore(messages, 0, "assistant")).toBeNull();
+	expect(findMessageAtOrBefore(messages, -1, "assistant")).toBeNull();
 });

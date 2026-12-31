@@ -84,6 +84,7 @@ import {
 } from "@/components/(chat)/ChatMessageMarkers";
 import type { ChatMessageNavigationHandler } from "@/components/(chat)/ChatMessageNavigationRail";
 import {
+	findMessageAtOrBefore,
 	formatChatTimeSeparator,
 	formatModelChangeMarker,
 	shouldShowChatTimeSeparator,
@@ -657,20 +658,12 @@ export function ChatConversationMessages({
 				(message.meta as Record<string, unknown> | null) ??
 				null;
 			const toolCalls = isUser ? [] : getToolCallsFromMeta(activeMeta);
-			let currentUserMessageIndex = -1;
-			for (let index = 0; index <= messageIndex; index += 1) {
-				if (messages[index]?.role === "user") {
-					currentUserMessageIndex = index;
-				}
-			}
-			const currentUserMessage =
-				currentUserMessageIndex >= 0
-					? messages[currentUserMessageIndex]
-					: null;
-			const currentUserRequestContext = currentUserMessage
+			const currentUserMessage = options.hideMarkers
+				? null
+				: findMessageAtOrBefore(messages, messageIndex, "user");
+			const requestContext = isUser && currentUserMessage
 				? getRequestContextMarker(currentUserMessage.meta)
 				: null;
-			const requestContext = isUser ? currentUserRequestContext : null;
 			const requestContextMarkers: ChatMessageMarker[] = [];
 			const hasUserModelChangeMarker = Boolean(
 				currentUserMessage &&
@@ -820,11 +813,8 @@ export function ChatConversationMessages({
 				overrideModelLabel ||
 				mappedModelLabel ||
 				(displayModelId ? formatModelLabel(displayModelId) : "Model");
-			const previousAssistant = !isUser
-				? messages
-						.slice(0, messageIndex)
-						.reverse()
-						.find((item) => item.role === "assistant")
+			const previousAssistant = !isUser && !options.hideMarkers
+				? findMessageAtOrBefore(messages, messageIndex - 1, "assistant")
 				: null;
 			const previousAssistantModelId = previousAssistant
 				? (previousAssistant.modelId ?? activeThread.modelId ?? "").trim()

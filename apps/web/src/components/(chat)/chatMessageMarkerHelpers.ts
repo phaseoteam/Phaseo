@@ -1,5 +1,17 @@
 export const CHAT_TIME_SEPARATOR_GAP_MS = 6 * 60 * 60 * 1000;
 
+export function findMessageAtOrBefore<T extends { role: string }>(
+	messages: readonly T[],
+	index: number,
+	role: "user" | "assistant",
+): T | null {
+	for (let i = index; i >= 0; i--) {
+		const message = messages[i];
+		if (message?.role === role) return message;
+	}
+	return null;
+}
+
 function parseTimestamp(value: string | null | undefined) {
 	if (!value) return null;
 	const timestamp = Date.parse(value);
