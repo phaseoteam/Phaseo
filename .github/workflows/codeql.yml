@@ -30,12 +30,12 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@38112626f97ac1fd7acf3df7ebca51f4677c1b38
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           languages: ${{ matrix.language }}
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@38112626f97ac1fd7acf3df7ebca51f4677c1b38
+        uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@38112626f97ac1fd7acf3df7ebca51f4677c1b38
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
