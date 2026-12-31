@@ -274,3 +274,32 @@ describe("Phaseo chat helpers", () => {
     expect(reasoningTokens).toBe(3);
   });
 });
+
+test.each([false, true])("snapshots chat messages before asynchronous work (stream %s)", async (stream) => {
+  const bodies: unknown[] = [];
+  const client = new Phaseo({
+    apiKey: "sk_test",
+    baseUrl: "https://example.test",
+    fetchImpl: async (_, init) => {
+      bodies.push(JSON.parse(String(init?.body)).messages);
+      return stream
+        ? new Response("data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } })
+        : Response.json({ choices: [] });
+    },
+  });
+  const messages = [{ role: "user" as const, content: "first" }];
+  const request = { model: "openai/gpt-5-nano" as const, messages };
+  const result = stream ? client.streamText(request).next() : client.generateText(request);
+  messages.push({ role: "user", content: "later" });
+  await result;
+  expect(bodies).toEqual([[{ role: "user", content: "first" }]]);
+});
+
+test("rejects a non-array message list before sending either request", async () => {
+  const fetchImpl = vi.fn<typeof fetch>();
+  const client = new Phaseo({ apiKey: "sk_test", baseUrl: "https://example.test", fetchImpl });
+  const request = { model: "openai/gpt-5-nano" as const, messages: "invalid" as never };
+  await expect(client.generateText(request)).rejects.toThrow(TypeError);
+  await expect(client.streamText(request).next()).rejects.toThrow(TypeError);
+  expect(fetchImpl).not.toHaveBeenCalled();
+});

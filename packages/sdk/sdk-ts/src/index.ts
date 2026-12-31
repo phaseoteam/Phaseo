@@ -956,7 +956,7 @@ export class Phaseo {
   }
 
   async generateText(req: ChatCompletionsParams): Promise<ChatCompletionsResponse> {
-    const payload = { ...req, stream: false, messages: req.messages.map(normalizeMessage) };
+    const payload = { ...req, stream: false, messages: snapshotMessages(req.messages) };
     return this.withLifecycleGuard(
       payload,
       () => this.telemetry.wrap(
@@ -969,7 +969,7 @@ export class Phaseo {
   }
 
   async *streamText(req: ChatCompletionsParams): AsyncGenerator<string> {
-    const payload = { ...req, stream: true, messages: req.messages.map(normalizeMessage) };
+    const payload = { ...req, stream: true, messages: snapshotMessages(req.messages) };
     await this.maybeWarnForPayload(payload);
     const body = JSON.stringify(payload);
 
@@ -1791,8 +1791,9 @@ export class Phaseo {
 
 }
 
-function normalizeMessage(msg: ChatMessageInput): ChatMessage {
-  return msg as unknown as ChatMessage;
+function snapshotMessages(messages: ChatMessageInput[]): ChatMessage[] {
+  if (!Array.isArray(messages)) throw new TypeError("messages must be an array");
+  return messages.slice() as unknown as ChatMessage[];
 }
 
 async function* readSseLines(res: Response): AsyncGenerator<string> {
