@@ -31,8 +31,9 @@ beforeAll(() => {
 
 test("history gives each chat independent defaults and preserves saved model settings", async () => {
   const defaults = listChats().filter((chat) => chat.id === "long" || chat.id === "multi");
-  expect(defaults.map((chat) => chat.modelSettings)).toEqual([{}, {}]);
-  expect(defaults[0].modelSettings).not.toBe(defaults[1].modelSettings);
+  const settings = defaults.map((chat) => chat.modelSettings);
+  expect(settings).toEqual([{}, {}]);
+  expect(settings[0]).not.toBe(settings[1]);
 
   const modelSettings = { "m/one": { temperature: 0.5 } };
   createChat({ id: "configured", title: "", models: ["m/one"], modelSettings, workspaceId: null, createdAt: 1, updatedAt: 1 });
