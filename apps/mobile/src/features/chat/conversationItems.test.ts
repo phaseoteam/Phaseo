@@ -1,4 +1,4 @@
-import { buildItems, focusedAnswerPick, focusIndex } from "./conversationItems";
+import { buildItems, focusedAnswerPick, focusIndex, reconcileItems } from "./conversationItems";
 import type { LiveAnswer } from "./live";
 import type { ChatMessage } from "./types";
 
@@ -37,4 +37,15 @@ describe("opening a chat on a message", () => {
     const columns = items(true, {});
     expect(columns[focusIndex(columns, messages, "a2")]!.key).toBe("user:u1");
   });
+});
+
+test("reconciliation keeps unchanged rows by key across moves and answer switches", () => {
+  const previous = items(false, {});
+  expect(reconcileItems(previous, items(false, {}))).toBe(previous);
+  const moved = reconcileItems(previous, items(false, {}).reverse());
+  expect(moved[0]).toBe(previous[1]);
+  expect(moved[1]).toBe(previous[0]);
+  const switched = reconcileItems(previous, items(false, { u1: "m/two" }));
+  expect(switched[0]).toBe(previous[0]);
+  expect(switched[1]).not.toBe(previous[1]);
 });
