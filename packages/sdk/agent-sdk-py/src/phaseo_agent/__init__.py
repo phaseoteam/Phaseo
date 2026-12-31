@@ -251,10 +251,14 @@ class AgentStreamResult:
         while True:
             with self._condition:
                 while index >= len(self._events) and self._result is None and self._error is None: self._condition.wait()
-                if index < len(self._events): event = self._events[index]; index += 1
-                elif self._error: raise self._error
-                else: return
-            yield event
+                end = len(self._events)
+                if index == end:
+                    if self._error: raise self._error
+                    return
+            # History is append-only. Drain this prefix without locking across yields.
+            while index < end:
+                yield self._events[index]
+                index += 1
     def text_stream(self) -> Iterator[str]:
         for event in self.full_stream():
             if event.get("type") == "response.output_text.delta": yield str(event.get("delta", ""))

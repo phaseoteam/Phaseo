@@ -4,11 +4,45 @@ from phaseo_agent import (
     AgentMessage,
     AgentModelRetryConfig,
     AgentModelResponse,
+    AgentStreamResult,
     AgentTool,
     AgentToolCall,
     AgentToolExecutionConfig,
     create_agent,
 )
+
+
+def test_stream_readers_drain_buffer_and_later_events_before_failure():
+    import threading
+    import pytest
+
+    ready = threading.Event()
+    resume = threading.Event()
+    events = [{"type": "response.output_text.delta", "delta": str(i)} for i in range(4)]
+    failure = RuntimeError("stream failed")
+
+    def execute(push, cancel):
+        for event in events[:2]:
+            push(event)
+        ready.set()
+        assert resume.wait(5)
+        for event in events[2:]:
+            push(event)
+        raise failure
+
+    stream = AgentStreamResult(execute)
+    assert ready.wait(5)
+    reader = stream.full_stream()
+    assert next(reader) is events[0]
+    resume.set()
+    with pytest.raises(RuntimeError) as error:
+        stream.result()
+    assert error.value is failure
+    for iterator, expected in [(reader, events[1:]), (stream.text_stream(), ["0", "1", "2", "3"])]:
+        assert [next(iterator) for _ in expected] == expected
+        with pytest.raises(RuntimeError) as error:
+            next(iterator)
+        assert error.value is failure
 
 
 def test_live_luna_gateway_stream_when_enabled():
