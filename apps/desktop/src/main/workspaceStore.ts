@@ -136,6 +136,8 @@ export class WorkspaceStore {
 			CREATE TABLE IF NOT EXISTS delegation_wakes (child_id TEXT PRIMARY KEY);
 			-- Thread groups: a group's chats, for renaming or ungrouping them all at once.
 			CREATE INDEX IF NOT EXISTS task_group ON tasks(json_extract(data, '$.group.id')) WHERE json_extract(data, '$.group.id') IS NOT NULL;
+			-- Each usage backfill batch skips chats already counted, including forks with explicit zero totals.
+			CREATE INDEX IF NOT EXISTS task_missing_usage ON tasks(key) WHERE json_extract(data, '$.usageTotals') IS NULL;
 			CREATE INDEX IF NOT EXISTS task_launch_owner ON tasks(json_extract(data, '$.launch.byTaskId'), json_extract(data, '$.launch.requestId')) WHERE json_extract(data, '$.launch.byTaskId') IS NOT NULL;
 			-- Version 1 used INSERT OR IGNORE here. Inside a trigger fired by saveTask's upsert the outer statement's conflict policy
 			-- applies, so re-saving a finished background child raised UNIQUE. Replace it on every open; NOT EXISTS cannot conflict.
@@ -773,6 +775,7 @@ export class WorkspaceStore {
 	/** Fills in the usage totals of up to `limit` chats saved before totals were kept, in one transaction; how many it filled. */
 	backfillUsageTotals(limit: number): number {
 		const rows = this.statement("SELECT id FROM tasks WHERE json_extract(data, '$.usageTotals') IS NULL LIMIT ?").all(limit);
+		if (!rows.length) return 0;
 		this.batch(() => { for (const row of rows) { const task = this.getTask(row.id as string); task.usageTotals = this.phaseoUsageTotals(task.id); this.saveTask(task, true); } });
 		return rows.length;
 	}
