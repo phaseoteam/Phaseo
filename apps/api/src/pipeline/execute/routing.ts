@@ -346,11 +346,10 @@ function pickPriceMeters(endpoint: Endpoint, meterMaps: Map<string, number>[]): 
 }
 
 function computePriceScores(
-    endpoint: Endpoint,
-    candidates: ProviderCandidate[]
+    candidates: ProviderCandidate[],
+    meterMaps: Map<string, number>[],
+    selectedMeters: string[],
 ): Map<string, number> {
-    const meterMaps = candidates.map((candidate) => extractMeterPrices(candidate.pricingCard ?? null));
-    const selectedMeters = pickPriceMeters(endpoint, meterMaps);
     if (!selectedMeters.length) {
         return new Map(candidates.map((candidate) => [candidate.providerId, 0.5]));
     }
@@ -386,11 +385,10 @@ function computePriceScores(
 }
 
 function computePriceCosts(
-    endpoint: Endpoint,
     candidates: ProviderCandidate[],
+    meterMaps: Map<string, number>[],
+    selectedMeters: string[],
 ): Map<string, number | null> {
-    const meterMaps = candidates.map((candidate) => extractMeterPrices(candidate.pricingCard ?? null));
-    const selectedMeters = pickPriceMeters(endpoint, meterMaps);
     const costs = new Map<string, number | null>();
     if (!selectedMeters.length) {
         for (const candidate of candidates) {
@@ -1523,14 +1521,14 @@ export async function routeProviders(
     const minTail = Math.min(...latTail), maxTail = Math.max(...latTail);
     const minTPS = Math.min(...tpss), maxTPS = Math.max(...tpss);
 
-    const candidatePriceCosts = computePriceCosts(ctx.endpoint, pool.map((entry) => entry.candidate));
+    const rankCandidates = pool.map((entry) => entry.candidate);
+    const meterMaps = rankCandidates.map((candidate) => extractMeterPrices(candidate.pricingCard ?? null));
+    const priceMeters = pickPriceMeters(ctx.endpoint, meterMaps);
+    const candidatePriceCosts = computePriceCosts(rankCandidates, meterMaps, priceMeters);
     const finitePriceCosts = Array.from(candidatePriceCosts.values()).filter(
         (value): value is number => typeof value === "number" && Number.isFinite(value),
     );
-    const priceMeters = pickPriceMeters(
-        ctx.endpoint,
-        pool.map((entry) => extractMeterPrices(entry.candidate.pricingCard ?? null)),
-    );
+
     poolBounds = {
         latencyP50MinMs: roundDiagnosticNumber(minP50),
         latencyP50MaxMs: roundDiagnosticNumber(maxP50),
@@ -1547,15 +1545,15 @@ export async function routeProviders(
     const rankPool = (policy: RoutingAlgorithm) => {
         const shadow = policy !== routingAlgorithm;
         const rng = seededRandom(routingSeed);
-        const priceScores = mode !== "balanced" && preset.wPrice > 0 ? computePriceScores(ctx.endpoint, pool.map((p) => p.candidate)) : new Map();
+        const priceScores = mode !== "balanced" && preset.wPrice > 0 ? computePriceScores(rankCandidates, meterMaps, priceMeters) : new Map();
         const defaultPriceWeights = mode === "balanced" && !useRoutingCost
-            ? computeInverseSquarePriceWeights(candidatePriceCosts, pool.map((p) => p.candidate))
+            ? computeInverseSquarePriceWeights(candidatePriceCosts, rankCandidates)
             : new Map<string, number>();
         const adapt = policy === "routing-cost-v11" ? providerPerformance
             : policy === "routing-cost-v10" ? adaptiveHealth(pool.map(entry => entry.h), now) : null;
         const routingCosts = useRoutingCost
-            ? computeRoutingCosts(pool.map((entry) => {
-                const meters = extractMeterPrices(entry.candidate.pricingCard ?? null);
+            ? computeRoutingCosts(pool.map((entry, index) => {
+                const meters = meterMaps[index];
                 const errorRate = Math.max(entry.h.err_ewma_10s, entry.h.err_ewma_60s) * errorEvidenceConfidence(entry.h);
                 // Rate limits are only counted over 10s; split the error rate by their share of recent failures.
                 const recentFailures = (entry.h.rec_tot_ew_10s ?? 0) - (entry.h.rec_ok_ew_10s ?? 0);
