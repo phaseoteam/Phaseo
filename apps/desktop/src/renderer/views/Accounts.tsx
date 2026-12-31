@@ -5,7 +5,6 @@ import { Select } from "../components/Select";
 import { HarnessLogo } from "../components/HarnessLogo";
 import { RedactedEmails } from "../components/RedactedText";
 import type { AccountStatus as NativeAccountStatus, WorkspaceCommand } from "../../shared/workspace";
-import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
 import { UsageMeters } from "../settings/UsageMeters";
 import { UsageAccessPrompt } from "../settings/UsageAccessPrompt";
 import { onUsageAccessChange, usageAccessEpoch, withoutUsage } from "../settings/usageAccess";
@@ -20,8 +19,7 @@ import { useWorkspace } from "../app/workspace";
 export function Accounts() {
 	const api = window.phaseoDesktop?.workspace;
 	// The Welcome page installs Claude Code, Codex and Antigravity and signs in to them.
-	const { openWelcome } = useWorkspace();
-	const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
+	const { openWelcome, overview: workspace, setOverview: setWorkspace } = useWorkspace();
 	const [name, setName] = useState("");
 	const [provider, setProvider] = useState<"codex" | "claude" | "phaseo" | "cursor" | "antigravity">("codex");
 	/** The code Antigravity's Google sign-in page shows, typed while that sign-in waits. */
@@ -39,13 +37,6 @@ export function Accounts() {
 	useEffect(() => onUsageAccessChange(change => { if (change.answer === "denied") setStatuses(current => Object.fromEntries(Object.entries(current).map(([key, status]) => [key, change.keys.includes(key) ? withoutUsage(status) : status]))); }), []);
 	const [checking, setChecking] = useState<string>();
 	const [editing, setEditing] = useState<string>(); const [showArchived, setShowArchived] = useState(false);
-	useEffect(() => {
-		if (!api) return;
-		let active = true;
-		void api.overview().then(value => { if (active) setWorkspace(value); }, reason => { if (active) setError(String(reason)); });
-		const unsubscribe = api.onOverviewChange(setWorkspace);
-		return () => { active = false; unsubscribe(); };
-	}, [api]);
 	async function add() {
 		if (!api) { setError("Open the desktop application to connect an account."); return; }
 		setSaving(true); setError("");

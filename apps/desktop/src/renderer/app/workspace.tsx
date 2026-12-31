@@ -157,11 +157,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
 	useEffect(() => {
 		if (!api) return;
-		let active = true;
+		let initialPending = true;
 		// The performance suite times startup to this mark (scripts/perf).
-		void api.overview().then(value => { if (performance.getEntriesByName("phaseo:workspace-ready").length === 0) performance.mark("phaseo:workspace-ready"); if (active) { setOverview(value); setReady(true); } }, reason => { if (active) { setError(errorText(reason)); setReady(true); } });
-		const unsubscribe = api.onOverviewChange(value => { setOverview(value); setReady(true); });
-		return () => { active = false; unsubscribe(); };
+		void api.overview().then(value => { if (performance.getEntriesByName("phaseo:workspace-ready").length === 0) performance.mark("phaseo:workspace-ready"); if (initialPending) { setOverview(value); setReady(true); } }, reason => { if (initialPending) { setError(errorText(reason)); setReady(true); } });
+		// A change can arrive before the initial read resolves. Keep the newer snapshot.
+		const unsubscribe = api.onOverviewChange(value => { initialPending = false; setOverview(value); setReady(true); });
+		return () => { initialPending = false; unsubscribe(); };
 	}, [api]);
 
 	// index.html shows the logo until the workspace has loaded, so nothing (such as the sign-in card) is drawn from the placeholder.
