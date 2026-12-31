@@ -6,11 +6,14 @@ import type { Chat, ChatMessage } from "./types";
 export function chatGroup(chat: Chat, now = new Date(), months?: Map<number, string>): string {
   if (chat.pinned) return "Pinned";
   const updated = new Date(chat.updatedAt);
-  const days = differenceInLocalDays(now, updated);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return "Previous 7 days";
-  if (days < 30) return "Previous 30 days";
+  // Allow two extra days for local midnight and offset changes around the 30-day cutoff.
+  if (chat.updatedAt < 0 || now.getTime() - chat.updatedAt < 32 * 86_400_000) {
+    const days = differenceInLocalDays(now, updated);
+    if (days <= 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 7) return "Previous 7 days";
+    if (days < 30) return "Previous 30 days";
+  }
   // The formatter can retain a different time zone after travel. Only reuse dates
   // that fall in the same month in every time zone, even in February.
   if (updated.getUTCDate() < 2 || updated.getUTCDate() > 27) return formatMonth(updated);
