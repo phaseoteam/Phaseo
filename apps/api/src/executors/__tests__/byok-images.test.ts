@@ -23,6 +23,18 @@ function generate(providerId: string, options = {}, withKey = true) {
 }
 
 describe.each(["krea", "recraft"])("%s image BYOK", provider => {
+	it("rejects submission redirects without forwarding the workspace key", async () => {
+		const endpoint = provider === "krea" ? krea : recraft;
+		const mock = installFetchMock([{
+			match: (u, init) => u === endpoint && init?.redirect === "manual",
+			response: Response.redirect("https://other.invalid/submit", 307),
+		}]);
+		try {
+			expect((await generate(provider)).upstream.status).toBe(307);
+			expect(mock.calls.map(call => call.url)).toEqual([endpoint]);
+		} finally { mock.restore(); }
+	});
+
 	it("prevents replay when the submission response is lost", async () => {
 		const mock = installFetchMock([{
 			match: u => u === (provider === "krea" ? krea : recraft),
@@ -73,14 +85,15 @@ it("submits once and polls the Krea job with the workspace key", async () => {
 	} finally { mock.restore(); }
 });
 
-it("prevents replay when Krea accepts the job but polling fails", async () => {
+it.each([307, 503])("prevents replay when Krea polling returns %i", async status => {
 	const mock = installFetchMock([
 		{ match: u => u === krea, response: jsonResponse({ job_id: "test-123" }) },
-		{ match: u => u === poll, response: new Response(null, { status: 503 }) },
+		{ match: (u, init) => u === poll && init?.redirect === "manual",
+			response: status === 307 ? Response.redirect("https://other.invalid/job", 307) : new Response(null, { status }) },
 	]);
 	try {
-		expect(await generate("krea")).toMatchObject({ terminal: true, upstream: { status: 503 } });
-		expect(mock.calls).toHaveLength(2);
+		expect(await generate("krea")).toMatchObject({ terminal: true, upstream: { status } });
+		expect(mock.calls.map(call => call.url)).toEqual([krea, poll]);
 	} finally { mock.restore(); }
 });
 

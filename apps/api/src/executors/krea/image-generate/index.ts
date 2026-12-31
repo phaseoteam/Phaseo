@@ -27,7 +27,7 @@ export const executor: ProviderExecutor = async args => {
 	let submission: Response;
 	try {
 		submission = await fetchUpstream(args, "https://api.krea.ai/generate/image/krea/krea-2/" + variant, {
-			method: "POST", redirect: "error", headers: { ...headers, "Content-Type": "application/json" },
+			method: "POST", redirect: "manual", headers: { ...headers, "Content-Type": "application/json" },
 			body: JSON.stringify({ prompt: ir.prompt, aspect_ratio: ratio, resolution: "1K", seed: ir.rawRequest?.seed }),
 		});
 	} catch {
@@ -52,7 +52,7 @@ export const executor: ProviderExecutor = async args => {
 	try {
 		while (Date.now() < deadline) {
 			const upstream = await fetchUpstream(args, "https://api.krea.ai/jobs/" + jobId,
-				{ headers, redirect: "error", signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) }, "poll");
+				{ headers, redirect: "manual", signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) }, "poll");
 			if (!upstream.ok) return { kind: "completed", ...common, terminal: true, upstream };
 			const job = await upstream.clone().json<{ status: string; result?: { urls?: string[] } }>();
 			if (job.status === "failed" || job.status === "cancelled") return failure("Krea job " + job.status);

@@ -27,7 +27,7 @@ export const executor: ProviderExecutor = async args => {
 	let upstream: Response;
 	try {
 		upstream = await fetchUpstream(args, "https://external.api.recraft.ai/v1/images/generations", {
-			method: "POST", redirect: "error",
+			method: "POST", redirect: "manual",
 			headers: { Authorization: "Bearer " + key.key, "Content-Type": "application/json" },
 			body: JSON.stringify({ model, prompt: ir.prompt, n, size, response_format: format,
 				image_format: ir.outputFormat ?? "png", random_seed: ir.rawRequest?.seed, zdr: true }),
