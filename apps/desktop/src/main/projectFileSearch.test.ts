@@ -8,6 +8,10 @@ import { rankProjectPaths, searchProjectFiles } from "./projectFileSearch";
 const files = ["README.md", "src/main/index.ts", "src/renderer/chat/Composer.tsx", "src/renderer/chat/ComposerMenu.tsx", "docs/composer.md", "src/shared/workspace.ts"];
 
 describe("rankProjectPaths", () => {
+	it("breaks equal scores by depth before path length and keeps stronger matches first", () => {
+		const paths = ["a/b/file", "long-folder/file", "file.txt", "a/file"];
+		expect(rankProjectPaths(paths, "file").map(file => file.path)).toEqual(["a/file", "long-folder/file", "a/b/file", "file.txt"]);
+	});
 	it("ranks exact and prefix name matches before path and fuzzy matches", () => {
 		expect(rankProjectPaths(files, "composer.tsx").map(file => file.path)[0]).toBe("src/renderer/chat/Composer.tsx");
 		expect(rankProjectPaths(files, "compo").map(file => file.path)).toEqual(["docs/composer.md", "src/renderer/chat/Composer.tsx", "src/renderer/chat/ComposerMenu.tsx"]);
