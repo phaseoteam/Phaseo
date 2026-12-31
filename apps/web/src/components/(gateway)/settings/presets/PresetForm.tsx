@@ -58,8 +58,6 @@ import { localizedSettingsError } from "@/i18n/error-messages";
 interface APIProviderCard {
 	api_provider_id: string;
 	api_provider_name: string;
-	country_code: string;
-	active_models: number;
 }
 
 interface PresetFormProps {
@@ -384,7 +382,6 @@ export default function PresetForm({
 
 	const providerList = useMemo(() => {
 		return providers
-			.filter((provider) => provider.active_models > 0)
 			.map((p) => ({
 				id: p.api_provider_id,
 				name: resolveProviderDisplayName({ providerId: p.api_provider_id, providerName: p.api_provider_name }),
