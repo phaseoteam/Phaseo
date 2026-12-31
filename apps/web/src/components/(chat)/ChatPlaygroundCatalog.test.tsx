@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import ChatPlaygroundCatalog from "./ChatPlaygroundCatalog";
+import Catalog, { useChatPlaygroundCatalog } from "./ChatPlaygroundCatalog";
 import ChatPlayground from "./ChatPlayground";
 import { webQueryKeys } from "@/lib/query/queryKeys";
 import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySupportedModelIds";
@@ -11,6 +11,10 @@ vi.mock("@/i18n/react", () => ({ useTranslations: () => (key: string) => key }))
 vi.mock("./ChatPlayground", () => ({ default: vi.fn(() => <div>playground</div>) }));
 vi.mock("./ChatPlaygroundShell", () => ({ default: () => <div>loading catalogue</div> }));
 vi.mock("@/lib/fetchers/frontend/fetchFrontendGatewayModels", () => ({ fetchFrontendGatewayModels: vi.fn() }));
+
+function ChatPlaygroundCatalog(props: Omit<Parameters<typeof Catalog>[0], "catalogue">) {
+	return <Catalog {...props} catalogue={useChatPlaygroundCatalog()} />;
+}
 
 const model = (modelId: string, providerId = "public"): GatewaySupportedModel => ({
 	modelId, selectorModelId: modelId, internalModelId: modelId, providerId, capabilities: ["text.generate"],

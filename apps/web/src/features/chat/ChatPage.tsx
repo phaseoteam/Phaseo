@@ -7,7 +7,7 @@ import { useTranslations } from "@/i18n/react";
 import type { StringSearch } from "@/lib/start/search";
 import { buildMetadata } from "@/lib/seo";
 import ChatPlaygroundShell from "@/components/(chat)/ChatPlaygroundShell";
-import ChatPlaygroundCatalog from "@/components/(chat)/ChatPlaygroundCatalog";
+import ChatPlaygroundCatalog, { useChatPlaygroundCatalog } from "@/components/(chat)/ChatPlaygroundCatalog";
 import { providerCatalogPreviewsToGatewayModels } from "@/lib/chat/providerCatalogPreviewModels";
 import { chatPlaygroundAccountDataQuery } from "./chat.functions";
 
@@ -18,18 +18,20 @@ export async function getChatMetadata(): Promise<PageMetadata> {
 
 export default function ChatPage() {
 	const t = useTranslations("Product.chat");
+	// Subscribe on browser mount while account data suspends. Only the gated child renders models.
+	const catalogue = useChatPlaygroundCatalog();
 	return (
 		<>
 			{/* Chat has no visible page title; this gives screen readers one. */}
 			<h1 className="sr-only">{t("title")}</h1>
 			<Suspense fallback={<ChatPlaygroundShell />}>
-				<ChatPlaygroundContent />
+				<ChatPlaygroundContent catalogue={catalogue} />
 			</Suspense>
 		</>
 	);
 }
 
-function ChatPlaygroundContent() {
+function ChatPlaygroundContent({ catalogue }: { catalogue: ReturnType<typeof useChatPlaygroundCatalog> }) {
 	const resolvedParams = useSearch({ from: "/{-$locale}/_dashboard/chat/" }) as StringSearch;
 	// Opening a logged request compares its workspace with the one Chat bills.
 	const opensLoggedRequest = Boolean(resolvedParams.fromRequest);
@@ -46,6 +48,7 @@ function ChatPlaygroundContent() {
 
 	return (
 		<ChatPlaygroundCatalog
+			catalogue={catalogue}
 			previewModels={previewModels}
 			internalModels={internalModels}
 			effectivePolicy={effectivePolicy}
