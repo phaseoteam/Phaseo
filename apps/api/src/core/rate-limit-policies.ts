@@ -681,11 +681,4 @@ export function withRateLimitPolicyHeaders(response: Response, ctx: PipelineCont
 	}
 }
 
-export const RATE_LIMIT_POLICY_HEADERS = [
-	"x-ratelimit-limit-requests",
-	"x-ratelimit-remaining-requests",
-	"x-ratelimit-reset-requests",
-	"x-ratelimit-limit-tokens",
-	"x-ratelimit-remaining-tokens",
-	"x-ratelimit-reset-tokens",
-];
+export { RATE_LIMIT_POLICY_HEADERS } from "@core/gateway-headers";

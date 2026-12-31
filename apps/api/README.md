@@ -24,6 +24,21 @@ For Microsoft Decision deployment and credential mapping, see [Azure decisions](
 - Logging: Axiom
 - Monitoring: server timing, structured events, and dashboards
 
+## Gateway bundle
+
+Run `pnpm build` from this directory. Wrangler runs [the gateway build](scripts/build-gateway.mjs) for global, staging, EU and US deployments. Each target writes a separate directory under `dist/gateway`. Rolldown emits ES modules and Wrangler uploads them together. Keep `no_bundle`, the module rule and `find_additional_modules` together so lazy imports resolve inside the Worker. No network fetch is needed for a chunk.
+
+The build counts each static dependency once per entry and stops at dynamic imports. The route totals overlap. The startup budget measures the entry graph, while the full byte budget covers all emitted JavaScript. Check Wrangler's gzip size separately. If a budget fails, inspect new static imports and shared modules before adjusting it. The global build also boots the emitted modules in workerd, checks protected routes and the relay, and exercises the fake provider.
+
+To profile a specific build locally, use these commands from `apps/api` and compare repeated runs on the same machine.
+
+```sh
+pnpm exec wrangler deploy --dry-run --config wrangler.toml --outfile dist/gateway.bundle
+pnpm exec wrangler check startup --worker dist/gateway.bundle --outfile dist/gateway.cpuprofile
+```
+
+Local CPU profiles exclude client setup and do not predict deployed isolate startup. Check production startup CPU, first dispatch and end-to-end latency separately, including first requests after scaling.
+
 ## Regional provider routing
 
 The gateway has optional EU and US deployments:

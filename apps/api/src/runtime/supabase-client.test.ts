@@ -28,6 +28,11 @@ async function exercise(client: any) {
 	await client.rpc("gateway_spend_limit_seed", { p_workspace_id: "w1" });
 	await client.schema("private").from("t").select("*").limit(1);
 	await client.auth.admin.getUserById("00000000-0000-4000-8000-000000000001");
+	await client.auth.getUser("fixture-access-token");
+	const oauth = client.auth.admin.oauth;
+	await oauth.createClient({ client_name: "fixture", redirect_uris: ["https://fixture.invalid"] });
+	await oauth.updateClient("00000000-0000-4000-8000-000000000001", { client_name: "updated" });
+	await oauth.deleteClient("00000000-0000-4000-8000-000000000001");
 }
 
 describe("gateway Supabase client", () => {
@@ -37,11 +42,11 @@ describe("gateway Supabase client", () => {
 		const theirs: Seen[] = [];
 		await exercise(createClient("https://proj.supabase.co", "service-key", options(recordingFetch(ours))));
 		await exercise(createSupabaseJsClient("https://proj.supabase.co", "service-key", options(recordingFetch(theirs))));
-		expect(ours).toHaveLength(5);
+		expect(ours).toHaveLength(9);
 		expect(ours).toEqual(theirs);
 		for (const request of ours) {
 			expect(request.headers.apikey).toBe("service-key");
-			expect(request.headers.authorization).toBe("Bearer service-key");
+			expect(request.headers.authorization).toBe(request.url.endsWith("/auth/v1/user") ? "Bearer fixture-access-token" : "Bearer service-key");
 		}
 	});
 

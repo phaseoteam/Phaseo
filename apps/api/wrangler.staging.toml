@@ -1,11 +1,21 @@
 name = "phaseo-gateway-staging"
-main = "src/index.ts"
-minify = true
+main = "dist/gateway/staging/index.js"
+no_bundle = true
+find_additional_modules = true
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "nodejs_als"]
 workers_dev = true
 preview_urls = false
 routes = [{ pattern = "api-staging.phaseo.app", custom_domain = true }]
+
+[build]
+command = "node scripts/build-gateway.mjs staging"
+watch_dir = ["src", "scripts/build-gateway.mjs", "../../packages/shared/observability"]
+
+[[rules]]
+type = "ESModule"
+globs = ["chunks/*.js"]
+fallthrough = false
 
 [vars]
 CUSTOMER_RATE_LIMITS_ENABLED = "true"
