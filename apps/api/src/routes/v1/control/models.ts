@@ -667,39 +667,42 @@ function filterAndSortModels(
 ): PhaseoModel[] {
     const queryTerms = normalizeModelSearch(filters.search).split(/\s+/).filter(Boolean);
     const providerQuery = normalizeModelSearch(filters.provider);
-    const filtered = models.filter((model) => {
-        const searchable = normalizeModelSearch([
-            model.id,
-            model.name,
-            model.description,
-            model.organization?.name,
-        ].filter(Boolean).join(" "));
-        const providerMatches = !providerQuery
-            || normalizeModelSearch(model.organization?.name).includes(providerQuery)
-            || model.offers.some((offer) => offer.routable && normalizeModelSearch(offer.provider.name).includes(providerQuery));
-        const inputPrice = modelTokenRate(model, ["input_tokens", "input_text_tokens"]);
-        return queryTerms.every((term) => searchable.includes(term))
-            && providerMatches
-            && (!filters.inputModality || model.modalities.input.map(normalizeModelSearch).includes(filters.inputModality))
-            && (filters.minimumContextTokens === null || (model.limits.input_tokens ?? 0) >= filters.minimumContextTokens)
-            && (filters.maximumInputPricePerMillion === null
-                || (inputPrice !== null && inputPrice * 1_000_000 <= filters.maximumInputPricePerMillion))
-            && (!filters.gatewayAvailableOnly || model.offers.some((offer) => offer.routable));
+    const hasFilters = queryTerms.length > 0 || providerQuery || filters.inputModality
+        || filters.minimumContextTokens !== null || filters.maximumInputPricePerMillion !== null
+        || filters.gatewayAvailableOnly;
+    const filtered = !hasFilters ? models : models.filter((model) => {
+        if (queryTerms.length) {
+            const searchable = normalizeModelSearch([
+                model.id, model.name, model.description, model.organization?.name,
+            ].filter(Boolean).join(" "));
+            if (!queryTerms.every((term) => searchable.includes(term))) return false;
+        }
+        if (providerQuery && !normalizeModelSearch(model.organization?.name).includes(providerQuery)
+            && !model.offers.some((offer) => offer.routable && normalizeModelSearch(offer.provider.name).includes(providerQuery))) {
+            return false;
+        }
+        if (filters.inputModality && !model.modalities.input.some((input) => normalizeModelSearch(input) === filters.inputModality)) return false;
+        if (filters.minimumContextTokens !== null && !((model.limits.input_tokens ?? 0) >= filters.minimumContextTokens)) return false;
+        if (filters.maximumInputPricePerMillion !== null) {
+            const inputPrice = modelTokenRate(model, ["input_tokens", "input_text_tokens"]);
+            if (inputPrice === null || inputPrice * 1_000_000 > filters.maximumInputPricePerMillion) return false;
+        }
+        return !filters.gatewayAvailableOnly || model.offers.some((offer) => offer.routable);
     });
-    if (filters.sortBy === "relevance") return filtered;
-    const direction = filters.sortOrder
-        ?? (filters.sortBy === "input_price" || filters.sortBy === "output_price" ? "asc" : "desc");
-    return filtered.sort((left, right) => {
-        const leftValue = modelSortValue(left, filters.sortBy as Exclude<ModelListSort, "relevance">);
-        const rightValue = modelSortValue(right, filters.sortBy as Exclude<ModelListSort, "relevance">);
-        if (leftValue === null && rightValue === null) return left.id.localeCompare(right.id);
-        if (leftValue === null) return 1;
-        if (rightValue === null) return -1;
-        const comparison = leftValue - rightValue;
+    const { sortBy } = filters;
+    if (sortBy === "relevance" || filtered.length < 2) return filtered;
+    const direction = filters.sortOrder ?? (sortBy === "input_price" || sortBy === "output_price" ? "asc" : "desc");
+    const ranked = filtered.map((model) => ({ model, value: modelSortValue(model, sortBy) }));
+    ranked.sort((left, right) => {
+        if (left.value === null && right.value === null) return left.model.id.localeCompare(right.model.id);
+        if (left.value === null) return 1;
+        if (right.value === null) return -1;
+        const comparison = left.value - right.value;
         return comparison === 0
-            ? left.id.localeCompare(right.id)
+            ? left.model.id.localeCompare(right.model.id)
             : direction === "asc" ? comparison : -comparison;
     });
+    return ranked.map(({ model }) => model);
 }
 
 function parseOptionalNonNegativeNumber(raw: string | null): number | null | "invalid" {

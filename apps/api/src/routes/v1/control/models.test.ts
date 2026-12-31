@@ -324,6 +324,23 @@ describe("handleModels", () => {
         expect(payload.models.map((model: any) => model.id)).toEqual(["openai/cheap-code"]);
     });
 
+    it("breaks context ties by id before paginating an unfiltered listing", async () => {
+        fetchCatalogueMock.mockResolvedValue(["z", "a", "b"].map((name) => buildCatalogueModel({
+            model_id: `openai/${name}`,
+            base_model_id: `openai/${name}`,
+            name,
+            details: { context_length: 128_000 },
+        })));
+
+        const response = await handleModels(new Request(
+            "https://api.example.com/?sort_by=context_length&sort_order=desc&offset=1&limit=1",
+        ));
+        const payload = await response.json() as any;
+        expect(response.status).toBe(200);
+        expect(payload.total).toBe(3);
+        expect(payload.models.map((model: any) => model.id)).toEqual(["openai/b"]);
+    });
+
     it("rejects invalid model discovery filters before loading the catalogue", async () => {
         for (const query of ["sort_by=unknown", "maximum_input_price_per_million=%20"]) {
             const response = await handleModels(new Request(`https://api.example.com/?${query}`));
