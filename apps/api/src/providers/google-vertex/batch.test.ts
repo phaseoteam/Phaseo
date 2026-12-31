@@ -104,6 +104,20 @@ describe("Vertex Batch bridge", () => {
 		expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get("pageToken")).toBe("page-2");
 	});
 
+	it("preserves split Unicode, packed rows and an unterminated last row", async () => {
+		const data = new TextEncoder().encode([nativeRow("🌍"), nativeRow("b"), nativeRow("c")].map(row => JSON.stringify(row)).join("\r\n\n"));
+		const split = data.indexOf(0xf0) + 1;
+		fetchMock.mockResolvedValueOnce(Response.json({ items: [{ name: storage.outputPrefix + "out.jsonl" }] }))
+			.mockResolvedValueOnce(new Response(new ReadableStream({
+				start(controller) {
+					controller.enqueue(data.subarray(0, split));
+					controller.enqueue(data.subarray(split));
+					controller.close();
+				},
+			})));
+		expect((await collect()).map(row => row.custom_id)).toEqual(["🌍", "b", "c"]);
+	});
+
 	it("rejects cross-workspace storage before a network call", async () => {
 		await expect(collect({ workspaceId: "workspace-b" })).rejects.toThrow("invalid_vertex_batch_output_scope");
 		expect(fetchMock).not.toHaveBeenCalled();

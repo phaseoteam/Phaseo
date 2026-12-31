@@ -194,15 +194,19 @@ export async function* vertexBatchOutputs(args: {
 					if (chunk.value) {
 						totalBytes += chunk.value.byteLength;
 						if (totalBytes > 512 * 1024 * 1024) throw new Error("vertex_batch_output_too_large");
-						pending += decoder.decode(chunk.value, { stream: true });
-					} else if (chunk.done) pending += decoder.decode();
+					}
+					const text = decoder.decode(chunk.value, { stream: !chunk.done });
+					// The pending prefix was already scanned on earlier reads.
+					let start = 0;
 					let newline: number;
-					while ((newline = pending.indexOf("\n")) >= 0) {
-						if (newline > 8 * 1024 * 1024) throw new Error("vertex_batch_output_line_too_large");
-						const line = pending.slice(0, newline).trim();
-						pending = pending.slice(newline + 1);
+					while ((newline = text.indexOf("\n", start)) >= 0) {
+						if (pending.length + newline - start > 8 * 1024 * 1024) throw new Error("vertex_batch_output_line_too_large");
+						const line = (pending + text.slice(start, newline)).trim();
+						pending = "";
+						start = newline + 1;
 						if (line) yield parse(line);
 					}
+					pending += text.slice(start);
 					if (pending.length > 8 * 1024 * 1024) throw new Error("vertex_batch_output_line_too_large");
 					if (chunk.done) { if (pending.trim()) yield parse(pending); break; }
 				}
