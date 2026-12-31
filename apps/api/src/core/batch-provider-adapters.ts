@@ -883,17 +883,20 @@ async function fetchProviderFileJsonLines(providerId: string, fileIdRaw: string,
 				await reader.cancel("batch_output_too_large").catch(() => undefined);
 				throw new Error("batch_output_too_large");
 			}
-			pending += decoder.decode(value, { stream: true });
-			let newline = pending.indexOf("\n");
-			while (newline >= 0) {
-				const line = pending.slice(0, newline).trim();
-				pending = pending.slice(newline + 1);
+			const chunk = decoder.decode(value, { stream: true });
+			// The pending prefix has already been scanned for newlines.
+			let start = 0;
+			let newline: number;
+			while ((newline = chunk.indexOf("\n", start)) >= 0) {
+				const line = (pending + chunk.slice(start, newline)).trim();
+				pending = "";
+				start = newline + 1;
 				if (line) {
 					if (entries.length >= MAX_BATCH_RESULT_ENTRIES) throw new Error("batch_result_entries_limit_exceeded");
 					entries.push(compactOutputEntry(normalizeOutputEntry(providerId, JSON.parse(line), entries.length), entries.length));
 				}
-				newline = pending.indexOf("\n");
 			}
+			pending += chunk.slice(start);
 			if (pending.length > MAX_BATCH_OUTPUT_LINE_CHARS) throw new Error("batch_output_line_too_large");
 		}
 		pending += decoder.decode();
