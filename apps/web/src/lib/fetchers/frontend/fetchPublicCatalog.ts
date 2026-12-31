@@ -4,6 +4,7 @@ import type {
 	RangeKey,
 } from "@/lib/fetchers/apps/types";
 import { fetchAdminModelBenchmarks } from "@/lib/fetchers/internal/fetchAdminModelBenchmarks";
+import { shareDetailRead } from "./shareDetailRead";
 import getModelSubscriptionPlans from "@/lib/fetchers/models/getModelSubscriptionPlans";
 import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
 import type { ProfileSnapshot } from "@/lib/fetchers/profile/types";
@@ -354,12 +355,15 @@ export async function fetchFrontendModelPendingApiReleaseState(
 	return getModelPendingApiReleaseState(modelId, includeHidden);
 }
 
+const readStandardPricing = shareDetailRead((modelId) => getModelPricing(modelId, false));
+
 export async function fetchFrontendModelPricing(
 	modelId: string,
 	signal?: AbortSignal,
 	includeHidden = false,
 	includeExternal = false,
 ): Promise<ProviderPricing[]> {
+	if (!signal && !includeHidden && !includeExternal) return readStandardPricing(modelId);
 	return getModelPricing(modelId, includeHidden, includeHidden, signal, includeExternal);
 }
 
@@ -567,15 +571,15 @@ export async function fetchFrontendAPIProviders(): Promise<APIProviderCard[]> {
 	return payload.providers.map((provider) => ({ ...provider, api_provider_name: resolveProviderDisplayName({ providerId: provider.api_provider_id, providerName: provider.api_provider_name }) }));
 }
 
-export async function fetchFrontendAPIProviderHeader(
+export const fetchFrontendAPIProviderHeader = shareDetailRead(async (
 	apiProviderId: string,
-): Promise<APIProviderHeader | null> {
+): Promise<APIProviderHeader | null> => {
 	const payload = await fetchOptionalPublicWebApi<{ provider: APIProviderHeader }>(
 		`/api/_web/api-providers/${encodeURIComponent(apiProviderId)}/header`,
 	);
 	const provider = payload?.provider;
 	return provider ? { ...provider, api_provider_name: resolveProviderDisplayName({ providerId: apiProviderId, providerName: provider.api_provider_name }) } : null;
-}
+});
 
 export async function fetchFrontendAPIProviderModels(
 	apiProviderId: string,
