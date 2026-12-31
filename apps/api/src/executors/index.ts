@@ -478,6 +478,7 @@ export const EXECUTORS_BY_PROVIDER: Record<string, ProviderCapabilityMap> = {
 	},
 	"confidential-ai": { "text.generate": standardChat },
 	"openinference": { "text.generate": standardChat },
+	"decart": { "text.generate": standardChat },
 	"nextbit": { "text.generate": standardChat },
 	"celeris": { "text.generate": celerisText },
 	"modelrun": { "text.generate": standardChat },

@@ -6,6 +6,7 @@ import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetc
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../tests/helpers/runtime";
 
 const gateways = [
+	["decart", "https://api.cogito.decart.ai/v1/chat/completions"],
 	["confidential-ai", "https://api.confidential.ai/v1/chat/completions"],
 	["openinference", "https://api.openinference.ai/v1/chat/completions"],
 	["nextbit", "https://api.nextbit256.com/v1/chat/completions"],
@@ -89,7 +90,7 @@ describe.each(gateways)("%s BYOK chat", (providerId, url) => {
 	});
 
 	it.each(["sse", "json", "stream"])("attributes %s usage to the supplied key", async (format) => {
-		const model = "openai/gpt-4.1-mini";
+		const model = providerId === "decart" ? "zai-org/GLM-5.2-NVFP4" : "openai/gpt-4.1-mini";
 		const usage = { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15, prompt_tokens_details: { cached_tokens: 4 } };
 		const chunk = (data: object) => "data: " + JSON.stringify({
 			id: "chat-test", model, object: "chat.completion.chunk", ...data,

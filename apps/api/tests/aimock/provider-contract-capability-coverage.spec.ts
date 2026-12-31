@@ -43,6 +43,7 @@ const inheritedContractByProvider: Record<string, string> = {
 	"ionrouter-minimax": "ionrouter",
 	"confidential-ai": "openai",
 	"openinference": "openai",
+	"decart": "openai",
 	"nextbit": "openai",
 	"celeris": "openai",
 	"modelrun": "openai",
