@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { decodeNonTextRequest } from "@pipeline/surfaces/non-text";
 import { resolveProviderExecutor } from "@executors/index";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { installFetchMock, jsonResponse } from "../../../tests/helpers/mock-fetch";
@@ -16,7 +17,7 @@ function generate(providerId: string, options = {}, withKey = true) {
 	const providerModelSlug = providerId === "krea" ? "krea-2-medium-turbo" : "recraftv4_1_flash_v2";
 	return resolveProviderExecutor(providerId, "image.generate")!({
 		providerId, providerModelSlug, endpoint: "images.generations", requestId: "test", workspaceId: "test",
-		ir: { model: "canonical", prompt: "Mountains", ...options }, meta: {}, pricingCard: {},
+		ir: decodeNonTextRequest("images.generations", { model: "canonical", prompt: "Mountains", ...options }), meta: {}, pricingCard: {},
 		byokMeta: withKey ? [{ id: "workspace", providerId, key: "byok", alwaysUse: true }] : [],
 	} as unknown as ExecutorExecuteArgs);
 }
@@ -27,6 +28,20 @@ describe.each(["krea", "recraft"])("%s image BYOK", provider => {
 		expect((await generate(provider, { image: url })).upstream.status).toBe(400);
 		expect(resolveProviderExecutor(provider, "image.edit")).toBeNull();
 	});
+});
+
+it.each([
+	["recraft", { aspect_ratio: "16:9" }],
+	["recraft", { width: 1536, height: 768 }],
+	["krea", { resolution: "2K" }],
+	["krea", { size: "1024x1024", aspect_ratio: "16:9" }],
+] as const)("rejects unsupported %s dimensions without billing", async (provider, options) => {
+	const mock = installFetchMock([]);
+	try {
+		const result = await generate(provider, options);
+		expect(result).toMatchObject({ localClientError: true, upstream: { status: 400 } });
+		expect(mock.calls).toHaveLength(0);
+	} finally { mock.restore(); }
 });
 
 it("submits once and polls the Krea job with the workspace key", async () => {
@@ -57,7 +72,7 @@ it("prevents replay when Krea accepts the job but polling fails", async () => {
 it("requests Recraft input privacy and counts the returned base64 images", async () => {
 	const mock = installFetchMock([{ match: u => u === recraft, response: jsonResponse({ data: [{ b64_json: "AQID" }] }) }]);
 	try {
-		const result = await generate("recraft", { responseFormat: "b64_json", n: 2 });
+		const result = await generate("recraft", { response_format: "b64_json", n: 2 });
 		expect(mock.calls[0].headers.Authorization).toBe("Bearer byok");
 		expect(mock.calls[0].bodyJson).toMatchObject({ model: "recraftv4_1_flash_v2", n: 2, zdr: true, response_format: "b64_json" });
 		expect(result).toMatchObject({ keySource: "byok", byokKeyId: "workspace", ir: { data: [{ b64Json: "AQID" }] },

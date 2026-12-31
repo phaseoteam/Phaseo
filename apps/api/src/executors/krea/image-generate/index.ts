@@ -1,5 +1,5 @@
 import type { IRImageGenerationRequest, IRImageGenerationResponse } from "@core/ir";
-import { imageResultData, unsupportedImageOption } from "@executors/_shared/image-results";
+import { imageResultData, unsupportedImageOption, unsupportedTextToImageControl } from "@executors/_shared/image-results";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import type { ExecutorResult, ProviderExecutor } from "@executors/types";
 import { resolveProviderKey } from "@providers/keys";
@@ -15,7 +15,7 @@ export const executor: ProviderExecutor = async args => {
 	const unsupported = unsupportedImageOption(ir) ?? (!variant ? "model" : ir.image ? "image"
 		: (ir.n ?? 1) !== 1 ? "n" : ir.outputFormat ? "output_format" : !ratios.has(ratio) ? "aspect_ratio"
 		: ir.size && !(ir.size === "1024x1024" && ratio === "1:1") ? "size"
-		: ["negative_prompt", "styles", "image_style_references", "moodboards", "image_url"].find(k => ir.rawRequest?.[k] != null));
+		: unsupportedTextToImageControl(ir));
 	const bill = { cost_cents: 0, currency: "USD" };
 	if (unsupported) return {
 		kind: "completed", localClientError: true, bill,

@@ -1,5 +1,5 @@
 import type { IRImageGenerationRequest, IRImageGenerationResponse } from "@core/ir";
-import { unsupportedImageOption } from "@executors/_shared/image-results";
+import { unsupportedImageOption, unsupportedTextToImageControl } from "@executors/_shared/image-results";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import type { ProviderExecutor } from "@executors/types";
 import { resolveProviderKey } from "@providers/keys";
@@ -16,7 +16,7 @@ export const executor: ProviderExecutor = async args => {
 	const format = ir.responseFormat ?? "url";
 	const unsupported = unsupportedImageOption({ ...ir, outputFormat: ir.outputFormat === "webp" ? undefined : ir.outputFormat })
 		?? (model !== "recraftv4_1_flash_v2" ? "model" : ir.image ? "image" : !sizes.has(size) ? "size"
-			: !Number.isInteger(n) || n < 1 || n > 6 ? "n" : ir.rawRequest?.negative_prompt != null ? "negative_prompt" : undefined);
+			: !Number.isInteger(n) || n < 1 || n > 6 ? "n" : ir.rawRequest?.aspect_ratio != null ? "aspect_ratio" : unsupportedTextToImageControl(ir));
 	const bill = { cost_cents: 0, currency: "USD" };
 	if (unsupported) return {
 		kind: "completed", localClientError: true, bill,
