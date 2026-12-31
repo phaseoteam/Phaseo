@@ -73,6 +73,7 @@ const providersWithDedicatedNativeContractTests = new Set([
     "parallel",
     "private-model",
     "respan",
+    "heygen", // Native Turbo Free speech is covered by executors/heygen/audio-speech.
     "speechify", // audio only; executors/speechify tests cover its native speech contract.
     "typesafe",
 ]);

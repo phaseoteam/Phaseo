@@ -1,5 +1,6 @@
+import { failIfEmpty } from "@executors/_shared/audio-stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildFishSpeechBody, executor, failIfEmpty, utf8ByteLength } from "./index";
+import { buildFishSpeechBody, executor, utf8ByteLength } from "./index";
 import { resolveProviderExecutor } from "@executors/index";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
 import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../../tests/helpers/runtime";
@@ -96,11 +97,11 @@ describe("failIfEmpty", () => {
 	const from = (...chunks: Uint8Array[]) => new ReadableStream<Uint8Array>({ start(c) { for (const chunk of chunks) c.enqueue(chunk); c.close(); } });
 
 	it("errors a stream that ends before any audio, so billing is suppressed", async () => {
-		await expect(read(failIfEmpty(from()))).rejects.toThrow("without audio");
-		await expect(read(failIfEmpty(from(new Uint8Array(0))))).rejects.toThrow("without audio");
+		await expect(read(failIfEmpty(from(), "Fish Audio"))).rejects.toThrow("without audio");
+		await expect(read(failIfEmpty(from(new Uint8Array(0)), "Fish Audio"))).rejects.toThrow("without audio");
 	});
 
 	it("passes audio through unchanged", async () => {
-		await expect(read(failIfEmpty(from(new Uint8Array(3), new Uint8Array(2))))).resolves.toEqual([3, 2]);
+		await expect(read(failIfEmpty(from(new Uint8Array(3), new Uint8Array(2)), "Fish Audio"))).resolves.toEqual([3, 2]);
 	});
 });
