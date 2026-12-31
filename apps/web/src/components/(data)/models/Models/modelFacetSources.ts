@@ -19,12 +19,12 @@ export function modelFacetSources<T>(
 	models: readonly T[],
 	matches: (model: T, options?: { exclude: FilterDimension }) => boolean,
 	active: Record<Exclude<FilterDimension, "contextMin">, boolean>,
+	matchedModels: T[],
 ) {
-	let shared: T[] | undefined;
 	return (dimension: keyof typeof active) => {
 		if (active[dimension]) {
 			return models.filter((model) => matches(model, { exclude: dimension }));
 		}
-		return (shared ??= models.filter((model) => matches(model)));
+		return matchedModels;
 	};
 }
