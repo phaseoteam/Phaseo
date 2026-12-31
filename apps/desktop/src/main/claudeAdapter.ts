@@ -2,7 +2,6 @@ import { claudeSubagent } from "./nativeSubagents";
 import { confirmClaudeNativeAction } from "./claudeNativeActions";
 import { nativeActionText, type NativeAction } from "../shared/nativeActions";
 import { parsePlanSteps, type PlanStep } from "../shared/planSteps";
-import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { Account, AgentQuestion, Task } from "../shared/workspace";
 import { nativeAccountEnvironment } from "./nativeAccountEnvironment";
@@ -70,6 +69,10 @@ export class ClaudeAdapter implements AgentAdapter {
 	}
 	private async attempt(task: Task, cwd: string, text: string, callbacks: AgentCallbacks, account?: Account, attachments: AttachmentContent[] = [], nativeAction?: NativeAction, recovering = false): Promise<void> {
 		const command = await resolveNativeCommand("claude");
+		const signal = this.controller.signal;
+		signal.throwIfAborted();
+		const { query } = await import("@anthropic-ai/claude-agent-sdk");
+		signal.throwIfAborted();
 		if (nativeAction) text = nativeActionText(nativeAction);
 		const manualCompact = !attachments.length && text.trim() === "/compact";
 		if (manualCompact) text = "/compact";
@@ -79,7 +82,7 @@ export class ClaudeAdapter implements AgentAdapter {
 		const content: SDKUserMessage["message"]["content"] = [{ type: "text", text: attachmentPrompt(text, attachments) }, ...images.map(attachment => ({ type: "image" as const, source: { type: "base64" as const, media_type: attachment.mimeType as "image/png" | "image/jpeg" | "image/gif" | "image/webp", data: attachment.dataUrl!.split(",")[1] } }))];
 		// Chat admits only the orchestration server: no built-in tools (tools: []), no other MCP (strictMcpConfig) and canUseTool denies the rest.
 		const managedMcp = task.mode === "chat" ? this.mcp.filter(server => server.orchestration) : this.mcp; const gated = !!nativeAction || !!managedMcp.length; let promptAllowed = !gated; let releasePrompt!: () => void;
-		const gate = gated ? new Promise<void>(resolve => { releasePrompt = resolve; }) : Promise.resolve(); const signal = this.controller.signal;
+		const gate = gated ? new Promise<void>(resolve => { releasePrompt = resolve; }) : Promise.resolve();
 		const orchestration = managedMcp.find(server => server.orchestration), orchestrationTool = orchestration ? `mcp__${nativeMcpName(orchestration)}__` : undefined;
 		// Claude ends its background shells when its input closes, so a turn waiting on one (background_wait) keeps the input open until they finish.
 		const background = orchestrationTool ? callbacks.background : undefined;
