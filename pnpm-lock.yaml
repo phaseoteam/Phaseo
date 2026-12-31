@@ -44,7 +44,7 @@ overrides:
   fast-uri: ^3.1.9
   fast-xml-parser@^5: ^5.12.1
   fflate@^0.4: ^0.4.9
-  glob@^13: 15.0.10
+  glob@^13: 15.0.20
   hono: ^4.13.26
   ip-address@^10: ^10.7.1
   joi@^18: ^18.3.1
@@ -54,10 +54,10 @@ overrides:
   lodash: ^4.18.1
   lodash-es: ^4.18.1
   mermaid@^11: ^11.16.1
-  minimatch@^10: 11.0.22
-  minimatch@^9: 11.0.22
+  minimatch@^10: 11.0.31
+  minimatch@^9: 11.0.31
   nanoid@^3: ^3.3.18
-  node-forge: ^1.4.5
+  node-forge: 1.7.0
   '@electron/rebuild>node-gyp': 13.2.0
   parse5@>=7: 8.1.1
   path-to-regexp: 0.1.13
@@ -77,7 +77,7 @@ overrides:
   socket.io-parser@^4: ^4.2.7
   source-map-js: ^1.2.2
   systeminformation: ^5.33.16
-  tar: 8.2.0
+  tar: 8.2.3
   tmp@<0.2.6: ^0.2.7
   front-matter>js-yaml: 3.15.3
   '@apidevtools/json-schema-ref-parser>js-yaml': ^5.4.3
@@ -99,12 +99,13 @@ overrides:
   semver@^7: ^7.8.6
   fflate@^0.7: ^0.7.5
   fflate@^0.8: ^0.8.3
-  glob@^10: 15.0.10
+  glob@^10: 15.0.20
   image-size@^2: ^2.0.3
   re2js@^2: ^2.8.7
   ua-parser-js@^0.7: ^0.7.42
   ua-parser-js@^1: ^1.0.42
   css-what@^6: 8.1.0
+  appdmg@^0.6: 0.6.7
 
 patchedDependencies:
   '@mintlify/previewing@4.0.1609':
@@ -4147,8 +4148,8 @@ packages:
       '@types/node':
         optional: true
 
-  '@isaacs/nonrecursive-glob-match@1.1.10':
-    resolution: {integrity: sha512-pQMvZGBgtTvvolXXMI9LP5wlvBWgSXYV9tsjn46E7oh6+LSm+xKCLwBEGblk6XUlyjcbKd1m4khoIwaiMCXs+w==}
+  '@isaacs/nonrecursive-glob-match@1.1.14':
+    resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
 
   '@isaacs/ttlcache@1.4.1':
     resolution: {integrity: sha512-RQgQ4uQ+pLbqXfOmieB91ejmLwvSgv9nLx6sT6sD83s7umBypgg+OIBOBbEUiJXrfpnp9j0mRhYYdzp9uqq3lA==}
@@ -8479,8 +8480,8 @@ packages:
   anynum@1.0.1:
     resolution: {integrity: sha512-N6//FLET/tXYNM/F6ABca1oH6fWB+KlTt909Le28WMDBk8oaT4vY17DCrwg2MvmuqUKt3Ni4N5dGJ/EoBgcO6A==}
 
-  appdmg@0.6.6:
-    resolution: {integrity: sha512-GRmFKlCG+PWbcYF4LUNonTYmy0GjguDy6Jh9WP8mpd0T6j80XIJyXBiWlD0U+MLNhqV9Nhx49Gl9GpVToulpLg==}
+  appdmg@0.6.7:
+    resolution: {integrity: sha512-VVZC0J3Swxz9ydk/gU7F5i3U04cNMTYRkH1RbkxB1rl44OMHXmEh284SowJo99DddRDIAOPbULdHk3cItW+FDA==}
     engines: {node: '>=8.5'}
     os: [darwin]
     hasBin: true
@@ -11072,8 +11073,8 @@ packages:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
 
-  glob@15.0.10:
-    resolution: {integrity: sha512-hl78sqljbrc9wePN2ymY7j+5MHz9cke4ts6N8mz319Iviiky46bDXhtP1mInQgxegnnF87aINzYCv+JKpPxA2Q==}
+  glob@15.0.20:
+    resolution: {integrity: sha512-zbhDoU5polLwHCs+HMtGxj9JmcOtIu/hZu1nJ2l5HPpG/63m5/RN+hxbbrkQ482YYTgcOLiU0XL8tTuHACVrzQ==}
     engines: {node: 20 || >=22}
 
   glob@7.1.6:
@@ -11386,12 +11387,6 @@ packages:
   ignore@7.0.6:
     resolution: {integrity: sha512-BAg6QkE8W+TuQLrrw0Ugr7HegXduRuuj8/ti2kSOc+jz1dmx8/WNcjr6XGnq5YpDWxFwwaavqD0+jIUOKelTsw==}
     engines: {node: '>= 4'}
-
-  image-size@0.7.5:
-    resolution: {integrity: sha512-Hiyv+mXHfFEP7LzUL/llg9RwFxxY+o9N3JVLIeG5E7iFIFAalxvRU9UZthBdYDEVnzHMgjnKJPPpay5BWf1g9g==}
-    engines: {node: '>=6.9.0'}
-    deprecated: Please migrate to image-size@2.x
-    hasBin: true
 
   image-size@2.4.0:
     resolution: {integrity: sha512-eGePLgMFrKqI7uDdbn961p+yrb1UbpU2pB/918H+FEhUc9Vtsh59x7hfBN+oa0rpxeTo3tiNOmR5O47AWbWwTw==}
@@ -13151,8 +13146,8 @@ packages:
     resolution: {integrity: sha512-pYZ2n85+FYUb7s0oIVcQxO63/+wgaknm+A/kQjctJqshvHPJs3UtnzaIZ7xrrHMOk8atD7yAfauf6G9VAv7Upg==}
     engines: {node: '>=22.0.0'}
 
-  minimatch@11.0.22:
-    resolution: {integrity: sha512-1/hfIjxy9W/DwrhEJSixQiEok82IMlLFK8Wsov3AkQrDz4nYD2jkRhSApxw0enJAodDGUf6Z14aS0IFj5f9SxA==}
+  minimatch@11.0.31:
+    resolution: {integrity: sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -13382,8 +13377,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.7.0:
+    resolution: {integrity: sha512-eE8X2Vwr9PRJiSjqY5fNwHJDOd5YWiCYv9x72Ur0NnK5NtqfMdgoKePqTZLgz59fOwdEzM/a/S9IK83AXN08XQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp@13.2.0:
@@ -13798,8 +13793,8 @@ packages:
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
 
-  path-scurry@4.1.5:
-    resolution: {integrity: sha512-yVN2n74Tx+DidAeKDI3u4qjpzNdlbCKQOYZD9pXJ1AD2FiT/ND3t6Mgvh+bMob/wmJMvY3W2dxHHA39EYmx0NA==}
+  path-scurry@4.1.8:
+    resolution: {integrity: sha512-Mv6fY5Eyc8PaF4BzBYbAWaTzpcF8nEzFF9O6hRVuiPI7TdJg5HYVtqgkilP8HbGAHpfHzI5jtlaB8GDKFMAr3Q==}
     engines: {node: 20 || >=22}
 
   path-to-regexp@0.1.13:
@@ -15452,8 +15447,8 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
-  tar@8.2.0:
-    resolution: {integrity: sha512-vxGfN5kBxjZVoLlDE+kbbPdhK1rwJNuY4mnltxJwXEaaxm4lxL6NfAmPdZtfPfSFnzfx61PRypIhthZrjI+U8g==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   terminal-link@2.1.1:
@@ -18298,8 +18293,8 @@ snapshots:
 
   '@electron/asar@4.3.1':
     dependencies:
-      glob: 15.0.10
-      minimatch: 11.0.22
+      glob: 15.0.20
+      minimatch: 11.0.31
 
   '@electron/get@5.1.0':
     dependencies:
@@ -18565,7 +18560,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.22
+      minimatch: 11.0.31
     transitivePeerDependencies:
       - supports-color
 
@@ -18660,7 +18655,7 @@ snapshots:
       fetch-nodeshim: 0.4.10
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.5
+      node-forge: 1.7.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -18740,7 +18735,7 @@ snapshots:
       fetch-nodeshim: 0.4.10
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.5
+      node-forge: 1.7.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -18778,7 +18773,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.5
+      node-forge: 1.7.0
 
   '@expo/config-plugins@58.0.14(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -18866,7 +18861,7 @@ snapshots:
       chalk: 4.1.2
       debug: 4.4.3(supports-color@8.1.1)
       ignore: 5.3.2
-      minimatch: 11.0.22
+      minimatch: 11.0.31
       resolve-from: 5.0.0
       semver: 7.8.6
     transitivePeerDependencies:
@@ -19184,7 +19179,7 @@ snapshots:
   '@grafana/faro-bundlers-shared@0.13.2':
     dependencies:
       ansis: 4.5.0
-      tar: 8.2.0
+      tar: 8.2.3
       undici: 8.12.4
 
   '@grafana/faro-cli@0.13.3':
@@ -19192,8 +19187,8 @@ snapshots:
       '@grafana/faro-bundlers-shared': 0.13.2
       commander: 15.0.0
       dotenv: 18.0.9
-      glob: 15.0.10
-      tar: 8.2.0
+      glob: 15.0.20
+      tar: 8.2.3
 
   '@grafana/faro-core@2.15.0':
     dependencies:
@@ -19647,7 +19642,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.11
 
-  '@isaacs/nonrecursive-glob-match@1.1.10': {}
+  '@isaacs/nonrecursive-glob-match@1.1.14': {}
 
   '@isaacs/ttlcache@1.4.1': {}
 
@@ -19919,7 +19914,7 @@ snapshots:
       chalk: 4.1.2
       collect-v8-coverage: 1.0.3
       exit-x: 0.2.2
-      glob: 15.0.10
+      glob: 15.0.20
       graceful-fs: 4.2.12
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-instrument: 6.0.3
@@ -20468,7 +20463,7 @@ snapshots:
       js-yaml: 4.3.3
       react: 19.2.3
       socket.io: 4.8.0
-      tar: 8.2.0
+      tar: 8.2.3
       yargs: 17.7.1
     optionalDependencies:
       '@mintlify/package-builder': 0.0.138
@@ -20718,7 +20713,7 @@ snapshots:
       indent-string: 4.0.0
       is-wsl: 2.2.0
       lilconfig: 3.1.3
-      minimatch: 11.0.22
+      minimatch: 11.0.31
       semver: 7.8.6
       string-width: 4.2.3
       supports-color: 8.1.1
@@ -23501,7 +23496,7 @@ snapshots:
   '@ts-morph/common@0.27.0':
     dependencies:
       fast-glob: 3.3.3
-      minimatch: 11.0.22
+      minimatch: 11.0.31
       path-browserify: 1.0.1
 
   '@tsconfig/node10@1.0.12': {}
@@ -24024,7 +24019,7 @@ snapshots:
       '@typescript-eslint/types': 8.63.0
       '@typescript-eslint/visitor-keys': 8.63.0
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.22
+      minimatch: 11.0.31
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
@@ -24039,7 +24034,7 @@ snapshots:
       '@typescript-eslint/types': 8.63.0
       '@typescript-eslint/visitor-keys': 8.63.0
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.22
+      minimatch: 11.0.31
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -24356,7 +24351,7 @@ snapshots:
       obug: 2.1.3
       std-env: 4.2.0
       tinyrainbow: 3.1.0
-      vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0)(vite@8.3.7(@types/node@26.2.0)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
+      vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0)(vite@8.3.7(@types/node@26.6.11)(esbuild@0.25.12)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.13)(yaml@2.9.1))
 
   '@vitest/expect@4.1.12':
     dependencies:
@@ -24731,14 +24726,13 @@ snapshots:
 
   anynum@1.0.1: {}
 
-  appdmg@0.6.6:
+  appdmg@0.6.7:
     dependencies:
       async: 1.5.2
       ds-store: 0.1.6
       execa: 1.0.0
       fs-temp: 1.2.1
       fs-xattr: 0.3.1
-      image-size: 0.7.5
       is-my-json-valid: 2.20.6
       minimist: 1.2.8
       parse-color: 1.0.0
@@ -26286,7 +26280,7 @@ snapshots:
       debug: 4.4.3(supports-color@8.1.1)
       minimist: 1.2.8
     optionalDependencies:
-      appdmg: 0.6.6
+      appdmg: 0.6.7
     transitivePeerDependencies:
       - supports-color
     optional: true
@@ -26794,7 +26788,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.22
+      minimatch: 11.0.31
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -28026,10 +28020,10 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@15.0.10:
+  glob@15.0.20:
     dependencies:
-      minimatch: 11.0.22
-      path-scurry: 4.1.5
+      minimatch: 11.0.31
+      path-scurry: 4.1.8
 
   glob@7.1.6:
     dependencies:
@@ -28513,9 +28507,6 @@ snapshots:
   ignore@7.0.5: {}
 
   ignore@7.0.6: {}
-
-  image-size@0.7.5:
-    optional: true
 
   image-size@2.4.0: {}
 
@@ -29192,7 +29183,7 @@ snapshots:
       chalk: 4.1.2
       ci-info: 4.5.0
       deepmerge: 4.3.1
-      glob: 15.0.10
+      glob: 15.0.20
       graceful-fs: 4.2.12
       jest-circus: 30.4.2
       jest-docblock: 30.4.0
@@ -29577,7 +29568,7 @@ snapshots:
       chalk: 4.1.2
       cjs-module-lexer: 2.3.0
       collect-v8-coverage: 1.0.3
-      glob: 15.0.10
+      glob: 15.0.20
       graceful-fs: 4.2.12
       jest-haste-map: 30.4.1
       jest-message-util: 30.4.1
@@ -31334,9 +31325,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  minimatch@11.0.22:
+  minimatch@11.0.31:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.10
+      '@isaacs/nonrecursive-glob-match': 1.1.14
       brace-expansion: 5.1.6
 
   minimatch@3.1.5:
@@ -31548,7 +31539,7 @@ snapshots:
     optionalDependencies:
       encoding: 0.1.14
 
-  node-forge@1.4.5: {}
+  node-forge@1.7.0: {}
 
   node-gyp@13.2.0:
     dependencies:
@@ -31558,7 +31549,7 @@ snapshots:
       nopt: 10.0.1
       proc-log: 7.0.0
       semver: 7.8.6
-      tar: 8.2.0
+      tar: 8.2.3
       tinyglobby: 0.2.17
       undici: 8.12.4
       which: 7.0.0
@@ -32023,7 +32014,7 @@ snapshots:
 
   path-parse@1.0.7: {}
 
-  path-scurry@4.1.5: {}
+  path-scurry@4.1.8: {}
 
   path-to-regexp@0.1.13: {}
 
@@ -33280,7 +33271,7 @@ snapshots:
 
   rimraf@6.1.3:
     dependencies:
-      glob: 15.0.10
+      glob: 15.0.20
       package-json-from-dist: 1.0.1
 
   robust-predicates@3.0.3: {}
@@ -34263,7 +34254,7 @@ snapshots:
       readable-stream: 3.6.2
     optional: true
 
-  tar@8.2.0: {}
+  tar@8.2.3: {}
 
   terminal-link@2.1.1:
     dependencies:
