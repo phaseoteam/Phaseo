@@ -63,11 +63,13 @@ export function rankProjectPaths(files: string[], query: string, limit = 30): Pr
 	const directories = new Set<string>();
 	for (const file of files) for (let slash = file.indexOf("/"); slash >= 0; slash = file.indexOf("/", slash + 1)) directories.add(file.slice(0, slash));
 	const candidates = [...directories].map(value => ({ path: value, directory: true })).concat(files.map(value => ({ path: value, directory: false })));
-	const ranked = candidates.map(candidate => {
+	const ranked: { candidate: typeof candidates[number]; score: number; depth: number }[] = [];
+	for (const candidate of candidates) {
 		const lower = candidate.path.toLowerCase(), name = lower.slice(lower.lastIndexOf("/") + 1);
-		return { candidate, score: needle ? score(lower, name, needle) : 1 };
-	}).filter(value => value.score > 0);
-	ranked.sort((a, b) => b.score - a.score || a.candidate.path.split("/").length - b.candidate.path.split("/").length || Number(a.candidate.directory) - Number(b.candidate.directory) || a.candidate.path.length - b.candidate.path.length || a.candidate.path.localeCompare(b.candidate.path));
+		const points = needle ? score(lower, name, needle) : 1;
+		if (points > 0) ranked.push({ candidate, score: points, depth: candidate.path.split("/").length });
+	}
+	ranked.sort((a, b) => b.score - a.score || a.depth - b.depth || Number(a.candidate.directory) - Number(b.candidate.directory) || a.candidate.path.length - b.candidate.path.length || a.candidate.path.localeCompare(b.candidate.path));
 	return ranked.slice(0, limit).map(({ candidate }) => ({ name: candidate.path.slice(candidate.path.lastIndexOf("/") + 1), path: candidate.path, directory: candidate.directory }));
 }
 
