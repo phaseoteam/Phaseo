@@ -55,6 +55,11 @@ const sources: Record<string, { name: string; pages: Page[] }> = {
 		url: "https://platform.stepfun.ai/docs/en/guides/models/overview.md",
 		pattern: /https:\/\/platform\.stepfun\.ai\/docs\/en\/guides\/models\/(step[\w.-]+)\.md/g,
 	}] },
+	"particle-ai-docs": { name: "Particle model catalogue", pages: [{
+		url: "https://docs.particle.ai/models-endpoint.md",
+		row: /^## Public model IDs\s+(?:\|[^\r\n]*\r?\n?)+/gm,
+		pattern: /^\|[^|]+\|[ \t]*\x60([\w.-]+\/[\w.-]+)\x60[ \t]*\|/gm,
+	}] },
 	"perplexity-docs": { name: "Perplexity Agent API docs", pages: [{
 		url: "https://docs.perplexity.ai/docs/agent-api/models.md",
 		pattern: /^(?:> )?\| \x60(perplexity\/[\w.-]+)\x60 *\| *\d/gm,

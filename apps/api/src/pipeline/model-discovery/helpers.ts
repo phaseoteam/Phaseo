@@ -1,5 +1,6 @@
 import { documentationProviders, fetchDocumentationIds } from "./first-party-models";
 import { getBindings, getSupabaseAdmin } from "@/runtime/env";
+import { readBundledProviderKey } from "@/runtime/provider-key-bundle";
 import { resolveVertexAccessToken } from "@providers/google-vertex/auth";
 import { isOpenAICompatProvider, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import {
@@ -1128,7 +1129,7 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 		switch (provider.authStyle ?? "bearer") {
 			case "anthropic":
 				if (!apiKey) throw new Error(`${provider.providerId} api key missing`);
-				headers["x-api-key"] = apiKey;
+				headers.Authorization = `Bearer ${apiKey}`;
 				headers["anthropic-version"] = "2023-06-01";
 				break;
 			case "google_api_key_query": {
@@ -1150,10 +1151,6 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 				if (!apiKey) throw new Error(`${provider.providerId} api key missing`);
 				headers["Authorization"] = `Api-Key ${apiKey}`;
 				break;
-			case "x_api_key":
-				if (!apiKey) throw new Error(`${provider.providerId} api key missing`);
-				headers["X-Api-Key"] = apiKey;
-				break;
 			case "optional_bearer":
 				if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 				break;
@@ -1166,18 +1163,44 @@ export async function fetchProviderModelsPayload(provider: ProviderConfig, apiKe
 				break;
 		}
 
+		// Particle splits /models by worker region. Either pool can legitimately be
+		// empty. Never compare a partial response to the previous combined list.
+		// https://docs.particle.ai/models-endpoint.md
+		if (provider.providerId === "particle-ai" && url === "https://api.particle.ai/v1/models" &&
+			!(provider.baseUrlEnv && readBindingEnv(provider.baseUrlEnv))) {
+			const pools = await Promise.all([url, "https://us.api.particle.ai/v1/models"].map(async endpoint => {
+				const response = await fetch(endpoint, { headers, signal: controller.signal, redirect: "manual" });
+				if (!response.ok) throw new Error("Particle " + new URL(endpoint).host + " HTTP " + response.status);
+				const payload = asRecord(await response.json());
+				if (!Array.isArray(payload?.data) || payload.error ||
+					payload.data.some(row => typeof row?.id !== "string" || !row.id.trim())) {
+					throw new Error("Invalid Particle model list from " + new URL(endpoint).host);
+				}
+				return payload.data;
+			}));
+			const data = pools.flat();
+			return { fingerprint: null, payload: () => ({ data }) };
+		}
+
 		const anthropic = provider.authStyle === "anthropic" && url === "https://api.anthropic.com/v1/models";
+		const meta = provider.providerId === "meta" && url === "https://api.meta.ai/v1/models";
 		const request = () => fetch(url, {
 			method: "GET", headers: { ...headers }, signal: controller.signal,
-			...(anthropic ? { redirect: "manual" as const } : {}),
+			...(anthropic || meta ? { redirect: "manual" as const } : {}),
 		});
 		let response = await request();
-		if (anthropic && response.status === 401) {
-			const teamKey = readBindingEnv(["ANTHROPIC_TEAM_API_KEY"]);
-			if (teamKey && teamKey !== apiKey) {
+		if ((anthropic || meta) && response.status === 401) {
+			// A legacy Worker binding can mask a rotated bundle key. Only retry
+			// approved credentials on the provider's own endpoint.
+			const alternatives = anthropic
+				? [readBindingEnv(["ANTHROPIC_TEAM_API_KEY"]), readBundledProviderKey("ANTHROPIC_API_KEY", getBindings())]
+				: [readBindingEnv(["META_MODEL_API_KEY"])];
+			for (const key of new Set(alternatives)) {
+				if (!key || key === apiKey || isPlaceholderValue(key)) continue;
 				await response.body?.cancel();
-				headers["x-api-key"] = teamKey;
+				headers.Authorization = `Bearer ${key}`;
 				response = await request();
+				if (response.status !== 401) break;
 			}
 		}
 		if (!response.ok) {

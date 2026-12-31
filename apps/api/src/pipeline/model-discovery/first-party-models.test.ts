@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fetchDocumentationIds } from "./first-party-models";
-import { assertSafeDiscoverySnapshot, fetchProviderModelsPayload } from "./helpers";
+import { assertSafeDiscoverySnapshot, fetchProviderModels, fetchProviderModelsPayload } from "./helpers";
 import { weeklyCoverage, weeklySlot } from "./weekly-coverage";
 
-vi.mock("@/runtime/env", () => ({ getBindings: () => ({ ANTHROPIC_TEAM_API_KEY: "team" }) }));
+vi.mock("@/runtime/env", () => ({ getBindings: () => ({ ANTHROPIC_TEAM_API_KEY: "team", META_MODEL_API_KEY: "meta-key", GATEWAY_PROVIDER_KEYS: JSON.stringify({ ANTHROPIC_API_KEY: "rotated" }) }) }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it.each([
@@ -20,6 +20,7 @@ it.each([
 	["reka-docs", ["| \x60glm5.3\x60 | 262k |\n| \x60pricing\x60 | US dollars |"], ["glm5.3"]],
 	["river-docs", ["| \x60Qwen/Qwen4\x60 | 262,144 tokens |"], ["Qwen/Qwen4"]],
 	["stepfun-docs", ["https://platform.stepfun.ai/docs/en/guides/models/step-5.md"], ["step-5"]],
+	["particle-ai-docs", ["## Public model IDs\n\n| Model | Public ID |\n| Particle-1 | \x60particle-ai/particle-1\x60 |\n## Other\n| Example | \x60example/test\x60 |"], ["particle-ai/particle-1"]],
 	["perplexity-docs", ["> | \x60perplexity/sonar\x60 | 0.25 |\n> | \x60other/model\x60 | 0.3 |"], ["perplexity/sonar"]],
 	["canopy-wave-docs", ["<loc>https://canopywave.com/models/glm-53</loc>"], ["glm-53"]],
 	["crusoe-docs", ["| [google/gemma](https://example.org) |"], ["google/gemma"]],
@@ -74,7 +75,7 @@ it("retries Anthropic authentication only at the official model endpoint", async
 	const provider = { providerId: "anthropic", providerName: "Anthropic", authStyle: "anthropic" as const,
 		modelsEndpoint: "https://api.anthropic.com/v1/models" };
 	await fetchProviderModelsPayload(provider, "old");
-	expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "manual", headers: { "x-api-key": "team" } });
+	expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "manual", headers: { Authorization: "Bearer team" } });
 	await expect(fetchProviderModelsPayload({ ...provider, modelsEndpoint: "https://example.org" }, "old"))
 		.rejects.toThrow(/^HTTP 401$/);
 	expect(fetcher).toHaveBeenCalledTimes(3);
@@ -102,4 +103,48 @@ it("reports skipped checks and unmatched listings without leaking errors or dupl
 	expect(text).toContain("alibaba (1) new");
 	expect(text).toContain("feed): other");
 	expect(text).not.toContain("secret");
+});
+
+const particle = {
+	providerId: "particle-ai", providerName: "Particle",
+	modelsEndpoint: "https://api.particle.ai/v1/models",
+};
+
+it.each([{ rows: [] }, { rows: [{ id: "a" }, { id: "b" }] }])("combines Particle capacity from both regions", async ({ rows }) => {
+	const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ data: rows }))
+		.mockResolvedValueOnce(Response.json({ data: [{ id: "a" }, { id: "c" }] }));
+	vi.stubGlobal("fetch", fetcher);
+	const models = await fetchProviderModels(particle, "key");
+	expect(models.map(model => model.id)).toEqual(rows.length ? ["a", "b", "c"] : ["a", "c"]);
+	expect(fetcher.mock.calls[1]).toMatchObject(["https://us.api.particle.ai/v1/models", {
+		headers: { Authorization: "Bearer key" }, redirect: "manual",
+	}]);
+});
+
+it.each([Response.json({ data: [{}] }), new Response(null, { status: 403 })])("rejects incomplete Particle snapshots", async response => {
+	vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ data: [{ id: "a" }] }))
+		.mockResolvedValueOnce(response));
+	await expect(fetchProviderModels(particle, "key")).rejects.toThrow("Particle");
+});
+
+it("keeps an explicitly configured Particle endpoint isolated", async () => {
+	const fetcher = vi.fn().mockResolvedValue(Response.json({ data: [{ id: "a" }] }));
+	vi.stubGlobal("fetch", fetcher);
+	await fetchProviderModels({ ...particle, modelsEndpoint: "https://us.api.particle.ai/v1/models" }, "key");
+	expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+	["anthropic-us", "anthropic", "https://api.anthropic.com/v1/models", "team", "rotated"],
+	["meta", "bearer", "https://api.meta.ai/v1/models", "old", "meta-key"],
+] as const)("retries rejected %s credentials only on the official endpoint", async (providerId, authStyle, modelsEndpoint, primary, alternate) => {
+	const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 401 }))
+		.mockResolvedValueOnce(Response.json({ data: [{ id: "a" }] }))
+		.mockResolvedValue(new Response(null, { status: 401 }));
+	vi.stubGlobal("fetch", fetcher);
+	const provider = { providerId, providerName: providerId, authStyle, modelsEndpoint };
+	await fetchProviderModelsPayload(provider, primary);
+	expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "manual", headers: { Authorization: "Bearer " + alternate } });
+	await expect(fetchProviderModelsPayload({ ...provider, modelsEndpoint: "https://example.org" }, primary)).rejects.toThrow("HTTP 401");
+	expect(fetcher).toHaveBeenCalledTimes(3);
 });
