@@ -125,7 +125,8 @@ type Location = { mode: WorkspaceMode; codeView?: CodeView; factoryRoute?: Facto
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const api = window.phaseoDesktop?.workspace;
-	const [overview, setOverview] = useState<WorkspaceOverview>(emptyOverview);
+	const [placeholder] = useState(emptyOverview);
+	const [overview, setOverview] = useState<WorkspaceOverview>(placeholder);
 	const [ready, setReady] = useState(!api);
 	const [error, setError] = useState("");
 	const [mode, setModeState] = useNavigationState<WorkspaceMode>("phaseo.desktop.workspaceMode", "chat");
@@ -164,6 +165,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 		const unsubscribe = api.onOverviewChange(value => { initialPending = false; setOverview(value); setReady(true); });
 		return () => { initialPending = false; unsubscribe(); };
 	}, [api]);
+
+	// A failed startup read leaves the placeholder in place. Retry on settings
+	// navigation without replacing a newer broadcast or command result.
+	useEffect(() => {
+		if (!api || !ready || overview !== placeholder || !settings) return;
+		let active = true;
+		void api.overview().then(value => {
+			if (active) setOverview(current => current === placeholder ? value : current);
+		}, reason => { if (active) setError(errorText(reason)); });
+		return () => { active = false; };
+	}, [api, ready, overview, placeholder, settings]);
 
 	// index.html shows the logo until the workspace has loaded, so nothing (such as the sign-in card) is drawn from the placeholder.
 	useEffect(() => { if (ready) hideSplash(); }, [ready]);
