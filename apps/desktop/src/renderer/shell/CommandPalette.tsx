@@ -37,7 +37,6 @@ export function CommandPalette() {
 	const grouped = new Set(compareGroups.flatMap(group => group.taskIds));
 	const hidden = usePendingDeletes();
 	const tasks = overview.tasks.filter(task => !task.delegation?.parentTaskId && !grouped.has(task.id) && !hidden.has(task.id)).slice(0, 200);
-	const projectName = (id?: string) => overview.projects.find(project => project.id === id)?.name;
 	const current = selectedId ? taskById(selectedId) : undefined, linked = current?.pullRequests ?? [];
 	const projects = overview.projects.filter(project => !project.worktree), activeProjects = projects.filter(project => !project.archived), currentProject = overview.projects.find(project => project.id === current?.projectId);
 	// Pin and archive act on the project itself, so a worktree chat reaches its source project.
@@ -121,12 +120,15 @@ export function CommandPalette() {
 				})}
 			</CommandGroup>}
 			{tasks.length > 0 && <CommandGroup heading="Chats">
-				{tasks.map(task => <CommandItem key={task.id} value={`${task.title} ${projectName(task.projectId) ?? modelName(task)} ${task.id} ${pullRequestSearchTerms(task.pullRequests)} ${issueSearchTerms(task.issues)}`} onSelect={() => run(() => select(task.id))}>
-					{task.projectId ? <ProjectIcon project={overview.projects.find(project => project.id === task.projectId)} /> : <ModelStack models={[task]} size="sm" ringClassName="ring-transparent" />}
-					<span className="min-w-0 flex-1 truncate">{task.title}</span>
-					<span className="text-xs text-muted-foreground">{task.projectId ? projectName(task.projectId) : modelName(task)}</span>
-					<StatusDot task={task} />
-				</CommandItem>)}
+				{tasks.map(task => {
+					const project = overview.projects.find(candidate => candidate.id === task.projectId);
+					return <CommandItem key={task.id} value={`${task.title} ${project?.name ?? modelName(task)} ${task.id} ${pullRequestSearchTerms(task.pullRequests)} ${issueSearchTerms(task.issues)}`} onSelect={() => run(() => select(task.id))}>
+						{task.projectId ? <ProjectIcon project={project} /> : <ModelStack models={[task]} size="sm" ringClassName="ring-transparent" />}
+						<span className="min-w-0 flex-1 truncate">{task.title}</span>
+						<span className="text-xs text-muted-foreground">{task.projectId ? project?.name : modelName(task)}</span>
+						<StatusDot task={task} />
+					</CommandItem>;
+				})}
 			</CommandGroup>}
 			<MessageSearchResults query={search} {...messageSearch} onOpen={hit => run(() => { select(hit.taskId); requestFind({ taskId: hit.taskId, query: search.trim(), messageId: hit.messageId }); })} />
 			</>}
