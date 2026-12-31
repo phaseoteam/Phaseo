@@ -562,7 +562,7 @@ function ModelsDisplayContent({
 		return key ? tFilters(key as never) : toTitleCase(value);
 	};
 	const [search, setSearch] = useQueryState("q", qParser);
-	const deferredSearch = useDeferredValue(search ?? "");
+	const searchValue = useDeferredValue(search ?? "").trim().toLowerCase();
 	const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 	const [selectedStatuses, setSelectedStatuses] = useQueryState("statuses", {
 		defaultValue: [] as string[],
@@ -904,7 +904,6 @@ function ModelsDisplayContent({
 			options?: { exclude?: FilterDimension | null },
 		): boolean => {
 			const exclude = options?.exclude ?? null;
-			const searchValue = deferredSearch.trim().toLowerCase();
 
 			if (usableFilterActive && blockedModelIds.has(prepared.model.model_id)) {
 				return false;
@@ -1021,7 +1020,7 @@ function ModelsDisplayContent({
 			return prepared.searchIndex.includes(searchValue);
 		},
 		[
-			deferredSearch,
+			searchValue,
 			selectedContextMin,
 			selectedCreators,
 			licenseSelection,
@@ -1041,13 +1040,16 @@ function ModelsDisplayContent({
 		],
 	);
 
+	const matchedModels = useMemo(
+		() => preparedModels.filter((prepared) => matchesPreparedModel(prepared)),
+		[preparedModels, matchesPreparedModel],
+	);
+
 	const filteredPreparedModels = useMemo(() => {
 		const compareByNewest = (a: PreparedModel, b: PreparedModel) =>
 			compareModelsByNewest(a.model, b.model);
 
-		const filtered = preparedModels.filter((prepared) =>
-			matchesPreparedModel(prepared),
-		);
+		const filtered = matchedModels.slice();
 
 		const compareBySelectedSort = (a: PreparedModel, b: PreparedModel) => {
 			switch (selectedSort) {
@@ -1084,7 +1086,7 @@ function ModelsDisplayContent({
 		});
 
 		return filtered;
-	}, [matchesPreparedModel, preparedModels, selectedSort]);
+	}, [matchedModels, selectedSort]);
 
 	const filteredModels = useMemo(
 		() => filteredPreparedModels.map((prepared) => prepared.model),
@@ -1124,7 +1126,7 @@ function ModelsDisplayContent({
 			licenses: hasLicenseSelection(licenseSelection),
 			weights: selectedWeights.length > 0,
 			years: selectedYears.length > 0,
-		});
+		}, matchedModels);
 
 		const statusSource = withAllExcept("statuses");
 		const statusCounts: Record<GatewayStatusFilter, number> = {
@@ -1243,6 +1245,7 @@ function ModelsDisplayContent({
 		isPreview,
 		licenseSelection,
 		matchesPreparedModel,
+		matchedModels,
 		preparedModels,
 		sidebarCountsReady,
 		selectedCreators,

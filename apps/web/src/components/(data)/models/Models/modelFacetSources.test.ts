@@ -23,7 +23,7 @@ describe("modelFacetSources", () => {
 		const source = modelFacetSources(models, (model, options) =>
 			model !== "hidden" &&
 			(options?.exclude === "statuses" || model.startsWith("active")) &&
-			(options?.exclude === "providers" || model.endsWith("a")), active);
+			(options?.exclude === "providers" || model.endsWith("a")), active, ["active-a"]);
 
 		expect(source("statuses")).toEqual(["active-a", "inactive-a"]);
 		expect(source("features")).toEqual(["active-a"]);
@@ -31,11 +31,12 @@ describe("modelFacetSources", () => {
 		expect(source("years")).toEqual(["active-a"]);
 	});
 
-	it("shares one scan across inactive facets, even for empty results", () => {
+	it("reuses catalogue matches without rescanning inactive facets", () => {
 		const matches = vi.fn(() => false);
-		const source = modelFacetSources([1, 2, 3], matches, active);
-		expect(source("features")).toEqual([]);
-		expect(source("years")).toEqual([]);
-		expect(matches).toHaveBeenCalledTimes(3);
+		const results = [3, 1];
+		const source = modelFacetSources([3, 2, 1], matches, active, results);
+		expect(source("features")).toBe(results);
+		expect(source("years")).toBe(results);
+		expect(matches).not.toHaveBeenCalled();
 	});
 });
