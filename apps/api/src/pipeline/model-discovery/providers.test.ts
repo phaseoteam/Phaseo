@@ -197,10 +197,11 @@ describe("MODEL_DISCOVERY_PROVIDERS", () => {
 			pathPrefix: "/v1",
 			apiKeyEnv: ["MINIMAX_API_KEY"],
 		});
+		expect(providers.get("stepfun")?.baseUrl).toBe("https://api.stepfun.ai");
 		expect(providers.get("reka")).toMatchObject({
 			baseUrl: "https://api.reka.ai",
 			pathPrefix: "/v1",
-			authStyle: "x_api_key",
+			authStyle: "bearer",
 		});
 	});
 });

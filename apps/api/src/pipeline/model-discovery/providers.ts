@@ -13,7 +13,6 @@ export type ProviderAuthStyle =
 	| "clarifai_key"
 	| "elevenlabs"
 	| "api_key_authorization"
-	| "x_api_key"
 	| "optional_bearer"
 	| "none";
 
@@ -178,10 +177,12 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	hyperbolic: { modelsEndpoint: "https://api.hyperbolic.ai/inference/v1/models" },
 	perplexity: { providerName: "Perplexity" },
 	poolside: { providerName: "Poolside" },
-	reka: { providerName: "Reka", authStyle: "x_api_key" },
+	// https://docs.reka.ai/chat/api-reference/list-models.md
+	reka: { providerName: "Reka", authStyle: "bearer" },
 	sambanova: { providerName: "SambaNova" },
 	"sail-research": { providerName: "Sail Research", authStyle: "bearer" },
-	stepfun: { providerName: "StepFun" },
+	// International catalogue, matching the standalone discovery script.
+	stepfun: { providerName: "StepFun", baseUrl: "https://api.stepfun.ai" },
 	// StreamLake exposes endpoint-bound models and its public list API requires an undocumented Action parameter.
 	streamlake: { providerName: "StreamLake", disabled: true },
 	switchpoint: { providerName: "Switchpoint" },

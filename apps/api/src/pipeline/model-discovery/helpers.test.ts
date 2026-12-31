@@ -237,21 +237,21 @@ describe("fetchProviderModels", () => {
 		}
 	});
 
-	it("uses Reka's X-Api-Key header for model discovery", async () => {
+	it("uses Reka's bearer token for model discovery", async () => {
 		const fetchMock = installFetchMock([{
 			match: (url) => url === "https://api.reka.ai/v1/models",
-			response: jsonResponse([{ id: "reka-flash" }, { id: "reka-edge-2603" }]),
+			response: jsonResponse({ data: [{ id: "reka-flash" }, { id: "reka-edge-2603" }] }),
 		}]);
 		try {
 			const models = await fetchProviderModels({
 				providerId: "reka",
 				providerName: "Reka",
 				modelsEndpoint: "https://api.reka.ai/v1/models",
-				authStyle: "x_api_key",
+				authStyle: "bearer",
 			}, "test-reka-key");
 			expect(models.map((model) => model.id)).toEqual(["reka-edge-2603", "reka-flash"]);
-			expect(fetchMock.calls[0]?.headers["X-Api-Key"]).toBe("test-reka-key");
-			expect(fetchMock.calls[0]?.headers.Authorization).toBeUndefined();
+			expect(fetchMock.calls[0]?.headers["X-Api-Key"]).toBeUndefined();
+			expect(fetchMock.calls[0]?.headers.Authorization).toBe("Bearer test-reka-key");
 		} finally {
 			fetchMock.restore();
 		}
