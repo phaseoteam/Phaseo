@@ -531,3 +531,15 @@ def test_response_hook_failure_closes_body_once(streaming, asynchronous):
                     client.request("GET", "/health")
     assert caught.value is error
     assert closed == [True]
+
+
+def test_parameter_matches_preserve_route_order_and_repeated_ids():
+    def route(provider, names):
+        return {"provider": {"id": provider}, "endpoint": "responses", "routable": True,
+                "status": "active", "capabilities": {"parameters": names}}
+
+    model = {"endpoints": [route("z", ["a", "b"]), route("y", ["a"]), route("x", ["a", "b"]), route("z", ["a", "b"])]}
+    report = check_parameter_support(model, {"a": 1, "b": 2})
+    assert [r["id"] for r in report["matching_routes"]] == ["z:responses", "x:responses", "z:responses"]
+    assert len(check_parameter_support(model, {})["matching_routes"]) == 4
+    assert not check_parameter_support(model, {"missing": 1})["matching_routes"]

@@ -394,3 +394,14 @@ test.each(["request", "stream"])("a throwing response hook cancels the %s body o
   await expect(run()).rejects.toBe(error);
   expect(cancel).toHaveBeenCalledTimes(1);
 });
+
+test("parameter matches preserve route order and repeated IDs", () => {
+  const route = (id: string, parameters: string[]) => ({
+    provider: { id }, endpoint: "responses", routable: true, status: "active", capabilities: { parameters },
+  });
+  const model = { endpoints: [route("z", ["a", "b"]), route("y", ["a"]), route("x", ["a", "b"]), route("z", ["a", "b"])] };
+  const report = checkParameterSupport(model, { a: 1, b: 2 });
+  expect(report.matchingRoutes.map(r => r.id)).toEqual(["z:responses", "x:responses", "z:responses"]);
+  expect(checkParameterSupport(model, {}).matchingRoutes).toHaveLength(4);
+  expect(checkParameterSupport(model, { missing: 1 }).matchingRoutes).toEqual([]);
+});
