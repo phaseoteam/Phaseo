@@ -50,7 +50,15 @@ export function useCompareFormat() {
 	return useMemo(() => {
 		const known = (key: string | undefined, fallback: string) => (key ? tCompare(key as never) : fallback);
 		const numberLocale = locale.startsWith("en") ? "en-US" : locale;
-		const compactTokens = (value: number, digits = 3) => new Intl.NumberFormat(numberLocale, { notation: "compact", maximumSignificantDigits: digits }).format(value);
+		const compactFormats = new Map<number, Intl.NumberFormat>();
+		const compactTokens = (value: number, digits = 3) => {
+			let formatter = compactFormats.get(digits);
+			if (!formatter) {
+				formatter = new Intl.NumberFormat(numberLocale, { notation: "compact", maximumSignificantDigits: digits });
+				compactFormats.set(digits, formatter);
+			}
+			return formatter.format(value);
+		};
 		const conditionWords: ConditionWords = {
 			field: (field) => (CONDITION_FIELDS[field] ? t(`conditionFields.${CONDITION_FIELDS[field]}` as never) : capitalise(field)),
 			is: (field, value) => t("conditionIs", { field, value }),
