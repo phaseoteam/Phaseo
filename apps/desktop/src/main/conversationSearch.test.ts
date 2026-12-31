@@ -32,6 +32,13 @@ describe("find in chat", () => {
 		]);
 		expect(segmentMatches(["abc"], "")).toEqual([]);
 	});
+	it("keeps adjacent highlights on the correct side of empty text nodes", () => {
+		expect(segmentMatches(["", "a", "B", "", "", "abAB", ""], "ab")).toEqual([
+			{ start: { segment: 1, offset: 0 }, end: { segment: 2, offset: 1 } },
+			{ start: { segment: 5, offset: 0 }, end: { segment: 5, offset: 2 } },
+			{ start: { segment: 5, offset: 2 }, end: { segment: 5, offset: 4 } },
+		]);
+	});
 });
 
 describe("message search across chats", () => {

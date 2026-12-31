@@ -30,17 +30,21 @@ export function validateMessageSearchQuery(value: unknown): MessageSearchQuery {
  * each mapped to a segment and an offset in it. Matches may span segments (a word half in bold).
  */
 export function segmentMatches(segments: readonly string[], query: string) {
-	const needle = query.toLowerCase(), joined = segments.join("").toLowerCase(), starts: number[] = [];
-	let total = 0;
-	for (const segment of segments) { starts.push(total); total += segment.length; }
-	const locate = (position: number, end: boolean) => {
-		// An end at a segment boundary belongs to the segment before it.
-		let index = starts.length - 1;
-		while (index > 0 && (end ? starts[index] >= position : starts[index] > position)) index--;
-		return { segment: index, offset: position - starts[index] };
-	};
 	const matches: { start: { segment: number; offset: number }; end: { segment: number; offset: number } }[] = [];
-	if (!needle) return matches;
+	if (!query) return matches;
+	const needle = query.toLowerCase(), joined = segments.join("").toLowerCase();
+	// Non-overlapping matches visit both endpoints in order, so each segment is crossed at most once.
+	let index = 0, start = 0;
+	const locate = (position: number, end: boolean) => {
+		while (index + 1 < segments.length) {
+			const next = start + segments[index].length;
+			// At a boundary, ends stay on the preceding node and starts move to the next.
+			if (next > position || (end && next === position)) break;
+			start = next;
+			index++;
+		}
+		return { segment: index, offset: position - start };
+	};
 	for (let at = joined.indexOf(needle); at >= 0; at = joined.indexOf(needle, at + needle.length)) matches.push({ start: locate(at, false), end: locate(at + needle.length, true) });
 	return matches;
 }
