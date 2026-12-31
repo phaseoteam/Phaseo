@@ -252,6 +252,26 @@ describe("resolveAllowedTools", () => {
 		}, tools)).toEqual({ names: ["get_weather", "web_search_preview", "mcp"], unmatched: [] });
 	});
 
+	it("keeps first-match order and repeated misses across named and hosted entries", () => {
+		const choice = { type: "allowed_tools", tools: [
+			{ custom: { name: "grammar" } },
+			{ name: "missing", type: "mcp" },
+			{ type: "mcp", server_label: "docs" },
+			{ function: { name: "get_weather" } },
+			{ name: "grammar" },
+			{ name: "missing" },
+			{ type: "mcp", server_label: "unknown" },
+		] };
+		expect(resolveAllowedTools(choice, tools)).toEqual({
+			names: ["grammar", "mcp", "get_weather"],
+			unmatched: ["missing", "missing", "mcp"],
+		});
+		expect(resolveAllowedTools(choice, undefined)).toEqual({
+			names: [],
+			unmatched: ["grammar", "missing", "mcp", "get_weather", "grammar", "missing", "mcp"],
+		});
+	});
+
 	it("reports entries that name no defined tool", () => {
 		expect(resolveAllowedTools({
 			type: "allowed_tools",
