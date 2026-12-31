@@ -68,7 +68,7 @@ export function buildItems(args: { messages: readonly ChatMessage[]; summaries: 
       // Finished chunks of a streaming answer are fixed; the last row reads the live text itself.
       const live = args.live(answer.id);
       const edges = [0, ...(live?.boundaries ?? [])];
-      texts = [...edges.slice(1).map((end, index) => live!.content.slice(edges[index], end).replace(/\s+$/, "")), null];
+      texts = [...edges.slice(1).map((end, index) => live!.content.slice(edges[index], end).trimEnd()), null];
     } else {
       texts = chunksOf(answer);
     }

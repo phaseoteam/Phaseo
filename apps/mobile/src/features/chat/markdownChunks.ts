@@ -114,7 +114,7 @@ export function markdownChunks(text: string, target = CHUNK_TARGET): string[] {
   const edges = [0, ...streamingBoundaries(text, 0, target), text.length];
   const chunks: string[] = [];
   for (let index = 0; index < edges.length - 1; index += 1) {
-    const chunk = text.slice(edges[index], edges[index + 1]).replace(/\s+$/, "");
+    const chunk = text.slice(edges[index], edges[index + 1]).trimEnd();
     if (chunk.length <= target * 3) {
       if (chunk) chunks.push(chunk);
       continue;
@@ -122,7 +122,7 @@ export function markdownChunks(text: string, target = CHUNK_TARGET): string[] {
     const starts = [0, ...blockStarts(chunk), chunk.length];
     let current = "";
     for (let block = 0; block < starts.length - 1; block += 1) {
-      for (const piece of pieces(chunk.slice(starts[block], starts[block + 1]).replace(/\s+$/, ""))) {
+      for (const piece of pieces(chunk.slice(starts[block], starts[block + 1]).trimEnd())) {
         if (current && current.length + piece.length > target) {
           chunks.push(current);
           current = "";
@@ -142,7 +142,7 @@ export function liveBlocks(text: string): { done: string[]; live: string } {
   const done: string[] = [];
   let previous = 0;
   for (const start of starts) {
-    done.push(text.slice(previous, start).replace(/\s+$/, ""));
+    done.push(text.slice(previous, start).trimEnd());
     previous = start;
   }
   return { done, live: text.slice(previous) };

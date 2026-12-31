@@ -11,6 +11,13 @@ const longAnswer = (bytes: number, seed = 1) => {
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 
 describe("blocks", () => {
+  test("keeps code indentation and trims only the finished block's trailing whitespace", () => {
+    const code = "~~~txt\n" + " ".repeat(8192) + "aligned\n~~~";
+    const text = code + "\t\u00a0\r\n\r\nAfter  ";
+    expect(liveBlocks(text)).toEqual({ done: [code], live: "After  " });
+    expect(markdownChunks(text)).toEqual([code, "After"]);
+  });
+
   test("blank lines inside display math never freeze or split a partial equation", () => {
     const equation = "$$\n\\begin{aligned}\na &= 1 \\\\\n\nb &= 2\n\\end{aligned}\n$$";
     const text = `Before\n\n${equation}\n\nAfter`;
