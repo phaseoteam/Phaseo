@@ -287,6 +287,29 @@ describe("openai video executor", () => {
 		expect(body.input_reference).toEqual({ file_id: "file_byok" });
 	});
 
+	it.each([
+		["data:image/png;base64,AP+A/w==", "image/png"],
+		["AP+A/w==", "application/octet-stream"],
+	])("preserves binary samples for a %s reference", async (inputReference, mime) => {
+		let form: FormData | undefined;
+		const mock = installFetchMock([{
+			match: (url, init) => {
+				form = init?.body as FormData;
+				return url.includes("/videos");
+			},
+			response: jsonResponse({ id: "vid_inline", status: "queued" }),
+		}]);
+		try {
+			const result = await execute(buildArgs({ model: "openai/sora-2", prompt: "Pan", inputReference }));
+			expect(result.upstream?.status).toBe(200);
+			const file = form?.get("input_reference") as Blob;
+			expect(file.type).toBe(mime);
+			expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([0, 255, 128, 255]);
+		} finally {
+			mock.restore();
+		}
+	});
+
 	it("maps input_image object to multipart input_reference", async () => {
 		let sentForm: FormData | undefined;
 		const mock = installFetchMock([

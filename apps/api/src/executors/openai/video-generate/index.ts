@@ -9,6 +9,7 @@ import { getBindings } from "@/runtime/env";
 import { resolveProviderKey } from "@providers/keys";
 import { openAICompatHeaders, openAICompatUrl, resolveOpenAICompatKey } from "@providers/openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
+import { decodeBase64ToBuffer } from "@/lib/media/base64";
 import { saveVideoJobMeta } from "@core/video-jobs";
 import { getBatchFileMeta } from "@core/batch-jobs";
 import { isInsufficientVideoReservationStatus, reserveVideoGenerationCredits } from "@core/video-reservations";
@@ -208,7 +209,7 @@ async function resolveInputReferenceBlob(
 	const dataUrlMatch = ref.match(/^data:([^;]+);base64,(.+)$/);
 	if (dataUrlMatch) {
 		mimeType = dataUrlMatch[1] ?? mimeType;
-		const bytes = Uint8Array.from(atob(dataUrlMatch[2] ?? ""), (c) => c.charCodeAt(0));
+		const bytes = decodeBase64ToBuffer(dataUrlMatch[2] ?? "");
 		fileBlob = new Blob([bytes], { type: mimeType });
 	} else if (ref.startsWith("http://") || ref.startsWith("https://")) {
 		const validated = await validateWebhookEndpointUrlForDelivery(ref);
@@ -244,7 +245,7 @@ async function resolveInputReferenceBlob(
 			clearTimeout(timeoutId);
 		}
 	} else {
-		const bytes = Uint8Array.from(atob(ref), (c) => c.charCodeAt(0));
+		const bytes = decodeBase64ToBuffer(ref);
 		fileBlob = new Blob([bytes], { type: mimeType });
 	}
 
