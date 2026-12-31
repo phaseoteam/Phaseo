@@ -17,7 +17,7 @@ export type SseFrame = {
 	dataLines: number;
 	/**
 	 * Frame lines (including comment lines) joined with "\n", without the
-	 * terminating blank line. Computed lazily; only fallbacks that forward
+	 * terminating blank line. Joined lazily; only fallbacks that forward
 	 * unparseable frames verbatim need it.
 	 */
 	readonly raw: string;
@@ -148,18 +148,25 @@ export class SseParser {
 
 	private dispatch(frames: SseFrame[]): void {
 		if (this.hasField) {
-			const lines = this.lines;
 			const dataLines = this.data.length;
-			let raw: string | undefined;
-			frames.push({
-				event: this.event,
-				data: dataLines === 1 ? this.data[0] : this.data.join("\n"),
-				dataLines,
-				get raw() {
-					raw ??= lines.length === 1 ? lines[0] : lines.join("\n");
-					return raw;
-				},
-			});
+			const data = dataLines === 1 ? this.data[0] : this.data.join("\n");
+			if (this.lines.length === 1) {
+				// A single line is already the raw frame. Avoid retaining the
+				// lines array and a getter closure for every chat delta.
+				frames.push({ event: this.event, data, dataLines, raw: this.lines[0] });
+			} else {
+				const lines = this.lines;
+				let raw: string | undefined;
+				frames.push({
+					event: this.event,
+					data,
+					dataLines,
+					get raw() {
+						raw ??= lines.join("\n");
+						return raw;
+					},
+				});
+			}
 		}
 		if (this.lines.length > 0) this.lines = [];
 		if (this.data.length > 0) this.data = [];
