@@ -201,11 +201,29 @@ export function buildOAuthAuthorizationServerMetadata() {
 	};
 }
 
+// Keep in sync with apps/api/src/lib/oauth/jws.ts and the API's published
+// metadata: active signing algorithm first, retired verification algorithms
+// after, during a key rotation.
+const OAUTH_SIGNING_ALGS = new Set([
+	"RS256", "RS384", "RS512",
+	"PS256", "PS384", "PS512",
+	"ES256", "ES384", "ES512",
+]);
+
+function oauthSigningAlgorithms(): string[] {
+	const raw = process.env.PHASEO_OAUTH_SIGNING_ALGS ?? "RS256";
+	const algs = raw
+		.split(/[,\s]+/)
+		.map((value) => value.trim())
+		.filter((value) => OAUTH_SIGNING_ALGS.has(value));
+	return algs.length > 0 ? Array.from(new Set(algs)) : ["RS256"];
+}
+
 export function buildOpenIdConfiguration() {
 	return {
 		...buildOAuthAuthorizationServerMetadata(),
 		subject_types_supported: ["public"],
-		id_token_signing_alg_values_supported: ["RS256"],
+		id_token_signing_alg_values_supported: oauthSigningAlgorithms(),
 		claims_supported: ["sub", "iss", "aud", "exp", "iat", "email", "profile"],
 	};
 }

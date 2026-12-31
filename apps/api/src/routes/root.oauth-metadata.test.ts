@@ -31,6 +31,7 @@ describe("OAuth server metadata", () => {
 				issuer: "https://api.phaseo.app/oauth",
 				authorization_endpoint: "https://api.phaseo.app/oauth/authorize",
 				token_endpoint: "https://api.phaseo.app/oauth/token",
+				id_token_signing_alg_values_supported: ["RS256"],
 				code_challenge_methods_supported: ["S256"],
 				client_id_metadata_document_supported: true,
 			}),

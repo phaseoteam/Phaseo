@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
 	buildOAuthAuthorizationServerMetadata,
 	buildOAuthProtectedResourceMetadata,
+	buildOpenIdConfiguration,
 	normalizeGatewayApiBaseUrl,
 } from "./agent-discovery";
 
@@ -32,5 +33,18 @@ describe("Phaseo OAuth discovery", () => {
 			resource: "https://api.phaseo.app/v1",
 			authorization_servers: ["https://api.phaseo.app/oauth"],
 		});
+	});
+
+	it("publishes the configured OAuth signing algorithms", () => {
+		const previous = process.env.PHASEO_OAUTH_SIGNING_ALGS;
+		try {
+			delete process.env.PHASEO_OAUTH_SIGNING_ALGS;
+			expect(buildOpenIdConfiguration().id_token_signing_alg_values_supported).toEqual(["RS256"]);
+			process.env.PHASEO_OAUTH_SIGNING_ALGS = "ES384, ML-DSA-44, RS256, ES384";
+			expect(buildOpenIdConfiguration().id_token_signing_alg_values_supported).toEqual(["ES384", "RS256"]);
+		} finally {
+			if (previous === undefined) delete process.env.PHASEO_OAUTH_SIGNING_ALGS;
+			else process.env.PHASEO_OAUTH_SIGNING_ALGS = previous;
+		}
 	});
 });

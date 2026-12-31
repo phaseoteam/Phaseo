@@ -146,6 +146,35 @@ remain interoperable.
 Store both as deployment secrets. Never place their values in `wrangler.toml`,
 logs, API responses, or committed environment files.
 
+## OAuth signing keys
+
+OAuth access tokens are signed with the active private JWK in
+`PHASEO_OAUTH_PRIVATE_JWKS`, a JSON array of private JWKs. Every configured key is
+published at `/oauth/.well-known/jwks.json` so tokens signed before a rotation keep
+verifying. `PHASEO_OAUTH_ACTIVE_KID` selects the signing key; when unset the first
+key in the array is active. The legacy single-key `PHASEO_OAUTH_PRIVATE_JWK` is
+still accepted, but `PHASEO_OAUTH_PRIVATE_JWKS` takes precedence when both are set.
+
+Each entry needs a unique `kid` (a single legacy key defaults to
+`phaseo-oauth-v1`). Set `alg` explicitly when the key type and curve do not identify
+it, such as `PS256` for an RSA-PSS key; an RSA key without `alg` defaults to `RS256`.
+Supported algorithms are `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`,
+`ES256`, `ES384` and `ES512`.
+
+To rotate:
+
+1. Add the new private JWK to `PHASEO_OAUTH_PRIVATE_JWKS` alongside the old key, set
+   `PHASEO_OAUTH_ACTIVE_KID` to the new `kid`, and deploy.
+2. Keep `PHASEO_OAUTH_SIGNING_ALGS` on the web app aligned with the API's
+   `id_token_signing_alg_values_supported` (active key first, retired verification
+   algorithms after) while both keys are published.
+3. Wait past the longest token lifetime (delegated access tokens last 7 days) and the
+   JWKS cache window, then remove the old key and deploy.
+
+Store private JWKs as deployment secrets; never commit them or log their values.
+Web OAuth discovery reads `PHASEO_OAUTH_SIGNING_ALGS` (comma-separated; default
+`RS256`) and ignores unsupported algorithm names.
+
 ## Observability incident triage
 
 `POST /internal/observability-incidents` accepts normalized PostHog and Axiom

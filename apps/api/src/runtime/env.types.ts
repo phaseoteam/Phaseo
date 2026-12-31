@@ -404,6 +404,8 @@ export type GatewayBindings = {
     GATEWAY_PUBLIC_BASE_URL?: string;
     PHASEO_WEB_BASE_URL?: string;
     PHASEO_OAUTH_PRIVATE_JWK?: string;
+    PHASEO_OAUTH_PRIVATE_JWKS?: string;
+    PHASEO_OAUTH_ACTIVE_KID?: string;
     PHASEO_OAUTH_TOKEN_PEPPER_ACTIVE?: string;
     PHASEO_OAUTH_TOKEN_PEPPER_PREVIOUS?: string;
     PHASEO_THIRD_PARTY_OAUTH_ENABLED?: string;
