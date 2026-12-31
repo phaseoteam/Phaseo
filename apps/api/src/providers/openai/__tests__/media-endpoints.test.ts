@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestRuntime, teardownTestRuntime } from "../../../../tests/helpers/runtime";
 import { installFetchMock, jsonResponse } from "../../../../tests/helpers/mock-fetch";
 import { sseResponse } from "../../../../tests/helpers/sse";
-import { exec as execImages } from "../endpoints/images";
+import { collectImageStreamSummary, exec as execImages } from "../endpoints/images";
 import { exec as execImageEdits } from "../endpoints/images-edits";
 import { exec as execSpeech } from "../endpoints/audio-speech";
 import { exec as execTranscription } from "../endpoints/audio-transcription";
@@ -569,6 +569,23 @@ describe("OpenAI media endpoints", () => {
 		expect(result.bill.usage?.size).toBe("1024x1536");
 		expect(result.bill.usage?.pricing?.lines?.some((line: any) => line.dimension === "output_image")).toBe(true);
 		expect(result.bill.usage?.pricing?.total_nanos).toBe(52_000_000);
+	});
+
+	it("counts fragmented images across split delimiters and keeps the last usage at EOF", async () => {
+		const encoder = new TextEncoder();
+		const stream = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode('data: {"type":"image_generation.completed","b64_json":"'));
+				for (let i = 0; i < 64; i++) controller.enqueue(encoder.encode("a".repeat(1024)));
+				controller.enqueue(encoder.encode('","usage":{"output_tokens":2}}\r\n\r'));
+				controller.enqueue(encoder.encode('\ndata: invalid\n\ndata: {"type":"image_edit.completed",'));
+				controller.enqueue(encoder.encode('"usage":{"output_tokens":7}}'));
+				controller.close();
+			},
+		});
+		await expect(collectImageStreamSummary(stream)).resolves.toEqual({
+			completedImages: 2, usage: { output_tokens: 7 },
+		});
 	});
 
 	it("streams partial and completed GPT image events unchanged and prices completed usage", async () => {

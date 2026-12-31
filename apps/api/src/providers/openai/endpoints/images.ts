@@ -241,7 +241,10 @@ export async function collectImageStreamSummary(stream: ReadableStream<Uint8Arra
 	};
 	while (true) {
 		const { done, value } = await reader.read();
-		buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+		const chunk = decoder.decode(value ?? new Uint8Array(), { stream: !done });
+		buffer += chunk;
+		// Both frame delimiters end in LF. Avoid rescanning a growing base64 payload.
+		if (!done && !chunk.includes("\n")) continue;
 		let boundary: number;
 		while ((boundary = buffer.search(/\r?\n\r?\n/)) >= 0) {
 			const frame = buffer.slice(0, boundary);
