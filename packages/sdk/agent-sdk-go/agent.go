@@ -1049,14 +1049,14 @@ type streamClientAdapter struct {
 func (s streamClientAdapter) Generate(ctx context.Context, request ModelRequest) (ModelResponse, error) {
 	request.Stream = true
 	var completed *ModelResponse
-	text := ""
+	var text strings.Builder
 	for event := range s.client.Stream(ctx, request) {
 		if event.Err != nil {
 			return ModelResponse{}, event.Err
 		}
 		switch event.Type {
 		case "response.output_text.delta":
-			text += event.Delta
+			text.WriteString(event.Delta)
 			emit(s.handler, event.Type, RunRecord{ID: "stream", AgentID: request.AgentID, Status: "running"}, map[string]any{"delta": event.Delta})
 		case "response.reasoning.delta":
 			emit(s.handler, event.Type, RunRecord{ID: "stream", AgentID: request.AgentID, Status: "running"}, map[string]any{"delta": event.Delta})
@@ -1069,7 +1069,7 @@ func (s streamClientAdapter) Generate(ctx context.Context, request ModelRequest)
 	if completed != nil {
 		return *completed, nil
 	}
-	return ModelResponse{Message: Message{Role: "assistant", Content: text}}, nil
+	return ModelResponse{Message: Message{Role: "assistant", Content: text.String()}}, nil
 }
 func (a *Agent) Stream(ctx context.Context, options RunOptions) *StreamResult {
 	streamCtx, cancel := context.WithCancel(ctx)
