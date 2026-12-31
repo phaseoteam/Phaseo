@@ -99,6 +99,14 @@ describe("search_files", () => {
 });
 
 describe("edit_file", () => {
+	it("lists only ten line numbers while counting and replacing all matches", async () => {
+		const root = project({ "a.ts": "two two\n".repeat(6) }), call = tools(root);
+		const input = { path: "a.ts", oldString: "two", newString: "2" };
+		const lines = "(lines 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, …)";
+		await expect(call("edit_file", input)).rejects.toThrow(`matches 12 places in \`a.ts\` ${lines}`);
+		expect(await call("edit_file", { ...input, replaceAll: true })).toContain(`replaced 12 occurrences ${lines}`);
+		expect(readFileSync(path.join(root, "a.ts"), "utf8")).toBe("2 2\n".repeat(6));
+	});
 	it("replaces unique text and refuses missing or ambiguous matches", async () => {
 		const root = project({ "a.ts": "one\ntwo\ntwo\nthree\n" }), call = tools(root);
 		await expect(call("edit_file", { path: "a.ts", oldString: "four", newString: "x" })).rejects.toThrow("`oldString` was not found in `a.ts`.");
