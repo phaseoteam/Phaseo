@@ -373,7 +373,7 @@ export function oauthAuthorizationServerMetadata() {
 			"urn:ietf:params:oauth:grant-type:device_code",
 		],
 		token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
-		id_token_signing_alg_values_supported: getConfiguredSigningAlgorithms(),
+		access_token_signing_alg_values_supported: getConfiguredSigningAlgorithms(),
 		code_challenge_methods_supported: ["S256"],
 		authorization_response_iss_parameter_supported: true,
 		scopes_supported: [...ALL_SUPPORTED_SCOPES],

@@ -160,6 +160,28 @@ describe("OAuth signing key sets", () => {
 		expect((await validateLocalAccessToken(newToken.access_token)).valid).toBe(true);
 	});
 
+	it("keeps the legacy default kid when a key without kid moves into a key set", async () => {
+		const { kid: _kid, ...legacyKey } = rsaKey;
+		configure({ PHASEO_OAUTH_PRIVATE_JWK: JSON.stringify(legacyKey) });
+		const legacyToken = await issueMcpUpstreamToken(input);
+		expect(decodeJWT(legacyToken.access_token)?.header).toMatchObject({ kid: "phaseo-oauth-v1" });
+
+		configure({
+			PHASEO_OAUTH_PRIVATE_JWKS: JSON.stringify([{ ...legacyKey, kid: "phaseo-oauth-v1" }, ecKey]),
+			PHASEO_OAUTH_ACTIVE_KID: "ec-1",
+		});
+		expect((await validateLocalAccessToken(legacyToken.access_token)).valid).toBe(true);
+	});
+
+	it("preserves kid whitespace verbatim", async () => {
+		const spacedKey = await generateRsaKey(" rsa-1 ");
+		configure({ PHASEO_OAUTH_PRIVATE_JWK: JSON.stringify(spacedKey) });
+		const token = await issueMcpUpstreamToken(input);
+		expect(decodeJWT(token.access_token)?.header).toMatchObject({ kid: " rsa-1 " });
+		expect((await validateLocalAccessToken(token.access_token)).valid).toBe(true);
+		expect((await getLocalJwks()).keys.map((key) => key.kid)).toEqual([" rsa-1 "]);
+	});
+
 	it("rejects tokens signed by a key removed from the JWKS", async () => {
 		configure({ PHASEO_OAUTH_PRIVATE_JWKS: JSON.stringify([rsaKey, ecKey]), PHASEO_OAUTH_ACTIVE_KID: "rsa-1" });
 		const retiredToken = await issueMcpUpstreamToken(input);
@@ -189,6 +211,9 @@ describe("OAuth signing key sets", () => {
 		configure({ PHASEO_OAUTH_PRIVATE_JWKS: JSON.stringify([rsaKey]), PHASEO_OAUTH_ACTIVE_KID: "missing" });
 		await expect(issueMcpUpstreamToken(input)).rejects.toThrow("does not match any configured OAuth signing key");
 		expect(() => getConfiguredSigningAlgorithms()).toThrow("does not match any configured OAuth signing key");
+
+		configure({ PHASEO_OAUTH_PRIVATE_JWKS: JSON.stringify([rsaKey, ecKey]), PHASEO_OAUTH_ACTIVE_KID: " ec-1 " });
+		await expect(issueMcpUpstreamToken(input)).rejects.toThrow("does not match any configured OAuth signing key");
 
 		configure({ PHASEO_OAUTH_PRIVATE_JWKS: JSON.stringify([{ ...rsaKey, key_ops: "sign" }]) });
 		await expect(issueMcpUpstreamToken(input)).rejects.toThrow("JWK key_ops does not allow signing with RS256");

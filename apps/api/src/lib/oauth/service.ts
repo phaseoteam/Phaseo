@@ -337,10 +337,14 @@ function configuredPrivateJwks(bindings: ReturnType<typeof getBindings>): Jwk[] 
 }
 
 function signingKeyKid(jwk: Jwk, index: number, total: number): string {
-	const kid = typeof jwk.kid === "string" ? jwk.kid.trim() : "";
+	const kid = typeof jwk.kid === "string" && jwk.kid.length > 0 ? jwk.kid : "";
 	if (kid) return kid;
 	if (total === 1) return "phaseo-oauth-v1";
 	throw new Error(`OAuth signing key at index ${index} must include a kid when PHASEO_OAUTH_PRIVATE_JWKS has multiple keys`);
+}
+
+function configuredActiveKid(bindings: ReturnType<typeof getBindings>): string {
+	return typeof bindings.PHASEO_OAUTH_ACTIVE_KID === "string" ? bindings.PHASEO_OAUTH_ACTIVE_KID : "";
 }
 
 function signingKeyAlg(jwk: Jwk, kid: string): JwsAlg {
@@ -374,7 +378,7 @@ function configuredSigningKeyEntries(
 		entries.push({ jwk, kid, alg: signingKeyAlg(jwk, kid) });
 	}
 
-	const requestedActiveKid = String(bindings.PHASEO_OAUTH_ACTIVE_KID ?? "").trim();
+	const requestedActiveKid = configuredActiveKid(bindings);
 	const active = requestedActiveKid
 		? entries.find((entry) => entry.kid === requestedActiveKid)
 		: entries[0];
@@ -405,7 +409,7 @@ async function getSigningMaterial(): Promise<SigningMaterial> {
 	const bindings = getBindings();
 	const rawJwks = String(bindings.PHASEO_OAUTH_PRIVATE_JWKS ?? "").trim();
 	const rawJwk = String(bindings.PHASEO_OAUTH_PRIVATE_JWK ?? "").trim();
-	const activeKid = String(bindings.PHASEO_OAUTH_ACTIVE_KID ?? "").trim();
+	const activeKid = configuredActiveKid(bindings);
 
 	if (rawJwks || rawJwk) {
 		const fingerprint = `${rawJwks}\u0000${rawJwk}\u0000${activeKid}`;
