@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	gen "github.com/phaseoteam/Phaseo/packages/sdk/sdk-go/v3/src/gen"
@@ -140,14 +141,14 @@ func CheckParameterSupport(model map[string]any, values map[string]any, options 
 		for _, route := range routes {
 			ref := routeReference(route)
 			capabilities := asMap(route["capabilities"])
-			advertised, known := stringSlice(capabilities["parameters"])
+			advertised, known := capabilities["parameters"].([]any)
 			if !known {
 				item.UnsupportedBy = append(item.UnsupportedBy, ref)
 				continue
 			}
 			knownRoutes++
 			detail := asMap(asMap(capabilities["parameter_details"])[name])
-			if !contains(advertised, name) && detail["supported"] != true || detail["supported"] == false {
+			if !slices.Contains(advertised, any(name)) && detail["supported"] != true || detail["supported"] == false {
 				item.UnsupportedBy = append(item.UnsupportedBy, ref)
 				continue
 			}
@@ -291,27 +292,6 @@ func asFloat(v any) (float64, bool) {
 	default:
 		return 0, false
 	}
-}
-func stringSlice(v any) ([]string, bool) {
-	raw, ok := v.([]any)
-	if !ok {
-		return nil, false
-	}
-	out := make([]string, 0, len(raw))
-	for _, item := range raw {
-		if text, ok := item.(string); ok {
-			out = append(out, text)
-		}
-	}
-	return out, true
-}
-func contains(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
 }
 func everyAccepted(parameters []ParameterSupport, routeID string) bool {
 	for _, parameter := range parameters {
