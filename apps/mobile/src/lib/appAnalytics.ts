@@ -2,7 +2,7 @@ import { createAppBudget, filterAppEvent, privateException, type AppAnalyticsEve
 import Constants from "expo-constants";
 import { randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
-import { PostHog } from "posthog-react-native";
+import type { PostHog } from "posthog-react-native";
 import { APP_VERSION } from "./config";
 import { kv } from "./storage";
 import { createStore } from "./store";
@@ -16,20 +16,22 @@ function readConsent() { try { return kv.getItemSync(preference) === "true"; } c
 export const analyticsStore = createStore(readConsent());
 const budget = createAppBudget({ getItem: key => kv.getItemSync(key), setItem: (key, value) => kv.setItemSync(key, value) });
 
-// Each instance keeps its own transport gate: opting back in cannot revive an old queue.
-class ConsentClient extends PostHog {
-  sending = true;
-  override fetch(...args: Parameters<PostHog["fetch"]>): ReturnType<PostHog["fetch"]> {
-    return this.sending ? super.fetch(...args) : Promise.resolve({ status: 200, text: async () => "{}", json: async () => ({}) });
-  }
-}
-let client: ConsentClient | undefined;
+let client: (PostHog & { sending: boolean }) | undefined;
 let screenName: string | undefined;
 const meta = { app_surface: "mobile", app_version: APP_VERSION, app_build: String(extra?.buildCommit ?? "unknown"), app_os: Platform.OS, $process_person_profile: false };
 
 export function startAppAnalytics() {
   if (client || !available || !analyticsStore.get()) return;
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Load synchronously after consent to capture the first screen or error.
+    const { PostHog } = require("posthog-react-native") as typeof import("posthog-react-native");
+    // Each instance keeps its own transport gate: opting back in cannot revive an old queue.
+    class ConsentClient extends PostHog {
+      sending = true;
+      override fetch(...args: Parameters<PostHog["fetch"]>): ReturnType<PostHog["fetch"]> {
+        return this.sending ? super.fetch(...args) : Promise.resolve({ status: 200, text: async () => "{}", json: async () => ({}) });
+      }
+    }
     const id = kv.getItemSync("phaseo.analytics.id") || randomUUID();
     kv.setItemSync("phaseo.analytics.id", id);
     const instance: ConsentClient = new ConsentClient(key, {
