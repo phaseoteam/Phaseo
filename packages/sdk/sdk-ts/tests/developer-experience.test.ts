@@ -234,6 +234,24 @@ test("batch line limits count UTF-8 bytes across split code points and reset per
   await expect(read(bytes.length - 1)).rejects.toThrow("Batch result line exceeds size limit");
 });
 
+test("batch rows enforce byte limits across whole and fragmented lines in one read", async () => {
+  const encoder = new TextEncoder();
+  const wide = JSON.stringify({ text: "界".repeat(12) });
+  const source = () => new ReadableStream<Uint8Array>({ start(c) {
+    c.enqueue(encoder.encode('{"a":'));
+    c.enqueue(encoder.encode('1}\n{}\n' + wide + '\n{}\n'));
+    c.close();
+  } });
+  const limit = encoder.encode(wide).length;
+  const rows = [];
+  for await (const row of batchResults(source(), limit)) rows.push(row);
+  expect(rows).toEqual([{ a: 1 }, {}, { text: "界".repeat(12) }, {}]);
+  const limited = batchResults(source(), limit - 1);
+  expect((await limited.next()).value).toEqual({ a: 1 });
+  expect((await limited.next()).value).toEqual({});
+  await expect(limited.next()).rejects.toThrow("Batch result line exceeds size limit");
+});
+
 test("collecting Responses events does not duplicate completed text", async () => {
   async function* events() {
     yield { type: "response.output_text.delta", text: "Hello" };

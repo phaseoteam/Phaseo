@@ -281,12 +281,16 @@ export async function* batchResults(stream: ReadableStream<Uint8Array>, maxLineB
       let start = 0;
       let newline: number;
       while ((newline = chunk.indexOf("\n", start)) >= 0) {
-        append(chunk.slice(start, newline));
-        const line = parts.join("");
-        if (line.trim()) yield parseBatchLine(line);
-        parts = [];
-        pendingBytes = 0;
+        let line = chunk.slice(start, newline);
+        // UTF-8 uses at most three bytes per UTF-16 code unit, including surrogate pairs.
+        if (parts.length || line.length * 3 > maxLineBytes) {
+          append(line);
+          line = parts.join("");
+          parts = [];
+          pendingBytes = 0;
+        }
         start = newline + 1;
+        if (line.trim()) yield parseBatchLine(line);
       }
       append(chunk.slice(start));
       if (done) { const line = parts.join(""); if (line.trim()) yield parseBatchLine(line); break; }
