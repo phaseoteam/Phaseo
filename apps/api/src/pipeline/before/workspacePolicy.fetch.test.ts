@@ -6,7 +6,7 @@ const runtime = vi.hoisted(() => {
 	const store = new Map<string, string>();
 	const queries: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
 	const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
-	const tables: Record<string, Result> = {};
+	const tables: Record<string, Result | (() => Promise<Result>)> = {};
 	// result: the three-argument resolve_key_guardrails (from the workspace baseline migration on);
 	// legacyResult: the two-argument form (guardrail levels, before the baseline).
 	const rpc = { result: { data: [], error: null } as Result, legacyResult: { data: [], error: null } as Result };
@@ -17,6 +17,7 @@ const runtime = vi.hoisted(() => {
 		// Like PostgREST, an `in` filter on id only returns the listed rows.
 		const result = () => {
 			const base = tables[table] ?? { data: null, error: null };
+			if (typeof base === "function") return base();
 			const ids = entry.filters.find(([column]) => column === "id")?.[1];
 			if (!Array.isArray(ids) || !Array.isArray(base.data)) return Promise.resolve(base);
 			return Promise.resolve({ ...base, data: base.data.filter((row: any) => ids.includes(row.id)) });
@@ -105,6 +106,92 @@ const missingFunction = (args: string) => ({
 });
 const withBaselineArgs = (workspaceId: string) => ({ p_workspace_id: workspaceId, p_key_id: "key_1", p_include_workspace_baseline: true });
 
+function deferredRead() {
+	let resolve!: (value: Result) => void;
+	let reject!: (reason: Error) => void;
+	const pending = new Promise<Result>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { read: vi.fn(() => pending), resolve, reject };
+}
+
+describe("linked dynamic routes", () => {
+	const args = () => ({ workspaceId: freshWorkspace(), apiKeyId: "key_1" });
+	beforeEach(() => {
+		runtime.tables.gateway_dynamic_route_keys = { data: { route_id: " route_1 " }, error: null };
+		runtime.rpc.result = { data: [{ guardrail_id: "a" }, { guardrail_id: "b" }], error: null };
+	});
+
+	it("starts both scoped reads before either completes and preserves database rule order", async () => {
+		const request = args();
+		const rules = deferredRead();
+		const route = deferredRead();
+		runtime.tables.workspace_guardrails = rules.read;
+		runtime.tables.gateway_dynamic_routes = route.read;
+		const pending = fetchWorkspacePolicy(request);
+		await vi.waitFor(() => {
+			expect(rules.read).toHaveBeenCalledOnce();
+			expect(route.read).toHaveBeenCalledOnce();
+		});
+		expect(runtime.queries).toContainEqual({
+			table: "gateway_dynamic_routes", filters: [["id", "route_1"], ["workspace_id", request.workspaceId]],
+		});
+		expect(runtime.queries).toContainEqual({
+			table: "workspace_guardrails", filters: [["workspace_id", request.workspaceId], ["enabled", true], ["id", ["a", "b"]]],
+		});
+		route.resolve({ data: { id: "route_1", name: "Route", status: "active", version: 9, deployed_version: 2, config: {} }, error: null });
+		rules.resolve({ data: [guardrail("b"), guardrail("a", { privacy_zdr_only: true })], error: null });
+		const policy = await pending;
+		expect(policy).toMatchObject({
+			activeGuardrailIds: ["b", "a"], privacyZdrOnly: true,
+			dynamicRoute: { id: "route_1", name: "Route", version: 2 },
+		});
+		expect(await fetchWorkspacePolicy(request)).toEqual(policy);
+		expect(route.read).toHaveBeenCalledOnce();
+	});
+
+	it("prioritizes a guardrail error over an early route rejection and caches neither failure", async () => {
+		const request = args();
+		const rules = deferredRead();
+		const route = deferredRead();
+		runtime.tables.workspace_guardrails = rules.read;
+		runtime.tables.gateway_dynamic_routes = route.read;
+		const pending = fetchWorkspacePolicy(request);
+		await vi.waitFor(() => expect(route.read).toHaveBeenCalledOnce());
+		route.reject(new Error("route unavailable"));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		rules.resolve({ data: null, error: { message: "denied" } });
+		await expect(pending).rejects.toThrow("workspace_guardrails_lookup_failed:denied");
+		runtime.tables.workspace_guardrails = { data: [], error: null };
+		await expect(fetchWorkspacePolicy(request)).rejects.toThrow("route unavailable");
+		expect(route.read).toHaveBeenCalledTimes(2);
+	});
+
+	it("returns a guardrail failure while the route is still pending", async () => {
+		const route = deferredRead();
+		runtime.tables.gateway_dynamic_routes = route.read;
+		runtime.tables.workspace_guardrails = { data: null, error: { message: "denied" } };
+		await expect(fetchWorkspacePolicy(args())).rejects.toThrow("workspace_guardrails_lookup_failed:denied");
+		expect(route.read).toHaveBeenCalledOnce();
+		route.reject(new Error("late route failure"));
+	}, 2000);
+
+	it("fails closed on link and route errors, except for the optional schema", async () => {
+		const request = args();
+		const failure = { data: null, error: { message: "denied" } };
+		runtime.tables.gateway_dynamic_routes = failure;
+		await expect(fetchWorkspacePolicy(request)).rejects.toThrow("dynamic_route_lookup_failed:denied");
+		runtime.tables.gateway_dynamic_route_keys = failure;
+		runtime.queries.length = 0;
+		await expect(fetchWorkspacePolicy(request)).rejects.toThrow("dynamic_route_link_lookup_failed:denied");
+		expect(runtime.queries.map(({ table }) => table)).toEqual(["keys", "gateway_dynamic_route_keys"]);
+		runtime.tables.gateway_dynamic_route_keys = { data: { route_id: "route_1" }, error: null };
+		runtime.tables.gateway_dynamic_routes = { data: null, error: { code: "42P01", message: "gateway_dynamic_routes does not exist" } };
+		await expect(fetchWorkspacePolicy(request)).resolves.toMatchObject({ dynamicRoute: null });
+	});
+});
+
 describe("fetchWorkspacePolicy guardrail resolution", () => {
 	it("reads the guardrails that apply to the key from resolve_key_guardrails", async () => {
 		const workspaceId = freshWorkspace();
@@ -133,6 +220,7 @@ describe("fetchWorkspacePolicy guardrail resolution", () => {
 		expect(guardrailQuery?.filters).toContainEqual(["id", ["g_workspace", "g_department", "g_key"]]);
 		expect(guardrailQuery?.filters).toContainEqual(["enabled", true]);
 		expect(runtime.queries.map((query) => query.table)).not.toContain("key_guardrails");
+		expect(runtime.queries.map((query) => query.table)).not.toContain("gateway_dynamic_routes");
 		expect(runtime.queries.map((query) => query.table)).not.toContain("workspace_member_guardrails");
 		expect(policy.activeGuardrailIds).toEqual(["g_workspace", "g_department", "g_key"]);
 		expect(policy.privacyZdrOnly).toBe(true);
