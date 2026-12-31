@@ -173,11 +173,13 @@ export class TelemetryCapture {
     const id = randomUUID();
     const startTime = Date.now();
     const chunks: T[] = [];
+    let chunkCount = 0;
     let error: Error | null = null;
 
     try {
       for await (const chunk of generator) {
-        chunks.push(chunk);
+        chunkCount++;
+        if (extractMetadata) chunks.push(chunk);
         yield chunk;
       }
     } catch (err) {
@@ -193,7 +195,7 @@ export class TelemetryCapture {
         timestamp: startTime,
         duration_ms: duration,
         request: getRequest(),
-        response: error ? errorResponse : { chunks: chunks.length },
+        response: error ? errorResponse : { chunks: chunkCount },
         error: error
           ? {
               message: error.message,
@@ -204,7 +206,7 @@ export class TelemetryCapture {
           : null,
         metadata: {
           stream: true,
-          chunk_count: chunks.length,
+          chunk_count: chunkCount,
           ...(error
             ? extractErrorMetadata(error, errorResponse)
             : extractMetadata?.(chunks))

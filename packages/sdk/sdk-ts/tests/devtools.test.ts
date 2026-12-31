@@ -1,5 +1,6 @@
 import { Phaseo } from "../src/index.js";
 import { DevToolsWriter } from "../src/devtools/core.js";
+import { TelemetryCapture } from "../src/devtools/telemetry.js";
 import { randomUUID } from "crypto";
 import * as fs from "fs";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -18,7 +19,9 @@ describe("DevTools Integration", () => {
 
     // Create client with devtools enabled
     client = new Phaseo({
-      apiKey: process.env.PHASEO_API_KEY || "test-key",
+      apiKey: "test-key",
+      modelLifecycleChecks: false,
+      fetchImpl: async () => { throw new Error("offline"); },
       devtools: {
         enabled: true,
         directory: TEST_DIR,
@@ -34,6 +37,28 @@ describe("DevTools Integration", () => {
     if (fs.existsSync(TEST_DIR)) {
       fs.rmSync(TEST_DIR, { recursive: true });
     }
+  });
+
+  test("records stream counts on early return and preserves explicit metadata extraction", async () => {
+    const capture = new TelemetryCapture({ enabled: true, directory: TEST_DIR });
+    async function* source() { yield "first"; yield "second"; }
+    try {
+      for await (const chunk of capture.wrapStream("responses", source(), () => ({}))) {
+        expect(chunk).toBe("first");
+        break;
+      }
+      const output = [];
+      for await (const chunk of capture.wrapStream("responses", source(), () => ({}), chunks => ({ model: chunks.join("-") }))) {
+        output.push(chunk);
+      }
+      expect(output).toEqual(["first", "second"]);
+    } finally {
+      capture.shutdown();
+    }
+    expect(writer.readEntries()).toMatchObject([
+      { response: { chunks: 1 }, metadata: { chunk_count: 1 } },
+      { response: { chunks: 2 }, metadata: { chunk_count: 2, model: "first-second" } },
+    ]);
   });
 
   test("captures chat completion request", async () => {
