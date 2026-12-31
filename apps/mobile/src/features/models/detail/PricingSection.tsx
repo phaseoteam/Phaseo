@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { LegendItem, LineChart } from "@/components/charts";
 import { Logo } from "@/components/Logo";
-import { Icon, Segmented, Select, Text, useToneColor } from "@/components/ui";
+import { Icon, LoadingState, Segmented, Select, Text, useToneColor } from "@/components/ui";
 import { getModelEffectivePricing, getModelPricingHistory, type ProviderPricing } from "@/lib/api/models";
 import { cn } from "@/lib/cn";
 import { formatPrice, formatShortDate } from "@/lib/format";
@@ -27,9 +27,19 @@ const price = (value: number | null | undefined) => (value == null || !Number.is
  * prices from what requests actually cost, a price history chart, and a table of providers. A provider in the table
  * opens its sheet, with every list price.
  */
-export function PricingSection({ modelId, providers }: { modelId: string; providers: ProviderPricing[] }) {
+export function PricingSection({ modelId, providers }: { modelId: string; providers: ProviderPricing[] | undefined }) {
+  const queries = usePricingQueries(modelId);
+  if (!providers) return <LoadingState />;
+  return <PricingContent modelId={modelId} providers={providers} {...queries} />;
+}
+
+function usePricingQueries(modelId: string) {
   const history = useQuery({ queryKey: ["model-page", modelId, "pricing-history"], queryFn: () => getModelPricingHistory(modelId), staleTime: 30 * 60_000 });
   const effective = useQuery({ queryKey: ["model-page", modelId, "effective-pricing"], queryFn: () => getModelEffectivePricing(modelId), staleTime: 30 * 60_000 });
+  return { history, effective };
+}
+
+function PricingContent({ modelId, providers, history, effective }: { modelId: string; providers: ProviderPricing[] } & ReturnType<typeof usePricingQueries>) {
   const [view, setView] = useState<PricingView>("effective");
   const [range, setRange] = useState<PricingRange>("30d");
   const [meter, setMeter] = useState("input_text_tokens");
