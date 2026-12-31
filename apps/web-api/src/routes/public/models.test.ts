@@ -21,6 +21,39 @@ afterEach(() => {
 });
 
 describe("progressive model catalogue", () => {
+	it("counts once and reads only the public lab fields across model pages", async () => {
+		const pages: Array<{ offset: number; limit: number; exact: boolean }> = [];
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const query = new URL(String(input)).searchParams;
+			expect(query.get("select")).toContain("organisation:v2_labs!v2_models_lab_slug_fkey(name,colour:metadata->colour)");
+			expect(query.get("hidden")).toBe("eq.false");
+			expect(query.get("status")).toBe("neq.disabled");
+			expect(query.get("order")).toBe("name.asc");
+			const offset = Number(query.get("offset"));
+			const limit = Number(query.get("limit"));
+			const exact = new Headers(init?.headers).get("prefer")?.includes("count=exact") ?? false;
+			pages.push({ offset, limit, exact });
+			return Response.json(Array.from({ length: limit }, (_, i) => ({
+				model_slug: `lab/${offset + i}`,
+				organisation: i === 1 ? null : { name: "Lab", colour: i ? null : "#123456" },
+			})), { headers: { "content-range": `${offset}-${offset + limit - 1}/${exact ? 1200 : "*"}` } });
+		});
+
+		const response = await app.request("/api/_web/models?include_gateway_data=false&limit=1001&offset=7", {}, env);
+		expect(response.status).toBe(200);
+		expect(pages).toEqual([
+			{ offset: 7, limit: 1000, exact: true },
+			{ offset: 1007, limit: 1, exact: false },
+		]);
+		const payload = await response.json() as { models: Array<{ model_id: string; organisation: unknown }> };
+		expect(payload).toMatchObject({ total: 1200, offset: 7, limit: 1001 });
+		expect(payload.models).toHaveLength(1001);
+		expect(payload.models[0].organisation).toEqual({ name: "Lab", colour: "#123456" });
+		expect(payload.models[1].organisation).toBeNull();
+		expect(payload.models[2].organisation).toEqual({ name: "Lab", colour: null });
+		expect(payload.models[1000].model_id).toBe("lab/1007");
+	});
+
 	it.each(["get_public_read_snapshot"])("bounds a stalled enrichment query: %s", async (stage) => {
 		const controller = new AbortController();
 		const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
