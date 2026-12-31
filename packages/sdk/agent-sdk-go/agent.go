@@ -905,18 +905,18 @@ func (g *GatewayAgentClient) Stream(ctx context.Context, request ModelRequest) <
 			return
 		}
 		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
+		scanner.Buffer(nil, 4*1024*1024)
 		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if !strings.HasPrefix(line, "data:") {
+			data, ok := bytes.CutPrefix(bytes.TrimSpace(scanner.Bytes()), []byte("data:"))
+			if !ok {
 				continue
 			}
-			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if data == "" || data == "[DONE]" {
+			data = bytes.TrimSpace(data)
+			if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
 				continue
 			}
 			raw := map[string]any{}
-			if json.Unmarshal([]byte(data), &raw) != nil {
+			if json.Unmarshal(data, &raw) != nil {
 				continue
 			}
 			eventType := stringValue(raw["type"])
