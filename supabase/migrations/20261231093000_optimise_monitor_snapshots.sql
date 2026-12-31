@@ -1,3 +1,4 @@
+-- phaseo:allow-destructive-migration reason: The scheduled refresh deletes only derived usage groups absent from the rolling seven-day window. The migration itself deletes no rows.
 -- Let the planner push visibility and column selection below the pricing join.
 CREATE VIEW private.monitor_catalogue WITH (security_invoker=true) AS
   with active_pricing_rules as (
