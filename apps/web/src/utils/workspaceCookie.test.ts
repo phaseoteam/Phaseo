@@ -35,6 +35,12 @@ describe("workspace cookie resolution", () => {
 		vi.mocked(currentRequestCookie).mockReturnValue(undefined);
 	});
 
+	it("keeps an explicitly signed-out session without looking up another token", async () => {
+		expect(await resolveAccessibleWorkspaceIdFromCookie({ accessToken: null })).toBeUndefined();
+		expect(getServerAccountContextMock).not.toHaveBeenCalled();
+		expect(fetchAccountWebApiMock).not.toHaveBeenCalled();
+	});
+
 	it("does not write a cookie while resolving during a read", async () => {
 		expect(await getWorkspaceIdFromCookie()).toBe("workspace-1");
 
