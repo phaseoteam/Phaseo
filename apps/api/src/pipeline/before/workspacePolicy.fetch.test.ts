@@ -107,13 +107,19 @@ const missingFunction = (args: string) => ({
 const withBaselineArgs = (workspaceId: string) => ({ p_workspace_id: workspaceId, p_key_id: "key_1", p_include_workspace_baseline: true });
 
 function deferredRead() {
+	let markStarted!: () => void;
+	const started = new Promise<void>((resolve) => { markStarted = resolve; });
 	let resolve!: (value: Result) => void;
 	let reject!: (reason: Error) => void;
 	const pending = new Promise<Result>((res, rej) => {
 		resolve = res;
 		reject = rej;
 	});
-	return { read: vi.fn(() => pending), resolve, reject };
+	const read = vi.fn(() => {
+		markStarted();
+		return pending;
+	});
+	return { read, started, resolve, reject };
 }
 
 describe("linked dynamic routes", () => {
@@ -130,10 +136,9 @@ describe("linked dynamic routes", () => {
 		runtime.tables.workspace_guardrails = rules.read;
 		runtime.tables.gateway_dynamic_routes = route.read;
 		const pending = fetchWorkspacePolicy(request);
-		await vi.waitFor(() => {
-			expect(rules.read).toHaveBeenCalledOnce();
-			expect(route.read).toHaveBeenCalledOnce();
-		});
+		await Promise.all([rules.started, route.started]);
+		expect(rules.read).toHaveBeenCalledOnce();
+		expect(route.read).toHaveBeenCalledOnce();
 		expect(runtime.queries).toContainEqual({
 			table: "gateway_dynamic_routes", filters: [["id", "route_1"], ["workspace_id", request.workspaceId]],
 		});
@@ -158,9 +163,9 @@ describe("linked dynamic routes", () => {
 		runtime.tables.workspace_guardrails = rules.read;
 		runtime.tables.gateway_dynamic_routes = route.read;
 		const pending = fetchWorkspacePolicy(request);
-		await vi.waitFor(() => expect(route.read).toHaveBeenCalledOnce());
+		await Promise.all([rules.started, route.started]);
+		expect(route.read).toHaveBeenCalledOnce();
 		route.reject(new Error("route unavailable"));
-		await new Promise((resolve) => setTimeout(resolve, 0));
 		rules.resolve({ data: null, error: { message: "denied" } });
 		await expect(pending).rejects.toThrow("workspace_guardrails_lookup_failed:denied");
 		runtime.tables.workspace_guardrails = { data: [], error: null };
@@ -175,7 +180,7 @@ describe("linked dynamic routes", () => {
 		await expect(fetchWorkspacePolicy(args())).rejects.toThrow("workspace_guardrails_lookup_failed:denied");
 		expect(route.read).toHaveBeenCalledOnce();
 		route.reject(new Error("late route failure"));
-	}, 2000);
+	});
 
 	it("fails closed on link and route errors, except for the optional schema", async () => {
 		const request = args();
