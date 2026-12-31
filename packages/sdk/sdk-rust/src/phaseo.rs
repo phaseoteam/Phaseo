@@ -425,21 +425,19 @@ impl Phaseo {
                 attempt += 1;
                 continue;
             }
-            if let Some(status) = status {
+            if let (Some(hook), Some(status)) = (&self.on_response, status) {
                 let headers = match &result {
                     Ok(response) => response_headers(response),
                     Err(ureq::Error::Status(_, response)) => response_headers(response),
                     Err(ureq::Error::Transport(_)) => HashMap::new(),
                 };
-                if let Some(hook) = &self.on_response {
-                    hook(&ResponseEvent {
-                        method: method.clone(),
-                        path: path.clone(),
-                        attempt,
-                        status,
-                        headers,
-                    });
-                }
+                hook(&ResponseEvent {
+                    method: method.clone(),
+                    path: path.clone(),
+                    attempt,
+                    status,
+                    headers,
+                });
             }
             return parse_response(result);
         }
@@ -570,15 +568,15 @@ fn parse_response(
 }
 
 fn response_headers(response: &ureq::Response) -> HashMap<String, String> {
-    response
-        .headers_names()
-        .into_iter()
-        .filter_map(|name| {
-            response
-                .header(&name)
-                .map(|value| (name.to_lowercase(), value.to_string()))
-        })
-        .collect()
+    // ureq returns owned, lowercase names, including duplicates.
+    let names = response.headers_names();
+    let mut headers = HashMap::with_capacity(names.len());
+    for name in names {
+        if let Some(value) = response.header(&name) {
+            headers.insert(name, value.to_owned());
+        }
+    }
+    headers
 }
 
 fn retryable_status(status: u16) -> bool {
@@ -690,6 +688,16 @@ mod tests {
     }
 
     #[test]
+    fn response_headers_keep_the_first_value_for_repeated_names() {
+        let response: ureq::Response = "HTTP/1.1 200 OK\r\nX-Test: first\r\nx-test: second\r\n\r\n"
+            .parse()
+            .unwrap();
+        let headers = response_headers(&response);
+        assert_eq!(headers.len(), 1);
+        assert_eq!(headers["x-test"], "first");
+    }
+
+    #[test]
     fn core_transport_contract_preserves_metadata_and_retries_safe_reads_only() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -736,6 +744,8 @@ mod tests {
         let retries = Arc::new(AtomicUsize::new(0));
         let request_count = Arc::clone(&requests);
         let retry_count = Arc::clone(&retries);
+        let responses = Arc::new(Mutex::new(Vec::new()));
+        let events = Arc::clone(&responses);
         let client = Phaseo::new("test")
             .unwrap()
             .with_base_url(format!("http://{address}"))
@@ -744,7 +754,9 @@ mod tests {
                 Some(Arc::new(move |_| {
                     request_count.fetch_add(1, Ordering::SeqCst);
                 })),
-                None,
+                Some(Arc::new(move |event| {
+                    events.lock().unwrap().push(event.clone());
+                })),
                 Some(Arc::new(move |_| {
                     retry_count.fetch_add(1, Ordering::SeqCst);
                 })),
@@ -783,6 +795,12 @@ mod tests {
         assert_eq!(error.request_id.as_deref(), Some("req-rust-error"));
         assert_eq!(requests.load(Ordering::SeqCst), 3);
         assert_eq!(retries.load(Ordering::SeqCst), 1);
+        let events = responses.lock().unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].status, 200);
+        assert_eq!(events[0].headers, read.headers);
+        assert_eq!(events[1].status, 503);
+        assert_eq!(events[1].headers, *error.headers);
         server.join().unwrap();
         assert!(captured.lock().unwrap()[2].contains("Idempotency-Key: idem-rust"));
     }
