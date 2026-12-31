@@ -3,23 +3,33 @@ import { formatMonth } from "@/lib/format";
 import type { Chat, ChatMessage } from "./types";
 
 /** Chat list sections, like web and desktop chat: pinned, then by last activity. */
-export function chatGroup(chat: Chat, now = new Date()): string {
+export function chatGroup(chat: Chat, now = new Date(), months?: Map<number, string>): string {
   if (chat.pinned) return "Pinned";
-  const days = differenceInLocalDays(now, new Date(chat.updatedAt));
+  const updated = new Date(chat.updatedAt);
+  const days = differenceInLocalDays(now, updated);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return "Previous 7 days";
   if (days < 30) return "Previous 30 days";
-  return formatMonth(chat.updatedAt);
+  // The formatter can retain a different time zone after travel. Only reuse dates
+  // that fall in the same month in every time zone, even in February.
+  if (updated.getUTCDate() < 2 || updated.getUTCDate() > 27) return formatMonth(updated);
+  const key = updated.getUTCFullYear() * 12 + updated.getUTCMonth();
+  const cached = months?.get(key);
+  if (cached) return cached;
+  const label = formatMonth(updated);
+  months?.set(key, label);
+  return label;
 }
 
 export type ChatListItem = { type: "header"; key: string; title: string } | { type: "chat"; key: string; chat: Chat };
 
 export function groupChats(chats: Chat[], now = new Date()): ChatListItem[] {
   const items: ChatListItem[] = [];
+  const months = new Map<number, string>();
   let current: string | null = null;
   for (const chat of chats) {
-    const group = chatGroup(chat, now);
+    const group = chatGroup(chat, now, months);
     if (group !== current) {
       items.push({ type: "header", key: `header:${group}`, title: group });
       current = group;

@@ -1,5 +1,5 @@
 import { formatRelativeDay } from "@/lib/format";
-import { chatGroup } from "./groups";
+import { chatGroup, groupChats } from "./groups";
 import type { Chat } from "./types";
 
 function chatAt(date: Date): Chat {
@@ -8,6 +8,19 @@ function chatAt(date: Date): Chat {
     createdAt: date.getTime(), updatedAt: date.getTime(), preview: "",
   };
 }
+
+it("keeps recent and historical sections distinct across local month and year boundaries", () => {
+  const now = new Date(2026, 2, 15);
+  const chats = [
+    new Date(2026, 1, 28), new Date(2026, 1, 12), new Date(2026, 1, 1),
+    new Date(2026, 0, 31, 23, 59), new Date(2025, 1, 1),
+  ].map(chatAt);
+  const items = groupChats(chats, now);
+  expect(items.map(item => item.type === "header" ? item.title : item.chat)).toEqual([
+    "Previous 30 days", chats[0], "February 2026", chats[1], chats[2],
+    "January 2026", chats[3], "February 2025", chats[4],
+  ]);
+});
 
 it.each([
   { month: 2, day: 8, label: "March 2026" },
