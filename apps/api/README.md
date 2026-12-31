@@ -111,10 +111,14 @@ How it works:
   keeps only the listed names. Names not in Infisical are skipped, so a missing key
   never fails a deploy. When none is set nothing is exported, and the Worker keeps its
   current secrets. The deploy scripts then upload the parts with the other secrets.
-- A secret holds at most 5 KB, so the keys are packed into parts of up to 4,800 bytes.
+- A secret holds at most 5 KB, so the keys are packed into parts of up to 4,800 bytes
+  (4,990 for global deployments with `--discovery`).
   Each part is one binding, so `MAX_PARTS` in the script caps how many a target uses.
   If a key from the shared list does not fit, the build fails. A global-only key that
   does not fit is skipped with a warning and keeps working through its own Worker secret.
+- Global discovery also loads `ANTHROPIC_API_KEY` and `MODEL_API_KEY` from Infisical
+  prod `/gateway` as `DISCOVERY_ANTHROPIC_KEY` and `DISCOVERY_META_KEY`. These are
+  scoped to the official model list endpoints. Inference keeps its existing keys.
 - At runtime the bindings snapshot (`runtime/env.ts`) fills every unset
   credential-shaped binding (`*_API_KEY`, `*_KEY`, `*_TOKEN`, `*_ACCESS_TOKEN`)
   from the parts, so every existing key lookup, executors and model watchers alike,

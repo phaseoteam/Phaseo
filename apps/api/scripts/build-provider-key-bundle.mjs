@@ -1,6 +1,6 @@
 // Builds the GATEWAY_PROVIDER_KEYS secrets for the gateway deploy job.
 //
-// Usage: node apps/api/scripts/build-provider-key-bundle.mjs <secrets.env> [--target global|regional]
+// Usage: node apps/api/scripts/build-provider-key-bundle.mjs <secrets.env> [--target global|regional] [--discovery]
 //
 // <secrets.env> is the file the secrets action writes for the whole provider-keys path
 // (KEY='value' per line). Only listed names are kept:
@@ -31,6 +31,7 @@ export const PART_BINDINGS = ["GATEWAY_PROVIDER_KEYS", "GATEWAY_PROVIDER_KEYS_2"
 
 /** Cloudflare's limit is 5 KB per secret; stay a little under it. */
 export const MAX_PART_BYTES = 4800;
+export const DISCOVERY_PART_BYTES = 4990;
 
 /**
  * Parts each target may use. Every part is one more binding on the Worker, so raise the global
@@ -54,6 +55,17 @@ export function buildBundle(values, keyNames = sharedNames) {
 		if (value) bundle[name] = value;
 	}
 	return bundle;
+}
+
+// Only the global cron uses these /gateway keys. Separate names keep them
+// out of inference and avoid shadowing by legacy Worker bindings.
+export function discoveryKeys(target, env) {
+	if (target !== "global") return {};
+	const keys = new Map([
+		["DISCOVERY_ANTHROPIC_KEY", env.ANTHROPIC_API_KEY],
+		["DISCOVERY_META_KEY", env.MODEL_API_KEY],
+	]);
+	return buildBundle(keys, keys.keys());
 }
 
 const jsonBytes = (object) => Buffer.byteLength(JSON.stringify(object), "utf8");
@@ -107,21 +119,23 @@ function main() {
 		rmSync(input, { force: true });
 	}
 
-	const bundle = buildBundle(values, names);
-	const present = Object.keys(bundle);
+	const discovery = process.argv.includes("--discovery") ? discoveryKeys(target, process.env) : {};
+	const bundle = { ...discovery, ...buildBundle(values, names) };
+	const present = Object.keys(bundle).filter(name => names.includes(name));
 	const missing = names.filter((name) => !present.includes(name));
 	console.log(`Target: ${target}. Provider keys found: ${present.length} of ${names.length}${present.length ? ` (${present.join(", ")})` : ""}`);
 	if (missing.length) console.log(`Not set (skipped): ${missing.join(", ")}`);
-	if (present.length === 0) {
+	if (Object.keys(bundle).length === 0) {
 		console.log("No provider keys set; GATEWAY_PROVIDER_KEYS is left unchanged on the Worker.");
 		return;
 	}
 
-	const { parts, skipped } = packParts(bundle, { maxParts: MAX_PARTS[target] });
-	const skippedShared = skipped.filter((name) => sharedNames.includes(name));
+	const maxBytes = Object.keys(discovery).length ? DISCOVERY_PART_BYTES : MAX_PART_BYTES;
+	const { parts, skipped } = packParts(bundle, { maxParts: MAX_PARTS[target], maxBytes });
+	const skippedShared = skipped.filter((name) => sharedNames.includes(name) || Object.hasOwn(discovery, name));
 	if (skippedShared.length) {
 		throw new Error(
-			`These provider keys did not fit in ${MAX_PARTS[target]} part(s) of ${MAX_PART_BYTES} bytes and have no secret of their own: ${skippedShared.join(", ")}. Raise MAX_PARTS.${target} in this script if the Worker has room for another binding.`,
+			`These provider keys did not fit in ${MAX_PARTS[target]} part(s) of ${maxBytes} bytes and have no secret of their own: ${skippedShared.join(", ")}. Raise MAX_PARTS.${target} in this script if the Worker has room for another binding.`,
 		);
 	}
 	if (skipped.length) {
