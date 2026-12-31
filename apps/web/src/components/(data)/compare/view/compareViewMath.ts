@@ -405,15 +405,26 @@ const SOURCE_RANK: Record<CompareViewBenchmark["source"], number> = { epoch: 0, 
 
 /** Benchmarks at least two selected models report, and the rest. One model: everything is "shared". */
 export function groupBenchmarks(benchmarks: CompareViewBenchmark[], modelIds: string[]): BenchmarkGroups {
-	const count = (benchmark: CompareViewBenchmark) => modelIds.filter((id) => (benchmark.results[id]?.length ?? 0) > 0).length;
-	const sorted = benchmarks
-		.filter((benchmark) => count(benchmark) > 0)
-		.sort((a, b) => count(b) - count(a) || SOURCE_RANK[a.source] - SOURCE_RANK[b.source] || a.name.localeCompare(b.name));
+	const sorted: { benchmark: CompareViewBenchmark; count: number }[] = [];
+	for (const benchmark of benchmarks) {
+		let count = 0;
+		for (const id of modelIds) {
+			if ((benchmark.results[id]?.length ?? 0) > 0) count++;
+		}
+		if (count) sorted.push({ benchmark, count });
+	}
+	sorted.sort((a, b) =>
+		b.count - a.count ||
+		SOURCE_RANK[a.benchmark.source] - SOURCE_RANK[b.benchmark.source] ||
+		a.benchmark.name.localeCompare(b.benchmark.name)
+	);
+
 	const threshold = modelIds.length > 1 ? 2 : 1;
-	return {
-		shared: sorted.filter((benchmark) => count(benchmark) >= threshold),
-		single: sorted.filter((benchmark) => count(benchmark) < threshold),
-	};
+	const groups: BenchmarkGroups = { shared: [], single: [] };
+	for (const { benchmark, count } of sorted) {
+		(count >= threshold ? groups.shared : groups.single).push(benchmark);
+	}
+	return groups;
 }
 
 // Verdicts
