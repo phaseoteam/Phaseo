@@ -940,14 +940,13 @@ fn response_input(messages: &[Message]) -> Vec<Value> {
 }
 
 fn model_response_from_body(
-    body: Value,
+    mut body: Value,
     header_request_id: Option<String>,
 ) -> Result<ModelResponse, AgentError> {
-    let mut text = body
-        .get("output_text")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string();
+    let mut text = match body.get_mut("output_text") {
+        Some(Value::String(text)) => std::mem::take(text),
+        _ => String::new(),
+    };
     let mut tool_calls = Vec::new();
     if let Some(output) = body.get("output").and_then(Value::as_array) {
         for item in output {
@@ -974,14 +973,13 @@ fn model_response_from_body(
                     });
                 }
                 Some("message") if text.is_empty() => {
-                    text = item
-                        .get("content")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|part| part.get("text").and_then(Value::as_str))
-                        .collect::<Vec<_>>()
-                        .join("");
+                    text.extend(
+                        item.get("content")
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|part| part.get("text").and_then(Value::as_str)),
+                    );
                 }
                 _ => {}
             }
@@ -994,10 +992,10 @@ fn model_response_from_body(
         ));
     }
 
-    let usage = body.get("usage").cloned().unwrap_or(Value::Null);
-    let input_tokens = integer(&usage, &["input_tokens", "prompt_tokens"]);
-    let output_tokens = integer(&usage, &["output_tokens", "completion_tokens"]);
-    let total_tokens = integer(&usage, &["total_tokens"]).max(input_tokens + output_tokens);
+    let usage = body.get("usage").unwrap_or(&Value::Null);
+    let input_tokens = integer(usage, &["input_tokens", "prompt_tokens"]);
+    let output_tokens = integer(usage, &["output_tokens", "completion_tokens"]);
+    let total_tokens = integer(usage, &["total_tokens"]).max(input_tokens + output_tokens);
     Ok(ModelResponse {
         message: Message {
             role: "assistant".to_string(),
@@ -1009,12 +1007,14 @@ fn model_response_from_body(
             input_tokens,
             output_tokens,
             cached_tokens: usage
-                .pointer("/input_tokens_details/cached_tokens")
+                .get("input_tokens_details")
+                .and_then(|details| details.get("cached_tokens"))
                 .and_then(Value::as_u64)
-                .unwrap_or_else(|| integer(&usage, &["cached_tokens", "cache_read_input_tokens"])),
+                .unwrap_or_else(|| integer(usage, &["cached_tokens", "cache_read_input_tokens"])),
             total_tokens,
             cost: body
-                .pointer("/meta/cost")
+                .get("meta")
+                .and_then(|meta| meta.get("cost"))
                 .or_else(|| body.get("cost"))
                 .and_then(Value::as_f64)
                 .unwrap_or_default(),
@@ -1492,6 +1492,35 @@ mod tests {
             message.tool_call_id.as_deref() == Some("call_local")
                 && message.content.contains("external")
         }));
+    }
+
+    #[test]
+    fn prefers_output_text_and_falls_back_to_first_nonempty_message() {
+        let mut body = json!({
+            "output_text": "🦀",
+            "output": [
+                {"type":"message","content":[{"text":null}]},
+                {"type":"message","content":[{"text":"café"},{"text":" 東京"}]},
+                {"type":"message","content":[{"text":"ignored"}]}
+            ],
+            "usage": {"prompt_tokens": 7, "cache_read_input_tokens": 3},
+            "meta": {"cost": 0.5},
+            "cost": 1
+        });
+        let response = model_response_from_body(body.clone(), None).unwrap();
+        assert_eq!(response.message.content, "🦀");
+        assert_eq!(response.usage.input_tokens, 7);
+        assert_eq!(response.usage.cached_tokens, 3);
+        assert_eq!(response.usage.cost, 0.5);
+
+        body["output_text"] = Value::Null;
+        let response = model_response_from_body(body, None).unwrap();
+        assert_eq!(response.message.content, "café 東京");
+        let error = model_response_from_body(json!({"output_text": 42}), None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Phaseo response contained neither output text nor tool calls"
+        );
     }
 
     #[test]
