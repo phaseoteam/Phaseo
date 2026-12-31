@@ -66,9 +66,10 @@ export function applyModelAccess(models: GatewaySupportedModel[], access: ModelA
 export function threadUsesHiddenModel(
 	access: ModelAccess | null | undefined,
 	thread: { modelId?: string | null; settings: { providerId?: string | null; compareModelIds?: string[] | null } },
+	hidden?: ReadonlySet<string>,
 ): boolean {
 	if (!access?.restricted) return false;
-	const hidden = hiddenModelIdSet(access);
+	hidden ??= hiddenModelIdSet(access);
 	const modelIds = [thread.modelId, ...(thread.settings.compareModelIds ?? [])].filter((id): id is string => Boolean(id));
 	if (modelIds.some((id) => hidden.has(id))) return true;
 	// "auto" lets the gateway pick among the providers the rules allow, so it's never the blocked part.
