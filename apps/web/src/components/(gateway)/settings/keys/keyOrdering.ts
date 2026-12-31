@@ -27,29 +27,21 @@ export function getKeyState(k: any): KeyState {
 	return "active";
 }
 
+const rank = { active: 0, limited: 0, disabled: 1, expired: 2 };
 
 export function organiseKeys(keys: any[], filter: string) {
+	const states = filter.split("-");
 	return keys
-		.map((key: any, index: number) => ({ key, index }))
-		.sort((a: { key: any; index: number }, b: { key: any; index: number }) => {
-			const rank = { active: 0, limited: 0, disabled: 1, expired: 2 };
-			const statusOrder = rank[getKeyState(a.key)] - rank[getKeyState(b.key)];
-			if (statusOrder) return statusOrder;
-			const aTime = typeof a.key?.last_used_at === "string"
-				? Date.parse(a.key.last_used_at)
-				: Number.NaN;
-			const bTime = typeof b.key?.last_used_at === "string"
-				? Date.parse(b.key.last_used_at)
-				: Number.NaN;
-			const aValid = Number.isFinite(aTime);
-			const bValid = Number.isFinite(bTime);
-			if (aValid && bValid && aTime !== bTime) return bTime - aTime;
-			if (aValid !== bValid) return aValid ? -1 : 1;
-			return a.index - b.index;
+		.map((key, index) => {
+			const used = typeof key?.last_used_at === "string" ? Date.parse(key.last_used_at) : NaN;
+			return { key, index, rank: rank[getKeyState(key)], used: Number.isFinite(used) ? used : -Infinity };
 		})
-		.map(({ key }: { key: any }) => key)
-		.filter((key: any) => {
+		.sort((a, b) => a.rank - b.rank || b.used - a.used || a.index - b.index)
+		.filter(({ key }) => {
+			if (filter === "all") return true;
+			// A key can expire while a large list is being sorted.
 			const state = getKeyState(key);
-			return filter === "all" || filter.split("-").includes(state === "active" || state === "limited" ? "enabled" : state);
-		});
+			return states.includes(state === "active" || state === "limited" ? "enabled" : state);
+		})
+		.map(({ key }) => key);
 }
