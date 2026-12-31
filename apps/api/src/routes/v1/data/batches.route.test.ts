@@ -448,11 +448,13 @@ describe("batchRoutes", () => {
 			method: "POST", headers: { "content-type": "application/json" },
 			body: JSON.stringify({ model: "openai/canonical-batch-model", requests: [{
 				custom_id: "one", method: "POST", url: "/v1/responses",
-				body: { model: "canonical-batch-model", input: "hello" },
+				body: { model: "canonical-batch-model", input: "hello 🌍" },
 			}] }),
 		});
 		expect(response.status).toBe(200);
 		expect(JSON.parse(uploadedText.trim()).body.model).toBe("native-batch-only");
+		expect(uploadedText).toContain("🌍");
+		expect(state.fileMeta.get(fileKey("ws_batch_test", "file_tier"))?.bytes).toBe(new TextEncoder().encode(uploadedText).byteLength);
 		expect(state.requestRows[0].meta).toMatchObject({ canonical_model: "openai/canonical-batch-model" });
 	});
 	it.each(["openai", "together", "mistral"])("downloads %s success/error files without finalization or webhook effects", async (provider) => {
