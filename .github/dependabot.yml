@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
+    groups:
+      npm-weekly:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -14,6 +19,11 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    groups:
+      actions-weekly:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
