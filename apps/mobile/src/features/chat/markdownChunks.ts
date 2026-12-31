@@ -19,6 +19,10 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
  * moves an earlier boundary.
  */
 export function blockStarts(text: string, from = 0): number[] {
+  // A new block requires a complete blank line after content, even inside a streaming tail.
+  const first = text.indexOf("\n", from);
+  if (first === -1 || !/\n[^\S\n]*\n/.test(text.slice(first))) return [];
+
   const starts: number[] = [];
   let fence: string | null = null;
   let math = false;
