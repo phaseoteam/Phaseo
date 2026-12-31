@@ -3,7 +3,7 @@ import { Check, ChevronRight, Globe, KeyRound, Plus, SquareTerminal, TriangleAle
 import { ArgumentFields } from "../components/ArgumentFields";
 import { Select } from "../components/Select";
 import { Switch } from "../components/ui/switch";
-import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
+import { useSettingsOverview } from "../settings/useSettingsOverview";
 import { maximumMcpEnvironment, maximumMcpHeaders, type McpCommand, type McpConnection, type McpOAuthSettings } from "../../shared/mcp";
 import type { AgentMcpServer } from "../../shared/agentMcp";
 import { harnessNames } from "../../shared/harnessNames";
@@ -60,10 +60,11 @@ export function HeaderFields({ value, onChange, kind = "header" }: { value: Head
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
 
 export function McpConnections() {
-	const api = window.phaseoDesktop?.workspace; const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
+	const api = window.phaseoDesktop?.workspace;
 	const [editing, setEditing] = useState<string>(); const [name, setName] = useState(""); const [projectId, setProjectId] = useState(""); const [transport, setTransport] = useState<"stdio" | "http">("stdio");
 	const [executable, setExecutable] = useState(""); const [argumentsValue, setArgumentsValue] = useState<string[]>([]); const [url, setUrl] = useState(""); const [headers, setHeaders] = useState<HeaderRow[]>([]); const [environment, setEnvironment] = useState<HeaderRow[]>([]); const [enabled, setEnabled] = useState(true);
 	const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [archived, setArchived] = useState(false);
+	const { overview: workspace, setOverview: setWorkspace } = useSettingsOverview(setError);
 	const [editorError, setEditorError] = useState(""); const [client, setClient] = useState<OAuthClientDraft>(emptyClient);
 	/** Servers whose browser sign-in is open; each can be cancelled. */
 	const [signingIn, setSigningIn] = useState<string[]>([]);
@@ -74,10 +75,11 @@ export function McpConnections() {
 	const connectionsKey = workspace.mcpConnections.map(connection => `${connection.id}:${connection.name}:${connection.archived ? 1 : 0}:${connection.transport === "http" ? connection.url : [connection.executable, ...connection.arguments].join(" ")}`).join("\n");
 	useEffect(() => { if (!api?.agentMcpServers) return; let active = true; void api.agentMcpServers().then(value => { if (active) setFound(value); }, () => { if (active) setFound([]); }); return () => { active = false; }; }, [api, connectionsKey]);
 	useEffect(() => { if (editing) { form.current?.closest(".connection-editor")?.scrollIntoView({ block: "nearest" }); form.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }); } }, [editing]);
-	useEffect(() => { if (!api) return; let active = true; void api.overview().then(value => { if (active) setWorkspace(value); }, reason => { if (active) setError(String(reason)); }); const unsubscribe = api.onOverviewChange(setWorkspace);
+	useEffect(() => {
+		if (!api) return;
 		// Asks HTTP servers whether they need a sign-in; the answers arrive with the next overview.
 		void api.mcp({ type: "check" }).catch(() => {});
-		return () => { active = false; unsubscribe(); }; }, [api]);
+	}, [api]);
 	function reset() { setEditorError(""); setEditing(undefined); setName(""); setProjectId(""); setTransport("stdio"); setExecutable(""); setArgumentsValue([]); setUrl(""); setHeaders([]); setEnvironment([]); setEnabled(true); setClient(emptyClient); }
 	async function runSignIn(connection: McpConnection, type: Extract<McpCommand, { id: string }>["type"]) {
 		if (!api) return;

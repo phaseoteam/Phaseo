@@ -125,7 +125,8 @@ type Location = { mode: WorkspaceMode; codeView?: CodeView; factoryRoute?: Facto
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
 	const api = window.phaseoDesktop?.workspace;
-	const [overview, setOverview] = useState<WorkspaceOverview>(emptyOverview);
+	const [placeholder] = useState(emptyOverview);
+	const [overview, setOverview] = useState<WorkspaceOverview>(placeholder);
 	const [ready, setReady] = useState(!api);
 	const [error, setError] = useState("");
 	const [mode, setModeState] = useNavigationState<WorkspaceMode>("phaseo.desktop.workspaceMode", "chat");
@@ -157,12 +158,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
 	useEffect(() => {
 		if (!api) return;
-		let active = true;
+		let initialPending = true;
 		// The performance suite times startup to this mark (scripts/perf).
-		void api.overview().then(value => { if (performance.getEntriesByName("phaseo:workspace-ready").length === 0) performance.mark("phaseo:workspace-ready"); if (active) { setOverview(value); setReady(true); } }, reason => { if (active) { setError(errorText(reason)); setReady(true); } });
-		const unsubscribe = api.onOverviewChange(value => { setOverview(value); setReady(true); });
-		return () => { active = false; unsubscribe(); };
+		void api.overview().then(value => { if (performance.getEntriesByName("phaseo:workspace-ready").length === 0) performance.mark("phaseo:workspace-ready"); if (initialPending) { setOverview(value); setReady(true); } }, reason => { if (initialPending) { setError(errorText(reason)); setReady(true); } });
+		// A change can arrive before the initial read resolves. Keep the newer snapshot.
+		const unsubscribe = api.onOverviewChange(value => { initialPending = false; setOverview(value); setReady(true); });
+		return () => { initialPending = false; unsubscribe(); };
 	}, [api]);
+
+	// A failed startup read leaves the placeholder in place. Retry on settings
+	// navigation without replacing a newer broadcast or command result.
+	useEffect(() => {
+		if (!api || !ready || overview !== placeholder || !settings) return;
+		let active = true;
+		void api.overview().then(value => {
+			if (active) setOverview(current => current === placeholder ? value : current);
+		}, reason => { if (active) setError(errorText(reason)); });
+		return () => { active = false; };
+	}, [api, ready, overview, placeholder, settings]);
 
 	// index.html shows the logo until the workspace has loaded, so nothing (such as the sign-in card) is drawn from the placeholder.
 	useEffect(() => { if (ready) hideSplash(); }, [ready]);

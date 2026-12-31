@@ -2,7 +2,7 @@ import { formatTime } from "@phaseo/app-kit/format";
 import { ArgumentFields } from "../components/ArgumentFields";
 import { useEffect, useRef, useState } from "react";
 import type { AgentStatus, HarnessInstallation } from "../../shared/workspace";
-import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
+import { useSettingsOverview } from "../settings/useSettingsOverview";
 import { providerHealthMs } from "../lib/providerHealth";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
 import { usePreferences } from "../settings/GeneralSettings";
@@ -17,10 +17,10 @@ const harnessNames: Partial<Record<HarnessInstallation["harness"], string>> = { 
 
 export function Agents() {
 	const api = window.phaseoDesktop?.workspace;
-	const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
 	const [installed, setInstalled] = useState<HarnessInstallation[]>([]);
 	const [name, setName] = useState(""); const [executable, setExecutable] = useState(""); const [argumentsValue, setArgumentsValue] = useState<string[]>([]);
 	const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+	const { overview: workspace, setOverview: setWorkspace } = useSettingsOverview(setError);
 	const [editing, setEditing] = useState<string>(); const [showArchived, setShowArchived] = useState(false); const [checking, setChecking] = useState<string>();
 	const [statuses, setStatuses] = useState<Record<string, AgentStatus>>({}); const [refreshing, setRefreshing] = useState(true);
 	const [installationError, setInstallationError] = useState(""); const [installationRequest, setInstallationRequest] = useState(0);
@@ -47,12 +47,6 @@ export function Agents() {
 	}, [api, updating]);
 	const savePending = useRef(false); const form = useRef<HTMLFormElement>(null);
 	useEffect(() => { if (editing) { form.current?.closest(".connection-editor")?.scrollIntoView({ block: "nearest" }); form.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }); } }, [editing]);
-	useEffect(() => {
-		if (!api) return;
-		let active = true;
-		void api.overview().then(value => { if (active) setWorkspace(value); }, reason => { if (active) setError(String(reason)); });
-		const unsubscribe = api.onOverviewChange(setWorkspace); return () => { active = false; unsubscribe(); };
-	}, [api]);
 	useEffect(() => {
 		if (!api) { installationPending.current = false; setRefreshing(false); setInstallationError("Open the desktop application to check native harnesses."); return; }
 		let active = true; installationPending.current = true; setRefreshing(true); setInstallationError("");
