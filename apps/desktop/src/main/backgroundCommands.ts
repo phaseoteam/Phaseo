@@ -24,8 +24,19 @@ export class OutputRing {
 	}
 	/** Bytes between two absolute offsets, clamped to what is kept. */
 	slice(from: number, to: number) {
-		const base = this.start;
-		return Buffer.concat(this.chunks).subarray(Math.max(0, from - base), Math.max(0, Math.min(to, this.end) - base));
+		const start = Math.max(this.start, Math.trunc(from) || 0);
+		const end = Math.min(this.end, Math.trunc(to) || 0);
+		if (end <= start) return Buffer.alloc(0);
+		if (start === this.start && end === this.end) return Buffer.concat(this.chunks, this.kept);
+		const result = Buffer.alloc(end - start);
+		// Most reads are at the tail. Walk backwards and copy just the overlapping bytes.
+		let right = this.end;
+		for (let i = this.chunks.length - 1; i >= 0 && right > start; i--) {
+			const chunk = this.chunks[i], left = right - chunk.length;
+			if (left < end) chunk.copy(result, Math.max(0, left - start), Math.max(0, start - left), Math.min(right, end) - left);
+			right = left;
+		}
+		return result;
 	}
 }
 

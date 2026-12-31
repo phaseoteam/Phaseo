@@ -95,6 +95,20 @@ describe("BackgroundCommands", () => {
 });
 
 describe("OutputRing", () => {
+	it("returns independent byte ranges across uneven chunks after eviction", () => {
+		const ring = new OutputRing(8);
+		const bytes = Buffer.from("oldabc🌍de");
+		for (const [start, end] of [[0, 3], [3, 7], [7, 9], [9, 11], [11, 12]]) ring.push(bytes.subarray(start, end));
+		expect(ring.start).toBe(3);
+		for (let from = 0; from <= bytes.length + 1; from++) {
+			for (let to = 0; to <= bytes.length + 1; to++) {
+				expect(ring.slice(from, to)).toEqual(bytes.subarray(Math.max(3, from), to));
+			}
+		}
+		ring.slice(6, 10).fill(0);
+		expect(ring.slice(6, 10).toString()).toBe("🌍");
+	});
+
 	it("drops old output but keeps absolute offsets", () => {
 		const ring = new OutputRing(10);
 		for (const part of ["aaaa", "bbbb", "cccc", "dddd"]) ring.push(Buffer.from(part));
