@@ -49,6 +49,13 @@ def _sync_client(handler=_responses_handler) -> Phaseo:
     return Phaseo(api_key="sk_test_123", base_url="https://example.test/v1", http_client=http)
 
 
+def test_sse_object_requires_a_complete_json_payload():
+    assert phaseo._parse_sse_json('data: {"a":1}  \r\n') == {"a": 1}
+    assert phaseo._parse_sse_json('data: {"a":1} {}') == '{"a":1} {}'
+    assert phaseo._parse_sse_json('data: {"a":') == '{"a":'
+    assert phaseo._parse_sse_json('data:{"a":1}') == {"a": 1}
+
+
 def test_streamed_text_contains_the_answer_once():
     chunks = list(_sync_client().stream_responses({"model": "openai/gpt-5-nano", "input": "Capital of France?"}))
 
