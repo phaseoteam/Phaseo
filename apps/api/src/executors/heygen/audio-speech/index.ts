@@ -19,6 +19,7 @@ export const executor: ProviderExecutor = async args => {
 		: ir.streamFormat === "sse" ? "stream_format"
 		: ir.instructions !== undefined ? "instructions"
 		: ir.speed !== undefined && (!Number.isFinite(ir.speed) || ir.speed < 0.75 || ir.speed > 1.25) ? "speed (0.75 to 1.25)"
+		: ir.rawRequest?.config && Object.keys(ir.rawRequest.config).length > 0 ? "config"
 		: ir.vendor && Object.values(ir.vendor).some(value => value !== undefined) ? "vendor" : null;
 	if (unsupported) return {
 		kind: "completed", terminal: true, localClientError: true, bill,
@@ -26,16 +27,20 @@ export const executor: ProviderExecutor = async args => {
 	};
 
 	const key = resolveProviderKey({ ...args, forceGatewayKey: args.meta.forceGatewayKey }, () => undefined);
-	const common = { keySource: key.source, byokKeyId: key.byokId, bill };
+	const body = JSON.stringify({
+		model, voice_id: voice?.trim(), text: ir.input, speed: ir.speed,
+		output_format: { encoding: "mp3", sample_rate_hertz: 44100, bitrate_bps: 192000 },
+	});
+	const common = {
+		keySource: key.source, byokKeyId: key.byokId, bill,
+		...(args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest ? { mappedRequest: body } : {}),
+	};
 	let upstream: Response;
 	try {
 		upstream = await fetchUpstream(args, "https://api.heygen.com/v3/models/audio/tts/stream", {
 			method: "POST", redirect: "manual",
 			headers: { "X-Api-Key": key.key, "Content-Type": "application/json" },
-			body: JSON.stringify({
-				model, voice_id: voice?.trim(), text: ir.input, speed: ir.speed,
-				output_format: { encoding: "mp3", sample_rate_hertz: 44100, bitrate_bps: 192000 },
-			}),
+			body,
 		});
 	} catch {
 		return { kind: "completed", terminal: true, ...common, upstream: Response.json({

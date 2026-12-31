@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { AudioSpeechSchema } from "@core/schemas";
 import { resolveProviderExecutor } from "@executors/index";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { decodeNonTextRequest } from "@pipeline/surfaces/non-text";
@@ -11,13 +12,13 @@ const providerId = "heygen";
 beforeEach(() => setupRuntimeFromEnv({ OPENAI_API_KEY: "unrelated" }));
 afterEach(teardownTestRuntime);
 
-function speak(options = {}, providerModelSlug = model, withKey = true) {
+function speak(options = {}, providerModelSlug = model, withKey = true, meta = {}) {
 	return resolveProviderExecutor(providerId, "audio.speech")!({
 		ir: decodeNonTextRequest("audio.speech", {
 			model: "heygen/heygen-voice-1-turbo:free", input: "Hello", voice: "public-id", ...options,
 		}),
 		providerId, providerModelSlug, endpoint: "audio.speech", requestId: "test", workspaceId: "test",
-		meta: {}, pricingCard: {},
+		meta, pricingCard: {},
 		byokMeta: withKey ? [{ id: "workspace", providerId, key: "customer", alwaysUse: true }] : [],
 	} as unknown as ExecutorExecuteArgs);
 }
@@ -29,6 +30,7 @@ it("requests raw MP3 explicitly and always sends the free model", async () => {
 	}]);
 	try {
 		const result = await speak({ speed: 1.1 });
+		expect(result).not.toHaveProperty("mappedRequest");
 		expect(mock.calls).toHaveLength(1);
 		expect(mock.calls[0]).toMatchObject({ method: "POST", headers: { "X-Api-Key": "customer" } });
 		expect(mock.calls[0].bodyJson).toEqual({
@@ -39,6 +41,40 @@ it("requests raw MP3 explicitly and always sends the free model", async () => {
 			bill: { cost_cents: 0, upstream_id: "request", usage: { requests: 1, input_characters: 5 } } });
 		if (result.kind !== "stream") throw new Error("Expected audio");
 		expect(await new Response(result.stream).text()).toBe("audio");
+	} finally { mock.restore(); }
+});
+
+it.each(["returnUpstreamRequest", "echoUpstreamRequest"])("captures only the serialized body for %s", async flag => {
+	const mock = installFetchMock([{ match: url => url === endpoint, response: new Response("audio", {
+		headers: { "Content-Type": "audio/mpeg" },
+	}) }]);
+	try {
+		const result = await speak({ config: {} }, model, true, { [flag]: true });
+		expect(result.mappedRequest).toBe(mock.calls[0].bodyText);
+		expect(result.mappedRequest).not.toContain("customer");
+	} finally { mock.restore(); }
+});
+
+it("accepts 10,000 Unicode characters through the public speech schema and executor", async () => {
+	const request = { model: "heygen/heygen-voice-1-turbo:free", voice: "public-id", input: "😀".repeat(10_000) };
+	expect(AudioSpeechSchema.safeParse({ ...request, input: request.input + "x" }).success).toBe(false);
+	expect(AudioSpeechSchema.safeParse({ ...request, model: "openai/tts-1", input: "x".repeat(4097) }).success).toBe(false);
+	const mock = installFetchMock([{ match: url => url === endpoint, response: new Response("audio", {
+		headers: { "Content-Type": "audio/mpeg" },
+	}) }]);
+	try {
+		const result = await speak(AudioSpeechSchema.parse(request));
+		expect(result.bill.usage).toMatchObject({ input_characters: 10_000 });
+		expect(mock.calls[0].bodyJson.text).toBe(request.input);
+	} finally { mock.restore(); }
+});
+
+it.each([{ google: { voice_name: "test" } }, { other: {} }])("rejects non-empty public config before dispatch", async config => {
+	const request = AudioSpeechSchema.parse({ model: "heygen/heygen-voice-1-turbo:free", voice: "public-id", input: "Hi", config });
+	const mock = installFetchMock([]);
+	try {
+		expect(await speak(request)).toMatchObject({ localClientError: true, upstream: { status: 400 } });
+		expect(mock.calls).toHaveLength(0);
 	} finally { mock.restore(); }
 });
 
