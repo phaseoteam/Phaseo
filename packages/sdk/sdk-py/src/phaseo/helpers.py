@@ -331,7 +331,12 @@ def batch_results(chunks: Iterable[bytes], max_line_bytes: int = _MAX_BATCH_LINE
 
 
 def _batch_line(line: bytes | bytearray) -> dict[str, Any]:
-    result = json.loads(line)
+    # A leading { followed by a nonzero byte rules out BOMs and UTF-16/32.
+    # Match json.loads' UTF-8 error handling for unpaired surrogates.
+    if len(line) >= 2 and line[0] == ord("{") and line[1] != 0:
+        result = json.loads(line.decode("utf-8", "surrogatepass"))
+    else:
+        result = json.loads(line)
     if not isinstance(result, dict):
         raise ValueError("Expected a batch result object")
     return result

@@ -21,6 +21,19 @@ def test_batch_rows_check_byte_limits_across_chunks_and_close_on_failure():
     assert next(chunks, None) is None
 
 
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16-le", "utf-32-le"])
+def test_batch_rows_preserve_encoding_detection(encoding):
+    row = '{"id":1}'.encode(encoding)
+    assert list(batch_results([row + b"\n"])) == [{"id": 1}]
+
+
+def test_batch_rows_preserve_utf8_surrogate_handling():
+    row = '{"text":"\ud800"}'.encode("utf-8", "surrogatepass")
+    assert list(batch_results([row + b"\n", row])) == [{"text": "\ud800"}] * 2
+    with pytest.raises(UnicodeDecodeError):
+        list(batch_results([b'{"text":"\xff"}']))
+
+
 def test_sync_and_async_batch_rows_handle_mixed_chunk_boundaries():
     chunks = [b'{"text":"\xf0', b'', b'\x9f\x8c\x8a"}\r\n \n{}\n{"id":', b'3}']
     expected = [{"text": "🌊"}, {}, {"id": 3}]
