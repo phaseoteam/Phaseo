@@ -176,6 +176,8 @@ To rotate:
    algorithms before any token is signed with the new key. When migrating from
    `PHASEO_OAUTH_PRIVATE_JWK`, give the old key its existing published `kid` in the
    array (`phaseo-oauth-v1` if it had none) so outstanding tokens still verify.
+   Before switching the active `kid`, check that the deployed
+   `/oauth/.well-known/jwks.json` returns both keys with the expected `kid` and `alg`.
 2. Set `PHASEO_OAUTH_ACTIVE_KID` to the new `kid`, copy the API's advertised algorithm
    list to the web app's `PHASEO_OAUTH_SIGNING_ALGS` (new first, old after), and
    deploy.
