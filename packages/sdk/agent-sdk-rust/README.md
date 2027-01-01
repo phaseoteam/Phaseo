@@ -6,8 +6,8 @@ Build tool-using agents on [Phaseo Gateway](https://phaseo.app) with native Rust
 
 ```toml
 [dependencies]
-phaseo = "0.2"
-phaseo-agent = "0.2"
+phaseo = "0.3"
+phaseo-agent = "0.3"
 serde_json = "1"
 ```
 
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Set `PHASEO_API_KEY` before running. Unreleased: `GatewayAgentClient::from_api_key_provider`, the credential-provider helpers, and the streaming, progress, concurrent-tool, timeout, schema-validation, rejection, stop-condition and cancellation APIs are on main and will ship in the next crate release; published 0.2.0 does not include them yet.
+Set `PHASEO_API_KEY` before running. Version 0.3.0 includes `GatewayAgentClient::from_api_key_provider`, the credential-provider helpers, and the streaming, progress, concurrent-tool, timeout, schema-validation, rejection, stop-condition and cancellation APIs.
 
 In a GitHub Actions job or Vercel deployment in the trusted workloads beta, you can use its short-lived OIDC token instead of an API key: set up a trust policy in Settings → API Keys → Trusted workloads, then build the client with a credential provider. It is called before every model request and retry.
 
