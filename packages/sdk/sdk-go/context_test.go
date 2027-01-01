@@ -11,10 +11,15 @@ import (
 
 // A server that answers only once the request is abandoned, so a helper returns early only
 // if the caller's context reaches the HTTP request.
-func newHangingServer(t *testing.T) *httptest.Server {
+func newHangingServer(t *testing.T, answerModels bool) *httptest.Server {
 	t.Helper()
 	release := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answerModels && r.URL.Path == "/models" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"models":[{"model_id":"openai/gpt-5-nano","status":"active"}]}`))
+			return
+		}
 		select {
 		case <-r.Context().Done():
 		case <-release:
@@ -28,27 +33,24 @@ func newHangingServer(t *testing.T) *httptest.Server {
 }
 
 func TestHelpersStopWhenCallerContextEnds(t *testing.T) {
-	server := newHangingServer(t)
-	client := New("test", server.URL, WithDeprecationWarnings(false), WithTimeout(10*time.Second))
-
-	calls := map[string]func(ctx context.Context) error{
-		"GetModels": func(ctx context.Context) error {
+	calls := map[string]func(client *Phaseo, ctx context.Context) error{
+		"GetModels": func(client *Phaseo, ctx context.Context) error {
 			_, err := client.GetModels(ctx, nil)
 			return err
 		},
-		"Health": func(ctx context.Context) error {
+		"Health": func(client *Phaseo, ctx context.Context) error {
 			_, err := client.Health(ctx)
 			return err
 		},
-		"GetGeneration": func(ctx context.Context) error {
+		"GetGeneration": func(client *Phaseo, ctx context.Context) error {
 			_, err := client.GetGeneration(ctx, "gen_123")
 			return err
 		},
-		"RetrieveFileContent": func(ctx context.Context) error {
+		"RetrieveFileContent": func(client *Phaseo, ctx context.Context) error {
 			_, err := client.RetrieveFileContent(ctx, "file_123")
 			return err
 		},
-		"CreateChatCompletion": func(ctx context.Context) error {
+		"CreateChatCompletion": func(client *Phaseo, ctx context.Context) error {
 			_, err := client.CreateChatCompletion(ctx, ChatCompletionsRequest{Model: "openai/gpt-5-nano"})
 			return err
 		},
@@ -56,10 +58,12 @@ func TestHelpersStopWhenCallerContextEnds(t *testing.T) {
 
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
+			server := newHangingServer(t, name == "CreateChatCompletion")
+			client := New("test", server.URL, WithDeprecationWarnings(false), WithTimeout(10*time.Second))
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 			defer cancel()
 			started := time.Now()
-			err := call(ctx)
+			err := call(client, ctx)
 			if elapsed := time.Since(started); elapsed > 2*time.Second {
 				t.Fatalf("%s ignored the context deadline and ran for %s", name, elapsed)
 			}

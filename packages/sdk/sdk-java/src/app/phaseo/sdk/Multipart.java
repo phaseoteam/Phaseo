@@ -32,7 +32,7 @@ final class Multipart {
 	static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
 	/** Form fields the gateway parses from one JSON string. */
 	static final Set<String> JSON_FIELDS = Set.of(
-		"provider", "debug", "include", "timestamp_granularities", "chunking_strategy", "languages", "keywords", "context_bias"
+		"provider", "config", "debug", "include", "timestamp_granularities", "chunking_strategy", "languages", "keywords", "context_bias", "input_reference", "models", "routing", "beta"
 	);
 	private static final Map<String, String> AUDIO_CONTENT_TYPES = Map.of(
 		".flac", "audio/flac",
@@ -92,6 +92,12 @@ final class Multipart {
 			bytes = (byte[]) value;
 			name = siblingName;
 		} else if (value instanceof InputStream) {
+			if (siblingName == null) {
+				throw new IllegalArgumentException(
+					"file has no filename: pass \"filename\" (for example \"audio.mp3\") with the bytes or stream, or use "
+						+ "PhaseoFile.fromBytes(bytes, \"audio.mp3\"), because the gateway reads the audio format from its extension"
+				);
+			}
 			bytes = ((InputStream) value).readAllBytes();
 			name = siblingName;
 		} else if (value instanceof CharSequence) {
@@ -147,6 +153,10 @@ final class Multipart {
 				for (Object item : (Collection<?>) value) {
 					if (item != null) out.add(new String[] { entry.getKey(), fieldValue(item) });
 				}
+			} else if (value instanceof Object[] && !JSON_FIELDS.contains(entry.getKey())) {
+				for (Object item : (Object[]) value) {
+					if (item != null) out.add(new String[] { entry.getKey(), fieldValue(item) });
+				}
 			} else {
 				out.add(new String[] { entry.getKey(), fieldValue(value) });
 			}
@@ -171,6 +181,48 @@ final class Multipart {
 		out.writeBytes(file.bytes);
 		write(out, "\r\n--" + boundary + "--\r\n");
 		return new Client.RawBody("multipart/form-data; boundary=" + boundary, out.toByteArray());
+	}
+
+	/** Validates the file type and filename without reading file content. */
+	static void validate(Map<String, Object> payload) {
+		Map<String, Object> fields = new LinkedHashMap<>(payload);
+		Object file = fields.remove("file");
+		Object filename = fields.remove("filename");
+		fields.remove("content_type");
+		String siblingName = filename == null ? null : blankToNull(filename.toString());
+		if (file instanceof PhaseoFile) {
+			PhaseoFile value = (PhaseoFile) file;
+			if (value.getFileName() == null || value.getFileName().isBlank()) {
+				throw new IllegalArgumentException("PhaseoFile has no filename");
+			}
+			return;
+		}
+		if (file instanceof Path) {
+			if (fileName((Path) file) == null) throw new IllegalArgumentException("file has no filename");
+			return;
+		}
+		if (file instanceof File) {
+			if (fileName(((File) file).toPath()) == null) throw new IllegalArgumentException("file has no filename");
+			return;
+		}
+		if (file instanceof byte[] || file instanceof InputStream) {
+			if (siblingName == null) {
+				throw new IllegalArgumentException(
+					"file has no filename: pass \"filename\" (for example \"audio.mp3\") with the bytes or stream, or use "
+						+ "PhaseoFile.fromBytes(bytes, \"audio.mp3\"), because the gateway reads the audio format from its extension"
+				);
+			}
+			return;
+		}
+		if (file instanceof CharSequence) {
+			throw new IllegalArgumentException(
+				"file must not be a String: pass Path.of(\"audio.mp3\") or PhaseoFile.fromPath(...) for a file on disk, "
+					+ "or PhaseoFile.fromBytes(bytes, \"audio.mp3\") for bytes in memory"
+			);
+		}
+		throw new IllegalArgumentException(
+			"file must be a PhaseoFile, Path, File, byte[] or InputStream, not " + (file == null ? "null" : file.getClass().getName())
+		);
 	}
 
 	/**

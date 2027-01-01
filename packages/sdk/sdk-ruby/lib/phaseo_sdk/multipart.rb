@@ -51,8 +51,13 @@ module PhaseoSdk
               "file must not be a plain String (it could be bytes or a path): pass Pathname.new(\"audio.mp3\") " \
               "for a file on disk, or { file_name: \"audio.mp3\", content: bytes } for bytes in memory"
       elsif value.respond_to?(:read)
-        bytes = value.read.to_s.b
         name = filename || io_name(value)
+        if name.nil?
+          raise ArgumentError,
+                "file has no filename: pass \"filename\" (for example \"audio.mp3\") with the file, " \
+                "because the gateway reads the audio format from its extension"
+        end
+        bytes = value.read.to_s.b
       else
         raise ArgumentError,
               "file must be a Pathname, an IO (responds to #read) or a Hash { file_name:, content:, content_type: }"

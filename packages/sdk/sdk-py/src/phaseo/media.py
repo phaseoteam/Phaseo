@@ -30,7 +30,19 @@ def upload_input(value: Any, filename: str | None = None, content_type: str | No
     name can't be known raises `ValueError` unless the caller passes `fallback_filename`.
     """
     if isinstance(value, tuple):
-        yield value
+        if len(value) < 2:
+            raise TypeError('a file tuple needs (name, content[, content_type])')
+        name = value[0]
+        if name is None or (isinstance(name, str) and not name.strip()):
+            name = filename or fallback_filename
+        if not name:
+            raise ValueError(
+                'file needs a filename: pass "filename" (or "file_name" in the file dict), '
+                "because the gateway reads the file format from its extension"
+            )
+        content = value[1]
+        tuple_type = value[2] if len(value) > 2 else None
+        yield (str(name), content, tuple_type or content_type or guess_content_type(str(name)))
         return
     if isinstance(value, str):
         raise TypeError(

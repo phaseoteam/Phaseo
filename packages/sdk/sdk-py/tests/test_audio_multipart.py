@@ -233,3 +233,23 @@ def test_async_audio_and_upload_use_multipart():
 
     assert seen[3].headers["content-type"].startswith("multipart/form-data")
     assert dict(seen[3].url.params) == {"model": "openai/gpt-5-mini", "provider": "openai"}
+
+
+def test_upload_input_tuple_validates_or_resolves_the_filename():
+    from phaseo.media import upload_input
+
+    with pytest.raises(ValueError):
+        with upload_input((None, b"audio")):
+            pass
+    with pytest.raises(ValueError):
+        with upload_input(("", b"audio")):
+            pass
+    with upload_input((None, b"audio"), "clip.mp3") as part:
+        assert part[0] == "clip.mp3"
+        assert part[2] == "audio/mpeg"
+    with upload_input(("", b"audio"), "clip.wav") as part:
+        assert part[0] == "clip.wav"
+        assert part[2] == "audio/wav"
+    with upload_input(("clip.ogg", b"audio")) as part:
+        assert part[0] == "clip.ogg"
+        assert part[2] == "audio/ogg"

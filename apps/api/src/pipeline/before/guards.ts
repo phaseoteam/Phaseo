@@ -36,7 +36,8 @@ export { parseW3cTraceContext } from "@observability/trace-context";
 
 const MIN_CREDIT_AMOUNT = 1.0;
 const TRUTHY_VALUES = new Set(["1", "true", "yes"]);
-const FORM_JSON_FIELDS = new Set(["provider", "config", "debug", "include", "timestamp_granularities", "chunking_strategy", "languages", "keywords", "context_bias", "input_reference", "models"]);
+const FORM_JSON_FIELDS = new Set(["provider", "config", "debug", "include", "timestamp_granularities", "chunking_strategy", "languages", "keywords", "context_bias", "input_reference", "models", "routing", "beta"]);
+const FORM_BOOLEAN_FIELDS = new Set(["echo_upstream_request"]);
 const FORM_FORCE_ARRAY_FIELDS = new Set(["include", "timestamp_granularities", "languages", "keywords", "context_bias", "known_speaker_names", "known_speaker_references", "models"]);
 const DEFAULT_REQUEST_BODY_LIMIT_BYTES = 16 * 1024 * 1024;
 const MULTIPART_REQUEST_BODY_LIMIT_BYTES = 32 * 1024 * 1024;
@@ -467,11 +468,19 @@ function maybeParseJsonFormValue(key: string, value: string): unknown {
     }
 }
 
+function maybeParseBooleanFormValue(key: string, value: unknown): unknown {
+    if (!FORM_BOOLEAN_FIELDS.has(key) || typeof value !== "string") return value;
+    const trimmed = value.trim();
+    if (trimmed === "true") return true;
+    if (trimmed === "false") return false;
+    return value;
+}
+
 function appendFormField(output: Record<string, unknown>, key: string, value: FormDataEntryValue): void {
     const { key: normalizedKey, array } = normalizeFormKey(key);
     const forceArray = array || FORM_FORCE_ARRAY_FIELDS.has(normalizedKey);
     const parsedValue = typeof value === "string"
-        ? maybeParseJsonFormValue(normalizedKey, value)
+        ? maybeParseBooleanFormValue(normalizedKey, maybeParseJsonFormValue(normalizedKey, value))
         : value;
     if (!forceArray && !(normalizedKey in output)) {
         output[normalizedKey] = parsedValue;

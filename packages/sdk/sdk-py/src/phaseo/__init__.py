@@ -106,7 +106,7 @@ class _AudioTranscriptionsResource:
     def __init__(self, parent: "Phaseo"):
         self._parent = parent
 
-    def create(self, params: models.AudioTranscriptionRequest) -> dict[str, Any]:
+    def create(self, params: models.AudioTranscriptionRequest | dict[str, Any]) -> dict[str, Any]:
         return self._parent.generate_transcription(dict(params))
 
 
@@ -114,7 +114,7 @@ class _AudioTranslationsResource:
     def __init__(self, parent: "Phaseo"):
         self._parent = parent
 
-    def create(self, params: models.AudioTranslationRequest) -> dict[str, Any]:
+    def create(self, params: models.AudioTranslationRequest | dict[str, Any]) -> dict[str, Any]:
         return self._parent.generate_translation(dict(params))
 
 

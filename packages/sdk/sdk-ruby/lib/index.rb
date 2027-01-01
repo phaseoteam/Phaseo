@@ -686,9 +686,9 @@ module PhaseoSdk
         return with_lifecycle_and_telemetry(endpoint: endpoint, payload: payload, check_lifecycle: true, &json_request)
       end
 
-      body = Multipart.audio_body(fields)
       telemetry_payload = fields.merge("file" => "[File]")
       with_lifecycle_and_telemetry(endpoint: endpoint, payload: telemetry_payload, check_lifecycle: true) do
+        body = Multipart.audio_body(fields)
         @raw_client.request(method: "POST", path: path, body: body)
       end
     end

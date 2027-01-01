@@ -3,9 +3,10 @@ import { Phaseo, toUploadFile } from "../src/index.js";
 
 type Captured = { url: string; contentType: string | null; form?: FormData; json?: Record<string, unknown> };
 
-function clientCapturing(captured: Captured[]) {
+function clientCapturing(captured: Captured[], fetchCalls: string[] = []) {
   const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    fetchCalls.push(url);
     if (url.includes("/models")) {
       return Response.json({ models: [{ model_id: "openai/whisper-1", status: "active" }, { model_id: "mistral/voxtral-mini-transcribe-2", status: "active" }] });
     }
@@ -77,10 +78,30 @@ describe("audio uploads", () => {
     ["an empty file name", { fileName: " ", content: new Uint8Array([1]) }],
   ])("rejects %s before sending anything", async (_label, file) => {
     const captured: Captured[] = [];
-    const client = clientCapturing(captured);
+    const fetchCalls: string[] = [];
+    const client = clientCapturing(captured, fetchCalls);
 
     await expect(client.generateTranslation({ model: "openai/whisper-1", file })).rejects.toThrow(TypeError);
     expect(captured).toHaveLength(0);
+    expect(fetchCalls).toHaveLength(0);
+  });
+
+  test("keeps the supplied name and type for a named File object", async () => {
+    const captured: Captured[] = [];
+    const client = clientCapturing(captured);
+
+    await client.generateTranslation({
+      model: "openai/whisper-1",
+      file: {
+        fileName: "clip.mp3",
+        content: new File(["ID3"], "original.bin", { type: "application/octet-stream" }),
+        contentType: "audio/mpeg",
+      },
+    });
+
+    const file = captured[0].form?.get("file") as File;
+    expect(file.name).toBe("clip.mp3");
+    expect(file.type).toBe("audio/mpeg");
   });
 
   test("uploadFile accepts the named file object", async () => {

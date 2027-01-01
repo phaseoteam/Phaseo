@@ -552,14 +552,17 @@ public class Phaseo {
 	}
 
 	private JsonNode sendAudio(String endpoint, String path, Map<String, Object> fields) throws IOException, InterruptedException {
-		Client.RawBody body = Multipart.fileBody(fields);
+		Multipart.validate(fields);
 		Map<String, Object> telemetryPayload = new java.util.LinkedHashMap<>(fields);
 		telemetryPayload.put("file", "[File]");
 		return withLifecycleAndTelemetry(
 			endpoint,
 			telemetryPayload,
 			true,
-			() -> parse(rawClient.requestRaw("POST", path, null, null, body))
+			() -> {
+				Client.RawBody body = Multipart.fileBody(fields);
+				return parse(rawClient.requestRaw("POST", path, null, null, body));
+			}
 		);
 	}
 
@@ -828,7 +831,7 @@ public class Phaseo {
 			Object value = fields.remove(key);
 			if (value != null && !value.toString().isBlank()) query.put(key, value.toString());
 		}
-		Client.RawBody body = Multipart.fileBody(fields);
+		Multipart.validate(fields);
 		Map<String, Object> telemetryPayload = new java.util.LinkedHashMap<>(fields);
 		telemetryPayload.remove("filename");
 		telemetryPayload.remove("content_type");
@@ -838,7 +841,10 @@ public class Phaseo {
 			"files.upload",
 			telemetryPayload,
 			false,
-			() -> parse(rawClient.requestRaw("POST", "/batches/files", query.isEmpty() ? null : query, null, body))
+			() -> {
+				Client.RawBody body = Multipart.fileBody(fields);
+				return parse(rawClient.requestRaw("POST", "/batches/files", query.isEmpty() ? null : query, null, body));
+			}
 		);
 	}
 

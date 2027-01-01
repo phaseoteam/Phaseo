@@ -1773,15 +1773,13 @@ export class Phaseo {
    * Put the audio under `file` as a `File` or `{ fileName, content, contentType? }` to send a
    * multipart upload. Without `file` the request is sent as JSON (for example `file_url`).
    */
-  generateTranscription(body: AudioTranscriptionRequest | Record<string, unknown>): Promise<AudioTranscriptionResponse> {
+  async generateTranscription(body: AudioTranscriptionRequest | Record<string, unknown>): Promise<AudioTranscriptionResponse> {
+    const form = audioFormData(body as Record<string, unknown>);
     return this.withLifecycleGuard(
       body,
       () => this.telemetry.wrap(
         "audio.transcriptions",
-        () => {
-          const form = audioFormData(body as Record<string, unknown>);
-          return ops.createTranscription(this.client, { body: (form ?? body) as AudioTranscriptionRequest });
-        },
+        () => ops.createTranscription(this.client, { body: (form ?? body) as AudioTranscriptionRequest }),
         () => redactUploadFile(body)
       )
     );
@@ -1791,15 +1789,13 @@ export class Phaseo {
    * Put the audio under `file` as a `File` or `{ fileName, content, contentType? }` to send a
    * multipart upload. Without `file` the request is sent as JSON (for example `file_url`).
    */
-  generateTranslation(body: AudioTranslationRequest | Record<string, unknown>): Promise<AudioTranslationResponse> {
+  async generateTranslation(body: AudioTranslationRequest | Record<string, unknown>): Promise<AudioTranslationResponse> {
+    const form = audioFormData(body as Record<string, unknown>);
     return this.withLifecycleGuard(
       body,
       () => this.telemetry.wrap(
         "audio.translations",
-        () => {
-          const form = audioFormData(body as Record<string, unknown>);
-          return ops.createTranslation(this.client, { body: (form ?? body) as AudioTranslationRequest });
-        },
+        () => ops.createTranslation(this.client, { body: (form ?? body) as AudioTranslationRequest }),
         () => redactUploadFile(body)
       )
     );

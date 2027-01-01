@@ -374,7 +374,11 @@ export function toUploadFile(input: unknown, field = "file"): File {
     if (typeof fileName !== "string" || !fileName.trim()) {
       throw new TypeError(`"${field}.fileName" must be a file name, such as "clip.mp3"; the gateway reads the format from its extension.`);
     }
-    return toFile(content as Blob | BufferSource | string, fileName, typeof contentType === "string" && contentType ? contentType : contentTypeForFileName(fileName));
+    const resolvedType = typeof contentType === "string" && contentType ? contentType : contentTypeForFileName(fileName);
+    if (typeof File !== "undefined" && content instanceof File) {
+      return new File([content], fileName, { type: resolvedType });
+    }
+    return toFile(content as Blob | BufferSource | string, fileName, resolvedType);
   }
   throw new TypeError(`"${field}" must be a File or { fileName, content, contentType? }, not ${typeof input === "string" ? "a string" : "unnamed data"}.`);
 }

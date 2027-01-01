@@ -163,6 +163,26 @@ public class PhaseoAudioMultipartTest {
 	}
 
 	@Test
+	void transcriptionRepeatsSpeakerArraysAsFormFields() throws Exception {
+		Map<String, Object> request = new LinkedHashMap<>();
+		request.put("model", "openai/gpt-4o-transcribe-diarize");
+		request.put("file", PhaseoFile.fromBytes(new byte[] { 1, 2, 3 }, "clip.wav"));
+		request.put("known_speaker_names", new String[] { "agent", "customer" });
+		request.put("known_speaker_references", new String[] { "data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG" });
+		Captured captured = capture("{\"text\":\"hello\"}", client -> client.createTranscription(request));
+
+		List<Part> parts = parseMultipart(captured);
+		List<String> names = new ArrayList<>();
+		List<String> references = new ArrayList<>();
+		for (Part part : parts) {
+			if (part.name.equals("known_speaker_names")) names.add(new String(part.value, StandardCharsets.UTF_8));
+			if (part.name.equals("known_speaker_references")) references.add(new String(part.value, StandardCharsets.UTF_8));
+		}
+		assertEquals(List.of("agent", "customer"), names);
+		assertEquals(List.of("data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG"), references);
+	}
+
+	@Test
 	void phaseoFileFromStreamAndPathDeriveContentType(@TempDir Path dir) throws Exception {
 		PhaseoFile fromStream = PhaseoFile.fromStream(new ByteArrayInputStream("flac-bytes".getBytes(StandardCharsets.UTF_8)), "note.flac");
 		assertEquals("note.flac", fromStream.getFileName());

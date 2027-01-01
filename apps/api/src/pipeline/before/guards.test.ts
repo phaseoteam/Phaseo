@@ -101,6 +101,34 @@ describe("guardJson", () => {
 		expect(typeof File !== "undefined" && result.value.file instanceof File).toBe(true);
 	});
 
+	it("parses multipart routing, beta and boolean audio fields", async () => {
+		const form = new FormData();
+		form.set("model", "openai/gpt-4o-transcribe");
+		form.append("file", new File([new Uint8Array([1, 2, 3])], "sample.wav", { type: "audio/wav" }));
+		form.append("routing", JSON.stringify({ only: ["openai"] }));
+		form.append("beta", JSON.stringify({ something: true }));
+		form.append("echo_upstream_request", "false");
+		const result = await guardJson(new Request("https://gateway.local/v1/audio/transcriptions", {
+			method: "POST",
+			body: form,
+		}), "team_test", "req_test");
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.routing).toEqual({ only: ["openai"] });
+		expect(result.value.beta).toEqual({ something: true });
+		expect(result.value.echo_upstream_request).toBe(false);
+
+		const trueForm = new FormData();
+		trueForm.set("model", "openai/gpt-4o-transcribe");
+		trueForm.append("file", new File([new Uint8Array([1, 2, 3])], "sample.wav", { type: "audio/wav" }));
+		trueForm.append("echo_upstream_request", "true");
+		const trueResult = await guardJson(new Request("https://gateway.local/v1/audio/transcriptions", {
+			method: "POST",
+			body: trueForm,
+		}), "team_test", "req_test");
+		expect(trueResult.ok && trueResult.value.echo_upstream_request).toBe(true);
+	});
+
 	it("parses a multipart config field sent as JSON into an object", async () => {
 		const form = new FormData();
 		form.set("model", "eleven-labs/scribe-v3");
