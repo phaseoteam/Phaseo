@@ -1,16 +1,40 @@
 // Vite plugins for running the site on Cloudflare Workers.
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import type { Plugin } from "vite";
 
 const isServerEnv = (name: string | undefined) => name === "ssr";
 
+// HarfBuzz creates typed callbacks by compiling tiny WASM modules at runtime.
+// Workers disallow runtime compilation. Emit one module at build time with a
+// typed import/export for every callback signature in the bundled library.
+const HARFBUZZ_CALLBACK_SIGNATURES = ["vi", "viiiffi", "viiiffffffi", "viiiffffi", "viiii", "ippipp", "ipppipp", "ippip", "ippippp", "ippiip", "ippipip", "ippiipp", "ipppp", "iiiii"];
+function harfBuzzCallbackModule(): Uint8Array {
+	const leb = (value: number): number[] => {
+		const bytes: number[] = [];
+		do { const byte = value & 127; value >>>= 7; bytes.push(byte | (value ? 128 : 0)); } while (value);
+		return bytes;
+	};
+	const name = (value: string) => [...leb(value.length), ...Buffer.from(value)];
+	const vector = (items: number[][]) => [...leb(items.length), ...items.flat()];
+	const section = (id: number, bytes: number[]) => [id, ...leb(bytes.length), ...bytes];
+	const types: Record<string, number> = { i: 127, p: 127, j: 126, f: 125, d: 124 };
+	const signatures = HARFBUZZ_CALLBACK_SIGNATURES;
+	return Uint8Array.from([
+		0, 97, 115, 109, 1, 0, 0, 0,
+		...section(1, vector(signatures.map(sig => [96, ...leb(sig.length - 1), ...[...sig.slice(1)].map(t => types[t]), ...(sig[0] === "v" ? [0] : [1, types[sig[0]]])]))),
+		...section(2, vector(signatures.map((sig, index) => [...name("e"), ...name(sig), 0, ...leb(index)]))),
+		...section(7, vector(signatures.map((sig, index) => [...name(sig), 0, ...leb(index)]))),
+	]);
+}
+
 /**
  * @vercel/og's edge build fetches its fallback font with
  * `new URL("./Geist-Regular.ttf", import.meta.url)` at module load, which is
- * not a fetchable URL inside a Worker. Inline the font instead. (Pinned to
- * 1.0.1: 1.0.2+ bundles an Emscripten loader that reads self.location,
- * which Workers do not define.)
+ * not a fetchable URL inside a Worker. Inline the font. The bundled HarfBuzz
+ * loader in 1.0.3 also assumes Node filesystem or browser-worker location;
+ * supply its WASM as a compiled Worker module rather than using either path.
  */
 export function inlineVercelOgFont(): Plugin {
 	return {
@@ -21,12 +45,44 @@ export function inlineVercelOgFont(): Plugin {
 			if (!file.includes("/@vercel/og/dist/index.edge.js")) return null;
 			const fontPath = path.join(path.dirname(file), "Geist-Regular.ttf");
 			const base64 = fs.readFileSync(fontPath).toString("base64");
-			const replaced = code.replace(
+			let replaced = code.replace(
 				/fetch\(\s*new URL\("\.\/Geist-Regular\.ttf", import\.meta\.url\)\s*\)\.then\(\(res\) => res\.arrayBuffer\(\)\)/,
 				`Promise.resolve(Uint8Array.from(atob(${JSON.stringify(base64)}), (c) => c.charCodeAt(0)).buffer)`,
 			);
 			if (replaced === code) this.error("@vercel/og: fallback font fetch not found; update phaseo:inline-vercel-og-font");
-			return { code: replaced, map: null };
+			// Resolve the exact WASM dependency bundled by Satori, using its own
+			// package location (pnpm does not hoist transitive dependencies).
+			const satori = createRequire(file).resolve("satori");
+			const wasm = createRequire(satori).resolve("harfbuzzjs/hb.wasm").replace(/\\/g, "/");
+			const replaceRequired = (search: string, next: string) => {
+				if (replaced.split(search).length !== 2) this.error("@vercel/og: bundled HarfBuzz loader changed; update the Worker adapter");
+				replaced = replaced.replace(search, next);
+			};
+			// In edge builds, Cloudflare's nodejs_compat process and WorkerGlobalScope
+			// are not evidence of filesystem access or self.location.
+			replaceRequired('var ENVIRONMENT_IS_NODE = typeof process == "object" && process.versions?.node && process.type != "renderer";', "var ENVIRONMENT_IS_NODE = false;");
+			replaceRequired('var ENVIRONMENT_IS_WORKER = typeof WorkerGlobalScope != "undefined";', "var ENVIRONMENT_IS_WORKER = false;");
+			replaceRequired("var module2 = new WebAssembly.Module(bytes);", `var module2 = phaseoHarfBuzzCallbacks;
+				if (!${JSON.stringify(HARFBUZZ_CALLBACK_SIGNATURES)}.includes(sig)) throw new Error("Unsupported HarfBuzz callback signature");
+			`);
+			replaceRequired('var instance = new WebAssembly.Instance(module2, { e: { f: func } });', `var instance = new WebAssembly.Instance(module2, { e: Object.fromEntries(${JSON.stringify(HARFBUZZ_CALLBACK_SIGNATURES)}.map(key => [key, func])) });`);
+			replaceRequired('var wrappedFunc = instance.exports["f"];', 'var wrappedFunc = instance.exports[sig];');
+			replaceRequired(`module.exports = new Promise(function(resolve, reject) {
+      hb().then((instance) => {
+        resolve(hbjs(instance));
+      }, reject);
+    });`, `module.exports = hb({
+				instantiateWasm(imports, receiveInstance) {
+					const instance = new WebAssembly.Instance(phaseoHarfBuzzWasm, imports);
+					receiveInstance(instance, phaseoHarfBuzzWasm);
+					return instance.exports;
+				}
+			}).then(hbjs);`);
+			const generated = path.resolve(import.meta.dirname, "../node_modules/.cache/phaseo-og");
+			fs.mkdirSync(generated, { recursive: true });
+			const callbacks = path.join(generated, "hb-callbacks.wasm").replace(/\\/g, "/");
+			fs.writeFileSync(callbacks, harfBuzzCallbackModule());
+			return { code: `import phaseoHarfBuzzWasm from ${JSON.stringify(wasm + "?module")};\nimport phaseoHarfBuzzCallbacks from ${JSON.stringify(callbacks + "?module")};\n${replaced}`, map: null };
 		},
 	};
 }

@@ -109,6 +109,36 @@ publicOgRouter.get("/og", async (c) => {
 						badge: result.data.status ?? undefined,
 					};
 				}
+			} else {
+				// A deliberately published announcement has a public detail page
+				// even before routing is enabled. Keep the shared visibility RPC
+				// strict for gateway/other callers, and authorize only this narrow
+				// social-card projection (no hidden, future announcement or stealth).
+				const announcement = await client.from("v2_models")
+					.select("model_slug,name,lab_slug")
+					.eq("model_slug", id)
+					.eq("hidden", false)
+					.eq("catalogue_status", "announced")
+					.in("status", ["draft", "coming_soon"])
+					.lte("announced_at", new Date().toISOString())
+					.abortSignal(queryTimeout.signal)
+					.maybeSingle();
+				if (announcement.error) throw announcement.error;
+				if (announcement.data) {
+					const stealth = await client.from("v2_model_provider_routes")
+						.select("provider_model_id")
+						.eq("model_slug", id)
+						.eq("is_stealth", true)
+						.limit(1)
+						.abortSignal(queryTimeout.signal);
+					if (stealth.error) throw stealth.error;
+					if (!stealth.data?.length) payload = {
+						id: announcement.data.model_slug,
+						name: announcement.data.name ?? announcement.data.model_slug,
+						logoId: announcement.data.lab_slug ?? undefined,
+						badge: "Announced",
+					};
+				}
 			}
 
 		} else if (kind === "benchmarks") {

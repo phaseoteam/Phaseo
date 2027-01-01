@@ -1,3 +1,5 @@
+import { discordBody } from "@phaseo/model-announcement-cards";
+
 // Transport-only Discord helpers. Model-specific formatting belongs in the workflow that owns it.
 export type DiscordEmbed = {
 	title: string;
@@ -66,26 +68,6 @@ function validateWebhookUrl(webhookUrl: string): URL {
 		throw new Error("Discord webhook URL must use https.");
 	}
 	return parsed;
-}
-
-// Only attach images referenced by the final embeds. Visibility filtering can
-// remove models after their cards have already been fetched.
-function discordBody(payload: DiscordWebhookPayload, images?: ReadonlyMap<string, Blob>): string | FormData {
-	if (!images?.size) return JSON.stringify(payload);
-	const form = new FormData();
-	const attachments: Array<{ id: number; filename: string }> = [];
-	const embeds = payload.embeds?.map((embed) => {
-		const image = embed.image && images.get(embed.image.url);
-		if (!image) return embed;
-		const id = attachments.length;
-		const filename = `model-${id}.png`;
-		attachments.push({ id, filename });
-		form.append(`files[${id}]`, image, filename);
-		return { ...embed, image: { url: `attachment://${filename}` } };
-	});
-	if (!attachments.length) return JSON.stringify(payload);
-	form.append("payload_json", JSON.stringify({ ...payload, embeds, attachments }));
-	return form;
 }
 
 export async function sendDiscordWebhookPayload(

@@ -11,6 +11,7 @@ import { purgeWorkerCacheTags } from "@/http/invalidation";
 import { fetchModelPricingSources } from "@/models/pricing";
 import { MODEL_LINK_KINDS } from "@/models/modelLinkKinds";
 import { z } from "zod";
+import { discordBody, fetchModelCards, phaseoModelCardUrls } from "@phaseo/model-announcement-cards";
 
 const CANONICAL_SERVICE_TIERS = ["standard", "priority", "batch", "flex"] as const;
 
@@ -187,10 +188,15 @@ async function sendModelAnnouncementWebhook(
 			},
 		}
 		: parsedPayload;
+	const urls = phaseoModelCardUrls(parsedPayload.embeds);
+	const images = await fetchModelCards(urls);
+	if (urls.some(url => !images.has(url))) throw new Error("OG image not ready; retry the announcement when the card is available");
+	const body = discordBody(payloadWithDefaultRole, images);
 	const response = await fetch(resolveModelAnnouncementWebhookUrl(env, webhookUrl), {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payloadWithDefaultRole),
+		headers: typeof body === "string" ? { "Content-Type": "application/json" } : undefined,
+		body,
+		signal: AbortSignal.timeout(30_000),
 	});
 	if (!response.ok) {
 		const body = await response.text().catch(() => "");

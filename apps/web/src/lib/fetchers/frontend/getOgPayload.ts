@@ -277,7 +277,9 @@ export function buildModelOgStats(model: ModelOverviewPage | null, pricing: Prov
 			promotion: outputPrice.promotion,
 		});
 	}
-	const releaseDate = formatOgDate(model?.release_date ?? model?.announcement_date);
+	const releaseDate = formatOgDate(model?.release_date);
+	const announcementDate = formatOgDate(model?.announcement_date);
 	if (releaseDate) stats.push({ label: "RELEASED", value: releaseDate });
+	else if (announcementDate) stats.push({ label: "ANNOUNCED", value: announcementDate });
 	return stats;
 }
