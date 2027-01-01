@@ -251,6 +251,10 @@ export const logoManifest = {
 	"perceptron": {
 		color: "/logos/perceptron.png",
 	},
+	"pewdsiepie": {
+		light: "/logos/pewdsiepie.png",
+		dark: "/logos/pewdsiepie-alt.png",
+	},
 	"privatemode-ai": {
 		light: "/logos/privatemode-ai.png",
 		dark: "/logos/privatemode-ai-alt.png",

@@ -89,6 +89,7 @@ export const logoLabels: Partial<Record<KnownLogoId, string>> = {
 	openwebui: "Open WebUI",
 	"particle-ai": "Particle AI",
 	"perplexity-agent": "Perplexity Agent",
+	pewdsiepie: "pewdsiepie",
 	poe: "Poe",
 	primalabs: "PrimaLabs",
 	"qiniu-ai": "Qiniu AI",
