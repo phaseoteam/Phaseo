@@ -9,6 +9,7 @@ type RoomEmptyStateProps = {
 	roomId?: ChatRoomId;
 	title?: string;
 	description: string;
+	example?: string;
 	modelHint?: ReactNode;
 	suggestions: Array<{ label: string; prompt: string }>;
 	onSelectPrompt: (prompt: string) => void;
@@ -26,6 +27,7 @@ export function RoomEmptyState({
 	roomId,
 	title,
 	description,
+	example,
 	modelHint,
 	suggestions,
 	onSelectPrompt,
@@ -33,6 +35,7 @@ export function RoomEmptyState({
 	const initialAuth = useInitialChatAuth();
 	const t = useTranslations("Product.chat");
 	const tUi = useTranslations("Common.ui");
+	const tRooms = useTranslations("Product.chatRooms");
 	const [period, setPeriod] = useState<DayPeriod>("morning");
 
 	useEffect(() => {
@@ -56,6 +59,15 @@ export function RoomEmptyState({
 					<p className="mt-2 text-sm text-muted-foreground">{description}</p>
 					{modelHint ? <div className="mt-3 text-sm text-muted-foreground">{modelHint}</div> : null}
 				</div>
+
+				{example ? (
+					<div className="mt-8 rounded-md border border-border bg-card px-4 py-3 text-left">
+						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+							{tRooms("roomDirectory.preview.exampleLabel")}
+						</p>
+						<p className="mt-1 text-sm">{example}</p>
+					</div>
+				) : null}
 
 				{suggestions.length > 0 ? (
 					<div className="mt-8 grid gap-2 sm:grid-cols-2">
