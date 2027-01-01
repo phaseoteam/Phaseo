@@ -64,8 +64,8 @@ Every SDK runs local tools, pauses on exact tool-call IDs for approval or manual
 | Tool error by default | Fails the run | Fails the run | Fails the run | Fails the run | Fails the run | Fails the run | Fails the run | Returned to the model |
 | Approve and reject by call ID | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Interactive (human-in-the-loop) tools | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Agent-level `human_review` only |
-| Stop conditions | Composable | Composable; checked only on steps without tool calls | Composable | Composable | Composable | Composable | Composable | Step limit |
-| Dynamic turns | Yes | Model, instructions, and sampling; tools through `next_turn_params` | Yes | Yes | Yes | Yes | Yes | Per-run model, step limit, and context |
+| Stop conditions | Composable | Composable; checked only on steps without tool calls | Composable | Composable | Composable | Composable | Composable | Step limit or custom `stop_when` callback |
+| Dynamic turns | Yes | Model, instructions, and sampling; tools through `next_turn_params` | Yes | Yes | Yes | Yes | Yes | Per-run model, step limit and context; extra Responses fields via `with_request_options` |
 | Typed timeline items | `AgentItem` union | Dicts | `Details` map | `Details` dictionary | Arrays | Hashes | `details()` map | No; read `messages` and `steps` |
 | Usage and cost | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Tokens, plus cost when the response has `meta.cost` or `cost` |
 | Cancellation | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | `CancellationToken` |

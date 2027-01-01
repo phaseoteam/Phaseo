@@ -319,6 +319,15 @@ pub struct HumanReviewRequest {
 pub type HumanReviewer =
     Arc<dyn Fn(&HumanReviewContext) -> Option<HumanReviewRequest> + Send + Sync>;
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct StopContext {
+    pub steps: Vec<RunStep>,
+    pub usage: UsageSummary,
+    pub elapsed_ms: u64,
+}
+
+pub type StopCondition = Arc<dyn Fn(&StopContext) -> Option<String> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct AgentDefinition {
     pub id: String,
@@ -329,6 +338,7 @@ pub struct AgentDefinition {
     pub max_retries: usize,
     pub retry_backoff: Duration,
     pub human_review: Option<HumanReviewer>,
+    pub stop_when: Option<StopCondition>,
 }
 
 impl fmt::Debug for AgentDefinition {
@@ -343,6 +353,7 @@ impl fmt::Debug for AgentDefinition {
             .field("max_retries", &self.max_retries)
             .field("retry_backoff", &self.retry_backoff)
             .field("has_human_review", &self.human_review.is_some())
+            .field("has_stop_when", &self.stop_when.is_some())
             .finish()
     }
 }
@@ -358,6 +369,7 @@ impl AgentDefinition {
             max_retries: 0,
             retry_backoff: Duration::from_millis(250),
             human_review: None,
+            stop_when: None,
         }
     }
 
@@ -387,6 +399,15 @@ impl AgentDefinition {
         F: Fn(&HumanReviewContext) -> Option<HumanReviewRequest> + Send + Sync + 'static,
     {
         self.human_review = Some(Arc::new(reviewer));
+        self
+    }
+
+    /// Returns a stop reason to stop the run after a step, or `None` to continue.
+    pub fn stop_when<F>(mut self, condition: F) -> Self
+    where
+        F: Fn(&StopContext) -> Option<String> + Send + Sync + 'static,
+    {
+        self.stop_when = Some(Arc::new(condition));
         self
     }
 }
@@ -760,6 +781,14 @@ impl Agent {
                     emit(on_event, result, "run.paused", Value::Null);
                     return Ok(());
                 }
+                if let Some(reason) = self.stop_reason(result) {
+                    result.run.status = "stopped".to_string();
+                    result.run.stop_reason = Some(reason);
+                    result.output = Value::String(response.message.content.clone());
+                    result.run.updated_at_ms = now_ms();
+                    emit(on_event, result, "run.stopped", Value::Null);
+                    return Ok(());
+                }
                 continue;
             }
 
@@ -783,6 +812,15 @@ impl Agent {
                     emit(on_event, result, "run.paused", Value::Null);
                     return Ok(());
                 }
+            }
+
+            if let Some(reason) = self.stop_reason(result) {
+                result.run.status = "stopped".to_string();
+                result.run.stop_reason = Some(reason);
+                result.output = Value::String(response.message.content);
+                result.run.updated_at_ms = now_ms();
+                emit(on_event, result, "run.stopped", Value::Null);
+                return Ok(());
             }
 
             result.output = Value::String(response.message.content);
@@ -820,6 +858,15 @@ impl Agent {
                 Err(error) => return Err(error),
             }
         }
+    }
+
+    fn stop_reason(&self, result: &RunResult) -> Option<String> {
+        let condition = self.definition.stop_when.as_ref()?;
+        condition(&StopContext {
+            steps: result.steps.clone(),
+            usage: result.usage.clone(),
+            elapsed_ms: now_ms().saturating_sub(result.run.created_at_ms),
+        })
     }
 
     fn generate_with_retry_stream(
@@ -1192,6 +1239,7 @@ pub struct GatewayAgentClient {
     client: Phaseo,
     model: String,
     gateway_tools: Vec<Value>,
+    extra_options: Option<Value>,
 }
 
 impl GatewayAgentClient {
@@ -1200,11 +1248,19 @@ impl GatewayAgentClient {
             client,
             model: model.into(),
             gateway_tools: Vec::new(),
+            extra_options: None,
         }
     }
 
     pub fn with_gateway_tools(mut self, tools: Vec<Value>) -> Self {
         self.gateway_tools = tools;
+        self
+    }
+
+    /// Adds extra Responses API fields to every model turn. Normalized agent
+    /// fields (`model`, `input`, `instructions`, `metadata`, and tools) take precedence.
+    pub fn with_request_options(mut self, options: Value) -> Self {
+        self.extra_options = Some(options);
         self
     }
 
@@ -1243,6 +1299,15 @@ impl GatewayAgentClient {
             "input": input,
             "metadata": {"phaseo_agent_id": request.agent_id},
         });
+        if let Some(Value::Object(options)) = &self.extra_options {
+            if let Some(object) = body.as_object_mut() {
+                for (key, value) in options {
+                    if !object.contains_key(key) {
+                        object.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
         if !request.instructions.is_empty() {
             body["instructions"] = Value::String(request.instructions.clone());
         }
@@ -2281,6 +2346,39 @@ mod tests {
                 ..ModelResponse::default()
             })
         }
+    }
+
+    #[test]
+    fn stop_condition_can_stop_after_a_step() {
+        struct DoneClient;
+        impl ModelClient for DoneClient {
+            fn generate(&mut self, _request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+                Ok(ModelResponse {
+                    message: Message::assistant("enough"),
+                    ..ModelResponse::default()
+                })
+            }
+        }
+        let agent = create_agent(
+            AgentDefinition::new("stop", "test/model")
+                .stop_when(|context| (!context.steps.is_empty()).then(|| "enough".to_string())),
+        );
+        let result = agent.run(&mut DoneClient, RunOptions::new("go")).unwrap();
+        assert_eq!(result.run.status, "stopped");
+        assert_eq!(result.run.stop_reason.as_deref(), Some("enough"));
+        assert_eq!(result.output, "enough");
+    }
+
+    #[test]
+    fn gateway_client_merges_extra_request_options_without_overriding_agent_fields() {
+        let client = GatewayAgentClient::new(Phaseo::new("test").unwrap(), "test/model")
+            .with_request_options(json!({"temperature": 0.2, "model": "other/model"}));
+        let body = client.request_body(&ModelRequest {
+            model: "test/model".to_string(),
+            ..ModelRequest::default()
+        });
+        assert_eq!(body["temperature"], 0.2);
+        assert_eq!(body["model"], "test/model");
     }
 
     #[test]

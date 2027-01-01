@@ -75,7 +75,7 @@ let tool = Tool::new("slow", "Do work", json!({"type": "object"}), |input, conte
 .output_schema(json!({"type": "object"}));
 ```
 
-Set `RunOptions::stream(true)` to use the Responses SSE stream and emit `model.delta` events through the event callback. Pass `RunOptions::signal(token)` or `ContinueOptions::signal(token)` to stop cooperatively; a cancelled run returns with status `cancelled`. Use `ContinueOptions::reject(call_id, reason)` to reject an approval-gated call instead of approving it.
+Set `RunOptions::stream(true)` to use the Responses SSE stream and emit `model.delta` events through the event callback. Pass `RunOptions::signal(token)` or `ContinueOptions::signal(token)` to stop cooperatively; a cancelled run returns with status `cancelled`. Use `ContinueOptions::reject(call_id, reason)` to reject an approval-gated call instead of approving it. `AgentDefinition::stop_when` stops a run with a custom reason, and `GatewayAgentClient::with_request_options` adds extra Responses API fields to each model turn.
 
 ```rust
 let token = phaseo_agent::CancellationToken::new();
