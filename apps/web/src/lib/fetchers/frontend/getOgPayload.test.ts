@@ -220,3 +220,11 @@ test("has no headline promotion when no promotional price is current", () => {
 		]),
 	])).toBeNull();
 });
+
+
+test("labels an announcement date separately from a release date", () => {
+	const announced = { ...model, release_date: null, announcement_date: "2026-12-31" };
+	expect(buildModelOgStats(announced, [])).toContainEqual({ label: "ANNOUNCED", value: "Dec 31, 2026" });
+	expect(buildModelOgStats(announced, []).some(stat => stat.label === "RELEASED")).toBe(false);
+	expect(buildModelOgStats({ ...announced, release_date: "2027-01-05" }, [])).toContainEqual({ label: "RELEASED", value: "Jan 5, 2027" });
+});

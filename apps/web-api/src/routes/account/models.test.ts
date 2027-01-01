@@ -443,6 +443,7 @@ it.each([false, true])("manual model announcement sends only after its card is r
 	const webhook = "https://discord.com/api/webhooks/123/test-token";
 	const requests: string[] = [];
 	let sentBody: BodyInit | null | undefined;
+	let webhookCalled = false;
 	const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII="), c => c.charCodeAt(0));
 	vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = String(input);
@@ -451,7 +452,7 @@ it.each([false, true])("manual model announcement sends only after its card is r
 		if (url.includes("/rest/v1/users")) return Response.json({ role: "admin" });
 		if (url.includes("/rest/v1/v2_models")) return Response.json([{ model_slug: "lab/model", hidden: false, status: "active", catalogue_status: "available" }]);
 		if (url === card) return ready ? new Response(png, { headers: { "content-type": "image/png" } }) : new Response("not ready", { status: 503 });
-		if (url === webhook) { sentBody = init?.body; return new Response(null, { status: 204 }); }
+		if (url === webhook) { webhookCalled = true; sentBody = init?.body; return new Response(null, { status: 204 }); }
 		if (url.includes("/rest/v1/model_discovery_public_announcements")) return new Response(null, { status: 201 });
 		throw new Error("Unexpected request " + url);
 	}));
@@ -460,7 +461,7 @@ it.each([false, true])("manual model announcement sends only after its card is r
 		{ method: "POST", headers: { authorization: "Bearer session-token", "content-type": "application/json" }, body: JSON.stringify(payload) },
 		{ ENV: "development", SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-role-key", DISCORD_WEBHOOK_NEW_MODELS_PUBLIC: webhook });
 	expect(response.status).toBe(ready ? 200 : 503);
-	expect(requests.includes(webhook)).toBe(ready);
+	expect(webhookCalled).toBe(ready);
 	expect(requests.some(url => url.includes("/rest/v1/model_discovery_public_announcements"))).toBe(ready);
 	if (ready) {
 		expect(sentBody).toBeInstanceOf(FormData);
