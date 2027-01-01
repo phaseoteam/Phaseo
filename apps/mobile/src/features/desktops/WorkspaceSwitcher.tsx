@@ -1,8 +1,8 @@
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { Check, ChevronsUpDown, GitPullRequest, Monitor, Plus, Settings2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { PhaseoMark } from "@/components/Logo";
 import { Icon, Text } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { useWorkspace } from "@/providers/WorkspaceProvider";
@@ -14,8 +14,6 @@ import { readsGit } from "./git/gitState";
 import type { SavedDesktop } from "./reach";
 import { desktopPullRequestsHref } from "./routes";
 import { useDesktops } from "./store";
-
-const phaseoIcon = require("../../../assets/phaseo-icon.png") as number;
 
 /** A small square in the connection's colour: on, getting there, or not reachable. */
 const DOT: Record<ConnectionState["status"], string> = {
@@ -72,7 +70,7 @@ export function WorkspaceSwitcher() {
 }
 
 function PhaseoIcon() {
-  return <Image source={phaseoIcon} style={{ width: 28, height: 28, borderRadius: 6 }} accessibilityElementsHidden importantForAccessibility="no" />;
+  return <PhaseoMark size={28} accessibilityElementsHidden importantForAccessibility="no" />;
 }
 
 function PhaseoCaption() {

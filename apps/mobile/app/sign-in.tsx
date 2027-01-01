@@ -1,10 +1,9 @@
-import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { LogoMark } from "@/components/Logo";
+import { LogoMark, PhaseoMark } from "@/components/Logo";
 import { Button, Divider, RouteSheet, Text, TextField } from "@/components/ui";
 import { WEB_ORIGIN } from "@/lib/config";
 import { authErrorMessage, useAuth, type OAuthProvider } from "@/providers/AuthProvider";
@@ -71,7 +70,7 @@ export default function SignInScreen() {
   return (
     <RouteSheet size="tall">
       <KeyboardAwareScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-        <Image source={require("../assets/phaseo-icon.png")} style={{ width: 48, height: 48, borderRadius: 8 }} accessibilityLabel="Phaseo" />
+        <PhaseoMark size={48} accessibilityRole="image" accessibilityLabel="Phaseo" />
         <Text variant="title" className="mt-4">Sign in to Phaseo</Text>
         <Text variant="muted" className="mt-1">Sign in once to chat, see your usage and manage your workspace. Browsing models never needs an account.</Text>
         {!configured ? <Text variant="small" className="mt-4 text-destructive">{"Sign-in isn't set up in this build."}</Text> : null}
