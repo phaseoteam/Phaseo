@@ -7,9 +7,9 @@ export interface GenerationResponse {
   endpoint?: string;
   error_code?: string | null;
   error_message?: string | null;
-  generation_ms?: number;
+  generation_ms?: number | null;
   key_id?: string;
-  latency_ms?: number;
+  latency_ms?: number | null;
   model_id?: string;
   native_response_id?: string | null;
   pricing_lines?: {}[];

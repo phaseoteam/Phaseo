@@ -5,7 +5,7 @@ import "net/url"
 import "errors"
 
 func AcceptWorkspaceInvite(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return AcceptWorkspaceInviteWithContext(context.Background(), client, path, query, headers, body)
+	return AcceptWorkspaceInviteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func AcceptWorkspaceInviteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -24,7 +24,7 @@ func AcceptWorkspaceInviteWithContext(ctx context.Context, client *Client, path 
 }
 
 func AddGuardrailKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return AddGuardrailKeysWithContext(context.Background(), client, path, query, headers, body)
+	return AddGuardrailKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func AddGuardrailKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -44,7 +44,7 @@ func AddGuardrailKeysWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func AddGuardrailMembers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return AddGuardrailMembersWithContext(context.Background(), client, path, query, headers, body)
+	return AddGuardrailMembersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func AddGuardrailMembersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -64,7 +64,7 @@ func AddGuardrailMembersWithContext(ctx context.Context, client *Client, path ma
 }
 
 func AddWorkspaceMembers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return AddWorkspaceMembersWithContext(context.Background(), client, path, query, headers, body)
+	return AddWorkspaceMembersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func AddWorkspaceMembersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -84,7 +84,7 @@ func AddWorkspaceMembersWithContext(ctx context.Context, client *Client, path ma
 }
 
 func ApplyPresetUpstreamVersion(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ApplyPresetUpstreamVersionWithContext(context.Background(), client, path, query, headers, body)
+	return ApplyPresetUpstreamVersionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ApplyPresetUpstreamVersionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -104,7 +104,7 @@ func ApplyPresetUpstreamVersionWithContext(ctx context.Context, client *Client, 
 }
 
 func ApproveWorkspaceJoinRequest(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ApproveWorkspaceJoinRequestWithContext(context.Background(), client, path, query, headers, body)
+	return ApproveWorkspaceJoinRequestWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ApproveWorkspaceJoinRequestWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -125,7 +125,7 @@ func ApproveWorkspaceJoinRequestWithContext(ctx context.Context, client *Client,
 }
 
 func CalculatePricing(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CalculatePricingWithContext(context.Background(), client, path, query, headers, body)
+	return CalculatePricingWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CalculatePricingWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -144,7 +144,7 @@ func CalculatePricingWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CancelBatch(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CancelBatchWithContext(context.Background(), client, path, query, headers, body)
+	return CancelBatchWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CancelBatchWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -164,7 +164,7 @@ func CancelBatchWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func CancelBatchAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CancelBatchAliasWithContext(context.Background(), client, path, query, headers, body)
+	return CancelBatchAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CancelBatchAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -184,7 +184,7 @@ func CancelBatchAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CancelResponse(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CancelResponseWithContext(context.Background(), client, path, query, headers, body)
+	return CancelResponseWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CancelResponseWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -204,7 +204,7 @@ func CancelResponseWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func CancelVideo(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return CancelVideoWithContext(context.Background(), client, path, query, headers, body)
+	return CancelVideoWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CancelVideoWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -224,7 +224,7 @@ func CancelVideoWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func CancelVideoAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return CancelVideoAliasWithContext(context.Background(), client, path, query, headers, body)
+	return CancelVideoAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CancelVideoAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -244,7 +244,7 @@ func CancelVideoAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CloseLiveSession(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CloseLiveSessionWithContext(context.Background(), client, path, query, headers, body)
+	return CloseLiveSessionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CloseLiveSessionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -264,7 +264,7 @@ func CloseLiveSessionWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CreateAnthropicMessage(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateAnthropicMessageWithContext(context.Background(), client, path, query, headers, body)
+	return CreateAnthropicMessageWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateAnthropicMessageWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -283,7 +283,7 @@ func CreateAnthropicMessageWithContext(ctx context.Context, client *Client, path
 }
 
 func CreateApiKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateApiKeyWithContext(context.Background(), client, path, query, headers, body)
+	return CreateApiKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateApiKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -302,7 +302,7 @@ func CreateApiKeyWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func CreateBatch(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateBatchWithContext(context.Background(), client, path, query, headers, body)
+	return CreateBatchWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateBatchWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -321,7 +321,7 @@ func CreateBatchWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func CreateBatchAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateBatchAliasWithContext(context.Background(), client, path, query, headers, body)
+	return CreateBatchAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateBatchAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -340,7 +340,7 @@ func CreateBatchAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CreateChatCompletion(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateChatCompletionWithContext(context.Background(), client, path, query, headers, body)
+	return CreateChatCompletionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateChatCompletionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -359,7 +359,7 @@ func CreateChatCompletionWithContext(ctx context.Context, client *Client, path m
 }
 
 func CreateClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return CreateClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -378,7 +378,7 @@ func CreateClassifierWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CreateCreditTopup(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateCreditTopupWithContext(context.Background(), client, path, query, headers, body)
+	return CreateCreditTopupWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateCreditTopupWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -397,7 +397,7 @@ func CreateCreditTopupWithContext(ctx context.Context, client *Client, path map[
 }
 
 func CreateDataContributionClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateDataContributionClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return CreateDataContributionClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateDataContributionClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -416,7 +416,7 @@ func CreateDataContributionClassifierWithContext(ctx context.Context, client *Cl
 }
 
 func CreateDepartmentBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateDepartmentBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return CreateDepartmentBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateDepartmentBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -435,7 +435,7 @@ func CreateDepartmentBudgetWithContext(ctx context.Context, client *Client, path
 }
 
 func CreateDynamicRoute(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateDynamicRouteWithContext(context.Background(), client, path, query, headers, body)
+	return CreateDynamicRouteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateDynamicRouteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -454,7 +454,7 @@ func CreateDynamicRouteWithContext(ctx context.Context, client *Client, path map
 }
 
 func CreateEmbedding(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateEmbeddingWithContext(context.Background(), client, path, query, headers, body)
+	return CreateEmbeddingWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateEmbeddingWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -473,7 +473,7 @@ func CreateEmbeddingWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func CreateExtraction(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateExtractionWithContext(context.Background(), client, path, query, headers, body)
+	return CreateExtractionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateExtractionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -492,7 +492,7 @@ func CreateExtractionWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CreateGatewayFeedback(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateGatewayFeedbackWithContext(context.Background(), client, path, query, headers, body)
+	return CreateGatewayFeedbackWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateGatewayFeedbackWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -511,7 +511,7 @@ func CreateGatewayFeedbackWithContext(ctx context.Context, client *Client, path 
 }
 
 func CreateGatewayObservabilityEvent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateGatewayObservabilityEventWithContext(context.Background(), client, path, query, headers, body)
+	return CreateGatewayObservabilityEventWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateGatewayObservabilityEventWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -530,7 +530,7 @@ func CreateGatewayObservabilityEventWithContext(ctx context.Context, client *Cli
 }
 
 func CreateGuardrail(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateGuardrailWithContext(context.Background(), client, path, query, headers, body)
+	return CreateGuardrailWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateGuardrailWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -549,7 +549,7 @@ func CreateGuardrailWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func CreateImage(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateImageWithContext(context.Background(), client, path, query, headers, body)
+	return CreateImageWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateImageWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -568,7 +568,7 @@ func CreateImageWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func CreateImageEdit(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateImageEditWithContext(context.Background(), client, path, query, headers, body)
+	return CreateImageEditWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateImageEditWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -587,7 +587,7 @@ func CreateImageEditWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func CreateLiveSession(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateLiveSessionWithContext(context.Background(), client, path, query, headers, body)
+	return CreateLiveSessionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateLiveSessionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -606,7 +606,7 @@ func CreateLiveSessionWithContext(ctx context.Context, client *Client, path map[
 }
 
 func CreateManagementKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateManagementKeyWithContext(context.Background(), client, path, query, headers, body)
+	return CreateManagementKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateManagementKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -625,7 +625,7 @@ func CreateManagementKeyWithContext(ctx context.Context, client *Client, path ma
 }
 
 func CreateModeration(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateModerationWithContext(context.Background(), client, path, query, headers, body)
+	return CreateModerationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateModerationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -644,7 +644,7 @@ func CreateModerationWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CreateOAuthClient(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateOAuthClientWithContext(context.Background(), client, path, query, headers, body)
+	return CreateOAuthClientWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateOAuthClientWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -663,7 +663,7 @@ func CreateOAuthClientWithContext(ctx context.Context, client *Client, path map[
 }
 
 func CreateObservabilityDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateObservabilityDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return CreateObservabilityDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateObservabilityDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -682,7 +682,7 @@ func CreateObservabilityDestinationWithContext(ctx context.Context, client *Clie
 }
 
 func CreateOcr(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateOcrWithContext(context.Background(), client, path, query, headers, body)
+	return CreateOcrWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateOcrWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -701,7 +701,7 @@ func CreateOcrWithContext(ctx context.Context, client *Client, path map[string]s
 }
 
 func CreateParse(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateParseWithContext(context.Background(), client, path, query, headers, body)
+	return CreateParseWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateParseWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -720,7 +720,7 @@ func CreateParseWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func CreatePreset(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreatePresetWithContext(context.Background(), client, path, query, headers, body)
+	return CreatePresetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreatePresetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -739,7 +739,7 @@ func CreatePresetWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func CreatePresetTestRun(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreatePresetTestRunWithContext(context.Background(), client, path, query, headers, body)
+	return CreatePresetTestRunWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreatePresetTestRunWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -758,7 +758,7 @@ func CreatePresetTestRunWithContext(ctx context.Context, client *Client, path ma
 }
 
 func CreatePrivateModel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreatePrivateModelWithContext(context.Background(), client, path, query, headers, body)
+	return CreatePrivateModelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreatePrivateModelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -777,7 +777,7 @@ func CreatePrivateModelWithContext(ctx context.Context, client *Client, path map
 }
 
 func CreateProviderCredential(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateProviderCredentialWithContext(context.Background(), client, path, query, headers, body)
+	return CreateProviderCredentialWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateProviderCredentialWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -796,7 +796,7 @@ func CreateProviderCredentialWithContext(ctx context.Context, client *Client, pa
 }
 
 func CreateRateLimitAssignment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateRateLimitAssignmentWithContext(context.Background(), client, path, query, headers, body)
+	return CreateRateLimitAssignmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateRateLimitAssignmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -815,7 +815,7 @@ func CreateRateLimitAssignmentWithContext(ctx context.Context, client *Client, p
 }
 
 func CreateRateLimitPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateRateLimitPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return CreateRateLimitPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateRateLimitPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -834,7 +834,7 @@ func CreateRateLimitPolicyWithContext(ctx context.Context, client *Client, path 
 }
 
 func CreateRealtimeSession(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateRealtimeSessionWithContext(context.Background(), client, path, query, headers, body)
+	return CreateRealtimeSessionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateRealtimeSessionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -853,7 +853,7 @@ func CreateRealtimeSessionWithContext(ctx context.Context, client *Client, path 
 }
 
 func CreateRerank(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateRerankWithContext(context.Background(), client, path, query, headers, body)
+	return CreateRerankWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateRerankWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -872,7 +872,7 @@ func CreateRerankWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func CreateResponse(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateResponseWithContext(context.Background(), client, path, query, headers, body)
+	return CreateResponseWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateResponseWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -891,7 +891,7 @@ func CreateResponseWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func CreateSpeech(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return CreateSpeechWithContext(context.Background(), client, path, query, headers, body)
+	return CreateSpeechWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateSpeechWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -912,7 +912,7 @@ func CreateSpeechWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func CreateSpendRule(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateSpendRuleWithContext(context.Background(), client, path, query, headers, body)
+	return CreateSpendRuleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateSpendRuleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -931,7 +931,7 @@ func CreateSpendRuleWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func CreateThreeD(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateThreeDWithContext(context.Background(), client, path, query, headers, body)
+	return CreateThreeDWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateThreeDWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -950,7 +950,7 @@ func CreateThreeDWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func CreateTranscription(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateTranscriptionWithContext(context.Background(), client, path, query, headers, body)
+	return CreateTranscriptionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateTranscriptionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -969,7 +969,7 @@ func CreateTranscriptionWithContext(ctx context.Context, client *Client, path ma
 }
 
 func CreateTranslation(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateTranslationWithContext(context.Background(), client, path, query, headers, body)
+	return CreateTranslationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateTranslationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -988,7 +988,7 @@ func CreateTranslationWithContext(ctx context.Context, client *Client, path map[
 }
 
 func CreateVideo(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateVideoWithContext(context.Background(), client, path, query, headers, body)
+	return CreateVideoWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateVideoWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1007,7 +1007,7 @@ func CreateVideoWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func CreateVideoAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateVideoAliasWithContext(context.Background(), client, path, query, headers, body)
+	return CreateVideoAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateVideoAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1026,7 +1026,7 @@ func CreateVideoAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func CreateVideoDownloadUrl(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateVideoDownloadUrlWithContext(context.Background(), client, path, query, headers, body)
+	return CreateVideoDownloadUrlWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateVideoDownloadUrlWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1046,7 +1046,7 @@ func CreateVideoDownloadUrlWithContext(ctx context.Context, client *Client, path
 }
 
 func CreateVideoDownloadUrlAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateVideoDownloadUrlAliasWithContext(context.Background(), client, path, query, headers, body)
+	return CreateVideoDownloadUrlAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateVideoDownloadUrlAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1066,7 +1066,7 @@ func CreateVideoDownloadUrlAliasWithContext(ctx context.Context, client *Client,
 }
 
 func CreateWebhookEndpoint(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWebhookEndpointWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWebhookEndpointWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWebhookEndpointWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1085,7 +1085,7 @@ func CreateWebhookEndpointWithContext(ctx context.Context, client *Client, path 
 }
 
 func CreateWorkloadIdentityPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkloadIdentityPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkloadIdentityPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1104,7 +1104,7 @@ func CreateWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client
 }
 
 func CreateWorkspace(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1123,7 +1123,7 @@ func CreateWorkspaceWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func CreateWorkspaceBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1142,7 +1142,7 @@ func CreateWorkspaceBudgetWithContext(ctx context.Context, client *Client, path 
 }
 
 func CreateWorkspaceDepartment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceDepartmentWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceDepartmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceDepartmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1161,7 +1161,7 @@ func CreateWorkspaceDepartmentWithContext(ctx context.Context, client *Client, p
 }
 
 func CreateWorkspaceGroupMapping(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceGroupMappingWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceGroupMappingWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceGroupMappingWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1180,7 +1180,7 @@ func CreateWorkspaceGroupMappingWithContext(ctx context.Context, client *Client,
 }
 
 func CreateWorkspaceInvite(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceInviteWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceInviteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceInviteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1200,7 +1200,7 @@ func CreateWorkspaceInviteWithContext(ctx context.Context, client *Client, path 
 }
 
 func CreateWorkspaceNotificationDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceNotificationDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceNotificationDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceNotificationDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1219,7 +1219,7 @@ func CreateWorkspaceNotificationDestinationWithContext(ctx context.Context, clie
 }
 
 func CreateWorkspaceScimToken(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return CreateWorkspaceScimTokenWithContext(context.Background(), client, path, query, headers, body)
+	return CreateWorkspaceScimTokenWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func CreateWorkspaceScimTokenWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1238,7 +1238,7 @@ func CreateWorkspaceScimTokenWithContext(ctx context.Context, client *Client, pa
 }
 
 func DeleteApiKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteApiKeyWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteApiKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteApiKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1258,7 +1258,7 @@ func DeleteApiKeyWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func DeleteClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1278,7 +1278,7 @@ func DeleteClassifierWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func DeleteDataContributionClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteDataContributionClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteDataContributionClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteDataContributionClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1298,7 +1298,7 @@ func DeleteDataContributionClassifierWithContext(ctx context.Context, client *Cl
 }
 
 func DeleteDepartmentBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteDepartmentBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteDepartmentBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteDepartmentBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1318,7 +1318,7 @@ func DeleteDepartmentBudgetWithContext(ctx context.Context, client *Client, path
 }
 
 func DeleteDynamicRoute(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteDynamicRouteWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteDynamicRouteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteDynamicRouteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1338,7 +1338,7 @@ func DeleteDynamicRouteWithContext(ctx context.Context, client *Client, path map
 }
 
 func DeleteGuardrail(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteGuardrailWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteGuardrailWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteGuardrailWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1358,7 +1358,7 @@ func DeleteGuardrailWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func DeleteManagementKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteManagementKeyWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteManagementKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteManagementKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1378,7 +1378,7 @@ func DeleteManagementKeyWithContext(ctx context.Context, client *Client, path ma
 }
 
 func DeleteOAuthClient(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteOAuthClientWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteOAuthClientWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteOAuthClientWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1398,7 +1398,7 @@ func DeleteOAuthClientWithContext(ctx context.Context, client *Client, path map[
 }
 
 func DeleteObservabilityDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteObservabilityDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteObservabilityDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteObservabilityDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1418,7 +1418,7 @@ func DeleteObservabilityDestinationWithContext(ctx context.Context, client *Clie
 }
 
 func DeletePreset(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeletePresetWithContext(context.Background(), client, path, query, headers, body)
+	return DeletePresetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeletePresetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1438,7 +1438,7 @@ func DeletePresetWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func DeletePresetLabel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeletePresetLabelWithContext(context.Background(), client, path, query, headers, body)
+	return DeletePresetLabelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeletePresetLabelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1459,7 +1459,7 @@ func DeletePresetLabelWithContext(ctx context.Context, client *Client, path map[
 }
 
 func DeletePrivateModel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeletePrivateModelWithContext(context.Background(), client, path, query, headers, body)
+	return DeletePrivateModelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeletePrivateModelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1479,7 +1479,7 @@ func DeletePrivateModelWithContext(ctx context.Context, client *Client, path map
 }
 
 func DeleteProviderCredential(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteProviderCredentialWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteProviderCredentialWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteProviderCredentialWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1499,7 +1499,7 @@ func DeleteProviderCredentialWithContext(ctx context.Context, client *Client, pa
 }
 
 func DeleteRateLimitAssignment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteRateLimitAssignmentWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteRateLimitAssignmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteRateLimitAssignmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1519,7 +1519,7 @@ func DeleteRateLimitAssignmentWithContext(ctx context.Context, client *Client, p
 }
 
 func DeleteRateLimitPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteRateLimitPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteRateLimitPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteRateLimitPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1539,7 +1539,7 @@ func DeleteRateLimitPolicyWithContext(ctx context.Context, client *Client, path 
 }
 
 func DeleteSpendRule(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteSpendRuleWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteSpendRuleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteSpendRuleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1559,7 +1559,7 @@ func DeleteSpendRuleWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func DeleteUserDataFile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteUserDataFileWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteUserDataFileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteUserDataFileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1579,7 +1579,7 @@ func DeleteUserDataFileWithContext(ctx context.Context, client *Client, path map
 }
 
 func DeleteVideo(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteVideoWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteVideoWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteVideoWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1599,7 +1599,7 @@ func DeleteVideoWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func DeleteVideoAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteVideoAliasWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteVideoAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteVideoAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1619,7 +1619,7 @@ func DeleteVideoAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func DeleteWebhookEndpoint(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWebhookEndpointWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWebhookEndpointWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWebhookEndpointWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1639,7 +1639,7 @@ func DeleteWebhookEndpointWithContext(ctx context.Context, client *Client, path 
 }
 
 func DeleteWorkloadIdentityPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkloadIdentityPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkloadIdentityPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1659,7 +1659,7 @@ func DeleteWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client
 }
 
 func DeleteWorkspace(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1679,7 +1679,7 @@ func DeleteWorkspaceWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func DeleteWorkspaceBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1699,7 +1699,7 @@ func DeleteWorkspaceBudgetWithContext(ctx context.Context, client *Client, path 
 }
 
 func DeleteWorkspaceDepartment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceDepartmentWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceDepartmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceDepartmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1719,7 +1719,7 @@ func DeleteWorkspaceDepartmentWithContext(ctx context.Context, client *Client, p
 }
 
 func DeleteWorkspaceDepartmentMember(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceDepartmentMemberWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceDepartmentMemberWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceDepartmentMemberWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1740,7 +1740,7 @@ func DeleteWorkspaceDepartmentMemberWithContext(ctx context.Context, client *Cli
 }
 
 func DeleteWorkspaceGroupMapping(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceGroupMappingWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceGroupMappingWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceGroupMappingWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1760,7 +1760,7 @@ func DeleteWorkspaceGroupMappingWithContext(ctx context.Context, client *Client,
 }
 
 func DeleteWorkspaceInvite(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceInviteWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceInviteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceInviteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1781,7 +1781,7 @@ func DeleteWorkspaceInviteWithContext(ctx context.Context, client *Client, path 
 }
 
 func DeleteWorkspaceNotificationDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeleteWorkspaceNotificationDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return DeleteWorkspaceNotificationDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeleteWorkspaceNotificationDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1801,7 +1801,7 @@ func DeleteWorkspaceNotificationDestinationWithContext(ctx context.Context, clie
 }
 
 func DeployDynamicRouteVersion(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return DeployDynamicRouteVersionWithContext(context.Background(), client, path, query, headers, body)
+	return DeployDynamicRouteVersionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func DeployDynamicRouteVersionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1822,7 +1822,7 @@ func DeployDynamicRouteVersionWithContext(ctx context.Context, client *Client, p
 }
 
 func ExportAnalyticsCsv(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
-	return ExportAnalyticsCsvWithContext(context.Background(), client, path, query, headers, body)
+	return ExportAnalyticsCsvWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ExportAnalyticsCsvWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
@@ -1836,7 +1836,7 @@ func ExportAnalyticsCsvWithContext(ctx context.Context, client *Client, path map
 }
 
 func FinalizeRealtimeSession(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return FinalizeRealtimeSessionWithContext(context.Background(), client, path, query, headers, body)
+	return FinalizeRealtimeSessionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func FinalizeRealtimeSessionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1856,7 +1856,7 @@ func FinalizeRealtimeSessionWithContext(ctx context.Context, client *Client, pat
 }
 
 func ForkPreset(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ForkPresetWithContext(context.Background(), client, path, query, headers, body)
+	return ForkPresetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ForkPresetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1876,7 +1876,7 @@ func ForkPresetWithContext(ctx context.Context, client *Client, path map[string]
 }
 
 func GenerateMusic(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GenerateMusicWithContext(context.Background(), client, path, query, headers, body)
+	return GenerateMusicWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GenerateMusicWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1895,7 +1895,7 @@ func GenerateMusicWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func GenerateMusicAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GenerateMusicAliasWithContext(context.Background(), client, path, query, headers, body)
+	return GenerateMusicAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GenerateMusicAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1914,7 +1914,7 @@ func GenerateMusicAliasWithContext(ctx context.Context, client *Client, path map
 }
 
 func GetActivity(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetActivityWithContext(context.Background(), client, path, query, headers, body)
+	return GetActivityWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetActivityWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1933,7 +1933,7 @@ func GetActivityWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func GetActivityAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetActivityAliasWithContext(context.Background(), client, path, query, headers, body)
+	return GetActivityAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetActivityAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1952,7 +1952,7 @@ func GetActivityAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetApiKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetApiKeyWithContext(context.Background(), client, path, query, headers, body)
+	return GetApiKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetApiKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1972,7 +1972,7 @@ func GetApiKeyWithContext(ctx context.Context, client *Client, path map[string]s
 }
 
 func GetAutoRoutingSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetAutoRoutingSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return GetAutoRoutingSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetAutoRoutingSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -1991,7 +1991,7 @@ func GetAutoRoutingSettingsWithContext(ctx context.Context, client *Client, path
 }
 
 func GetClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return GetClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2011,7 +2011,7 @@ func GetClassifierWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func GetCredits(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetCreditsWithContext(context.Background(), client, path, query, headers, body)
+	return GetCreditsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetCreditsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2030,7 +2030,7 @@ func GetCreditsWithContext(ctx context.Context, client *Client, path map[string]
 }
 
 func GetCreditTopup(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetCreditTopupWithContext(context.Background(), client, path, query, headers, body)
+	return GetCreditTopupWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetCreditTopupWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2050,7 +2050,7 @@ func GetCreditTopupWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func GetCurrentApiKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetCurrentApiKeyWithContext(context.Background(), client, path, query, headers, body)
+	return GetCurrentApiKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetCurrentApiKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2069,7 +2069,7 @@ func GetCurrentApiKeyWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetDataContributionSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetDataContributionSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return GetDataContributionSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetDataContributionSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2088,7 +2088,7 @@ func GetDataContributionSettingsWithContext(ctx context.Context, client *Client,
 }
 
 func GetDepartmentBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetDepartmentBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return GetDepartmentBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetDepartmentBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2108,7 +2108,7 @@ func GetDepartmentBudgetWithContext(ctx context.Context, client *Client, path ma
 }
 
 func GetDynamicRoute(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetDynamicRouteWithContext(context.Background(), client, path, query, headers, body)
+	return GetDynamicRouteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetDynamicRouteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2128,7 +2128,7 @@ func GetDynamicRouteWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func GetGatewayRequestLog(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetGatewayRequestLogWithContext(context.Background(), client, path, query, headers, body)
+	return GetGatewayRequestLogWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetGatewayRequestLogWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2148,7 +2148,7 @@ func GetGatewayRequestLogWithContext(ctx context.Context, client *Client, path m
 }
 
 func GetGeneration(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetGenerationWithContext(context.Background(), client, path, query, headers, body)
+	return GetGenerationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetGenerationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2167,7 +2167,7 @@ func GetGenerationWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func GetGuardrail(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetGuardrailWithContext(context.Background(), client, path, query, headers, body)
+	return GetGuardrailWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetGuardrailWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2187,7 +2187,7 @@ func GetGuardrailWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func GetHealth(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetHealthWithContext(context.Background(), client, path, query, headers, body)
+	return GetHealthWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetHealthWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2206,7 +2206,7 @@ func GetHealthWithContext(ctx context.Context, client *Client, path map[string]s
 }
 
 func GetLiveSession(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetLiveSessionWithContext(context.Background(), client, path, query, headers, body)
+	return GetLiveSessionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetLiveSessionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2226,7 +2226,7 @@ func GetLiveSessionWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func GetManagementKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetManagementKeyWithContext(context.Background(), client, path, query, headers, body)
+	return GetManagementKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetManagementKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2246,7 +2246,7 @@ func GetManagementKeyWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetMe(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetMeWithContext(context.Background(), client, path, query, headers, body)
+	return GetMeWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetMeWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2265,7 +2265,7 @@ func GetMeWithContext(ctx context.Context, client *Client, path map[string]strin
 }
 
 func GetMusicGeneration(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetMusicGenerationWithContext(context.Background(), client, path, query, headers, body)
+	return GetMusicGenerationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetMusicGenerationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2285,7 +2285,7 @@ func GetMusicGenerationWithContext(ctx context.Context, client *Client, path map
 }
 
 func GetMusicGenerationAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetMusicGenerationAliasWithContext(context.Background(), client, path, query, headers, body)
+	return GetMusicGenerationAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetMusicGenerationAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2305,7 +2305,7 @@ func GetMusicGenerationAliasWithContext(ctx context.Context, client *Client, pat
 }
 
 func GetMyProfile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetMyProfileWithContext(context.Background(), client, path, query, headers, body)
+	return GetMyProfileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetMyProfileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2324,7 +2324,7 @@ func GetMyProfileWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func GetOAuthClient(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetOAuthClientWithContext(context.Background(), client, path, query, headers, body)
+	return GetOAuthClientWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetOAuthClientWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2344,7 +2344,7 @@ func GetOAuthClientWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func GetObservabilityDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetObservabilityDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return GetObservabilityDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetObservabilityDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2364,7 +2364,7 @@ func GetObservabilityDestinationWithContext(ctx context.Context, client *Client,
 }
 
 func GetObservabilityLoggingPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetObservabilityLoggingPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return GetObservabilityLoggingPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetObservabilityLoggingPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2383,7 +2383,7 @@ func GetObservabilityLoggingPolicyWithContext(ctx context.Context, client *Clien
 }
 
 func GetPreset(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetPresetWithContext(context.Background(), client, path, query, headers, body)
+	return GetPresetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetPresetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2403,7 +2403,7 @@ func GetPresetWithContext(ctx context.Context, client *Client, path map[string]s
 }
 
 func GetPresetPublisher(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetPresetPublisherWithContext(context.Background(), client, path, query, headers, body)
+	return GetPresetPublisherWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetPresetPublisherWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2422,7 +2422,7 @@ func GetPresetPublisherWithContext(ctx context.Context, client *Client, path map
 }
 
 func GetPresetTestRun(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetPresetTestRunWithContext(context.Background(), client, path, query, headers, body)
+	return GetPresetTestRunWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetPresetTestRunWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2442,7 +2442,7 @@ func GetPresetTestRunWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetPrivateModel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetPrivateModelWithContext(context.Background(), client, path, query, headers, body)
+	return GetPrivateModelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetPrivateModelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2462,7 +2462,7 @@ func GetPrivateModelWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func GetProviderCredential(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetProviderCredentialWithContext(context.Background(), client, path, query, headers, body)
+	return GetProviderCredentialWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetProviderCredentialWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2482,7 +2482,7 @@ func GetProviderCredentialWithContext(ctx context.Context, client *Client, path 
 }
 
 func GetProviderDerankStatus(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetProviderDerankStatusWithContext(context.Background(), client, path, query, headers, body)
+	return GetProviderDerankStatusWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetProviderDerankStatusWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2502,7 +2502,7 @@ func GetProviderDerankStatusWithContext(ctx context.Context, client *Client, pat
 }
 
 func GetRateLimitAssignment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetRateLimitAssignmentWithContext(context.Background(), client, path, query, headers, body)
+	return GetRateLimitAssignmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetRateLimitAssignmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2522,7 +2522,7 @@ func GetRateLimitAssignmentWithContext(ctx context.Context, client *Client, path
 }
 
 func GetRateLimitPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetRateLimitPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return GetRateLimitPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetRateLimitPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2542,7 +2542,7 @@ func GetRateLimitPolicyWithContext(ctx context.Context, client *Client, path map
 }
 
 func GetRateLimitTier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetRateLimitTierWithContext(context.Background(), client, path, query, headers, body)
+	return GetRateLimitTierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetRateLimitTierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2561,7 +2561,7 @@ func GetRateLimitTierWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetResponse(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetResponseWithContext(context.Background(), client, path, query, headers, body)
+	return GetResponseWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetResponseWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2581,7 +2581,7 @@ func GetResponseWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func GetSpendRule(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetSpendRuleWithContext(context.Background(), client, path, query, headers, body)
+	return GetSpendRuleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetSpendRuleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2601,7 +2601,7 @@ func GetSpendRuleWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func GetThreeDContent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetThreeDContentWithContext(context.Background(), client, path, query, headers, body)
+	return GetThreeDContentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetThreeDContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2621,7 +2621,7 @@ func GetThreeDContentWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetThreeDJob(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetThreeDJobWithContext(context.Background(), client, path, query, headers, body)
+	return GetThreeDJobWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetThreeDJobWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2641,7 +2641,7 @@ func GetThreeDJobWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func GetTranscriptionModel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetTranscriptionModelWithContext(context.Background(), client, path, query, headers, body)
+	return GetTranscriptionModelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetTranscriptionModelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2662,7 +2662,7 @@ func GetTranscriptionModelWithContext(ctx context.Context, client *Client, path 
 }
 
 func GetVideo(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetVideoWithContext(context.Background(), client, path, query, headers, body)
+	return GetVideoWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetVideoWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2682,7 +2682,7 @@ func GetVideoWithContext(ctx context.Context, client *Client, path map[string]st
 }
 
 func GetVideoAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetVideoAliasWithContext(context.Background(), client, path, query, headers, body)
+	return GetVideoAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetVideoAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2702,7 +2702,7 @@ func GetVideoAliasWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func GetVideoContent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return GetVideoContentWithContext(context.Background(), client, path, query, headers, body)
+	return GetVideoContentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetVideoContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -2717,7 +2717,7 @@ func GetVideoContentWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func GetVideoContentAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return GetVideoContentAliasWithContext(context.Background(), client, path, query, headers, body)
+	return GetVideoContentAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetVideoContentAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -2732,7 +2732,7 @@ func GetVideoContentAliasWithContext(ctx context.Context, client *Client, path m
 }
 
 func GetWebhookEndpoint(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWebhookEndpointWithContext(context.Background(), client, path, query, headers, body)
+	return GetWebhookEndpointWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWebhookEndpointWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2752,7 +2752,7 @@ func GetWebhookEndpointWithContext(ctx context.Context, client *Client, path map
 }
 
 func GetWorkloadIdentityPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkloadIdentityPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkloadIdentityPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2772,7 +2772,7 @@ func GetWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client, p
 }
 
 func GetWorkspace(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2792,7 +2792,7 @@ func GetWorkspaceWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func GetWorkspaceBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2812,7 +2812,7 @@ func GetWorkspaceBudgetWithContext(ctx context.Context, client *Client, path map
 }
 
 func GetWorkspaceDirectory(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceDirectoryWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceDirectoryWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceDirectoryWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2831,7 +2831,7 @@ func GetWorkspaceDirectoryWithContext(ctx context.Context, client *Client, path 
 }
 
 func GetWorkspaceNotificationSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceNotificationSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceNotificationSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceNotificationSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2850,7 +2850,7 @@ func GetWorkspaceNotificationSettingsWithContext(ctx context.Context, client *Cl
 }
 
 func GetWorkspaceScim(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceScimWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceScimWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceScimWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2869,7 +2869,7 @@ func GetWorkspaceScimWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func GetWorkspaceSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2888,7 +2888,7 @@ func GetWorkspaceSettingsWithContext(ctx context.Context, client *Client, path m
 }
 
 func GetWorkspaceSso(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return GetWorkspaceSsoWithContext(context.Background(), client, path, query, headers, body)
+	return GetWorkspaceSsoWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func GetWorkspaceSsoWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2907,7 +2907,7 @@ func GetWorkspaceSsoWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func InvalidateApiKeyCache(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return InvalidateApiKeyCacheWithContext(context.Background(), client, path, query, headers, body)
+	return InvalidateApiKeyCacheWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func InvalidateApiKeyCacheWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2927,7 +2927,7 @@ func InvalidateApiKeyCacheWithContext(ctx context.Context, client *Client, path 
 }
 
 func LiftSpendBlock(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return LiftSpendBlockWithContext(context.Background(), client, path, query, headers, body)
+	return LiftSpendBlockWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func LiftSpendBlockWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2947,7 +2947,7 @@ func LiftSpendBlockWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListApiKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListApiKeysWithContext(context.Background(), client, path, query, headers, body)
+	return ListApiKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListApiKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2966,7 +2966,7 @@ func ListApiKeysWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func ListAuthorizedApps(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListAuthorizedAppsWithContext(context.Background(), client, path, query, headers, body)
+	return ListAuthorizedAppsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListAuthorizedAppsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -2985,7 +2985,7 @@ func ListAuthorizedAppsWithContext(ctx context.Context, client *Client, path map
 }
 
 func ListBatchCapabilities(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchCapabilitiesWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchCapabilitiesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchCapabilitiesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3004,7 +3004,7 @@ func ListBatchCapabilitiesWithContext(ctx context.Context, client *Client, path 
 }
 
 func ListBatchCapabilitiesAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchCapabilitiesAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchCapabilitiesAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchCapabilitiesAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3023,7 +3023,7 @@ func ListBatchCapabilitiesAliasWithContext(ctx context.Context, client *Client, 
 }
 
 func ListBatches(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchesWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3042,7 +3042,7 @@ func ListBatchesWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func ListBatchesAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchesAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchesAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchesAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3061,7 +3061,7 @@ func ListBatchesAliasWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func ListBatchFiles(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return ListBatchFilesWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchFilesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchFilesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -3080,7 +3080,7 @@ func ListBatchFilesWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListBatchFilesAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return ListBatchFilesAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchFilesAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchFilesAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -3099,7 +3099,7 @@ func ListBatchFilesAliasWithContext(ctx context.Context, client *Client, path ma
 }
 
 func ListBatchModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3118,7 +3118,7 @@ func ListBatchModelsWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func ListBatchModelsAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchModelsAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchModelsAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchModelsAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3137,7 +3137,7 @@ func ListBatchModelsAliasWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListBatchRequests(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchRequestsWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchRequestsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchRequestsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3157,7 +3157,7 @@ func ListBatchRequestsWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListBatchRequestsAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListBatchRequestsAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListBatchRequestsAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListBatchRequestsAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3177,7 +3177,7 @@ func ListBatchRequestsAliasWithContext(ctx context.Context, client *Client, path
 }
 
 func ListClassifiers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListClassifiersWithContext(context.Background(), client, path, query, headers, body)
+	return ListClassifiersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListClassifiersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3196,7 +3196,7 @@ func ListClassifiersWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func ListDataModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListDataModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListDataModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListDataModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3215,7 +3215,7 @@ func ListDataModelsWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListDepartmentBudgets(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListDepartmentBudgetsWithContext(context.Background(), client, path, query, headers, body)
+	return ListDepartmentBudgetsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListDepartmentBudgetsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3234,7 +3234,7 @@ func ListDepartmentBudgetsWithContext(ctx context.Context, client *Client, path 
 }
 
 func ListDynamicRoutes(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListDynamicRoutesWithContext(context.Background(), client, path, query, headers, body)
+	return ListDynamicRoutesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListDynamicRoutesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3253,7 +3253,7 @@ func ListDynamicRoutesWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListEmbeddingModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListEmbeddingModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListEmbeddingModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListEmbeddingModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3272,7 +3272,7 @@ func ListEmbeddingModelsWithContext(ctx context.Context, client *Client, path ma
 }
 
 func ListEndpoints(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListEndpointsWithContext(context.Background(), client, path, query, headers, body)
+	return ListEndpointsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListEndpointsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3291,7 +3291,7 @@ func ListEndpointsWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func ListFiles(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return ListFilesWithContext(context.Background(), client, path, query, headers, body)
+	return ListFilesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListFilesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -3310,7 +3310,7 @@ func ListFilesWithContext(ctx context.Context, client *Client, path map[string]s
 }
 
 func ListGatewayFeedback(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListGatewayFeedbackWithContext(context.Background(), client, path, query, headers, body)
+	return ListGatewayFeedbackWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListGatewayFeedbackWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3329,7 +3329,7 @@ func ListGatewayFeedbackWithContext(ctx context.Context, client *Client, path ma
 }
 
 func ListGatewayObservabilityEvents(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListGatewayObservabilityEventsWithContext(context.Background(), client, path, query, headers, body)
+	return ListGatewayObservabilityEventsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListGatewayObservabilityEventsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3348,7 +3348,7 @@ func ListGatewayObservabilityEventsWithContext(ctx context.Context, client *Clie
 }
 
 func ListGatewayRequestLogs(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListGatewayRequestLogsWithContext(context.Background(), client, path, query, headers, body)
+	return ListGatewayRequestLogsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListGatewayRequestLogsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3367,7 +3367,7 @@ func ListGatewayRequestLogsWithContext(ctx context.Context, client *Client, path
 }
 
 func ListGuardrailKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListGuardrailKeysWithContext(context.Background(), client, path, query, headers, body)
+	return ListGuardrailKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListGuardrailKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3387,7 +3387,7 @@ func ListGuardrailKeysWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListGuardrailMembers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListGuardrailMembersWithContext(context.Background(), client, path, query, headers, body)
+	return ListGuardrailMembersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListGuardrailMembersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3407,7 +3407,7 @@ func ListGuardrailMembersWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListGuardrails(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListGuardrailsWithContext(context.Background(), client, path, query, headers, body)
+	return ListGuardrailsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListGuardrailsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3426,7 +3426,7 @@ func ListGuardrailsWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListImageModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListImageModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListImageModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListImageModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3445,7 +3445,7 @@ func ListImageModelsWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func ListManagementKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListManagementKeysWithContext(context.Background(), client, path, query, headers, body)
+	return ListManagementKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListManagementKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3464,7 +3464,7 @@ func ListManagementKeysWithContext(ctx context.Context, client *Client, path map
 }
 
 func ListModelEndpoints(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListModelEndpointsWithContext(context.Background(), client, path, query, headers, body)
+	return ListModelEndpointsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListModelEndpointsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3485,7 +3485,7 @@ func ListModelEndpointsWithContext(ctx context.Context, client *Client, path map
 }
 
 func ListModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3504,7 +3504,7 @@ func ListModelsWithContext(ctx context.Context, client *Client, path map[string]
 }
 
 func ListMyJoinRequests(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListMyJoinRequestsWithContext(context.Background(), client, path, query, headers, body)
+	return ListMyJoinRequestsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListMyJoinRequestsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3523,7 +3523,7 @@ func ListMyJoinRequestsWithContext(ctx context.Context, client *Client, path map
 }
 
 func ListOAuthClients(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListOAuthClientsWithContext(context.Background(), client, path, query, headers, body)
+	return ListOAuthClientsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListOAuthClientsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3542,7 +3542,7 @@ func ListOAuthClientsWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func ListObservabilityDestinations(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListObservabilityDestinationsWithContext(context.Background(), client, path, query, headers, body)
+	return ListObservabilityDestinationsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListObservabilityDestinationsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3561,7 +3561,7 @@ func ListObservabilityDestinationsWithContext(ctx context.Context, client *Clien
 }
 
 func ListOrganisations(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListOrganisationsWithContext(context.Background(), client, path, query, headers, body)
+	return ListOrganisationsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListOrganisationsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3580,7 +3580,7 @@ func ListOrganisationsWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListPresetLabels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListPresetLabelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListPresetLabelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListPresetLabelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3600,7 +3600,7 @@ func ListPresetLabelsWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func ListPresets(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListPresetsWithContext(context.Background(), client, path, query, headers, body)
+	return ListPresetsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListPresetsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3619,7 +3619,7 @@ func ListPresetsWithContext(ctx context.Context, client *Client, path map[string
 }
 
 func ListPresetTestRuns(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListPresetTestRunsWithContext(context.Background(), client, path, query, headers, body)
+	return ListPresetTestRunsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListPresetTestRunsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3638,7 +3638,7 @@ func ListPresetTestRunsWithContext(ctx context.Context, client *Client, path map
 }
 
 func ListPresetVersions(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListPresetVersionsWithContext(context.Background(), client, path, query, headers, body)
+	return ListPresetVersionsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListPresetVersionsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3658,7 +3658,7 @@ func ListPresetVersionsWithContext(ctx context.Context, client *Client, path map
 }
 
 func ListPricingModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListPricingModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListPricingModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListPricingModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3677,7 +3677,7 @@ func ListPricingModelsWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListPrivateModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListPrivateModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListPrivateModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListPrivateModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3696,7 +3696,7 @@ func ListPrivateModelsWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListProviderCredentials(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListProviderCredentialsWithContext(context.Background(), client, path, query, headers, body)
+	return ListProviderCredentialsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListProviderCredentialsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3715,7 +3715,7 @@ func ListProviderCredentialsWithContext(ctx context.Context, client *Client, pat
 }
 
 func ListProviders(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListProvidersWithContext(context.Background(), client, path, query, headers, body)
+	return ListProvidersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListProvidersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3734,7 +3734,7 @@ func ListProvidersWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func ListRateLimitAssignments(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListRateLimitAssignmentsWithContext(context.Background(), client, path, query, headers, body)
+	return ListRateLimitAssignmentsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListRateLimitAssignmentsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3753,7 +3753,7 @@ func ListRateLimitAssignmentsWithContext(ctx context.Context, client *Client, pa
 }
 
 func ListRateLimitPolicies(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListRateLimitPoliciesWithContext(context.Background(), client, path, query, headers, body)
+	return ListRateLimitPoliciesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListRateLimitPoliciesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3772,7 +3772,7 @@ func ListRateLimitPoliciesWithContext(ctx context.Context, client *Client, path 
 }
 
 func ListRerankModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListRerankModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListRerankModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListRerankModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3791,7 +3791,7 @@ func ListRerankModelsWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func ListSpeechModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListSpeechModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListSpeechModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListSpeechModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3810,7 +3810,7 @@ func ListSpeechModelsWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func ListSpendBlocks(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListSpendBlocksWithContext(context.Background(), client, path, query, headers, body)
+	return ListSpendBlocksWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListSpendBlocksWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3829,7 +3829,7 @@ func ListSpendBlocksWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func ListSpendRuleHistory(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListSpendRuleHistoryWithContext(context.Background(), client, path, query, headers, body)
+	return ListSpendRuleHistoryWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListSpendRuleHistoryWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3849,7 +3849,7 @@ func ListSpendRuleHistoryWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListSpendRules(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListSpendRulesWithContext(context.Background(), client, path, query, headers, body)
+	return ListSpendRulesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListSpendRulesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3868,7 +3868,7 @@ func ListSpendRulesWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListSuccessorReplacements(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListSuccessorReplacementsWithContext(context.Background(), client, path, query, headers, body)
+	return ListSuccessorReplacementsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListSuccessorReplacementsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3887,7 +3887,7 @@ func ListSuccessorReplacementsWithContext(ctx context.Context, client *Client, p
 }
 
 func ListTeamModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListTeamModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListTeamModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListTeamModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3906,7 +3906,7 @@ func ListTeamModelsWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListTranscriptionModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListTranscriptionModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListTranscriptionModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListTranscriptionModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3925,7 +3925,7 @@ func ListTranscriptionModelsWithContext(ctx context.Context, client *Client, pat
 }
 
 func ListVideoModels(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListVideoModelsWithContext(context.Background(), client, path, query, headers, body)
+	return ListVideoModelsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListVideoModelsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3944,7 +3944,7 @@ func ListVideoModelsWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func ListVideoModelsAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListVideoModelsAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListVideoModelsAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListVideoModelsAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3963,7 +3963,7 @@ func ListVideoModelsAliasWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListVideos(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListVideosWithContext(context.Background(), client, path, query, headers, body)
+	return ListVideosWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListVideosWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -3982,7 +3982,7 @@ func ListVideosWithContext(ctx context.Context, client *Client, path map[string]
 }
 
 func ListVideosAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListVideosAliasWithContext(context.Background(), client, path, query, headers, body)
+	return ListVideosAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListVideosAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4001,7 +4001,7 @@ func ListVideosAliasWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func ListWebhookEndpoints(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWebhookEndpointsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWebhookEndpointsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWebhookEndpointsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4020,7 +4020,7 @@ func ListWebhookEndpointsWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListWorkloadIdentityPolicies(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkloadIdentityPoliciesWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkloadIdentityPoliciesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkloadIdentityPoliciesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4039,7 +4039,7 @@ func ListWorkloadIdentityPoliciesWithContext(ctx context.Context, client *Client
 }
 
 func ListWorkspaceApps(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceAppsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceAppsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceAppsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4058,7 +4058,7 @@ func ListWorkspaceAppsWithContext(ctx context.Context, client *Client, path map[
 }
 
 func ListWorkspaceAuditEvents(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceAuditEventsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceAuditEventsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceAuditEventsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4077,7 +4077,7 @@ func ListWorkspaceAuditEventsWithContext(ctx context.Context, client *Client, pa
 }
 
 func ListWorkspaceBudgets(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceBudgetsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceBudgetsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceBudgetsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4096,7 +4096,7 @@ func ListWorkspaceBudgetsWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListWorkspaceDepartments(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceDepartmentsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceDepartmentsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceDepartmentsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4115,7 +4115,7 @@ func ListWorkspaceDepartmentsWithContext(ctx context.Context, client *Client, pa
 }
 
 func ListWorkspaceGroupMappings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceGroupMappingsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceGroupMappingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceGroupMappingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4134,7 +4134,7 @@ func ListWorkspaceGroupMappingsWithContext(ctx context.Context, client *Client, 
 }
 
 func ListWorkspaceInvites(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceInvitesWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceInvitesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceInvitesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4154,7 +4154,7 @@ func ListWorkspaceInvitesWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListWorkspaceJoinRequests(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceJoinRequestsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceJoinRequestsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceJoinRequestsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4174,7 +4174,7 @@ func ListWorkspaceJoinRequestsWithContext(ctx context.Context, client *Client, p
 }
 
 func ListWorkspaceMembers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceMembersWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceMembersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceMembersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4194,7 +4194,7 @@ func ListWorkspaceMembersWithContext(ctx context.Context, client *Client, path m
 }
 
 func ListWorkspaceNotificationDestinations(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceNotificationDestinationsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceNotificationDestinationsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceNotificationDestinationsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4213,7 +4213,7 @@ func ListWorkspaceNotificationDestinationsWithContext(ctx context.Context, clien
 }
 
 func ListWorkspaceNotificationRoutes(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceNotificationRoutesWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceNotificationRoutesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceNotificationRoutesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4232,7 +4232,7 @@ func ListWorkspaceNotificationRoutesWithContext(ctx context.Context, client *Cli
 }
 
 func ListWorkspaces(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspacesWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspacesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspacesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4251,7 +4251,7 @@ func ListWorkspacesWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func ListWorkspaceScimAuditEvents(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ListWorkspaceScimAuditEventsWithContext(context.Background(), client, path, query, headers, body)
+	return ListWorkspaceScimAuditEventsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ListWorkspaceScimAuditEventsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4270,7 +4270,7 @@ func ListWorkspaceScimAuditEventsWithContext(ctx context.Context, client *Client
 }
 
 func MakeDecision(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return MakeDecisionWithContext(context.Background(), client, path, query, headers, body)
+	return MakeDecisionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func MakeDecisionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -4289,7 +4289,7 @@ func MakeDecisionWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func MergeWorkspaceApp(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return MergeWorkspaceAppWithContext(context.Background(), client, path, query, headers, body)
+	return MergeWorkspaceAppWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func MergeWorkspaceAppWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4309,7 +4309,7 @@ func MergeWorkspaceAppWithContext(ctx context.Context, client *Client, path map[
 }
 
 func PreviewSpendRule(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return PreviewSpendRuleWithContext(context.Background(), client, path, query, headers, body)
+	return PreviewSpendRuleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func PreviewSpendRuleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4329,7 +4329,7 @@ func PreviewSpendRuleWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func PublishPresetVersion(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return PublishPresetVersionWithContext(context.Background(), client, path, query, headers, body)
+	return PublishPresetVersionWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func PublishPresetVersionWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4349,7 +4349,7 @@ func PublishPresetVersionWithContext(ctx context.Context, client *Client, path m
 }
 
 func RaiseRateLimitTier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RaiseRateLimitTierWithContext(context.Background(), client, path, query, headers, body)
+	return RaiseRateLimitTierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RaiseRateLimitTierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4368,7 +4368,7 @@ func RaiseRateLimitTierWithContext(ctx context.Context, client *Client, path map
 }
 
 func ReduceAuthorizedAppScopes(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ReduceAuthorizedAppScopesWithContext(context.Background(), client, path, query, headers, body)
+	return ReduceAuthorizedAppScopesWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ReduceAuthorizedAppScopesWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4388,7 +4388,7 @@ func ReduceAuthorizedAppScopesWithContext(ctx context.Context, client *Client, p
 }
 
 func RegenerateOAuthClientSecret(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RegenerateOAuthClientSecretWithContext(context.Background(), client, path, query, headers, body)
+	return RegenerateOAuthClientSecretWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RegenerateOAuthClientSecretWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4408,7 +4408,7 @@ func RegenerateOAuthClientSecretWithContext(ctx context.Context, client *Client,
 }
 
 func RejectWorkspaceJoinRequest(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RejectWorkspaceJoinRequestWithContext(context.Background(), client, path, query, headers, body)
+	return RejectWorkspaceJoinRequestWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RejectWorkspaceJoinRequestWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4429,7 +4429,7 @@ func RejectWorkspaceJoinRequestWithContext(ctx context.Context, client *Client, 
 }
 
 func RemoveGuardrailKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RemoveGuardrailKeysWithContext(context.Background(), client, path, query, headers, body)
+	return RemoveGuardrailKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RemoveGuardrailKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4449,7 +4449,7 @@ func RemoveGuardrailKeysWithContext(ctx context.Context, client *Client, path ma
 }
 
 func RemoveGuardrailMembers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RemoveGuardrailMembersWithContext(context.Background(), client, path, query, headers, body)
+	return RemoveGuardrailMembersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RemoveGuardrailMembersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4469,7 +4469,7 @@ func RemoveGuardrailMembersWithContext(ctx context.Context, client *Client, path
 }
 
 func RemoveSuccessorReplacement(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RemoveSuccessorReplacementWithContext(context.Background(), client, path, query, headers, body)
+	return RemoveSuccessorReplacementWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RemoveSuccessorReplacementWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4488,7 +4488,7 @@ func RemoveSuccessorReplacementWithContext(ctx context.Context, client *Client, 
 }
 
 func RemoveWorkspaceMembers(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RemoveWorkspaceMembersWithContext(context.Background(), client, path, query, headers, body)
+	return RemoveWorkspaceMembersWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RemoveWorkspaceMembersWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4508,7 +4508,7 @@ func RemoveWorkspaceMembersWithContext(ctx context.Context, client *Client, path
 }
 
 func ReorderProviderCredentials(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ReorderProviderCredentialsWithContext(context.Background(), client, path, query, headers, body)
+	return ReorderProviderCredentialsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ReorderProviderCredentialsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4527,7 +4527,7 @@ func ReorderProviderCredentialsWithContext(ctx context.Context, client *Client, 
 }
 
 func ReplaceDynamicRouteKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ReplaceDynamicRouteKeysWithContext(context.Background(), client, path, query, headers, body)
+	return ReplaceDynamicRouteKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ReplaceDynamicRouteKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4547,7 +4547,7 @@ func ReplaceDynamicRouteKeysWithContext(ctx context.Context, client *Client, pat
 }
 
 func ReplaceGuardrailKeys(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ReplaceGuardrailKeysWithContext(context.Background(), client, path, query, headers, body)
+	return ReplaceGuardrailKeysWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ReplaceGuardrailKeysWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4567,7 +4567,7 @@ func ReplaceGuardrailKeysWithContext(ctx context.Context, client *Client, path m
 }
 
 func ReportLeakedKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return ReportLeakedKeyWithContext(context.Background(), client, path, query, headers, body)
+	return ReportLeakedKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func ReportLeakedKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4586,7 +4586,7 @@ func ReportLeakedKeyWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func RetrieveBatch(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RetrieveBatchWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4606,7 +4606,7 @@ func RetrieveBatchWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func RetrieveBatchAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RetrieveBatchAliasWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4626,7 +4626,7 @@ func RetrieveBatchAliasWithContext(ctx context.Context, client *Client, path map
 }
 
 func RetrieveBatchFile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RetrieveBatchFileWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchFileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchFileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4646,7 +4646,7 @@ func RetrieveBatchFileWithContext(ctx context.Context, client *Client, path map[
 }
 
 func RetrieveBatchFileAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RetrieveBatchFileAliasWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchFileAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchFileAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4666,7 +4666,7 @@ func RetrieveBatchFileAliasWithContext(ctx context.Context, client *Client, path
 }
 
 func RetrieveBatchFileContent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return RetrieveBatchFileContentWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchFileContentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchFileContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -4681,7 +4681,7 @@ func RetrieveBatchFileContentWithContext(ctx context.Context, client *Client, pa
 }
 
 func RetrieveBatchFileContentAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return RetrieveBatchFileContentAliasWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchFileContentAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchFileContentAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -4696,7 +4696,7 @@ func RetrieveBatchFileContentAliasWithContext(ctx context.Context, client *Clien
 }
 
 func RetrieveBatchResults(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
-	return RetrieveBatchResultsWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchResultsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchResultsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
@@ -4711,7 +4711,7 @@ func RetrieveBatchResultsWithContext(ctx context.Context, client *Client, path m
 }
 
 func RetrieveBatchResultsAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
-	return RetrieveBatchResultsAliasWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveBatchResultsAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveBatchResultsAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (string, error) {
@@ -4726,7 +4726,7 @@ func RetrieveBatchResultsAliasWithContext(ctx context.Context, client *Client, p
 }
 
 func RetrieveFile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RetrieveFileWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveFileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveFileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4746,7 +4746,7 @@ func RetrieveFileWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func RetrieveFileContent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
-	return RetrieveFileContentWithContext(context.Background(), client, path, query, headers, body)
+	return RetrieveFileContentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RetrieveFileContentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (interface{}, error) {
@@ -4761,7 +4761,7 @@ func RetrieveFileContentWithContext(ctx context.Context, client *Client, path ma
 }
 
 func RevokeAuthorizedApp(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RevokeAuthorizedAppWithContext(context.Background(), client, path, query, headers, body)
+	return RevokeAuthorizedAppWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RevokeAuthorizedAppWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4781,7 +4781,7 @@ func RevokeAuthorizedAppWithContext(ctx context.Context, client *Client, path ma
 }
 
 func RevokeWorkspaceScimToken(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RevokeWorkspaceScimTokenWithContext(context.Background(), client, path, query, headers, body)
+	return RevokeWorkspaceScimTokenWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RevokeWorkspaceScimTokenWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4801,7 +4801,7 @@ func RevokeWorkspaceScimTokenWithContext(ctx context.Context, client *Client, pa
 }
 
 func RotateApiKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RotateApiKeyWithContext(context.Background(), client, path, query, headers, body)
+	return RotateApiKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RotateApiKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4821,7 +4821,7 @@ func RotateApiKeyWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func RotateWebhookEndpointSecret(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RotateWebhookEndpointSecretWithContext(context.Background(), client, path, query, headers, body)
+	return RotateWebhookEndpointSecretWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RotateWebhookEndpointSecretWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4841,7 +4841,7 @@ func RotateWebhookEndpointSecretWithContext(ctx context.Context, client *Client,
 }
 
 func RotateWorkspaceNotificationDestinationSecret(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return RotateWorkspaceNotificationDestinationSecretWithContext(context.Background(), client, path, query, headers, body)
+	return RotateWorkspaceNotificationDestinationSecretWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func RotateWorkspaceNotificationDestinationSecretWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4861,7 +4861,7 @@ func RotateWorkspaceNotificationDestinationSecretWithContext(ctx context.Context
 }
 
 func SaveSuccessorReplacement(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return SaveSuccessorReplacementWithContext(context.Background(), client, path, query, headers, body)
+	return SaveSuccessorReplacementWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func SaveSuccessorReplacementWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4880,7 +4880,7 @@ func SaveSuccessorReplacementWithContext(ctx context.Context, client *Client, pa
 }
 
 func SendLiveFunctionCallOutput(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return SendLiveFunctionCallOutputWithContext(context.Background(), client, path, query, headers, body)
+	return SendLiveFunctionCallOutputWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func SendLiveFunctionCallOutputWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4900,7 +4900,7 @@ func SendLiveFunctionCallOutputWithContext(ctx context.Context, client *Client, 
 }
 
 func SendObservabilityDestinationSample(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return SendObservabilityDestinationSampleWithContext(context.Background(), client, path, query, headers, body)
+	return SendObservabilityDestinationSampleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func SendObservabilityDestinationSampleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4920,7 +4920,7 @@ func SendObservabilityDestinationSampleWithContext(ctx context.Context, client *
 }
 
 func SetPresetLabel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return SetPresetLabelWithContext(context.Background(), client, path, query, headers, body)
+	return SetPresetLabelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func SetPresetLabelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4941,7 +4941,7 @@ func SetPresetLabelWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func SetWorkspaceDepartmentMember(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return SetWorkspaceDepartmentMemberWithContext(context.Background(), client, path, query, headers, body)
+	return SetWorkspaceDepartmentMemberWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func SetWorkspaceDepartmentMemberWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4962,7 +4962,7 @@ func SetWorkspaceDepartmentMemberWithContext(ctx context.Context, client *Client
 }
 
 func SummarizeGatewayFeedback(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return SummarizeGatewayFeedbackWithContext(context.Background(), client, path, query, headers, body)
+	return SummarizeGatewayFeedbackWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func SummarizeGatewayFeedbackWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -4981,7 +4981,7 @@ func SummarizeGatewayFeedbackWithContext(ctx context.Context, client *Client, pa
 }
 
 func TestClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return TestClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5000,7 +5000,7 @@ func TestClassifierWithContext(ctx context.Context, client *Client, path map[str
 }
 
 func TestObservabilityDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestObservabilityDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return TestObservabilityDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestObservabilityDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5020,7 +5020,7 @@ func TestObservabilityDestinationWithContext(ctx context.Context, client *Client
 }
 
 func TestObservabilityDestinationConfig(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestObservabilityDestinationConfigWithContext(context.Background(), client, path, query, headers, body)
+	return TestObservabilityDestinationConfigWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestObservabilityDestinationConfigWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5039,7 +5039,7 @@ func TestObservabilityDestinationConfigWithContext(ctx context.Context, client *
 }
 
 func TestSpendRule(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestSpendRuleWithContext(context.Background(), client, path, query, headers, body)
+	return TestSpendRuleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestSpendRuleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5059,7 +5059,7 @@ func TestSpendRuleWithContext(ctx context.Context, client *Client, path map[stri
 }
 
 func TestWebhookEndpoint(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestWebhookEndpointWithContext(context.Background(), client, path, query, headers, body)
+	return TestWebhookEndpointWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestWebhookEndpointWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5079,7 +5079,7 @@ func TestWebhookEndpointWithContext(ctx context.Context, client *Client, path ma
 }
 
 func TestWorkspaceNotificationDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestWorkspaceNotificationDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return TestWorkspaceNotificationDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestWorkspaceNotificationDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5099,7 +5099,7 @@ func TestWorkspaceNotificationDestinationWithContext(ctx context.Context, client
 }
 
 func TestWorkspaceNotificationDestinationConfig(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return TestWorkspaceNotificationDestinationConfigWithContext(context.Background(), client, path, query, headers, body)
+	return TestWorkspaceNotificationDestinationConfigWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func TestWorkspaceNotificationDestinationConfigWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5118,7 +5118,7 @@ func TestWorkspaceNotificationDestinationConfigWithContext(ctx context.Context, 
 }
 
 func UpdateApiKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateApiKeyWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateApiKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateApiKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5138,7 +5138,7 @@ func UpdateApiKeyWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func UpdateAutoRoutingSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateAutoRoutingSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateAutoRoutingSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateAutoRoutingSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5157,7 +5157,7 @@ func UpdateAutoRoutingSettingsWithContext(ctx context.Context, client *Client, p
 }
 
 func UpdateClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5177,7 +5177,7 @@ func UpdateClassifierWithContext(ctx context.Context, client *Client, path map[s
 }
 
 func UpdateDataContributionClassifier(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateDataContributionClassifierWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateDataContributionClassifierWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateDataContributionClassifierWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5197,7 +5197,7 @@ func UpdateDataContributionClassifierWithContext(ctx context.Context, client *Cl
 }
 
 func UpdateDataContributionConsent(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateDataContributionConsentWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateDataContributionConsentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateDataContributionConsentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5216,7 +5216,7 @@ func UpdateDataContributionConsentWithContext(ctx context.Context, client *Clien
 }
 
 func UpdateDepartmentBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateDepartmentBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateDepartmentBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateDepartmentBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5236,7 +5236,7 @@ func UpdateDepartmentBudgetWithContext(ctx context.Context, client *Client, path
 }
 
 func UpdateDynamicRoute(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateDynamicRouteWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateDynamicRouteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateDynamicRouteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5256,7 +5256,7 @@ func UpdateDynamicRouteWithContext(ctx context.Context, client *Client, path map
 }
 
 func UpdateGuardrail(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateGuardrailWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateGuardrailWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateGuardrailWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5276,7 +5276,7 @@ func UpdateGuardrailWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func UpdateManagementKey(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateManagementKeyWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateManagementKeyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateManagementKeyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5296,7 +5296,7 @@ func UpdateManagementKeyWithContext(ctx context.Context, client *Client, path ma
 }
 
 func UpdateMyProfile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateMyProfileWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateMyProfileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateMyProfileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5315,7 +5315,7 @@ func UpdateMyProfileWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func UpdateOAuthClient(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateOAuthClientWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateOAuthClientWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateOAuthClientWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5335,7 +5335,7 @@ func UpdateOAuthClientWithContext(ctx context.Context, client *Client, path map[
 }
 
 func UpdateObservabilityDestination(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateObservabilityDestinationWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateObservabilityDestinationWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateObservabilityDestinationWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5355,7 +5355,7 @@ func UpdateObservabilityDestinationWithContext(ctx context.Context, client *Clie
 }
 
 func UpdateObservabilityLoggingPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateObservabilityLoggingPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateObservabilityLoggingPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateObservabilityLoggingPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5374,7 +5374,7 @@ func UpdateObservabilityLoggingPolicyWithContext(ctx context.Context, client *Cl
 }
 
 func UpdatePreset(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdatePresetWithContext(context.Background(), client, path, query, headers, body)
+	return UpdatePresetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdatePresetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5394,7 +5394,7 @@ func UpdatePresetWithContext(ctx context.Context, client *Client, path map[strin
 }
 
 func UpdatePresetPublisher(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdatePresetPublisherWithContext(context.Background(), client, path, query, headers, body)
+	return UpdatePresetPublisherWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdatePresetPublisherWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5413,7 +5413,7 @@ func UpdatePresetPublisherWithContext(ctx context.Context, client *Client, path 
 }
 
 func UpdatePresetTestRun(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdatePresetTestRunWithContext(context.Background(), client, path, query, headers, body)
+	return UpdatePresetTestRunWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdatePresetTestRunWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5433,7 +5433,7 @@ func UpdatePresetTestRunWithContext(ctx context.Context, client *Client, path ma
 }
 
 func UpdatePrivateModel(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdatePrivateModelWithContext(context.Background(), client, path, query, headers, body)
+	return UpdatePrivateModelWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdatePrivateModelWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5453,7 +5453,7 @@ func UpdatePrivateModelWithContext(ctx context.Context, client *Client, path map
 }
 
 func UpdateProviderCredential(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateProviderCredentialWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateProviderCredentialWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateProviderCredentialWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5473,7 +5473,7 @@ func UpdateProviderCredentialWithContext(ctx context.Context, client *Client, pa
 }
 
 func UpdateRateLimitAssignment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateRateLimitAssignmentWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateRateLimitAssignmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateRateLimitAssignmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5493,7 +5493,7 @@ func UpdateRateLimitAssignmentWithContext(ctx context.Context, client *Client, p
 }
 
 func UpdateRateLimitPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateRateLimitPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateRateLimitPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateRateLimitPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5513,7 +5513,7 @@ func UpdateRateLimitPolicyWithContext(ctx context.Context, client *Client, path 
 }
 
 func UpdateSpendRule(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateSpendRuleWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateSpendRuleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateSpendRuleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5533,7 +5533,7 @@ func UpdateSpendRuleWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func UpdateWebhookEndpoint(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWebhookEndpointWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWebhookEndpointWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWebhookEndpointWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5553,7 +5553,7 @@ func UpdateWebhookEndpointWithContext(ctx context.Context, client *Client, path 
 }
 
 func UpdateWorkloadIdentityPolicy(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkloadIdentityPolicyWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkloadIdentityPolicyWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5573,7 +5573,7 @@ func UpdateWorkloadIdentityPolicyWithContext(ctx context.Context, client *Client
 }
 
 func UpdateWorkspace(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5593,7 +5593,7 @@ func UpdateWorkspaceWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func UpdateWorkspaceApp(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceAppWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceAppWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceAppWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5613,7 +5613,7 @@ func UpdateWorkspaceAppWithContext(ctx context.Context, client *Client, path map
 }
 
 func UpdateWorkspaceBudget(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceBudgetWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceBudgetWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceBudgetWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5633,7 +5633,7 @@ func UpdateWorkspaceBudgetWithContext(ctx context.Context, client *Client, path 
 }
 
 func UpdateWorkspaceDepartment(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceDepartmentWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceDepartmentWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceDepartmentWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5653,7 +5653,7 @@ func UpdateWorkspaceDepartmentWithContext(ctx context.Context, client *Client, p
 }
 
 func UpdateWorkspaceDirectoryMember(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceDirectoryMemberWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceDirectoryMemberWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceDirectoryMemberWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5673,7 +5673,7 @@ func UpdateWorkspaceDirectoryMemberWithContext(ctx context.Context, client *Clie
 }
 
 func UpdateWorkspaceGroupMapping(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceGroupMappingWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceGroupMappingWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceGroupMappingWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5693,7 +5693,7 @@ func UpdateWorkspaceGroupMappingWithContext(ctx context.Context, client *Client,
 }
 
 func UpdateWorkspaceMemberRole(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceMemberRoleWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceMemberRoleWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceMemberRoleWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5714,7 +5714,7 @@ func UpdateWorkspaceMemberRoleWithContext(ctx context.Context, client *Client, p
 }
 
 func UpdateWorkspaceNotificationRoute(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceNotificationRouteWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceNotificationRouteWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceNotificationRouteWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5734,7 +5734,7 @@ func UpdateWorkspaceNotificationRouteWithContext(ctx context.Context, client *Cl
 }
 
 func UpdateWorkspaceNotificationSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceNotificationSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceNotificationSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceNotificationSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5753,7 +5753,7 @@ func UpdateWorkspaceNotificationSettingsWithContext(ctx context.Context, client 
 }
 
 func UpdateWorkspaceScim(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceScimWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceScimWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceScimWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5772,7 +5772,7 @@ func UpdateWorkspaceScimWithContext(ctx context.Context, client *Client, path ma
 }
 
 func UpdateWorkspaceSettings(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceSettingsWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceSettingsWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceSettingsWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5791,7 +5791,7 @@ func UpdateWorkspaceSettingsWithContext(ctx context.Context, client *Client, pat
 }
 
 func UpdateWorkspaceSso(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UpdateWorkspaceSsoWithContext(context.Background(), client, path, query, headers, body)
+	return UpdateWorkspaceSsoWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UpdateWorkspaceSsoWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5810,7 +5810,7 @@ func UpdateWorkspaceSsoWithContext(ctx context.Context, client *Client, path map
 }
 
 func UploadBatchFile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UploadBatchFileWithContext(context.Background(), client, path, query, headers, body)
+	return UploadBatchFileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UploadBatchFileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5829,7 +5829,7 @@ func UploadBatchFileWithContext(ctx context.Context, client *Client, path map[st
 }
 
 func UploadBatchFileAlias(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UploadBatchFileAliasWithContext(context.Background(), client, path, query, headers, body)
+	return UploadBatchFileAliasWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UploadBatchFileAliasWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
@@ -5848,7 +5848,7 @@ func UploadBatchFileAliasWithContext(ctx context.Context, client *Client, path m
 }
 
 func UploadFile(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
-	return UploadFileWithContext(context.Background(), client, path, query, headers, body)
+	return UploadFileWithContext(client.defaultContext(), client, path, query, headers, body)
 }
 
 func UploadFileWithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (map[string]interface{}, error) {
