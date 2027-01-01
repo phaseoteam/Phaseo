@@ -309,7 +309,7 @@ namespace PhaseoSdk
             HttpClient? httpClient = null,
             DevtoolsConfig? devtools = null,
             string clientSource = "phaseo-csharp",
-            string clientSourceVersion = "3.0.0")
+            string clientSourceVersion = "4.0.0")
             : this(apiKey, null, basePath, enableDeprecationWarnings, warningsAsErrors, logger, lifecycleResolver, httpClient, devtools, clientSource, clientSourceVersion)
         {
         }
@@ -331,7 +331,7 @@ namespace PhaseoSdk
             HttpClient? httpClient = null,
             DevtoolsConfig? devtools = null,
             string clientSource = "phaseo-csharp",
-            string clientSourceVersion = "3.0.0")
+            string clientSourceVersion = "4.0.0")
             => new(null, apiKeyProvider ?? throw new ArgumentNullException(nameof(apiKeyProvider)), basePath, enableDeprecationWarnings, warningsAsErrors, logger, lifecycleResolver, httpClient, devtools, clientSource, clientSourceVersion);
 
         private Phaseo(
@@ -372,7 +372,7 @@ namespace PhaseoSdk
             _enableDeprecationWarnings = enableDeprecationWarnings;
             _warningsAsErrors = warningsAsErrors;
             _logger = logger;
-            _telemetry = new TelemetryRecorder(devtools, "3.0.0");
+            _telemetry = new TelemetryRecorder(devtools, "4.0.0");
             _lifecycleResolver = lifecycleResolver ?? FetchModelLifecycleAsync;
             AsyncJobs = new AsyncJobsResource(this);
             Realtime = new RealtimeResource(_client, _basePath);

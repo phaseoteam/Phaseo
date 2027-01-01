@@ -1,5 +1,19 @@
 # @phaseo/agent-sdk-rust
 
+## 0.3.0
+
+### Minor Changes
+
+- [#4371](https://github.com/phaseoteam/Phaseo/pull/4371) [`cad2135`](https://github.com/phaseoteam/Phaseo/commit/cad2135bbc61546c30d28dafc1f31084a238fc7a) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Add streaming model events, tool progress events, concurrent tool execution, per-tool timeouts, JSON Schema validation, cancellation tokens, and rejection decisions by tool-call ID to the Rust Agent SDK.
+
+- [#3368](https://github.com/phaseoteam/Phaseo/pull/3368) [`337499b`](https://github.com/phaseoteam/Phaseo/commit/337499ba76c0edd471fd31c2162906a1105be394) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Every SDK can now call Phaseo with a trusted workload's OIDC token instead of an API key. The Go, Java, C#, PHP, Ruby, Rust and C++ clients (and the Go, Java, C#, PHP and Rust agent SDKs) accept a credential function that is called before every request and retry, as the TypeScript and Python SDKs already do. Every SDK except C++ also includes GitHub Actions and Vercel helpers that fetch a token issued for `https://api.phaseo.app` and reuse it until a minute before it expires: `githubActionsToken()` and `vercelToken()` in TypeScript, `github_actions_token()` and `vercel_token()` in Python, and the equivalent in each language. String API keys work exactly as before.
+
+### Patch Changes
+
+- [#2477](https://github.com/phaseoteam/Phaseo/pull/2477) [`3ec3df2`](https://github.com/phaseoteam/Phaseo/commit/3ec3df2bd9af751a12bf89ac6bf1289a7a94f9b8) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Use shadcn scroll areas throughout request samples, keep managed gateway tools available in Agent SDK examples, and generate multi-turn starters from the latest user message.
+
+- [#4298](https://github.com/phaseoteam/Phaseo/pull/4298) [`10d9d19`](https://github.com/phaseoteam/Phaseo/commit/10d9d1973c409220780ba2e39dd605db6067dcf1) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Reduce allocations when reading response text and token usage in the Rust agent SDK.
+
 ## 0.2.0
 
 ### Minor Changes

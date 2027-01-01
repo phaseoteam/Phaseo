@@ -328,7 +328,7 @@ class Phaseo
         bool $verifyTls = true,
         ?array $devtools = null,
         string $clientSource = "phaseo-php",
-        string $clientSourceVersion = "3.0.0"
+        string $clientSourceVersion = "4.0.0"
     ) {
         // A callable apiKey (for example WorkloadTokens::githubActions()) is called before every
         // request and retry; a string is sent as-is.
@@ -356,7 +356,7 @@ class Phaseo
         $this->warningsAsErrors = $warningsAsErrors;
         $this->logger = $logger;
         $this->lifecycleResolver = $lifecycleResolver;
-        $this->telemetryRecorder = new TelemetryRecorder($devtools, "3.0.0");
+        $this->telemetryRecorder = new TelemetryRecorder($devtools, "4.0.0");
         $this->asyncJobs = new AsyncJobsResource($this);
     }
 
