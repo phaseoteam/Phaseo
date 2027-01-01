@@ -19,10 +19,11 @@ import type {
 	SensitiveInfoRulePayload,
 } from "@/features/settings/guardrails/actions";
 import { validateSensitiveInfoRulePayload } from "./sensitiveInfoPreview";
+import { formatUsd as formatUsdAmount } from "@phaseo/app-kit/format";
 
 /** Nanodollars as US dollars: $12.50. */
 export function formatUsd(nanos: number): string {
-	return (nanos / 1e9).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	return formatUsdAmount(nanos / 1e9);
 }
 
 // Pure state for the new-guardrail flow: start (name + what it does), configure (only the chosen
@@ -61,6 +62,8 @@ export type GuardrailWizardForm = {
 	privacyEnableFreeMayPublishPrompts: boolean;
 	privacyEnableInputOutputLogging: boolean;
 	privacyZdrOnly: boolean;
+	privacyEnableSafetyRetention: boolean;
+	privacyZdrAllowSafetyRetention: boolean;
 	providerRestrictionMode: ProviderRestrictionMode;
 	providerRestrictionProviderIds: string[];
 	providerRestrictionEnforceAllowed: boolean;
@@ -111,6 +114,8 @@ const ACCESS_FIELDS = [
 	"privacyEnableFreeMayPublishPrompts",
 	"privacyEnableInputOutputLogging",
 	"privacyZdrOnly",
+	"privacyEnableSafetyRetention",
+	"privacyZdrAllowSafetyRetention",
 	"providerRestrictionMode",
 	"providerRestrictionProviderIds",
 	"providerRestrictionEnforceAllowed",
@@ -282,9 +287,9 @@ export function spendIssue(form: GuardrailWizardForm): WizardIssue | null {
 export function accessRestricts(form: GuardrailWizardForm): boolean {
 	return (
 		form.privacyZdrOnly ||
+		!form.privacyEnableSafetyRetention ||
 		!form.privacyEnablePaidMayTrain ||
 		!form.privacyEnableFreeMayTrain ||
-		!form.privacyEnableFreeMayPublishPrompts ||
 		!form.privacyEnableInputOutputLogging ||
 		form.providerRestrictionMode === "allowlist" ||
 		form.modelRestrictionMode === "allowlist" ||
@@ -359,6 +364,8 @@ export function draftGuardrailRow(form: GuardrailWizardForm, id = "draft", secti
 		privacy_enable_free_may_publish_prompts: form.privacyEnableFreeMayPublishPrompts,
 		privacy_enable_input_output_logging: form.privacyEnableInputOutputLogging,
 		privacy_zdr_only: form.privacyZdrOnly,
+		privacy_enable_safety_retention: form.privacyEnableSafetyRetention,
+		privacy_zdr_allow_safety_retention: form.privacyZdrAllowSafetyRetention,
 		provider_restriction_mode: form.providerRestrictionMode,
 		provider_restriction_provider_ids: form.providerRestrictionProviderIds,
 		provider_restriction_enforce_allowed: form.providerRestrictionEnforceAllowed,
@@ -431,10 +438,11 @@ export type WizardSummaryLine = { key: string; values?: Record<string, string | 
 export function describeGuardrail(form: GuardrailWizardForm, sections: WizardSection[]): WizardSummaryLine[] {
 	const lines: WizardSummaryLine[] = [];
 	if (sections.includes("access")) {
-		if (form.privacyZdrOnly) lines.push({ key: "summaryZdr" });
+		if (form.privacyZdrOnly) lines.push({ key: form.privacyZdrAllowSafetyRetention && form.privacyEnableSafetyRetention ? "summaryZdrWithSafety" : "summaryZdr" });
+		if (!form.privacyEnableSafetyRetention) lines.push({ key: "summaryNoSafetyRetention" });
 		if (!form.privacyEnablePaidMayTrain) lines.push({ key: "summaryNoPaidTraining" });
 		if (!form.privacyEnableFreeMayTrain) lines.push({ key: "summaryNoFreeTraining" });
-		if (!form.privacyEnableFreeMayPublishPrompts) lines.push({ key: "summaryNoPublishing" });
+		// The publish-prompts setting is stored but not enforced by the gateway, so it is not listed as a restriction.
 		if (!form.privacyEnableInputOutputLogging) lines.push({ key: "summaryNoLogging" });
 		if (form.providerRestrictionMode === "allowlist") lines.push({ key: "summaryProvidersAllowed", values: { count: form.providerRestrictionProviderIds.length } });
 		else if (form.providerRestrictionMode === "blocklist" && form.providerRestrictionProviderIds.length) lines.push({ key: "summaryProvidersBlocked", values: { count: form.providerRestrictionProviderIds.length } });

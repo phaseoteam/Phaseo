@@ -1,23 +1,26 @@
-import type { ReactNode } from "react";
+import { formatUsd } from "@phaseo/app-kit/format";
 import { Tags } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { SettingsClassifier, SettingsClassifiersInitialData } from "@/lib/fetchers/internal/settingsTypes";
-import { formatPercent, formatUsd } from "./classifierForm";
-
-function Notice({ children }: { children: ReactNode }) {
-	return <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">{children}</p>;
-}
+import { formatPercent } from "./classifierForm";
 
 export default function ClassifiersSettingsClient({ data }: { data: SettingsClassifiersInitialData }) {
 	const t = useTranslations("SettingsUI.classifiers");
-	if (!data.workspaceId) return <Notice>{t("selectWorkspace")}</Notice>;
-	if (!data.canManageClassifiers) return <Notice>{t("adminsOnly")}</Notice>;
+	if (!data.workspaceId || !data.canManageClassifiers) {
+		return (
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{data.workspaceId ? t("adminsOnly") : t("selectWorkspace")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		);
+	}
 	if (!data.classifiers.length) {
 		return (
-			<Empty className="rounded-md border border-dashed p-8">
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 				<EmptyHeader>
 					<EmptyMedia variant="icon"><Tags className="h-5 w-5" /></EmptyMedia>
 					<EmptyTitle>{t("emptyTitle")}</EmptyTitle>

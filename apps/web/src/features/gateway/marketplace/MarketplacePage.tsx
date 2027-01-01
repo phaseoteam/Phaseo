@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import Link from "@/components/link";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getTranslations } from "@/i18n/server";
@@ -31,7 +32,7 @@ export default function MarketplacePage() {
 	const ranked = [...matching].sort((a, b) => b.descendantCount - a.descendantCount || b.forkCount - a.forkCount || Date.parse(b.created_at) - Date.parse(a.created_at));
 
 	return (
-		<main className="min-h-screen bg-background">
+		<div className="min-h-screen bg-background">
 			<section className="border-b border-border/70">
 				<div className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:py-7">
 					<div className="space-y-4">
@@ -55,7 +56,7 @@ export default function MarketplacePage() {
 					{ranked.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{ranked.map((preset) => <PresetProduct key={preset.id} preset={preset} t={t} />)}</div> : <EmptyState query={query} t={t} />}
 				</section>
 			</div>
-		</main>
+		</div>
 	);
 }
 
@@ -68,4 +69,4 @@ function PresetProduct({ preset, t }: { preset: MarketplacePreset; t: ReturnType
 }
 
 function Publisher({ preset }: { preset: MarketplacePreset }) { return <Link href={`/gateway/marketplace/publishers/${encodeURIComponent(preset.publisher.handle)}`} className="inline-flex items-center gap-2 text-sm hover:underline"><span className="font-medium">{preset.publisher.displayName}</span><BadgeCheck className="size-3.5 text-muted-foreground" /><span className="text-muted-foreground">@{preset.publisher.handle}</span></Link>; }
-function EmptyState({ query, t }: { query: string; t: ReturnType<typeof useTranslations<"Product.gateway">> }) { return <div className="rounded-lg border border-dashed p-12 text-center"><div className="font-heading text-lg font-semibold">{query ? t("noMatchingPresets") : t("marketplaceReady")}</div><p className="mt-2 text-sm text-muted-foreground">{query ? t("tryDifferentPreset") : t("publicPresetsSoon")}</p></div>; }
+function EmptyState({ query, t }: { query: string; t: ReturnType<typeof useTranslations<"Product.gateway">> }) { return <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{query ? t("noMatchingPresets") : t("marketplaceReady")}</EmptyTitle><EmptyDescription>{query ? t("tryDifferentPreset") : t("publicPresetsSoon")}</EmptyDescription></EmptyHeader></Empty>; }

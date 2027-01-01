@@ -22,7 +22,6 @@ paths:
           description: 欧盟区域提供商路由（仅文本）
         - url: https://us.api.phaseo.app/v1
           description: 美国区域提供商路由（仅文本）
-      x-beta: true
       tags:
         - Gateway
       operationId: listModels
@@ -308,7 +307,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /models/{author}/{slug}/endpoints:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listModelEndpoints
@@ -432,7 +430,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /models/me:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listTeamModels
@@ -611,7 +608,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /providers:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listProviders
@@ -671,7 +667,6 @@ paths:
                     type: string
   /generations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getGeneration
@@ -729,6 +724,8 @@ paths:
       operationId: createChatCompletion
       summary: 创建聊天补全
       description: 为聊天消息创建补全结果。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -753,6 +750,10 @@ paths:
         '200':
           description: 聊天补全响应
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -783,6 +784,8 @@ paths:
       operationId: createResponse
       summary: 创建响应
       description: 使用 Responses API 创建响应。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -807,6 +810,10 @@ paths:
         '200':
           description: 响应
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -823,6 +830,90 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: 获取后台响应
+      description: '返回使用 `background: true` 创建的响应及其当前状态。排队或处理中时，output 为空，usage 为 null；完成后与同步响应的结构相同。只能获取在调用方工作区中创建的后台响应。'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: 创建后台响应时返回的 Phaseo 响应 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 后台响应
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: 未授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 你的工作区中没有此 ID 的后台响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 无法连接提供商；任务不受影响
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: 取消后台响应
+      description: '取消使用 `background: true` 创建的响应，并返回其当前状态。已经结束的任务按原样返回。任务停止前产生的用量会计费。'
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: 创建后台响应时返回的 Phaseo 响应 ID。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 后台响应
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: 未授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 你的工作区中没有此 ID 的后台响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 无法连接提供商；任务不受影响
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -906,6 +997,8 @@ paths:
       operationId: createAnthropicMessage
       summary: 创建消息
       description: 使用 Anthropic Messages API 创建消息。
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -932,6 +1025,10 @@ paths:
         '200':
           description: 消息响应
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -951,7 +1048,6 @@ paths:
                 type: string
   /embeddings:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createEmbedding
@@ -970,9 +1066,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingsResponse'
+  /embeddings/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listEmbeddingModels
+      summary: 列出嵌入模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /moderations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createModeration
@@ -993,7 +1113,6 @@ paths:
                 $ref: '#/components/schemas/ModerationsResponse'
   /rerank:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createRerank
@@ -1035,7 +1154,6 @@ paths:
                 $ref: '#/components/schemas/DecisionCreateResponse'
   /extractions:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createExtraction
@@ -1054,9 +1172,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractionResponse'
+  /rerank/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listRerankModels
+      summary: 列出重排序模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/speech:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createSpeech
@@ -1076,9 +1218,33 @@ paths:
               schema:
                 type: string
                 format: binary
+  /audio/speech/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listSpeechModels
+      summary: 列出语音合成模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/transcriptions:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createTranscription
@@ -1097,9 +1263,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AudioTranscriptionResponse'
+  /audio/transcriptions/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listTranscriptionModels
+      summary: 列出转录模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /audio/transcriptions/models/{author}/{slug}:
+    get:
+      tags:
+        - Gateway
+      operationId: getTranscriptionModel
+      summary: 获取转录模型
+      description: 按此API提供的方式返回一个模型。别名会解析为其Phaseo模型ID。
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: 模型作者或组织段。
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          description: 模型 slug 段。
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModel'
+        '404':
+          description: 该模型不存在，或此API不提供该模型。
   /audio/translations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createTranslation
@@ -1149,6 +1368,27 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: 仅限 Google 思考模型。`google/gemini-4-live` 接受 `minimal`（其快速默认值）、`low`、`medium` 和 `high`；`google/gemini-3.8-live-extended-thinking` 接受 `low`、`medium` 和 `high`。
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: '`google/gemini-4-live-translate` 等 Live Translate 模型必填，其他模型会拒绝。'
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: 要说的语言的 BCP-47 代码，例如 `es` 或 `pt-BR`。
+                    echo_target_language:
+                      type: boolean
+                      description: 同时播报已是目标语言的输入。
                 source:
                   type: string
                   enum:
@@ -1215,7 +1455,7 @@ paths:
         - Gateway
       operationId: createLiveSession
       summary: 创建 GPT Live 会话
-      description: 创建计量的 GPT Live 语音会话，将推理委托给 Responses 后端模型，并返回中继连接信息。函数工具在你的客户端运行：中继转发每个 `function_call`，并接受其 `function_call_output`，随后接受 `response.create`。
+      description: 创建按用量计费的 GPT Live 语音会话，并将推理委托给 Responses 后端模型。使用默认的 WebSocket 传输时，返回中继连接信息，函数工具在你的客户端运行：中继会转发每个 `function_call`，并接受其 `function_call_output`，随后是 `response.create`。使用 WebRTC 传输时，发送对等连接的 SDP 提议并应用返回的 SDP 应答；音频随后直接发送到 OpenAI，并可使用待机。此时函数工具的结果发送到 `POST /v1/live/sessions/{session_id}/function_call_output`。
       requestBody:
         required: true
         content:
@@ -1235,6 +1475,8 @@ paths:
                   type: string
                   enum:
                     - openai/gpt-live-1
+                    - openai/gpt-live-1.1
+                    - openai/gpt-live-1.2
                 provider:
                   type: string
                   enum:
@@ -1361,6 +1603,44 @@ paths:
                     parallel_tool_calls:
                       type: boolean
                       default: true
+                transport:
+                  type: object
+                  description: 客户端的连接方式。`websocket`（默认）使用 Phaseo 中继。`webrtc` 接收对等连接的 SDP 提议（最多 64 KB），并返回 SDP 应答。
+                  additionalProperties: false
+                  required:
+                    - type
+                  properties:
+                    type:
+                      type: string
+                      default: websocket
+                      enum:
+                        - websocket
+                        - webrtc
+                    sdp:
+                      type: string
+                      maxLength: 65536
+                      description: ICE 收集完成后来自 `RTCPeerConnection` 的 SDP 提议。
+                wake_policy:
+                  type: object
+                  description: 仅限 WebRTC。在推理开始前等待语音，等待时间按较低的待机费率计费。
+                  additionalProperties: false
+                  required:
+                    - type
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - speech
+                    vad_threshold:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                      description: 唤醒会话所需的语音证据强度，取值 0 到 1。默认值为 0.5。
+                idle_timeout_s:
+                  type: integer
+                  minimum: 5
+                  maximum: 60
+                  description: 仅限 WebRTC。无语音达到该秒数后返回待机。需要 `wake_policy`。
       responses:
         '201':
           description: 已创建 GPT Live 会话
@@ -1409,9 +1689,119 @@ paths:
                         type: string
                       url:
                         type: string
+                  transport:
+                    type: object
+                    description: 仅限 WebRTC 会话：使用 `setRemoteDescription` 应用的 SDP 应答。
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - webrtc
+                      sdp:
+                        type: string
                   billing:
                     type: object
                     additionalProperties: true
+  /live/sessions/{session_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getLiveSession
+      summary: 获取 GPT Live 会话
+      description: 返回 GPT Live 会话的状态、待机状态和 Phaseo 警告，并在会话结束后返回带账单的 `session.ended` 事件。WebRTC 客户端无法使用 OpenAI 的数据通道，因此在这里读取 Phaseo 的事件。
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: GPT Live 会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveSessionStatus'
+  /live/sessions/{session_id}/close:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: closeLiveSession
+      summary: 结束 GPT Live WebRTC 会话
+      description: 为数据通道未打开的客户端通过 Phaseo 结束 WebRTC 会话。最终账单可通过 `GET /v1/live/sessions/{session_id}` 获取。
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: GPT Live 会话正在结束
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveSessionStatus'
+  /live/sessions/{session_id}/function_call_output:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: sendLiveFunctionCallOutput
+      summary: 发送 GPT Live 函数结果
+      description: 为 WebRTC 会话返回函数工具的结果。浏览器的数据通道无法发送工具事件，因此由你的服务器把每个输出发送到这里，再由 Phaseo 传给通话。Phaseo 只接受针对后端发起的调用的输出，每个调用一次。默认情况下，它随后会请求后端回复；当后端同时发起多个调用时，请在除最后一个之外的每个输出上将 `create_response` 设为 false。
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - call_id
+                - output
+              properties:
+                call_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: 后端 `function_call` 项的 `call_id`。
+                output:
+                  type: string
+                  maxLength: 65536
+                  description: 函数的结果，最大 64 KB。
+                create_response:
+                  type: boolean
+                  default: true
+                  description: 在此输出之后请求后端回复。如果同一轮次还有更多输出要发送，请将其设为 false。
+      responses:
+        '202':
+          description: 输出已发送到通话
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - accepted
+                  call_id:
+                    type: string
+                  response_requested:
+                    type: boolean
+        '404':
+          description: 会话不存在，或后端没有发起过此 `call_id` 的调用
+        '409':
+          description: 该调用已有输出、会话已结束，或 Phaseo 正在重新连接到通话，可以重试该请求
   /audio/realtime/sessions/{session_id}/relay:
     get:
       x-beta: true
@@ -1626,7 +2016,6 @@ paths:
                     additionalProperties: true
   /images/generations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createImage
@@ -1650,7 +2039,6 @@ paths:
                 type: string
   /images/edits:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createImageEdit
@@ -1672,6 +2060,102 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listImageModels
+      summary: 列出图像模型
+      description: 返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: 可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: 模型列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /3d:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createThreeD
+      summary: 生成 3D 资产
+      description: 提交提示词或参考图。轮询任务直至完成，再请求下载链接。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreeDGenerationRequest'
+      responses:
+        '202':
+          description: 已接受生成请求
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+  /3d/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDJob
+      summary: 查询 3D 任务
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 当前任务状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+        '404':
+          description: 此工作区无法访问该任务
+      description: 每隔 5 至 10 秒查询一次，直到状态为 completed、failed 或 expired。
+  /3d/{job_id}/content:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDContent
+      summary: 获取带签名的 GLB 下载链接
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 链接短期有效。下载时请勿发送 Phaseo 密钥。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDContent'
+        '404':
+          description: 此工作区无法访问该任务
+        '409':
+          description: 资产尚未就绪
+        '410':
+          description: 资产已过期
+      description: 链接短期有效。下载时请勿发送 Phaseo 密钥。
   /videos:
     get:
       x-beta: true
@@ -1905,7 +2389,6 @@ paths:
                     type: integer
   /ocr:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createOcr
@@ -1946,7 +2429,6 @@ paths:
                 $ref: '#/components/schemas/ParseResponse'
   /music/generate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: generateMusic
@@ -1967,7 +2449,6 @@ paths:
                 $ref: '#/components/schemas/MusicGenerateResponse'
   /music/generate/{music_id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMusicGeneration
@@ -1994,7 +2475,7 @@ paths:
         - Gateway
       operationId: uploadFile
       summary: 上传文件
-      description: '`/batches/files`的兼容别名。上传文件以进行批处理，并返回上游文件元数据。传入`model`以便Phaseo推断上游提供商。对于同时省略`model`和`provider`的旧客户端，默认使用OpenAI。'
+      description: 上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。 使用 Kimi 时，指定 provider=moonshotai 和 purpose=image 或 purpose=video。
       parameters:
         - name: model
           in: query
@@ -2013,6 +2494,7 @@ paths:
               - groq
               - together
               - mistral
+              - moonshotai
         - name: x-ai-stats-provider
           in: header
           required: false
@@ -2092,6 +2574,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 未找到文件，或文件不属于该工作区
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Gateway
+      operationId: deleteUserDataFile
+      summary: Delete a user data file
+      description: Deletes an OpenAI user_data file owned by the authenticated workspace.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
         '404':
           description: 未找到文件，或文件不属于该工作区
           content:
@@ -2626,7 +3138,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /analytics:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getActivityAlias
@@ -2731,7 +3242,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /analytics/export:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: exportAnalyticsCsv
@@ -2809,7 +3319,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /credits:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getCredits
@@ -2849,7 +3358,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /credits/topups:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createCreditTopup
@@ -2926,7 +3434,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /credits/topups/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getCreditTopup
@@ -2979,7 +3486,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /key:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getCurrentApiKey
@@ -3012,7 +3518,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listApiKeys
@@ -3072,7 +3577,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createApiKey
@@ -3117,7 +3621,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getApiKey
@@ -3156,7 +3659,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateApiKey
@@ -3207,7 +3709,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteApiKey
@@ -3247,7 +3748,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys/{id}/rotate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: rotateApiKey
@@ -3280,7 +3780,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys/{id}/invalidate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: invalidateApiKeyCache
@@ -3835,7 +4334,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/settings:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspaceNotificationSettings
@@ -3855,13 +4353,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       security: []
       tags:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: 更新工作区通知设置
-      description: 更新一个或多个持久化的通知策略部分。开启自动充值，或更改其金额、阈值或付款方式，需要 `billing:write`、已保存付款方式的标识符以及已验证的双重身份验证，且使用 Phaseo 登录的应用无法执行此操作。关闭自动充值只需 `settings:write`。现有的自动充值配置可在不重复 MFA 确认的情况下更新。跳过双重身份验证（`mfa_bypass_acknowledged` 和 `mfa_bypass_phrase`）只能在设置中接受；API 会拒绝。付款收取仍是交互式账户流程。
+      description: 更新一个或多个持久化的通知策略部分。此处只能关闭自动充值，这需要 `settings:write`。开启自动充值，或更改其金额、阈值或付款方式，需要本人身份验证器应用中的验证码，因此须在“设置 - 额度”中完成：API 会返回 `403` 和 `confirmation_required`。跳过双重身份验证的字段（`mfa_bypass_acknowledged` 和 `mfa_bypass_phrase`）会被拒绝。付款收取仍是交互式账户流程。
       requestBody:
         required: true
         content:
@@ -3883,7 +4380,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /apps:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceApps
@@ -3918,7 +4414,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /apps/{id}:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceApp
@@ -3952,7 +4447,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /apps/{id}/merge:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: mergeWorkspaceApp
@@ -3986,7 +4480,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /logs:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGatewayRequestLogs
@@ -4068,7 +4561,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /logs/{requestId}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getGatewayRequestLog
@@ -4452,7 +4944,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /byok:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listProviderCredentials
@@ -4490,7 +4981,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createProviderCredential
@@ -4517,7 +5007,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /byok/reorder:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: reorderProviderCredentials
@@ -4551,7 +5040,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getProviderCredential
@@ -4571,7 +5059,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateProviderCredential
@@ -4597,7 +5084,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteProviderCredential
@@ -4739,7 +5225,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /budgets:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceBudgets
@@ -4759,7 +5244,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspaceBudget
@@ -4793,7 +5277,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspaceBudget
@@ -4813,7 +5296,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceBudget
@@ -4839,7 +5321,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspaceBudget
@@ -4860,7 +5341,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /department-budgets:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listDepartmentBudgets
@@ -4888,7 +5368,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createDepartmentBudget
@@ -4922,7 +5401,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getDepartmentBudget
@@ -4942,7 +5420,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDepartmentBudget
@@ -4968,7 +5445,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteDepartmentBudget
@@ -5111,7 +5587,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/policies:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listRateLimitPolicies
@@ -5149,7 +5624,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createRateLimitPolicy
@@ -5184,7 +5658,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getRateLimitPolicy
@@ -5204,7 +5677,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateRateLimitPolicy
@@ -5230,7 +5702,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteRateLimitPolicy
@@ -5251,7 +5722,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/assignments:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listRateLimitAssignments
@@ -5302,7 +5772,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createRateLimitAssignment
@@ -5337,7 +5806,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getRateLimitAssignment
@@ -5357,7 +5825,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateRateLimitAssignment
@@ -5383,7 +5850,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteRateLimitAssignment
@@ -5404,7 +5870,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /spend-rules:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSpendRules
@@ -5424,7 +5889,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createSpendRule
@@ -5459,7 +5923,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getSpendRule
@@ -5479,7 +5942,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateSpendRule
@@ -5505,7 +5967,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteSpendRule
@@ -5534,7 +5995,6 @@ paths:
           type: string
           format: uuid
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testSpendRule
@@ -5563,7 +6023,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: previewSpendRule
@@ -5592,7 +6051,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSpendRuleHistory
@@ -5632,7 +6090,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /spend-blocks:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSpendBlocks
@@ -5678,7 +6135,6 @@ paths:
           type: string
           format: uuid
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: liftSpendBlock
@@ -5872,7 +6328,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceNotificationDestinations
@@ -5892,7 +6347,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspaceNotificationDestination
@@ -5919,7 +6373,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/{id}:
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspaceNotificationDestination
@@ -5947,7 +6400,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testWorkspaceNotificationDestinationConfig
@@ -5974,7 +6426,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/{id}/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testWorkspaceNotificationDestination
@@ -6002,7 +6453,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/{id}/rotate-secret:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: rotateWorkspaceNotificationDestinationSecret
@@ -6030,7 +6480,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/routes:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceNotificationRoutes
@@ -6051,7 +6500,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/routes/{eventKind}:
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceNotificationRoute
@@ -6084,7 +6532,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data-contribution:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getDataContributionSettings
@@ -6105,7 +6552,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data-contribution/consent:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDataContributionConsent
@@ -6132,7 +6578,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data-contribution/classifiers:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createDataContributionClassifier
@@ -6161,7 +6606,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/DataContributionClassifierId'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDataContributionClassifier
@@ -6187,7 +6631,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteDataContributionClassifier
@@ -6208,7 +6651,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /oauth-clients:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listOAuthClients
@@ -6228,7 +6670,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createOAuthClient
@@ -6257,7 +6698,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/OAuthClientId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getOAuthClient
@@ -6277,7 +6717,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateOAuthClient
@@ -6303,7 +6742,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteOAuthClient
@@ -6324,7 +6762,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /oauth-clients/{client_id}/regenerate-secret:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: regenerateOAuthClientSecret
@@ -6517,7 +6954,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGuardrails
@@ -6540,7 +6976,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createGuardrail
@@ -6569,7 +7004,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/GuardrailId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getGuardrail
@@ -6589,7 +7023,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateGuardrail
@@ -6615,7 +7048,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteGuardrail
@@ -6638,7 +7070,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/GuardrailId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGuardrailKeys
@@ -6658,7 +7089,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: replaceGuardrailKeys
@@ -6685,7 +7115,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/keys/add:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: addGuardrailKeys
@@ -6714,7 +7143,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/keys/remove:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeGuardrailKeys
@@ -6743,7 +7171,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/members:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGuardrailMembers
@@ -6766,7 +7193,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/members/add:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: addGuardrailMembers
@@ -6795,7 +7221,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/members/remove:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeGuardrailMembers
@@ -6824,7 +7249,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /management-keys:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listManagementKeys
@@ -6853,7 +7277,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createManagementKey
@@ -6900,7 +7323,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getManagementKey
@@ -6932,7 +7354,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateManagementKey
@@ -6976,7 +7397,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteManagementKey
@@ -7009,7 +7429,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /activity:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getActivity
@@ -7077,7 +7496,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /audit-events:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceAuditEvents
@@ -7140,7 +7558,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaces
@@ -7182,7 +7599,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspace
@@ -7221,7 +7637,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspace
@@ -7260,7 +7675,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspace
@@ -7311,7 +7725,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspace
@@ -7357,7 +7770,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceMembers
@@ -7388,7 +7800,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members/add:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: addWorkspaceMembers
@@ -7435,7 +7846,6 @@ paths:
                 $ref: '#/components/schemas/WorkspaceMemberAddResponse'
   /workspaces/{id}/members/remove:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeWorkspaceMembers
@@ -7476,7 +7886,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members/{user_id}:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceMemberRole
@@ -7529,7 +7938,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/invites:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceInvites
@@ -7559,7 +7967,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspaceInvite
@@ -7600,7 +8007,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/invites/{invite_id}:
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspaceInvite
@@ -7636,7 +8042,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/join-requests:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceJoinRequests
@@ -7678,7 +8083,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/join-requests/{request_id}/approve:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: approveWorkspaceJoinRequest
@@ -7714,7 +8118,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/join-requests/{request_id}/reject:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: rejectWorkspaceJoinRequest
@@ -7750,7 +8153,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/logging-policy:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getObservabilityLoggingPolicy
@@ -7770,7 +8172,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateObservabilityLoggingPolicy
@@ -7803,7 +8204,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listObservabilityDestinations
@@ -7832,7 +8232,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createObservabilityDestination
@@ -7871,7 +8270,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getObservabilityDestination
@@ -7899,7 +8297,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateObservabilityDestination
@@ -7939,7 +8336,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteObservabilityDestination
@@ -7968,7 +8364,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /organisations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listOrganisations
@@ -8037,7 +8432,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /pricing/models:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPricingModels
@@ -8066,7 +8460,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /pricing/calculate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: calculatePricing
@@ -8126,7 +8519,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /health/providers/{provider_id}/derank:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getProviderDerankStatus
@@ -8201,7 +8593,6 @@ paths:
           description: 欧盟区域提供商路由（仅文本）
         - url: https://us.api.phaseo.app/v1
           description: 美国区域提供商路由（仅文本）
-      x-beta: true
       tags:
         - Gateway
       operationId: getHealth
@@ -8411,7 +8802,6 @@ paths:
                     type: integer
   /music/generations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: generateMusicAlias
@@ -8432,7 +8822,6 @@ paths:
                 $ref: '#/components/schemas/MusicGenerateResponse'
   /music/generations/{music_id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMusicGenerationAlias
@@ -8920,7 +9309,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data/models:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listDataModels
@@ -9052,7 +9440,6 @@ paths:
                     type: string
   /presets:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPresets
@@ -9087,7 +9474,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createPreset
@@ -9120,7 +9506,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /presets/publisher:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getPresetPublisher
@@ -9134,7 +9519,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/PresetPublisherResponse'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: updatePresetPublisher
@@ -9169,7 +9553,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PresetId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getPreset
@@ -9189,7 +9572,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updatePreset
@@ -9227,7 +9609,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deletePreset
@@ -9262,7 +9643,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PresetId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPresetVersions
@@ -9282,7 +9662,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: publishPresetVersion
@@ -9323,7 +9702,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PresetId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPresetLabels
@@ -9347,7 +9725,6 @@ paths:
       - $ref: '#/components/parameters/PresetId'
       - $ref: '#/components/parameters/PresetLabel'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: setPresetLabel
@@ -9385,7 +9762,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deletePresetLabel
@@ -9418,7 +9794,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /presets/{id}/fork:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: forkPreset
@@ -9459,7 +9834,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /presets/{id}/upstream:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: applyPresetUpstreamVersion
@@ -9500,7 +9874,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /settings:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspaceSettings
@@ -9520,7 +9893,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceSettings
@@ -9553,7 +9925,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/dynamic-routes:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listDynamicRoutes
@@ -9582,7 +9953,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createDynamicRoute
@@ -9617,7 +9987,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/DynamicRouteId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getDynamicRoute
@@ -9637,7 +10006,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDynamicRoute
@@ -9669,7 +10037,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteDynamicRoute
@@ -9703,7 +10070,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/dynamic-routes/{id}/keys:
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: replaceDynamicRouteKeys
@@ -9744,7 +10110,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/dynamic-routes/{id}/versions/{version}/deploy:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: deployDynamicRouteVersion
@@ -9774,7 +10139,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /endpoints:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listEndpoints
@@ -9789,7 +10153,6 @@ paths:
                 $ref: '#/components/schemas/EndpointCatalogueResponse'
   /me:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMe
@@ -9816,7 +10179,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /me/profile:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMyProfile
@@ -9842,7 +10204,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateMyProfile
@@ -9881,7 +10242,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /me/authorized-apps:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listAuthorizedApps
@@ -9908,7 +10268,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /me/authorized-apps/{id}:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: reduceAuthorizedAppScopes
@@ -9948,7 +10307,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: revokeAuthorizedApp
@@ -9977,7 +10335,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /invites/accept:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: acceptWorkspaceInvite
@@ -10022,7 +10379,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /invites/requests:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listMyJoinRequests
@@ -10061,7 +10417,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/tier:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getRateLimitTier
@@ -10088,7 +10443,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/tier/raise:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: raiseRateLimitTier
@@ -10174,7 +10528,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/successor/replacements:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSuccessorReplacements
@@ -10194,7 +10547,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: saveSuccessorReplacement
@@ -10226,7 +10578,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeSuccessorReplacement
@@ -10266,7 +10617,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testObservabilityDestinationConfig
@@ -10299,7 +10649,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/{id}/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testObservabilityDestination
@@ -10328,7 +10677,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/{id}/sample:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: sendObservabilityDestinationSample
@@ -10357,7 +10705,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /security/report-leaked-key:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: reportLeakedKey
@@ -10419,6 +10766,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: 月之暗面直连路由收到随机数后，由 Kimi 返回的受理签名。
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Kimi 受理请求时的 Unix 时间戳（毫秒）。
+      schema:
+        type: string
     PublicRequestId:
       description: 服务器生成的公开请求标识符。对于推理请求，它是响应和请求日志中使用的生成 ID。客户端提供的 x-request-id 值不会替换它。
       schema:
@@ -10449,6 +10804,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: 发送新的 UUID，向月之暗面直连 API 请求签名。
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -10558,6 +10919,48 @@ components:
         type: string
         format: uuid
   schemas:
+    LiveSessionStatus:
+      type: object
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+        session_id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        transport:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - websocket
+                - webrtc
+        standby:
+          type: boolean
+          nullable: true
+          description: WebRTC 会话处于待机时为 true。未知或会话已结束时为 null。
+        warnings:
+          type: array
+          description: 会话期间发送的 `session.warning` 事件。
+          items:
+            type: object
+            additionalProperties: true
+        ended:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: 会话结束后为 `session.ended` 事件，否则为 null。
+        billing:
+          type: object
+          additionalProperties: true
     MeResponse:
       type: object
       required:
@@ -11067,6 +11470,10 @@ components:
           type: boolean
           nullable: true
           description: 将路由限制为支持零数据保留的提供商。
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: 将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 trusted_execution_unavailable。
         data_collection:
           type: string
           nullable: true
@@ -11075,6 +11482,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -11223,6 +11633,21 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: ScaleDown Compress 选项。最后一条用户消息是问题，之前的消息是上下文。不支持输出 token 限制；请使用不设限制的 Chat Completions 或 Responses。
+          properties:
+            rate:
+              description: 压缩率：auto（默认），或要移除的 token 比例，严格介于 0 和 1 之间。
+              oneOf:
+                - type: string
+                  enum:
+                    - auto
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:
@@ -12195,7 +12620,7 @@ components:
               nullable: true
             - type: array
               items:
-                $ref: '#/components/schemas/MessageContentPart'
+                $ref: '#/components/schemas/ChatInputContentPart'
         name:
           type: string
         tool_calls:
@@ -12317,6 +12742,14 @@ components:
           type: string
         data:
           type: string
+    ChatInputContentPart:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentPart'
+        - $ref: '#/components/schemas/ChatInputImagePart'
+        - $ref: '#/components/schemas/AudioContentPart'
+        - $ref: '#/components/schemas/ChatInputVideoPart'
+        - $ref: '#/components/schemas/FileContentPart'
+        - $ref: '#/components/schemas/ToolCallContentPart'
     MessageContentPart:
       oneOf:
         - $ref: '#/components/schemas/TextContentPart'
@@ -12370,6 +12803,32 @@ components:
           $ref: '#/components/schemas/CacheControl'
         prompt_cache_breakpoint:
           $ref: '#/components/schemas/PromptCacheBreakpoint'
+    ChatInputImagePart:
+      type: object
+      required:
+        - type
+        - image_url
+      properties:
+        type:
+          type: string
+          enum:
+            - image_url
+        image_url:
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ImageContentPart:
       type: object
       required:
@@ -12461,6 +12920,28 @@ components:
                 - ogg
                 - pcm16
                 - pcm24
+    ChatInputVideoPart:
+      type: object
+      required:
+        - type
+        - video_url
+      properties:
+        type:
+          type: string
+          enum:
+            - input_video
+            - video_url
+        video_url:
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     VideoContentPart:
       type: object
       required:
@@ -12592,6 +13073,10 @@ components:
                 - parallel
                 - perplexity
                 - tinyfish
+                - deepseek
+            mode:
+              type: string
+              description: 引擎的搜索方式。Exa：lite、auto（默认）、deep-lite、deep、agent-minimal 或 agent-low。Parallel：turbo、fast、basic、advanced（默认）、task-lite 或 task-base。Perplexity：standard（默认）或 fast。其他引擎没有模式。只能在工具上设置。
             max_results:
               type: integer
               minimum: 1
@@ -12607,6 +13092,9 @@ components:
             include_highlights:
               type: boolean
           additionalProperties: false
+        mode:
+          type: string
+          description: 引擎的搜索方式。Exa：lite、auto（默认）、deep-lite、deep、agent-minimal 或 agent-low。Parallel：turbo、fast、basic、advanced（默认）、task-lite 或 task-base。Perplexity：standard（默认）或 fast。其他引擎没有模式。只能在工具上设置。
         max_results:
           type: integer
           minimum: 1
@@ -12621,6 +13109,7 @@ components:
             - parallel
             - perplexity
             - tinyfish
+            - deepseek
         language:
           type: string
         page:
@@ -12690,6 +13179,10 @@ components:
             - parallel
             - perplexity
             - tinyfish
+            - deepseek
+        mode:
+          type: string
+          description: 引擎的搜索方式。Exa：lite、auto（默认）、deep-lite、deep、agent-minimal 或 agent-low。Parallel：turbo、fast、basic、advanced（默认）、task-lite 或 task-base。Perplexity：standard（默认）或 fast。其他引擎没有模式。只能在工具上设置。
         max_results:
           type: integer
           minimum: 1
@@ -12733,6 +13226,7 @@ components:
             - exa
             - firecrawl
             - parallel
+            - deepseek
         max_uses:
           type: integer
           minimum: 1
@@ -12807,6 +13301,35 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+    ResponsesTool:
+      oneOf:
+        - $ref: '#/components/schemas/TextGenerateTool'
+        - $ref: '#/components/schemas/OpenAIVideoReadToolDefinition'
+        - $ref: '#/components/schemas/OpenAIClockToolDefinition'
+    OpenAIVideoReadToolDefinition:
+      type: object
+      required:
+        - type
+        - execution
+      properties:
+        type:
+          type: string
+          enum:
+            - video_read
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+    OpenAIClockToolDefinition:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - clock
     SubagentToolDefinition:
       type: object
       required:
@@ -12972,6 +13495,28 @@ components:
         max_tokens:
           type: integer
           minimum: 0
+    ResponsesReasoningConfig:
+      allOf:
+        - $ref: '#/components/schemas/OpenAIReasoningConfig'
+        - type: object
+          properties:
+            experimental:
+              type: object
+              description: GPT-6.3 Astra 的持久推理。需要 clock 工具，不能与 reasoning effort 或 truncation 同时使用。
+              additionalProperties: false
+              required:
+                - persistent
+              properties:
+                persistent:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - deadline
+                  properties:
+                    deadline:
+                      type: string
+                      enum:
+                        - 24h
     ImageConfig:
       type: object
       properties:
@@ -13144,6 +13689,119 @@ components:
                 user: '#/components/schemas/AnthropicMessage'
                 assistant: '#/components/schemas/AnthropicMessage'
                 system: '#/components/schemas/AnthropicSystemMessage'
+        mcp_servers:
+          type: array
+          description: 直接请求 Claude Opus 5.6 和 Sonnet 5.6 时使用的 HTTPS MCP 服务器。
+          minItems: 1
+          items:
+            type: object
+            required:
+              - type
+              - name
+              - url
+            properties:
+              type:
+                type: string
+                enum:
+                  - url
+              name:
+                type: string
+                pattern: ^[a-zA-Z0-9_-]+$
+              url:
+                type: string
+                format: uri
+                pattern: ^[Hh][Tt][Tt][Pp][Ss]://
+              authorization_token:
+                type: string
+                minLength: 1
+                writeOnly: true
+            additionalProperties: false
+        thinking:
+          type: object
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              enum:
+                - adaptive
+                - enabled
+                - disabled
+                - between_tools
+            display:
+              type: string
+              enum:
+                - summarized
+                - omitted
+                - titles
+            block_binding:
+              type: object
+              required:
+                - prefix_mismatch_behavior
+              properties:
+                prefix_mismatch_behavior:
+                  type: string
+                  enum:
+                    - error
+                    - drop_block
+            budget_tokens:
+              type: integer
+              minimum: 1024
+        output_format:
+          type: object
+          description: 旧版 JSON 架构格式。建议使用 output_config.format。
+          required:
+            - type
+            - schema
+          properties:
+            type:
+              type: string
+              enum:
+                - json_schema
+            schema:
+              type: object
+              additionalProperties: true
+        output_config:
+          type: object
+          description: 响应的推理强度和 JSON 架构。
+          properties:
+            effort:
+              type: string
+              enum:
+                - low
+                - medium
+                - high
+                - xhigh
+                - max
+            task_budget:
+              type: object
+              required:
+                - type
+                - total
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - tokens
+                total:
+                  type: integer
+                  minimum: 20000
+                remaining:
+                  type: integer
+            format:
+              type: object
+              nullable: true
+              required:
+                - type
+                - schema
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - json_schema
+                schema:
+                  type: object
+                  additionalProperties: true
         max_tokens:
           type: integer
           minimum: 1
@@ -13175,8 +13833,31 @@ components:
           type: array
           description: 兼容 Anthropic 的工具，以及由网关管理的服务器工具。
           items:
-            oneOf:
+            anyOf:
               - $ref: '#/components/schemas/AnthropicTool'
+              - type: object
+                required:
+                  - type
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - computer_toolset_20260801
+                      - text_editor_20250728
+                      - code_execution_20260521
+                      - advisor_20260301
+                      - mcp_toolset
+                  name:
+                    type: string
+                  model:
+                    type: string
+                  mcp_server_name:
+                    type: string
+                  tools:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnthropicTool'
+                additionalProperties: true
               - $ref: '#/components/schemas/GatewayDatetimeToolDefinition'
               - $ref: '#/components/schemas/GatewayWebSearchToolDefinition'
               - $ref: '#/components/schemas/GatewayWebFetchToolDefinition'
@@ -13261,6 +13942,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnthropicContentBlock'
+        input_transformations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              path:
+                type: string
+              reason:
+                type: string
+        stop_details:
+          type: object
+          additionalProperties: true
         stop_reason:
           type: string
         stop_sequence:
@@ -13309,7 +14004,33 @@ components:
             - type: string
             - type: array
               items:
-                $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                oneOf:
+                  - $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                  - type: object
+                    required:
+                      - type
+                      - tool
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - tool_addition
+                          - tool_removal
+                      tool:
+                        type: object
+                        required:
+                          - type
+                        properties:
+                          type:
+                            type: string
+                            enum:
+                              - tool_reference
+                              - tool_definition
+                          name:
+                            type: string
+                          definition:
+                            type: object
+                            additionalProperties: true
         output_config:
           type: object
           description: 在不重启提示词缓存的情况下，更改 Claude 在后续轮次中的强度级别。在已发送的消息之后发送，将 `content` 留空，并在后续请求中把它保留在原位；插入到更早的位置会改变已缓存的前缀。不支持逐消息强度的路由会改为把当前生效的级别作为顶层强度，这样不会保留缓存。
@@ -13350,6 +14071,28 @@ components:
             - image
             - tool_use
             - tool_result
+            - thinking
+            - redacted_thinking
+            - server_tool_use
+            - mcp_tool_listing
+            - mcp_tool_use
+            - mcp_tool_result
+            - advisor_tool_result
+            - advisor_redacted_result
+            - code_execution_tool_result
+            - document
+        thinking:
+          type: string
+        signature:
+          type: string
+        data:
+          type: string
+        mcp_server_name:
+          type: string
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnthropicTool'
         text:
           type: string
         cache_control:
@@ -13374,7 +14117,15 @@ components:
         tool_use_id:
           type: string
         content:
-          type: string
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: object
+              additionalProperties: true
+      additionalProperties: true
     AnthropicTool:
       type: object
       required:
@@ -13387,8 +14138,11 @@ components:
           description: 允许受支持的 OpenAI 模型在调用方执行此工具时继续处理。路由至其他提供商时会忽略此设置。
         description:
           type: string
+        strict:
+          type: boolean
         input_schema:
           type: object
+          additionalProperties: true
     AnthropicUsage:
       type: object
       properties:
@@ -13442,6 +14196,39 @@ components:
             - type: object
         background:
           type: boolean
+          description: 在后台运行请求，立即返回 queued 状态和用于查询或取消的响应 ID。stream 必须为 false 或未设置，要求零数据保留的工作区不可用。信用额度预留是估算值而非支出上限；任务完成时按实际用量结算，例如反复读取视频时可能超过预留额。
+        background_options:
+          type: object
+          description: OpenAI 后台请求的选项。设置其中任意一项后，请求只会路由到 OpenAI。
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.3-astra、openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: 标识一组相关的后台请求。在后续请求中以相同的模型和完成窗口重复使用它，可获得更高的队列优先级。
+        webhook:
+          type: object
+          description: 后台响应的 Webhook 通知。要求 background 为 true，且 stream 为 false 或不设置；否则请求返回 400 validation_error。
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: 你工作区中处于启用状态的 Webhook 端点。未知或未启用的端点会返回 400 validation_error，原因为 response_webhook_endpoint_not_found_or_inactive。
+            events:
+              type: array
+              description: 要发送的事件：response.status_changed、response.completed（不完整的响应也会发送）、response.failed 和 response.cancelled。也接受通用的 job.* 事件和 completed 这样不带前缀的阶段。省略时使用端点已订阅的事件；新端点默认不订阅 response.* 事件，因此请在此列出，或将其添加到端点。
+              items:
+                type: string
         include:
           type: array
           items:
@@ -13465,7 +14252,7 @@ components:
           type: string
           description: 不支持。Phaseo 不存储响应，因此设置了 previous_response_id 或 conversation 的请求会返回 400 unsupported_param。请在 input 中发送完整对话。
         reasoning:
-          $ref: '#/components/schemas/OpenAIReasoningConfig'
+          $ref: '#/components/schemas/ResponsesReasoningConfig'
         service_tier:
           type: string
           nullable: true
@@ -13501,7 +14288,7 @@ components:
           type: array
           description: 用于模型函数调用和网关服务器工具的工具定义。网关内置服务器工具为 `gateway:datetime`、`gateway:web_search` 和 `gateway:web_fetch`。
           items:
-            $ref: '#/components/schemas/TextGenerateTool'
+            $ref: '#/components/schemas/ResponsesTool'
         top_p:
           type: number
           minimum: 0
@@ -13557,6 +14344,7 @@ components:
       properties:
         id:
           type: string
+          description: Phaseo 响应 ID。对于后台响应，用它来获取或取消该响应。
         object:
           type: string
         created:
@@ -13570,15 +14358,29 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: 提供商为此响应分配的 ID。
+        background:
+          type: boolean
+          description: 使用 background true 创建的响应为 true。
         status:
           type: string
+          description: 响应状态。queued 和 in_progress 仅适用于后台响应；后台响应处于其中任一状态时，output 为空，usage 为 null。cancelled 表示后台响应已被取消。
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
+        incomplete_details:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
         meta:
           type: object
           additionalProperties: true
@@ -13612,14 +14414,59 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses API 输入项。
+      description: Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。视频引用需要 execution 相匹配的 video_read 工具。
       properties:
         type:
           type: string
         id:
+          type: string
+        file_id:
+          type: string
+        audio_url:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        call_id:
+          type: string
+        status:
+          type: string
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
         role:
           type: string
@@ -13646,14 +14493,26 @@ components:
           type: string
           description: 推理项上的原始提供商签名，例如 Claude 的 thinking 签名或 Gemini 的思考签名。需要同时提供 format。
         format:
-          type: string
-          description: 推理项上 signature 或 encrypted_content 的提供商格式。
-          enum:
-            - anthropic-claude-v1
-            - openai-responses-v1
-            - azure-openai-responses-v1
-            - xai-responses-v1
-            - google-gemini-v1
+          description: 对于推理项，表示 signature 或 encrypted_content 的提供商格式。对于原始 PCM 音频，指定其类型和采样率。
+          oneOf:
+            - type: string
+              enum:
+                - anthropic-claude-v1
+                - openai-responses-v1
+                - azure-openai-responses-v1
+                - xai-responses-v1
+                - google-gemini-v1
+                - subquadratic-v1
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - audio/pcm
+                sample_rate:
+                  type: integer
+                  minimum: 8000
+                  maximum: 48000
     ResponsesOutputItem:
       type: object
       description: Responses API 输出项。
@@ -13679,6 +14538,39 @@ components:
           items:
             $ref: '#/components/schemas/ResponsesReasoningSummaryPart'
         encrypted_content:
+          type: string
+        status:
+          type: string
+        execution:
+          type: string
+          enum:
+            - server
+            - client
+        video_id:
+          type: string
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
     ResponsesReasoningSummaryPart:
       type: object
@@ -14211,7 +15103,7 @@ components:
         input:
           type: string
           maxLength: 16384
-          description: 源文本。提供图像时可以为空。
+          description: 源文本。提供图像或文档时可以为空。
         fields:
           type: object
           minProperties: 1
@@ -14225,6 +15117,12 @@ components:
           description: 嵌入式 PNG、JPEG 或 WebP 图像；解码后每张最多 4 MiB，合计最多 8 MiB。
           items:
             $ref: '#/components/schemas/ExtractionImage'
+        documents:
+          type: array
+          maxItems: 4
+          description: 嵌入式 PDF 文档；每个最多 4 MiB。图像和渲染后的 PDF 页面合计不得超过 4 个，图像和文档共享解码后 8 MiB 的上限。
+          items:
+            $ref: '#/components/schemas/ExtractionDocument'
         reference_date:
           type: string
           format: date
@@ -14246,6 +15144,21 @@ components:
           type: string
           maxLength: 5592408
           description: Base64 编码的图像字节，不带数据 URL 前缀。
+    ExtractionDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - content_type
+        - base64
+      properties:
+        content_type:
+          type: string
+          enum:
+            - application/pdf
+        base64:
+          type: string
+          maxLength: 5592408
+          description: Base64 编码的 PDF 字节，不带数据 URL 前缀。
     ExtractionField:
       oneOf:
         - $ref: '#/components/schemas/ExtractionTextField'
@@ -14494,8 +15407,8 @@ components:
           description: 提供商报告的所有处理轮次的输入令牌总数。
         output_tokens:
           type: integer
-          enum:
-            - 0
+          minimum: 0
+          description: 提供商报告的已解码字段值的输出令牌数。输出令牌不计费。
         total_tokens:
           type: integer
           minimum: 0
@@ -14523,7 +15436,7 @@ components:
         models:
           $ref: '#/components/schemas/ModelFallbacks'
         input:
-          description: 文本或带内联图片的消息。音频和视频是面向兼容模型的 Phaseo 扩展；OpenAI 决策路由不支持这些扩展。
+          description: 包含文本、图像、音频、视频或 PDF 文件的文本或用户消息。Google AI Studio Decisions 路由支持 PDF 输入；请使用 input_file，并提供内联 application/pdf 数据 URL 或公开 HTTPS URL。OpenAI Decisions 路由不支持 PDF 输入。
           oneOf:
             - type: string
               maxLength: 10485760
@@ -14540,6 +15453,7 @@ components:
               - $ref: '#/components/schemas/OpenAIDecisionChoiceQuestion'
               - $ref: '#/components/schemas/OpenAIDecisionScoreQuestion'
               - $ref: '#/components/schemas/DecisionBoxQuestion'
+              - $ref: '#/components/schemas/DecisionLocateQuestion'
         provider_options:
           $ref: '#/components/schemas/DecisionProviderOptions'
         safety_identifier:
@@ -14589,6 +15503,25 @@ components:
         instructions:
           type: string
           maxLength: 1048576
+    DecisionLocateQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 查找输入中与描述匹配的部分，并以原文片段的形式返回。需要不含图像、音频或视频的字符串输入，以及支持 locate 的路由，例如 Perplexity Decider V1.3。
+      properties:
+        type:
+          type: string
+          enum:
+            - locate
+        name:
+          type: string
+          maxLength: 1048576
+        instructions:
+          type: string
+          maxLength: 1048576
+          description: 要查找的内容，可以是简短标签（如 "email address"），也可以是指令（如 "Extract the city where the job is located."）。
     DecisionInputMessage:
       type: object
       required:
@@ -14615,6 +15548,7 @@ components:
                   - $ref: '#/components/schemas/DecisionInputImage'
                   - $ref: '#/components/schemas/DecisionInputAudio'
                   - $ref: '#/components/schemas/DecisionInputVideo'
+                  - $ref: '#/components/schemas/DecisionInputFile'
     DecisionInputAudio:
       type: object
       required:
@@ -14682,6 +15616,41 @@ components:
                   type: string
                   maxLength: 25165824
                   pattern: ^(https://|data:video/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$)
+    DecisionInputFile:
+      description: 用于 Google AI Studio Decisions 路由的 PDF 输入。请且仅提供以下一项：作为 base64 application/pdf 数据 URL 的 file_data，或作为公开 HTTPS URL 的 file_url。每个请求的内联 PDF 数据上限为 50 MiB。不支持已上传文件的 ID。
+      oneOf:
+        - $ref: '#/components/schemas/DecisionInputFileData'
+        - $ref: '#/components/schemas/DecisionInputFileUrl'
+    DecisionInputFileData:
+      type: object
+      required:
+        - type
+        - file_data
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_data:
+          type: string
+          maxLength: 73400320
+          pattern: ^data:application/pdf;base64,[A-Za-z0-9+/]+={0,2}$
+    DecisionInputFileUrl:
+      type: object
+      required:
+        - type
+        - file_url
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_url:
+          type: string
+          maxLength: 4096
+          pattern: ^https://\S+$
     DecisionInputText:
       type: object
       required:
@@ -14838,17 +15807,32 @@ components:
               - $ref: '#/components/schemas/DecisionChoiceQuestion'
               - $ref: '#/components/schemas/DecisionScoreQuestion'
               - $ref: '#/components/schemas/LegacyDecisionBoxQuestion'
+              - $ref: '#/components/schemas/LegacyDecisionLocateQuestion'
+              - $ref: '#/components/schemas/DecisionTextQuestion'
+              - $ref: '#/components/schemas/DecisionNumberQuestion'
+              - $ref: '#/components/schemas/DecisionDateQuestion'
+              - $ref: '#/components/schemas/DecisionSpansQuestion'
+              - $ref: '#/components/schemas/DecisionBoxesQuestion'
+              - $ref: '#/components/schemas/DecisionRankingQuestion'
         provider_options:
           $ref: '#/components/schemas/DecisionProviderOptions'
         images:
           type: array
-          maxItems: 4
-          description: 用于具备视觉能力的决策模型的嵌入图像。Clef接受PNG、JPEG或WebP，不支持远程URL。每张图像最多4 MiB和1,600万像素，解码后数据总量最多8 MiB，每个请求体最多13 MiB。
+          maxItems: 32
+          description: 用于视觉决策模型的嵌入图像。限制因模型而异。Clef 2 最多接受 32 张 PNG、JPEG 或 WebP 图像，解码后总计最多 16 MiB，发送给提供商的序列化请求体最多 25 MiB。Clef 和 Clef Flash 最多接受四张图像，每张最多 4 MiB 和 1,600 万像素，解码后总计最多 8 MiB，发送给提供商的序列化请求体最多 13 MiB。Clef Omni 最多接受四张图像，每张最多 4 MiB，解码后总计最多 8 MiB，发送给提供商的序列化请求体最多 37 MiB。不支持远程 URL。
           items:
             oneOf:
               - type: string
                 pattern: ^[Dd][Aa][Tt][Aa]:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$
               - $ref: '#/components/schemas/DecisionImage'
+        audio:
+          type: array
+          minItems: 1
+          maxItems: 8
+          description: 以 base64 数据 URL 提供的 WAV、MP3、FLAC、M4A 或 OGG 音频片段，适用于模型能处理音频的路由，例如 Liquid d1.2。不支持远程 URL。如果该模型没有任何路由能处理音频，这些片段会被忽略。
+          items:
+            type: string
+            pattern: ^[Dd][Aa][Tt][Aa]:[Aa][Uu][Dd][Ii][Oo]/([Ww][Aa][Vv]|[Xx]-[Ww][Aa][Vv]|[Ww][Aa][Vv][Ee]|[Mm][Pp]3|[Mm][Pp][Ee][Gg]|[Ff][Ll][Aa][Cc]|[Mm]4[Aa]|[Mm][Pp]4|[Oo][Gg][Gg]);base64,[A-Za-z0-9+/]+={0,2}$
         meta:
           type: boolean
           default: false
@@ -14877,6 +15861,140 @@ components:
             - box
         instructions:
           $ref: '#/components/schemas/DecisionInstructions'
+    LegacyDecisionLocateQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 查找 state 中与描述匹配的部分，并以原文片段的形式返回。需要不含图像的字符串 state，以及支持 locate 的路由，例如 Perplexity Decider V1.3。不使用 criteria。
+      properties:
+        type:
+          type: string
+          enum:
+            - locate
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          description: 要查找的内容，可以是简短标签（如 "email address"），也可以是指令（如 "Extract the city where the job is located."）。
+    DecisionTextQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 从 state 中读取一个文本值，并连同其片段位置一起返回；未找到时为 null。仅限支持类型化答案的路由，例如 Liquid d1.2。
+      properties:
+        type:
+          type: string
+          enum:
+            - text
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+    DecisionDateQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 从 state 中读取一个日期，并以 ISO 8601 格式连同其片段位置一起返回；未找到时为 null。仅限支持类型化答案的路由，例如 Liquid d1.2。
+      properties:
+        type:
+          type: string
+          enum:
+            - date
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+    DecisionNumberQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 从 state 中读取一个数字及其单位和片段位置；未找到时为 null。指定 range 时，改为返回估计值（中位数）及其 p10 到 p90 区间。仅限支持类型化答案的路由，例如 Liquid d1.2。
+      properties:
+        type:
+          type: string
+          enum:
+            - number
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 读取或估计该值时使用的单位。
+        range:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+          description: 估计的最低值和最高值，最低值在前。
+        step:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: 估计值之间的间隔。它必须能整除最高值减最低值，并且需要 range。
+    DecisionSpansQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 在 state 中查找某一类型的每个片段（例如每项个人数据）及其位置。仅限支持类型化答案的路由，例如 Liquid d1.2。
+      properties:
+        type:
+          type: string
+          enum:
+            - spans
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+    DecisionBoxesQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: 返回唯一一张图片中某物体每个实例的边框及其数量。仅限支持类型化答案的路由，例如 Liquid d1.2。
+      properties:
+        type:
+          type: string
+          enum:
+            - boxes
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+        max:
+          type: integer
+          minimum: 1
+          maximum: 16
+          description: 最多返回的实例数，取值 1 到 16。
+    DecisionRankingQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+        - criteria
+      additionalProperties: false
+      description: 按从好到差的顺序排列选项，或只返回最好的 top_k 个。路由会为每个选项返回概率的模型能回答它；其他模型返回 400。回答列出排序后的选项键，以及每个选项是最佳选项的概率。
+      properties:
+        type:
+          type: string
+          enum:
+            - ranking
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+        criteria:
+          type: object
+          minProperties: 2
+          additionalProperties:
+            type: string
+            nullable: true
+        top_k:
+          type: integer
+          minimum: 1
+          description: 只返回最好的 top_k 个选项。最多为条件的数量。
     DecisionImage:
       type: object
       required:
@@ -14931,6 +16049,9 @@ components:
           additionalProperties:
             type: string
             nullable: true
+        multiple:
+          type: boolean
+          description: 返回所有适用的选项，每个选项附带各自的概率，而不是单个选择。优先使用支持此功能的路由（例如 Liquid d1.2）；其他路由只返回一个选择。
     DecisionScoreQuestion:
       type: object
       required:
@@ -14978,6 +16099,7 @@ components:
               - $ref: '#/components/schemas/DecisionScoreAnswer'
               - $ref: '#/components/schemas/DecisionRefusalAnswer'
               - $ref: '#/components/schemas/DecisionBoxAnswer'
+              - $ref: '#/components/schemas/DecisionLocateAnswer'
         usage:
           $ref: '#/components/schemas/DecisionsUsage'
         request_id:
@@ -15034,6 +16156,47 @@ components:
           type: number
           minimum: 0
           maximum: 1
+    DecisionLocateAnswer:
+      type: object
+      required:
+        - type
+        - name
+        - spans
+      properties:
+        type:
+          type: string
+          enum:
+            - locate
+        name:
+          type: string
+          nullable: true
+        spans:
+          type: array
+          description: 输入中匹配的部分。没有匹配时为空。
+          items:
+            $ref: '#/components/schemas/DecisionLocateSpan'
+    DecisionLocateSpan:
+      type: object
+      required:
+        - start
+        - end
+        - text
+        - score
+      properties:
+        start:
+          type: integer
+          minimum: 0
+          description: 片段第一个字符的偏移量，从输入开头按 Unicode 码位计数。
+        end:
+          type: integer
+          minimum: 0
+          description: 片段最后一个字符之后的偏移量（不含该位置）。
+        text:
+          type: string
+          description: 从输入中原样复制的片段。
+        score:
+          type: number
+          description: 模型对该片段匹配的确信程度。数值越高越确定。
     DecisionPredicateAnswer:
       type: object
       required:
@@ -15501,6 +16664,12 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: 仅适用于 Cohere Transcribe 模型。verbatim 按原样保留语音内容；clean 会去除填充词和说错重来的部分，且需要 Cohere Transcribe 2。
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:
@@ -15763,6 +16932,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+    ThreeDView:
+      type: object
+      required:
+        - role
+        - url
+      properties:
+        role:
+          type: string
+          enum:
+            - back_view
+            - left_view
+            - right_view
+        url:
+          type: string
+          description: 公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。
+    ThreeDGenerationRequest:
+      type: object
+      description: prompt 和 image_url 必须二选一。添加其他视角时必须提供 image_url。
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          example: tencent/hy-3d-3.6
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        image_url:
+          type: string
+          description: 公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。 每张图片最多 4 MiB。
+        images:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: 每个视角最多使用一次。
+          items:
+            $ref: '#/components/schemas/ThreeDView'
+        face_count:
+          type: integer
+          minimum: 3000
+          maximum: 1500000
+        enable_pbr:
+          type: boolean
+        output_format:
+          type: string
+          enum:
+            - glb
+    ThreeDJob:
+      type: object
+      required:
+        - id
+        - model
+        - status
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+            - expired
+        expires_at:
+          type: string
+          description: 资产到期时间（UTC，如已知）。
+        error:
+          type: string
+    ThreeDContent:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          description: 链接短期有效。下载时请勿发送 Phaseo 密钥。
+        format:
+          type: string
+          enum:
+            - glb
     VideoGenerationRequest:
       type: object
       required:
@@ -16305,6 +17559,14 @@ components:
       properties:
         id:
           type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16337,6 +17599,14 @@ components:
           type: array
           items:
             type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -16350,6 +17620,8 @@ components:
           $ref: '#/components/schemas/SupportedParameterDetails'
         supported_parameters_detail:
           $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
         providers:
           type: array
           items:
@@ -16367,6 +17639,142 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VideoModelCapability'
+    EndpointModelProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - active
+            - coming_soon
+            - inactive
+        routable:
+          type: boolean
+        endpoints:
+          type: array
+          description: 此API中提供该模型的公开路径。
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_params的兼容别名。
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        pricing:
+          type: object
+          description: 此提供商在此API上每个计量项的价格。
+          additionalProperties: true
+    EndpointModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Phaseo 模型 ID。与 `model` 相同。
+        model:
+          type: string
+        object:
+          type: string
+          example: model
+        name:
+          type: string
+        organization:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              nullable: true
+        status:
+          type: string
+          nullable: true
+        endpoints:
+          type: array
+          description: 此API中提供该模型的公开路径。
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+        limits:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+              nullable: true
+            output_tokens:
+              type: integer
+              nullable: true
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: supported_params的兼容别名。
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModelProvider'
+        pricing:
+          type: object
+          description: 所列提供商中每个计量项的最低价格。
+          additionalProperties: true
+    EndpointModelsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModel'
     BatchModelProviderCapability:
       type: object
       properties:
@@ -16695,6 +18103,7 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: 使用受支持的提供商模型生成音乐。Google Lyria 4 接受文本提示和可选的器乐音频参考，默认返回 MP3；format 为 wav 时返回 WAV。请在提示中指定歌曲时长。目前不支持多轮编辑和分轨编辑。
       type: object
       required:
         - model
@@ -16714,6 +18123,28 @@ components:
             - wav
             - ogg
             - aac
+          description: Google Lyria 4 支持 mp3（默认）和 wav。其他模型支持的格式可能不同。
+        input_audio:
+          type: object
+          description: google/lyria-4 的可选器乐音频参考。请提供 base64 数据（或音频数据 URL）或可公开访问的 URL。其他提供商不接受此字段。
+          properties:
+            data:
+              type: string
+              description: base64 编码的音频或 audio/* base64 数据 URL。
+            url:
+              type: string
+              format: uri
+              description: 器乐音频参考的 URL。
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -16816,6 +18247,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: 提供商返回时，表示生成音频的 MIME 类型。
         result:
           description: 由 Phaseo 标准化的提供商结果元数据。
         output:
@@ -19812,6 +21246,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -19885,6 +21327,12 @@ components:
           type: boolean
         privacy_zdr_only:
           type: boolean
+        privacy_enable_safety_retention:
+          type: boolean
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。 通过 Phaseo 登录的应用只能将其设为 false。
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。 通过 Phaseo 登录的应用只能将其设为 false。
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -19950,6 +21398,9 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: 仅将匹配的请求路由到在经硬件证明的可信执行环境中运行的提供商路由。请求无法将其关闭。
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -20818,9 +22269,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: 钱包余额的净变动额（带正负号，单位为纳美元），包括充值和退款。
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: 过去 30 天内扣除的额度（单位为纳美元），不计充值和退款。数据不可用时为 null。
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250
@@ -21164,6 +22621,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -21223,6 +22681,9 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: 此路由是否在经硬件证明的可信执行环境中运行请求，从而可以处理设置了 provider.require_trusted_execution 的请求。
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:
@@ -26573,6 +28034,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:
@@ -26810,6 +28275,12 @@ components:
         privacyZdrOnly:
           type: boolean
           nullable: true
+        privacyEnableSafetyRetention:
+          type: boolean
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
+        privacyZdrAllowSafetyRetention:
+          type: boolean
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
         providerRestrictionMode:
           type: string
           enum:
@@ -26897,6 +28368,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
         provider_restriction_mode:
           type: string
           nullable: true
@@ -27008,6 +28487,14 @@ components:
             privacy_zdr_only:
               type: boolean
               nullable: true
+            privacy_enable_safety_retention:
+              type: boolean
+              nullable: true
+              description: 是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。
+            privacy_zdr_allow_safety_retention:
+              type: boolean
+              nullable: true
+              description: 当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。
             provider_restriction_mode:
               type: string
               nullable: true
@@ -27876,6 +29363,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

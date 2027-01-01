@@ -1,11 +1,12 @@
 ---
 title: "Make a decision"
 badge: "Beta"
-tag: "Beta"
 openapi: "/openapi/v1/openapi.yaml POST /decisions"
 description: "Evaluate typed questions against application state with supported decision models."
 "og:image": "https://phaseo.app/og/dynamic?title=Make%20a%20decision&description=Evaluate%20typed%20questions%20against%20application%20state%20with%20supported%20decision%20models.&pathname=/docs/v1/api-reference/endpoint/decisions"
 ---
+
+This endpoint is in [Beta](../../developers/feature-maturity.mdx).
 
 Send `input` and an ordered array of `questions` to `POST /v1/decisions`, and get one typed answer per question, with probabilities, in the same order.
 
@@ -156,6 +157,7 @@ A request carries at most 128 questions, except on `google/gemini-decision-1`, w
 | `choice` | `choices`: `value` (string or boolean, distinct) and optional `description` | `choice`, `confidence`, `probabilities` per value |
 | `score` | `levels`: `label` and optional `description` | `score` (probability-weighted level index), `confidence`, `probabilities` per level |
 | `box` | none; needs an image in `input` | `box` (`top`, `bottom`, `left`, `right`), `confidence` |
+| `locate` | none; needs string `input` with no media | `spans`: `start`, `end`, `text`, `score` |
 
 Boolean choice values come back as booleans. A model that declines a question returns `type: "refusal"` for it. Which types a model supports is listed under [Choose a model](#choose-a-model).
 
@@ -167,10 +169,43 @@ Requests with `state` and a map of named questions still work and return answers
 
 - `state`: a string, object or array holding the information to evaluate.
 - `questions`: up to 128 named questions, or more on models with a higher limit. Each sets `type` to `noul` (yes/no), `choice` or `score`, plus `instructions`. Choice questions take `criteria` as a map of option to description; score questions take `criteria` as an array of at least two level descriptions.
-- `images`: up to four PNG, JPEG or WebP images, as `data:` URLs or `{ "content_type", "base64" }` objects.
+- `locate` questions take only `instructions` and need a string `state` with no `images`; see [Perplexity Decider](#liquid-d1-and-perplexity-decider).
+- `images`: PNG, JPEG or WebP images, as `data:` URLs or `{ "content_type", "base64" }` objects. `cloudflare/clef-2` accepts up to 32 images and 16 MiB of decoded image data; its serialized upstream request body is limited to 25 MiB. Other models can have lower limits.
 - `model`: defaults to `typesafe/jev-1.13.0` when omitted.
 
 Answers use the same keys as `questions`. `choice` answers include the selected option, probabilities and confidence; `noul` answers include a 0–1 probability; `score` answers include a probability-weighted score, a legend, probabilities and confidence.
+
+### Rank options
+
+A `ranking` question puts its `criteria` options in order, best first. It takes `criteria` (at least two options) and an optional `top_k` that returns only the best `top_k`. Phaseo asks the model which option is best and orders the options by their probabilities, so it works on models whose routes return a probability for each choice option. Together Tev and Respan Span-01 don't, so a ranking question for them returns `400` with `error: "unsupported_parameter"`. The answer has `ranking`, the option keys in order, and `probabilities`, the probability that each option is the best one. Options with the same probability keep their order in `criteria`, except that keys that are whole numbers, such as `"10"`, are ordered numerically, as in any JSON object. A ranking question is billed like a choice question. Ranking works in the older state format only.
+
+```json
+{
+  "model": "liquid-ai/d1.2-ultra",
+  "state": "Customer on the free plan, wrote in twice this week about a failed export, prefers not to be called.",
+  "questions": {
+    "follow_up": {
+      "type": "ranking",
+      "instructions": "Best way to follow up, best first",
+      "criteria": { "email": "Email", "phone": "Phone call", "chat": "Live chat", "none": "No follow-up" },
+      "top_k": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "model": "liquid-ai/d1.2-ultra",
+  "answers": {
+    "follow_up": {
+      "type": "ranking",
+      "ranking": ["email", "chat"],
+      "probabilities": { "email": 0.71, "phone": 0.04, "chat": 0.22, "none": 0.03 }
+    }
+  }
+}
+```
 
 ## Choose a model
 
@@ -183,8 +218,10 @@ Check model availability before calling any of these models.
 | `cloudflare/clef`, `cloudflare/clef-flash` | all three | text, up to 4 images | $0.24 / $0.038 |
 | `cloudflare/clef-omni` | all three | text, images, audio, video | $0.15 |
 | `google/gemini-decision-1` | predicate, choice, score; up to 1,000 per request | text, images, audio, video | $0.10 |
-| `liquid-ai/d1:free`, `liquid-ai/d1` | all three | See the model page | Free during early access |
-| `perplexity/decider-27b` | all three | text, base64 images | $0.04, including image tokens |
+| `liquid-ai/d1:free` | all three | See the model page | Free during early access |
+| `liquid-ai/d1`, `liquid-ai/d1.1`, `liquid-ai/d1-ultra` | all three | text, images | $0.02 / $0.02 / $0.042 |
+| `liquid-ai/d1.2`, `liquid-ai/d1.2-ultra` | all three, plus text, number, date, spans, boxes and multi-choice in the older format | text, images, audio | $0.02 / $0.042 |
+| `perplexity/pplx-decider-v1.3`, `perplexity/pplx-decider-flash-v1.3` | all three, plus `locate` | text, base64 images | $0.02 / $0.01 |
 | `inception/mercury-decide` | predicate, choice, score | text or JSON | $0.02 (promotion) |
 | `microsoft/microsoft-decision-1` | predicate, choice, score | text or JSON | $0.042 |
 | `respan/span-01:free`, `respan/span-01` | `noul` only (older format) | conversation span | Free (Lite) / $0.02 |
@@ -268,9 +305,40 @@ Send audio as `input_audio.data` with `format: "wav"` or `"mp3"`, or as `input_a
 
 Cloudflare validates media encoding, image dimensions and clip duration, and samples video at two frames per second. A video's soundtrack is used when every video in the request has one. Media tokens count toward context and billing; Phaseo settles against Cloudflare's reported input usage and adds no separate audio or video charge. See [Cloudflare's Omni contract](https://github.com/cloudflare/cloudflare-docs/blob/production/src/content/workers-ai-models/clef-omni.json).
 
+### Liquid D1.2 and D1.2 Ultra
+
+`liquid-ai/d1.2` and `liquid-ai/d1.2-ultra` use the older state format, with up to four images and up to eight audio clips. Send `audio` as base64 data URLs (WAV, MP3, FLAC, M4A or OGG, each data URL at most 24 MiB, about 18 MiB of audio); remote audio URLs are unsupported. Besides `noul`, `choice` and `score`, they answer these question types:
+
+| `type` | Extra fields | Answer fields |
+| --- | --- | --- |
+| `text` | none | `text`, plus `span` (start and end positions in `state`) and `found` (0–1); `text` is `null` when `found` is below 0.5 |
+| `number` | optional `unit`; optional `range` (`[low, high]`) and `step`, which needs `range` and must divide it evenly | `number` and `unit`; without `range`, also `text`, `span` and `found`; with `range`, `number` is the median and `interval` is `[p10, p90]` |
+| `date` | none | `date` (`YYYY-MM-DD`), `text`, `span`, `found` |
+| `spans` | none | `spans` (each with `text`, `span` and `found`), `count`, `at_least` |
+| `boxes` | optional `max` (1–16); needs exactly one image | `boxes`, `count`, `at_least` |
+
+Set `multiple: true` on a `choice` question to get every option that applies, as `choices` plus `probabilities` per option. Other models return `400` for these question types and answer `multiple` questions with one choice; models without audio input ignore `audio`. `liquid-ai/d1`, `liquid-ai/d1.1` and `liquid-ai/d1-ultra` take text and images and answer `noul`, `choice` and `score`.
+
+```json
+{
+  "model": "liquid-ai/d1.2",
+  "state": "Order #4417 placed 2026-11-02 for 3 items, total $84.50. The parcel arrived broken and late.",
+  "questions": {
+    "total": { "type": "number", "instructions": "Order total in dollars", "unit": "USD" },
+    "placed": { "type": "date", "instructions": "When was the order placed?" },
+    "topics": {
+      "type": "choice",
+      "multiple": true,
+      "instructions": "Which problems apply?",
+      "criteria": { "damage": "Item damaged", "delay": "Late delivery", "billing": "Payment problem" }
+    }
+  }
+}
+```
+
 ### Liquid D1 and Perplexity Decider
 
-Liquid D1 (`liquid-ai/d1:free`, also `liquid-ai/d1`) is free during experimental early access. Perplexity Decider 27B (`perplexity/decider-27b`) needs a Perplexity provider credential in Phaseo. Its image state uses PNG, JPEG or WebP base64 data URLs; remote image URLs are unsupported. On both, a choice question accepts up to 255 options and a score question up to 10 levels.
+Liquid D1 (`liquid-ai/d1:free`) is free during experimental early access. Perplexity Decider V1.3 (`perplexity/pplx-decider-v1.3`, or `perplexity/pplx-decider-latest`) and Decider Flash V1.3 (`perplexity/pplx-decider-flash-v1.3`, or `perplexity/pplx-decider-flash-latest`) need a Perplexity provider credential in Phaseo. Their image state uses PNG, JPEG or WebP base64 data URLs; remote image URLs are unsupported. They also answer `locate` questions, which return the parts of a string `input` or `state` that match the `instructions`, such as `"email address"`. Each span has `text` copied verbatim, `start` and `end` offsets counted in Unicode code points (`end` is exclusive), and a `score` where higher is more certain; `spans` is empty when nothing matches. Locate takes no criteria, no images, audio or video, and runs on models that list it only; other models return `400`. Perplexity trained it on inputs of up to 8K tokens. On both, a choice question accepts up to 255 options and a score question up to 10 levels.
 
 ### Inception Mercury Decide
 

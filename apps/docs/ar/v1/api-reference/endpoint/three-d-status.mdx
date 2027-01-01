@@ -1,0 +1,13 @@
+---
+title: "عرض مهمة ثلاثية الأبعاد"
+sidebarTitle: "عرض مهمة ثلاثية الأبعاد"
+description: "تحقق كل 5 إلى 10 ثوانٍ حتى تظهر completed أو failed أو expired."
+openapi: "/ar/openapi/v1/openapi.localized.yaml GET /3d/{job_id}"
+---
+
+queued → in_progress → completed | failed | expired
+
+```bash
+curl "https://api.phaseo.app/v1/3d/$JOB_ID" \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```

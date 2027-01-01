@@ -129,18 +129,17 @@ module Phaseo
           unless response.is_a?(Net::HTTPSuccess)
             raise RequestError.new(status_code: status_code, response_body: response.body.to_s, headers: response_headers, status_message: response.message)
           end
-          parsed_body = response.body.nil? || response.body.empty? ? nil : JSON.parse(response.body)
+          parsed_body = if options[:raw_bytes] || (options[:binary] && !response.content_type.to_s.downcase.match?(%r{(?:/|[+])json$}))
+                          response.body.to_s.b
+                        elsif !response.body.to_s.empty?
+                          JSON.parse(response.body)
+                        end
           return Response.new(status_code: status_code, headers: response_headers, body: parsed_body)
         end
       end
 
       def request_bytes(method:, path:, query: nil, headers: nil, body: nil)
-        http, req = build_request(method:, path:, query:, headers:, body:)
-        response = http.request(req)
-        unless response.is_a?(Net::HTTPSuccess)
-          raise RequestError.new(status_code: response.code.to_i, response_body: response.body.to_s, headers: response.each_header.to_h)
-        end
-        response.body.to_s.b
+        request_with_response(method:, path:, query:, headers:, body:, options: { raw_bytes: true }).body
       end
 
       def request_stream(method:, path:, query: nil, headers: nil, body: nil)

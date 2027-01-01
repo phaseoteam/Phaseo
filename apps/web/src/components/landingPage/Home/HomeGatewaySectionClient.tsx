@@ -32,6 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { getLocalizedDocsHref } from "@/lib/docs";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const BASE_URL = "https://api.phaseo.app/v1";
 
@@ -205,9 +206,8 @@ function ModelBadge({
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					role="combobox"
 					aria-expanded={open}
-					className="mx-0.5 inline-flex translate-y-[-1px] items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-2.5 py-0.5 align-middle text-[12px] font-semibold leading-5 text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)] transition-colors hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:border-zinc-600"
+					className="mx-0.5 inline-flex translate-y-[-1px] items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 py-0.5 align-middle text-[12px] font-semibold leading-5 text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)] transition-colors hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:border-zinc-600"
 				>
 					<ModelLogo model={model} />
 					<span>{model.id}</span>
@@ -383,7 +383,7 @@ function InlineModelCodeBlock({
 	}, [language.shiki, snippet]);
 
 	const handleCopy = async () => {
-		await navigator.clipboard.writeText(snippet);
+		if (!(await writeClipboardText(snippet))) return;
 		setCopied(true);
 		window.setTimeout(() => setCopied(false), 1800);
 	};
@@ -408,14 +408,16 @@ function InlineModelCodeBlock({
 						</button>
 					))}
 				</div>
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="sm"
 					onClick={handleCopy}
-					className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+					className="gap-1.5 border-zinc-200 bg-white text-xs text-zinc-600 hover:border-zinc-300 hover:bg-white hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
 				>
-					{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+					{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
 					{copied ? "Copied" : "Copy"}
-				</button>
+				</Button>
 			</div>
 			{!error && tokens ? (
 				<HighlightedSnippet
@@ -498,13 +500,13 @@ export default function HomeGatewaySectionClient({
 					})}
 				</div>
 				<div className="flex flex-wrap gap-3">
-					<Button asChild size="lg" className="h-11 rounded-full px-6 text-sm font-semibold">
+					<Button asChild size="lg" className="h-11 rounded-md px-6 text-sm font-semibold">
 						<Link href="/sign-up">
 							{t("startBuilding")}
 							<ArrowRight className="h-4 w-4" />
 						</Link>
 					</Button>
-					<Button asChild size="lg" variant="outline" className="h-11 rounded-full px-6 text-sm font-semibold">
+					<Button asChild size="lg" variant="outline" className="h-11 rounded-md px-6 text-sm font-semibold">
 						<Link href={docsHref}>{t("readQuickstart")}</Link>
 					</Button>
 				</div>

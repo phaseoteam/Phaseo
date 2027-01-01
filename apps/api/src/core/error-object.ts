@@ -46,6 +46,8 @@ const TYPE_BY_CODE: Record<string, GatewayErrorType> = {
 	invalid_api_key: "authentication_error",
 	permission_denied: "permission_error",
 	guardrail_blocked: "permission_error",
+	workspace_restricted: "permission_error",
+	trusted_execution_unavailable: "permission_error",
 	not_found: "not_found_error",
 	model_not_found: "not_found_error",
 	rate_limit_exceeded: "rate_limit_error",

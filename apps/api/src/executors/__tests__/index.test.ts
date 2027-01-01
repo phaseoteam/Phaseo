@@ -29,6 +29,15 @@ describe("resolveProviderExecutor", () => {
 		expect(resolveProviderExecutor("google-ai-studio", "text.generate")).toBe(EXECUTORS_BY_PROVIDER["google-ai-studio"]["text.generate"]);
 	});
 
+	it("resolves Subquadratic for Decisions (Snap) and text generation (Savant)", () => {
+		const executors = EXECUTORS_BY_PROVIDER.subquadratic;
+		expect(executors?.["decisions.make"]).toBeTruthy();
+		expect(resolveProviderExecutor("subquadratic", "decisions.make")).toBe(executors["decisions.make"]);
+		expect(resolveProviderExecutor("subquadratic", "systemone")).toBe(executors["decisions.make"]);
+		expect(resolveProviderExecutor("subquadratic", "text.generate")).toBe(executors["text.generate"]);
+		expect(resolveProviderExecutor("subquadratic", "embeddings")).toBeNull();
+	});
+
 	it("resolves Parallel only for Decisions", () => {
 		const executor = EXECUTORS_BY_PROVIDER.parallel?.["decisions.make"];
 		expect(executor).toBeTruthy();
@@ -45,9 +54,11 @@ describe("resolveProviderExecutor", () => {
 
 	it("registers every configured OpenAI-wire text provider explicitly", () => {
 		for (const providerId of Object.keys(OPENAI_COMPAT_CONFIG)) {
-			// Voyage uses the shared transport configuration for its native
-			// embeddings and rerank APIs, but does not expose text generation.
-			if (providerId === "voyage" || providerId === "voyageai") continue;
+			// These providers use shared transport only for non-text endpoints.
+			if (["voyage", "voyageai", "mosi"].includes(providerId)) {
+				expect(resolveProviderExecutor(providerId, "text.generate")).toBeNull();
+				continue;
+			}
 			expect(
 				EXECUTORS_BY_PROVIDER[providerId]?.["text.generate"],
 				`${providerId} must have a provider-owned text executor`,
@@ -270,6 +281,18 @@ describe("resolveProviderExecutor", () => {
 			"ai21",
 			"akashml",
 			"primalabs",
+			"prime-intellect",
+			"tenstorrent",
+			"kt",
+			"dekallm",
+			"river",
+			"pareto-inference",
+			"pearl-research",
+			"ant-digital",
+			"nearai",
+			"digitalocean",
+			"inceptron",
+			"modal",
 			"lg",
 			"arcee",
 			"arcee-ai",
@@ -385,7 +408,7 @@ describe("resolveProviderExecutor", () => {
 		]) {
 			expect(resolveProviderExecutor("xiaomi", capability)).toBeNull();
 		}
-		expect(resolveProviderExecutor("novita", "images.generations")).toBeNull();
+		expect(resolveProviderExecutor("novita", "images.generations")).toBeTypeOf("function");
 		expect(resolveProviderExecutor("novita", "audio.transcription")).toBeNull();
 		expect(resolveProviderExecutor("novita", "video.generation")).toBeTypeOf("function");
 		expect(resolveProviderExecutor("atlascloud", "images.generations")).toBeNull();

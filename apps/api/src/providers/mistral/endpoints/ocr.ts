@@ -55,6 +55,20 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
     const keyInfo = await resolveOpenAICompatKey(args);
     const adapterPayload = buildAdapterPayload(OcrSchema, args.body, []).adapterPayload as OcrRequest;
 
+    if (args.providerId === "mistral-zdr" && adapterPayload.document?.type === "file") {
+        return {
+            kind: "completed",
+            upstream: Response.json({ error: {
+                type: "invalid_request_error",
+                param: "document.file_id",
+                message: "Mistral ZDR requires a document URL or image because file ownership cannot be verified.",
+            } }, { status: 400 }),
+            bill: { cost_cents: 0, currency: "USD", upstream_id: null, finish_reason: null },
+            keySource: keyInfo.source,
+            byokKeyId: keyInfo.byokId,
+        };
+    }
+
     const document = adapterPayload.document ?? {
         type: "image_url" as const,
         image_url: normalizeImageUrl(adapterPayload.image ?? ""),

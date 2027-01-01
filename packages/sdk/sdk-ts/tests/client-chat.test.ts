@@ -61,6 +61,36 @@ describe("Phaseo chat helpers", () => {
     expect(response.choices?.[0]?.message?.content).toBe("hi");
   });
 
+  test("reads fragmented UTF-8, multiple lines per chunk and a final line without a newline", async () => {
+    const encoder = new TextEncoder();
+    const first = "data: " + "x".repeat(65_528) + "🌊";
+    const bytes = encoder.encode(first);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 128) controller.enqueue(bytes.subarray(i, i + 128));
+        controller.enqueue(encoder.encode("\r"));
+        controller.enqueue(encoder.encode("\n\r\n data: second \n\ndata: thi"));
+        controller.enqueue(encoder.encode("rd"));
+        controller.close();
+      },
+    });
+    const client = new Phaseo({ apiKey: "test", modelLifecycleChecks: false, fetchImpl: async () => new Response(body) });
+    const lines = [];
+    for await (const line of client.streamText({ model: "test", messages: [] })) lines.push(line);
+    expect(lines).toEqual([first, "data: second", "data: third"]);
+  });
+
+  test("propagates a dropped stream without emitting an incomplete line", async () => {
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(controller) { source = controller; } });
+    const client = new Phaseo({ apiKey: "test", modelLifecycleChecks: false, fetchImpl: async () => new Response(body) });
+    const lines = client.streamText({ model: "test", messages: [] });
+    source.enqueue(new TextEncoder().encode("data: ready\ndata: partial"));
+    expect((await lines.next()).value).toBe("data: ready");
+    source.error(new Error("connection lost"));
+    await expect(lines.next()).rejects.toThrow("connection lost");
+  });
+
   test("parses chat stream chunks with text and usage", async () => {
     const encoder = new TextEncoder();
     const fetchImpl: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -243,4 +273,33 @@ describe("Phaseo chat helpers", () => {
     expect(text).toBe("hi");
     expect(reasoningTokens).toBe(3);
   });
+});
+
+test.each([false, true])("snapshots chat messages before asynchronous work (stream %s)", async (stream) => {
+  const bodies: unknown[] = [];
+  const client = new Phaseo({
+    apiKey: "sk_test",
+    baseUrl: "https://example.test",
+    fetchImpl: async (_, init) => {
+      bodies.push(JSON.parse(String(init?.body)).messages);
+      return stream
+        ? new Response("data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } })
+        : Response.json({ choices: [] });
+    },
+  });
+  const messages = [{ role: "user" as const, content: "first" }];
+  const request = { model: "openai/gpt-5-nano" as const, messages };
+  const result = stream ? client.streamText(request).next() : client.generateText(request);
+  messages.push({ role: "user", content: "later" });
+  await result;
+  expect(bodies).toEqual([[{ role: "user", content: "first" }]]);
+});
+
+test("rejects a non-array message list before sending either request", async () => {
+  const fetchImpl = vi.fn<typeof fetch>();
+  const client = new Phaseo({ apiKey: "sk_test", baseUrl: "https://example.test", fetchImpl });
+  const request = { model: "openai/gpt-5-nano" as const, messages: "invalid" as never };
+  await expect(client.generateText(request)).rejects.toThrow(TypeError);
+  await expect(client.streamText(request).next()).rejects.toThrow(TypeError);
+  expect(fetchImpl).not.toHaveBeenCalled();
 });

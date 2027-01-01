@@ -1,0 +1,6 @@
+---
+title: "Transkriptionsmodell abrufen"
+openapi: "/de/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models/{author}/{slug}"
+---
+
+Gibt ein Modell so zurück, wie `POST /v1/audio/transcriptions` es bereitstellt. Übergib eine Phaseo-Modell-ID oder einen Alias; die Antwort enthält immer die Phaseo-Modell-ID. Ein Modell, das diese API nicht bereitstellt, ergibt `404`.

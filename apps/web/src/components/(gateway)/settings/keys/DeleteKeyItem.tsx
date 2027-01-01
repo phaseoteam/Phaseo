@@ -18,6 +18,7 @@ import { Trash2 } from "lucide-react";
 import { deleteApiKeyAction } from "@/features/settings/keys/actions";
 import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function DeleteKeyItem({
 	k,
@@ -44,7 +45,7 @@ export default function DeleteKeyItem({
 		e?.preventDefault();
 		if (confirm !== k.name) return;
 		setLoading(true);
-		const promise = deleteApiKeyAction({ data: { id: k.id, confirmName: confirm } });
+		const promise = runWithStepUp(() => deleteApiKeyAction({ data: { id: k.id, confirmName: confirm } }));
 		try {
 			await toast.promise(promise, {
 					loading: t("keys.deletingKey"),
@@ -70,10 +71,10 @@ export default function DeleteKeyItem({
 		<Dialog open={open} onOpenChange={setOpen}>
 			{trigger ? (
 				<DropdownMenuItem variant="destructive" render={<div
-						className="w-full text-left flex items-center gap-2"
-						onClick={() => {
-							setTimeout(() => setOpen(true), 0);
-						}} />}>
+						className="w-full text-left flex items-center gap-2" />}
+					onClick={() => {
+						setTimeout(() => setOpen(true), 0);
+					}}>
 
 						<Trash2 className="mr-2" />
 						{t("labels.delete")}

@@ -55,7 +55,7 @@ const parseJson = <T,>(value: string | null, fallback: T): T => {
   try { return JSON.parse(value) as T; } catch { return fallback; }
 };
 
-const toChat = (row: ChatRow): Chat => ({ id: row.id, title: row.title, models: parseJson(row.models, []), modelSettings: parseJson<Record<string, ModelSettings>>(row.model_settings, {}), pinned: row.pinned === 1, workspaceId: row.workspace_id, preview: row.preview, createdAt: row.created_at, updatedAt: row.updated_at });
+const toChat = (row: ChatRow): Chat => ({ id: row.id, title: row.title, models: parseJson(row.models, []), modelSettings: row.model_settings === "{}" ? {} : parseJson<Record<string, ModelSettings>>(row.model_settings, {}), pinned: row.pinned === 1, workspaceId: row.workspace_id, preview: row.preview, createdAt: row.created_at, updatedAt: row.updated_at });
 
 export const toMessage = (row: MessageRow): ChatMessage => ({
   id: row.id,
@@ -314,12 +314,17 @@ export async function threadTail(chatId: string, model: string, after: number, u
   const result = budgetChars >= Number.MAX_SAFE_INTEGER
     ? await db().getAllAsync<{ id: string; role: string; content: string; attachments: string; position: number; total: number }>(`SELECT id, role, content, attachments, position, 0 AS total FROM messages WHERE ${THREAD_WHERE} ORDER BY position`, chatId, after, upTo, model)
     : await db().getAllAsync<{ id: string; role: string; content: string; attachments: string; position: number; total: number }>(
-    `SELECT id, role, content, attachments, position, total FROM (
-      SELECT id, role, content, attachments, position,
-        sum(length(content)) OVER (ORDER BY position DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS from_end,
-        count(*) OVER () AS total
+    // Keep large message bodies and attachments out of SQLite's window buffers.
+    `WITH sizes AS (
+      SELECT rowid AS message_row,
+        coalesce(sum(length(content)) OVER (ORDER BY position DESC, rowid ASC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS newer_chars
       FROM messages WHERE ${THREAD_WHERE}
-    ) WHERE from_end - length(content) < ? ORDER BY position`,
+    ), counted AS (
+      SELECT message_row, newer_chars, count(*) OVER () AS total FROM sizes
+    )
+    SELECT id, role, content, attachments, position, total
+    FROM counted JOIN messages ON messages.rowid = counted.message_row
+    WHERE newer_chars < ? ORDER BY position`,
     chatId, after, upTo, model, budgetChars,
   );
   return {

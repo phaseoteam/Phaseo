@@ -7,6 +7,7 @@ import { useLocale } from "@/i18n/react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Accordion,
@@ -14,7 +15,7 @@ import {
 	AccordionItem,
 	AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ExternalLink, Calendar, Activity, AlertTriangle } from "lucide-react";
+import { ExternalLink, Calendar, Activity } from "lucide-react";
 import { formatDistanceToNow, type Locale } from "date-fns";
 import { ar, de, enGB, enUS, es, fr, hi, ja, ptBR, zhCN } from "date-fns/locale";
 import RevokeDialog from "./RevokeDialog";
@@ -284,14 +285,9 @@ export default function AuthorizationCard({ authorization }: AuthorizationCardPr
 				</Accordion>
 
 				{additionalScopes.length > 0 ? (
-					<div className="rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-						<div className="flex items-start gap-2">
-							<AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
-							<div className="min-w-0 space-y-2">
-								<div className="text-sm font-medium text-amber-900 dark:text-amber-100">{s("Additional permissions available")}</div>
-								<p className="text-xs text-amber-800 dark:text-amber-200">
-													{consentT("additionalPermissionsDescription")}
-								</p>
+					<Callout tone="warning" title={s("Additional permissions available")}>
+						<div className="min-w-0 space-y-2">
+								<div>{consentT("additionalPermissionsDescription")}</div>
 								<div className="space-y-2">
 									{additionalScopeGroups.map((group) => (
 										<div key={group.key} className="rounded-md border border-amber-300/70 p-2 dark:border-amber-800/70">
@@ -311,9 +307,8 @@ export default function AuthorizationCard({ authorization }: AuthorizationCardPr
 										</div>
 									))}
 								</div>
-							</div>
 						</div>
-					</div>
+					</Callout>
 				) : null}
 
 				{/* Metadata */}

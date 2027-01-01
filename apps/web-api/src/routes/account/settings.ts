@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { notifyAccountDeleted } from "@/auth/accountLifecycleDiscord";
 import { deleteResendContact } from "@/auth/resendContacts";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -117,7 +118,7 @@ const APP_CATEGORIES = new Set([
 const OBSERVABILITY_DESTINATIONS = new Set([
 	"otel_collector", "webhook",
 ]);
-const BYOK_MONTHLY_FREE_REQUESTS = 100_000;
+const BYOK_MONTHLY_FREE_REQUESTS = 250_000;
 
 function normalizeAppCategories(value: unknown): string | null {
 	if (typeof value !== "string") return null;
@@ -202,7 +203,8 @@ accountSettingsRouter.get("/layout", async (c) => {
 	const accessibleWorkspaceIds = [...new Set([...(membershipsResult.data ?? []).map((row) => String(row.workspace_id)), ...(ownedWorkspacesResult.data ?? []).map((row) => String(row.id))])];
 	const providerLinksResult = await dataClient.from("provider_account_links").select("provider_slug,workspace_id,role,status,linked_by").in("workspace_id", accessibleWorkspaceIds.length ? accessibleWorkspaceIds : ["00000000-0000-0000-0000-000000000000"]).in("status", ["pending", "active"]);
 	if (providerLinksResult.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	const platformRole = String(platformUserResult.data?.role ?? "user").toLowerCase();
+	const role = String(platformUserResult.data?.role ?? "user").toLowerCase();
+	const platformRole = role === "admin" && !(await platformAdminAccess(c.env, user, role, "layout")) ? "user" : role;
 	const providerSlugs = (providerLinksResult.data ?? []).map((link) => String(link.provider_slug));
 	const baseAccountContext = {
 		providerMode: isProviderAccount(user.id, platformRole, providerLinksResult.data ?? []),
@@ -353,7 +355,7 @@ accountSettingsRouter.put("/preferences", async (c) => {
 	return c.json({ ok: true, preferences }, 200, PRIVATE_NO_STORE_HEADERS);
 });
 
-const WORKSPACE_BASELINE_COLUMNS = "id,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids";
+const WORKSPACE_BASELINE_COLUMNS = "id,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids";
 
 /** The workspace's baseline guardrail (the Settings, Privacy rules), or null data when it has none yet. */
 async function readWorkspaceBaseline(client: ReturnType<typeof getDataClient>, workspaceId: string): Promise<{ data: Record<string, any> | null; error: unknown }> {
@@ -377,6 +379,7 @@ accountSettingsRouter.get("/privacy", async (c) => {
 			policy: {
 				privacyEnablePaidMayTrain: true, privacyEnableFreeMayTrain: true,
 				privacyEnableInputOutputLogging: true, privacyZdrOnly: false,
+				privacyEnableSafetyRetention: true, privacyZdrAllowSafetyRetention: false,
 				providerRestrictionMode: "none", providerRestrictionProviderIds: [],
 				modelRestrictionMode: "none", modelRestrictionModelIds: [],
 			},
@@ -398,7 +401,7 @@ accountSettingsRouter.get("/privacy", async (c) => {
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	let [teamResult, settingsResult, providersResult, modelsResult, contributionGatewayResult, ioLogContentsAccess, baselineResult] = await Promise.all([
 		context.client.from("workspaces").select("id,name").eq("id", workspaceId).maybeSingle(),
-		context.client.from("workspace_settings").select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,model_restriction_model_ids,response_healing_enabled,response_healing_locked,response_healing_mode").eq("workspace_id", workspaceId).maybeSingle(),
+		context.client.from("workspace_settings").select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,model_restriction_model_ids,response_healing_enabled,response_healing_locked,response_healing_mode").eq("workspace_id", workspaceId).maybeSingle(),
 		context.client.from("v2_providers").select("api_provider_id:provider_slug,api_provider_name:name,provider_family_id:provider_family_slug,offer_label,offer_scope,routable,routing_enabled,status").eq("routable", true).eq("routing_enabled", true).in("status", ["active", "degraded"]).order("name", { ascending: true }),
 		context.client.from("v2_model_provider_routes").select("provider_id:provider_slug,api_model_id:model_slug,internal_model_id:model_slug,is_active_gateway:routing_enabled").eq("routing_enabled", true).in("status", ["active", "degraded"]),
 		callDataContributionGateway({ env: c.env, request: c.req.raw, workspaceId: context.workspaceId }),
@@ -407,7 +410,7 @@ accountSettingsRouter.get("/privacy", async (c) => {
 	]);
 	if (settingsResult.error && /model_restriction_(mode|model_ids)/i.test(settingsResult.error.message)) {
 		settingsResult = await context.client.from("workspace_settings")
-			.select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,response_healing_enabled,response_healing_locked,response_healing_mode")
+			.select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,io_logging_enabled,io_logging_retention_days,io_logging_include_provider_payloads,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,response_healing_enabled,response_healing_locked,response_healing_mode")
 			.eq("workspace_id", workspaceId)
 			.maybeSingle();
 	}
@@ -455,6 +458,8 @@ accountSettingsRouter.get("/privacy", async (c) => {
 			privacyEnableFreeMayTrain: settings?.privacy_enable_free_may_train !== false,
 			privacyEnableInputOutputLogging: settings?.privacy_enable_input_output_logging !== false,
 			privacyZdrOnly: settings?.privacy_zdr_only === true,
+			privacyEnableSafetyRetention: settings?.privacy_enable_safety_retention !== false,
+			privacyZdrAllowSafetyRetention: settings?.privacy_zdr_allow_safety_retention === true,
 			providerRestrictionMode: restrictionMode(settings?.provider_restriction_mode),
 			providerRestrictionProviderIds: stringList(settings?.provider_restriction_provider_ids).filter((id) => routableProviderIds.has(id)),
 			modelRestrictionMode: restrictionMode(settings?.model_restriction_mode),
@@ -1153,7 +1158,8 @@ accountSettingsRouter.get("/byok", async (c) => {
 	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId });
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-	const [keysResult, usageResult, settingsResult] = await Promise.all([
+	const timestamp = now.toISOString();
+	const [keysResult, usageResult, settingsResult, providers] = await Promise.all([
 		context.client.from("byok_keys")
 			.select("id,provider_id,name,prefix,suffix,created_at,last_used_at,enabled,always_use,routing_mode,sort_order,verification_status,error_message,allowed_model_slugs,allowed_api_key_ids")
 			.eq("workspace_id", workspaceId)
@@ -1165,11 +1171,30 @@ accountSettingsRouter.get("/byok", async (c) => {
 			.gte("month_start", monthStart.toISOString()).lt("month_start", nextMonthStart.toISOString())
 			.order("month_start", { ascending: false }).limit(1),
 		context.client.from("workspace_settings")
-			.select("byok_fallback_enabled")
+			.select("byok_fallback_enabled,beta_channel_enabled,alpha_channel_enabled")
 			.eq("workspace_id", workspaceId)
 			.maybeSingle(),
+		// Keep the outer join so the directory also includes unavailable offers.
+		context.client.from("v2_providers")
+			.select("provider_slug,name,status,offer_label,offer_scope,routable,routing_enabled,listing:metadata->>directory_listing,routes:v2_model_provider_routes(override:metadata->>external_routing_override,model:v2_models!inner(hidden,status),prices:v2_pricing_skus!inner(status))")
+			.in("status", ["active", "external", "beta", "alpha", "not_ready"])
+			.not("provider_slug", "in", "(inception,inceptron,nextbit)")
+			.eq("routes.routing_enabled", true)
+			.eq("routes.phaseo_status", "enabled")
+			.eq("routes.access_scope", "public")
+			.eq("routes.is_stealth", false)
+			.eq("routes.model.hidden", false)
+			.in("routes.model.status", ["active", "available", "deprecated", "retired"])
+			.in("routes.status", ["active", "degraded"])
+			.in("routes.credential_mode", ["managed_and_byok", "byok_only"])
+			.or("effective_from.is.null,effective_from.lte." + timestamp, { referencedTable: "routes" })
+			.or("effective_to.is.null,effective_to.gt." + timestamp, { referencedTable: "routes" })
+			.eq("routes.prices.status", "active")
+			.lte("routes.prices.effective_from", timestamp)
+			.or("effective_to.is.null,effective_to.gt." + timestamp, { referencedTable: "routes.prices" })
+			.limit(1, { referencedTable: "routes.prices" }),
 	]);
-	if (keysResult.error || usageResult.error || settingsResult.error) {
+	if (keysResult.error || usageResult.error || settingsResult.error || providers.error) {
 		return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
 	const keyEntries = (keysResult.data ?? []).map((row) => ({
@@ -1189,6 +1214,13 @@ accountSettingsRouter.get("/byok", async (c) => {
 			allowedModelSlugs: Array.isArray(row.allowed_model_slugs) ? row.allowed_model_slugs.map(String) : [],
 			allowedApiKeyIds: Array.isArray(row.allowed_api_key_ids) ? row.allowed_api_key_ids.map(String) : [],
 		}));
+	const betaEnabled = settingsResult.data?.beta_channel_enabled === true;
+	const alphaEnabled = betaEnabled && settingsResult.data?.alpha_channel_enabled === true;
+	const visibleProviders = (providers.data ?? []).filter(provider => {
+		if (provider.status === "beta") return betaEnabled;
+		if (provider.status === "alpha") return alphaEnabled;
+		return provider.status !== "not_ready" || provider.listing === "true";
+	});
 	const monthlyRequestCount = Number(usageResult.data?.[0]?.request_count ?? 0);
 	return c.json({
 		fallbackEnabled: settingsResult.data?.byok_fallback_enabled === true,
@@ -1197,6 +1229,16 @@ accountSettingsRouter.get("/byok", async (c) => {
 		legacyHiddenTotal: 0,
 		monthlyRequestCount,
 		nextMonthStartIso: nextMonthStart.toISOString(),
+		providers: visibleProviders.map((provider) => ({
+			id: provider.provider_slug,
+			name: provider.name,
+			label: provider.offer_label,
+			regional: provider.offer_scope === "regional",
+			external: provider.status === "external",
+			available: provider.status !== "not_ready" && provider.routable && provider.routing_enabled &&
+				provider.routes.some((route: { override: string | null }) =>
+					provider.status !== "external" || route.override === "true"),
+		})),
 		paidTierRequests: Math.max(0, monthlyRequestCount - BYOK_MONTHLY_FREE_REQUESTS),
 		workspaceId,
 	}, 200, PRIVATE_NO_STORE_HEADERS);

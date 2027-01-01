@@ -13,17 +13,19 @@ const schema = async (path) => (await readFile(new URL(`../schemas/public/${path
 for (const [path, end] of [
   ['functions/public_decision_only_models.sql', null],
   ['functions/public_ranking_metric_value.sql', '$$;'],
-  ['functions/get_public_modality_usage_timeseries.sql', '$function$;'],
-  ['functions/get_public_fastest_models.sql', '$function$;'],
-  ['functions/get_public_unique_user_timeseries.sql', '$function$;'],
-  ['functions/get_public_market_share_timeseries.sql', '$function$;'],
 ]) {
   const text = await schema(path);
   const body = end ? text.slice(0, text.indexOf(end) + end.length) : text;
   assert.ok(migration.includes(body), `${path} matches the migration`);
 }
+// The period leaderboard was last redefined when it stopped joining the request log.
+const periodMigration = await readFile(new URL('../migrations/20261130220102_leaderboard_drop_dead_request_join.sql', import.meta.url), 'utf8');
 const periodSchema = await schema('functions/get_public_period_leaderboard.sql');
-assert.ok(migration.includes(periodSchema.slice('create function'.length, periodSchema.indexOf('$$;'))), 'period leaderboard matches');
+assert.ok(periodMigration.includes(periodSchema.slice('create function'.length, periodSchema.indexOf('$$;'))), 'period leaderboard matches');
+// Reading gateway_requests here cost about 2 s per users leaderboard for columns the gateway never writes.
+for (const path of ['functions/get_public_period_leaderboard.sql', 'functions/refresh_public_model_user_usage_daily.sql']) {
+  assert.ok(!(await schema(path)).includes('public.gateway_requests'), `${path} does not join the request log`);
+}
 const view = await schema('views/v2_rpc_gateway_model_usage_daily.sql');
 assert.ok(migration.includes(view.slice('CREATE VIEW'.length, view.indexOf(';\n'))), 'daily view matches');
 

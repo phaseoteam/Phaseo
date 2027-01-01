@@ -60,6 +60,7 @@ isActionDockHiddenForSession,
 	useActionDockEnabled,
 	type ActionDockCorner,
 } from "@/lib/actionDockPreferences";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type ActionDockProps = {
 	userId: string;
@@ -208,31 +209,9 @@ function calculateDragVelocity(samples: DragSample[]): DragPoint {
 	};
 }
 
-async function writeClipboardText(value: string) {
-	try {
-		if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-		await navigator.clipboard.writeText(value);
-		return;
-	} catch {
-		const textarea = document.createElement("textarea");
-		textarea.value = value;
-		textarea.setAttribute("readonly", "");
-		textarea.style.position = "fixed";
-		textarea.style.top = "0";
-		textarea.style.left = "-9999px";
-		document.body.appendChild(textarea);
-		try {
-			textarea.select();
-			if (!document.execCommand("copy")) throw new Error("Clipboard write failed");
-		} finally {
-			textarea.remove();
-		}
-	}
-}
-
 async function copyText(value: string, label: string, tx: DockTranslator) {
 	try {
-		await writeClipboardText(value);
+		if (!(await writeClipboardText(value))) throw new Error("Clipboard write failed");
 		toast.success(tx("Common.ui.actions.copied" as never, ({ label }) as never), { description: tx("Common.ui.actionDockCopy.readyToPaste" as never) });
 	} catch {
 		toast.error(tx("Common.ui.actions.copyFailed" as never, ({ label }) as never));
@@ -595,6 +574,7 @@ export function PhaseoActionDock({ userId, userRole, providerMode = false }: Act
 			data-phaseo-action-dock
 			className={cn(
 				"fixed z-[70] size-10",
+				!dragPoint && corner.endsWith("right") && "[body:has([data-model-try-open])_&]:left-4! [body:has([data-model-try-open])_&]:right-auto!",
 				dragPoint && "cursor-grabbing",
 			)}
 			style={dockStyle}
@@ -727,7 +707,7 @@ export function PhaseoActionDock({ userId, userRole, providerMode = false }: Act
 													>
 														<Icon className={cn("size-4 text-muted-foreground", action.id === "refresh-page-data" && isRefreshingPageData && "motion-safe:animate-spin")} />
 														<span className="min-w-0 flex-1 truncate text-left">{action.label}</span>
-														<ChevronRight className="ml-auto size-3.5 text-muted-foreground/70" />
+														<ChevronRight className="ml-auto size-3.5 text-muted-foreground" />
 													</Button>
 												);
 											})}

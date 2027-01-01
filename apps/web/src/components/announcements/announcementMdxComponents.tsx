@@ -3,6 +3,15 @@ import Link from "@/components/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/Logo";
+import { Callout } from "@/components/ui/callout";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
 import AnnouncementCounter from "./AnnouncementCounter";
 import { Feature, FeatureGrid, Flow, FlowStep } from "./AnnouncementDiagrams";
 import CliInstallTabs from "./CliInstallTabs";
@@ -17,16 +26,11 @@ type AnnouncementCalloutProps = {
 	children: ReactNode;
 };
 
-const CALLOUT_TONE_CLASSNAME: Record<
-	NonNullable<AnnouncementCalloutProps["tone"]>,
-	string
-> = {
-	info: "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100",
-	success:
-		"border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100",
-	warning:
-		"border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100",
-};
+// MDX wraps a callout's text in the post's `p` and `ul` components, which carry body-copy spacing
+// and colour. Inside the callout they take the callout's size and colour, and paragraphs are
+// spaced by the callout's own rule (a gap between paragraphs, none above the first).
+const CALLOUT_BODY_CLASSNAME =
+	"[&_p]:mt-0 [&_p]:text-sm [&_p]:leading-6 [&_p]:text-current [&_ul]:mt-2 [&_ul]:text-sm [&_ul]:leading-6 [&_ul]:text-current";
 
 function AnnouncementCallout({
 	title,
@@ -34,25 +38,25 @@ function AnnouncementCallout({
 	children,
 }: AnnouncementCalloutProps) {
 	return (
-		<div
-			className={cn(
-				"my-6 rounded-xl border px-4 py-3",
-				CALLOUT_TONE_CLASSNAME[tone]
-			)}
-		>
-			{title ? <p className="mb-1 text-sm font-semibold">{title}</p> : null}
-			<div className="text-sm leading-7">{children}</div>
-		</div>
+		<Callout tone={tone} title={title} className="my-6">
+			<div className={CALLOUT_BODY_CLASSNAME}>{children}</div>
+		</Callout>
 	);
 }
 
-function AnnouncementLink({ href, ...props }: ComponentPropsWithoutRef<"a">) {
+function AnnouncementLink({
+	href,
+	children,
+	...props
+}: ComponentPropsWithoutRef<"a">) {
 	if (!href) {
 		return (
 			<a
 				{...props}
 				className="font-medium text-sky-700 underline decoration-sky-400/40 underline-offset-4 transition hover:decoration-sky-500 dark:text-sky-300"
-			/>
+			>
+				{children}
+			</a>
 		);
 	}
 
@@ -62,7 +66,7 @@ function AnnouncementLink({ href, ...props }: ComponentPropsWithoutRef<"a">) {
 				href={href}
 				className="font-medium text-sky-700 underline decoration-sky-400/40 underline-offset-4 transition hover:decoration-sky-500 dark:text-sky-300"
 			>
-				{props.children}
+				{children}
 			</Link>
 		);
 	}
@@ -76,7 +80,9 @@ function AnnouncementLink({ href, ...props }: ComponentPropsWithoutRef<"a">) {
 			className="font-medium text-sky-700 underline decoration-sky-400/40 underline-offset-4 transition hover:decoration-sky-500 dark:text-sky-300"
 			target={isExternal ? "_blank" : undefined}
 			rel={isExternal ? "noopener noreferrer" : undefined}
-		/>
+		>
+			{children}
+		</a>
 	);
 }
 
@@ -117,23 +123,29 @@ function CodeBlock({ className, ...props }: ComponentPropsWithoutRef<"pre">) {
 }
 
 export const announcementMdxComponents = {
-	h1: (props: ComponentPropsWithoutRef<"h1">) => (
+	h1: ({ children, ...props }: ComponentPropsWithoutRef<"h1">) => (
 		<h1
 			className="mt-8 text-3xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 md:text-4xl"
 			{...props}
-		/>
+		>
+			{children}
+		</h1>
 	),
-	h2: (props: ComponentPropsWithoutRef<"h2">) => (
+	h2: ({ children, ...props }: ComponentPropsWithoutRef<"h2">) => (
 		<h2
 			className="mt-10 scroll-mt-24 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
 			{...props}
-		/>
+		>
+			{children}
+		</h2>
 	),
-	h3: (props: ComponentPropsWithoutRef<"h3">) => (
+	h3: ({ children, ...props }: ComponentPropsWithoutRef<"h3">) => (
 		<h3
 			className="mt-8 scroll-mt-24 text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
 			{...props}
-		/>
+		>
+			{children}
+		</h3>
 	),
 	p: (props: ComponentPropsWithoutRef<"p">) => (
 		<p
@@ -179,17 +191,31 @@ export const announcementMdxComponents = {
 	),
 	table: (props: ComponentPropsWithoutRef<"table">) => (
 		<div className="my-6 overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
-			<table className="w-full border-collapse text-left text-sm" {...props} />
+			<Table
+				wrapInContainer={false}
+				className="w-full border-collapse text-left text-sm"
+				{...props}
+			/>
 		</div>
 	),
+	thead: (props: ComponentPropsWithoutRef<"thead">) => (
+		<TableHeader className="[&_tr]:border-b-0" {...props} />
+	),
+	tbody: (props: ComponentPropsWithoutRef<"tbody">) => <TableBody {...props} />,
+	tr: (props: ComponentPropsWithoutRef<"tr">) => (
+		<TableRow
+			className="border-b-0 hover:bg-transparent dark:hover:bg-transparent"
+			{...props}
+		/>
+	),
 	th: (props: ComponentPropsWithoutRef<"th">) => (
-		<th
-			className="border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 font-semibold text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-50"
+		<TableHead
+			className="h-auto border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 font-semibold text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-50"
 			{...props}
 		/>
 	),
 	td: (props: ComponentPropsWithoutRef<"td">) => (
-		<td
+		<TableCell
 			className="border-b border-zinc-200 px-4 py-2.5 align-top leading-6 text-zinc-700 dark:border-zinc-800 dark:text-zinc-300 [tr:last-child_&]:border-b-0"
 			{...props}
 		/>

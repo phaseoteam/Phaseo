@@ -140,16 +140,6 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
 
 	const prompt = sunoParams.prompt ?? typedPayload.prompt ?? undefined;
 	if (prompt) requestBody.prompt = prompt;
-	if (sunoParams.style) requestBody.style = sunoParams.style;
-	if (sunoParams.title) requestBody.title = sunoParams.title;
-	if (sunoParams.personaId) requestBody.personaId = sunoParams.personaId;
-	if (sunoParams.personaModel) requestBody.personaModel = sunoParams.personaModel;
-	if (sunoParams.negativeTags) requestBody.negativeTags = sunoParams.negativeTags;
-	if (sunoParams.vocalGender) requestBody.vocalGender = sunoParams.vocalGender;
-	if (typeof sunoParams.styleWeight === "number") requestBody.styleWeight = sunoParams.styleWeight;
-	if (typeof sunoParams.weirdnessConstraint === "number") requestBody.weirdnessConstraint = sunoParams.weirdnessConstraint;
-	if (typeof sunoParams.audioWeight === "number") requestBody.audioWeight = sunoParams.audioWeight;
-
 	const res = await (args.upstreamTiming?.fetch ?? fetch)(`${baseUrl}/api/v1/generate`, {
 		method: "POST",
 		headers: {

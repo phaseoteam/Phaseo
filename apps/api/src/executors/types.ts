@@ -30,6 +30,7 @@ import type {
 	IRExtractionResponse,
 } from "@core/ir";
 import type { ByokKeyMeta } from "@pipeline/before/types";
+import type { ProviderReceiptCheck } from "./empiriolabs/receipts";
 import type { Endpoint } from "@core/types";
 import type { DebugOptions, RequestBetaOptions } from "@core/types";
 import type { Protocol } from "@protocols/detect";
@@ -101,6 +102,7 @@ export type ExecutorExecuteArgs = {
 		cacheAffinityKey?: string | null;
 		requestUserId?: string | null;
 		trace?: Record<string, unknown> | null;
+		moonshotNonce?: string | null;
 		testId?: string | null;
 		/** The request's key reference; `oauth_…` means `apiKeyId` is an OAuth client ID, not a key. */
 		apiKeyRef?: string | null;
@@ -139,18 +141,23 @@ export type ExecutorCompletedResult = {
 		| IRVideoGenerationResponse
 		| IROcrResponse
 		| IRParseResponse
+		| import("@core/three-d-schema").ThreeDJob
 		| IRMusicGenerateResponse;
 	bill: Bill;
 	upstream: Response;
 	keySource?: "gateway" | "byok";
 	byokKeyId?: string | null;
 	mappedRequest?: string;
+	/** Provider-signed receipt check for this response; settles once the body has been read. */
+	providerReceipt?: Promise<ProviderReceiptCheck>;
 	rawResponse?: any;
 	timing?: {
 		latencyMs?: number;
 		generationMs?: number;
 		upstreamStartMs?: number;
 		requestBuildMs?: number;
+		/** Wait for the workspace's Anthropic user profile before dispatch; set only when it was looked up. */
+		userProfileMs?: number;
 		upstreamFetchStartMs?: number;
 		selectedUpstreamFetchStartMs?: number;
 		upstreamHeadersMs?: number;
@@ -180,12 +187,16 @@ export type ExecutorStreamingResult = {
 	keySource?: "gateway" | "byok";
 	byokKeyId?: string | null;
 	mappedRequest?: string;
+	/** Provider-signed receipt check for this response; settles once the body has been read. */
+	providerReceipt?: Promise<ProviderReceiptCheck>;
 	rawResponse?: any;
 	timing?: {
 		latencyMs?: number;
 		generationMs?: number;
 		upstreamStartMs?: number;
 		requestBuildMs?: number;
+		/** Wait for the workspace's Anthropic user profile before dispatch; set only when it was looked up. */
+		userProfileMs?: number;
 		upstreamFetchStartMs?: number;
 		selectedUpstreamFetchStartMs?: number;
 		upstreamHeadersMs?: number;
@@ -199,5 +210,7 @@ export type ExecutorStreamingResult = {
 };
 
 export type ExecutorResult = ExecutorCompletedResult | ExecutorStreamingResult;
+
+export type { ProviderReceiptCheck };
 
 export type ProviderExecutor = (args: ExecutorExecuteArgs) => Promise<ExecutorResult>;

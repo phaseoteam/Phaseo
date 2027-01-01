@@ -129,6 +129,16 @@ describe("applyServiceTierRouting", () => {
         expect(standard.candidates.map((candidate) => candidate.providerId)).toEqual(["sail-research", "deepinfra"]);
     });
 
+    it.each(["fast", "priority"])("routes Claude Opus 5.6 %s only to priced global Vertex", async (tier) => {
+        const model = "anthropic/claude-opus-5.6";
+        const candidates = ["anthropic", "google-vertex-eu", "google-vertex"].map(provider => makeCandidate({
+            providerId: provider, apiModelId: model, providerModelSlug: "claude-opus-5-6",
+            pricingCard: makeCard({ provider, model, plans: provider === "google-vertex" ? ["standard", "priority"] : ["standard"] }),
+        }));
+        const result = await applyServiceTierRouting({ candidates, body: { service_tier: tier }, capability: "text.generate" });
+        expect(result.candidates).toEqual([candidates[2]]);
+    });
+
     it("selects a declared catalog tier without sibling guessing", async () => {
         const candidates = ["standard", "fast", "flex"].map((name) => makeCandidate({
             providerId: "catalog", apiModelId: "acme/model", providerModelSlug: `upstream-${name}`,

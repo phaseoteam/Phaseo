@@ -46,12 +46,17 @@ pub struct AnalyticsResponse {
 pub struct AnthropicContentBlock {
 	pub cache_control: Option<HashMap<String, String>>,
 	pub content: Option<String>,
+	pub data: Option<String>,
 	pub id: Option<String>,
 	pub input: Option<HashMap<String, String>>,
+	pub mcp_server_name: Option<String>,
 	pub name: Option<String>,
+	pub signature: Option<String>,
 	pub source: Option<HashMap<String, String>>,
 	pub text: Option<String>,
+	pub thinking: Option<String>,
 	pub tool_use_id: Option<String>,
+	pub tools: Option<Vec<HashMap<String, String>>>,
 	pub r#type: Option<String>,
 }
 
@@ -66,11 +71,14 @@ pub struct AnthropicMessagesRequest {
 	pub debug: Option<HashMap<String, String>>,
 	pub echo_upstream_request: Option<bool>,
 	pub max_tokens: i64,
+	pub mcp_servers: Option<Vec<HashMap<String, String>>>,
 	pub messages: Vec<String>,
 	pub meta: Option<bool>,
 	pub metadata: Option<HashMap<String, String>>,
 	pub model: String,
 	pub models: Option<Vec<String>>,
+	pub output_config: Option<HashMap<String, String>>,
+	pub output_format: Option<HashMap<String, String>>,
 	pub plugins: Option<Vec<String>>,
 	pub prompt: Option<HashMap<String, String>>,
 	pub prompt_cache_key: Option<Option<String>>,
@@ -83,6 +91,7 @@ pub struct AnthropicMessagesRequest {
 	pub stream: Option<bool>,
 	pub system: Option<String>,
 	pub temperature: Option<f64>,
+	pub thinking: Option<HashMap<String, String>>,
 	pub tool_choice: Option<String>,
 	pub tools: Option<Vec<String>>,
 	pub top_k: Option<i64>,
@@ -95,8 +104,10 @@ pub struct AnthropicMessagesResponse {
 	pub content: Option<Vec<HashMap<String, String>>>,
 	pub context_management: Option<HashMap<String, String>>,
 	pub id: Option<String>,
+	pub input_transformations: Option<Vec<HashMap<String, String>>>,
 	pub model: Option<String>,
 	pub role: Option<String>,
+	pub stop_details: Option<HashMap<String, String>>,
 	pub stop_reason: Option<String>,
 	pub stop_sequence: Option<String>,
 	pub r#type: Option<String>,
@@ -120,6 +131,7 @@ pub struct AnthropicTool {
 	pub description: Option<String>,
 	pub input_schema: Option<HashMap<String, String>>,
 	pub name: String,
+	pub strict: Option<bool>,
 }
 
 pub struct AnthropicUsage {
@@ -365,6 +377,7 @@ pub struct AudioTranscriptionRequest {
 	pub model: String,
 	pub models: Option<Vec<String>>,
 	pub provider: Option<HashMap<String, String>>,
+	pub transcript_mode: Option<String>,
 }
 
 pub struct AudioTranscriptionResponse {
@@ -699,6 +712,18 @@ pub struct ChatImageOutputPart {
 	pub r#type: String,
 }
 
+pub type ChatInputContentPart = JsonValue;
+
+pub struct ChatInputImagePart {
+	pub image_url: String,
+	pub r#type: String,
+}
+
+pub struct ChatInputVideoPart {
+	pub r#type: String,
+	pub video_url: String,
+}
+
 pub struct ChatMessage {
 	pub audio: Option<Option<HashMap<String, String>>>,
 	pub audios: Option<Vec<HashMap<String, String>>>,
@@ -986,6 +1011,12 @@ pub struct DecisionBoxAnswer {
 	pub r#type: String,
 }
 
+pub struct DecisionBoxesQuestion {
+	pub instructions: String,
+	pub max: Option<i64>,
+	pub r#type: String,
+}
+
 pub struct DecisionBoxQuestion {
 	pub instructions: String,
 	pub name: Option<String>,
@@ -1003,12 +1034,18 @@ pub struct DecisionChoiceAnswer {
 pub struct DecisionChoiceQuestion {
 	pub criteria: HashMap<String, String>,
 	pub instructions: String,
+	pub multiple: Option<bool>,
 	pub r#type: String,
 }
 
 pub type DecisionCreateRequest = JsonValue;
 
 pub type DecisionCreateResponse = JsonValue;
+
+pub struct DecisionDateQuestion {
+	pub instructions: String,
+	pub r#type: String,
+}
 
 pub struct DecisionImage {
 	pub base64: String,
@@ -1017,6 +1054,18 @@ pub struct DecisionImage {
 
 pub struct DecisionInputAudio {
 	pub input_audio: HashMap<String, String>,
+	pub r#type: String,
+}
+
+pub type DecisionInputFile = JsonValue;
+
+pub struct DecisionInputFileData {
+	pub file_data: String,
+	pub r#type: String,
+}
+
+pub struct DecisionInputFileUrl {
+	pub file_url: String,
 	pub r#type: String,
 }
 
@@ -1044,10 +1093,37 @@ pub struct DecisionInputVideo {
 
 pub type DecisionInstructions = JsonValue;
 
+pub struct DecisionLocateAnswer {
+	pub name: Option<String>,
+	pub spans: Vec<HashMap<String, String>>,
+	pub r#type: String,
+}
+
+pub struct DecisionLocateQuestion {
+	pub instructions: String,
+	pub name: Option<String>,
+	pub r#type: String,
+}
+
+pub struct DecisionLocateSpan {
+	pub end: i64,
+	pub score: f64,
+	pub start: i64,
+	pub text: String,
+}
+
 pub struct DecisionNoulQuestion {
 	pub criteria: Option<HashMap<String, String>>,
 	pub instructions: String,
 	pub r#type: String,
+}
+
+pub struct DecisionNumberQuestion {
+	pub instructions: String,
+	pub range: Option<Vec<f64>>,
+	pub step: Option<f64>,
+	pub r#type: String,
+	pub unit: Option<String>,
 }
 
 pub struct DecisionPredicateAnswer {
@@ -1064,6 +1140,13 @@ pub struct DecisionPredicateQuestion {
 
 pub struct DecisionProviderOptions {
 	pub typesafe: Option<HashMap<String, String>>,
+}
+
+pub struct DecisionRankingQuestion {
+	pub criteria: HashMap<String, String>,
+	pub instructions: String,
+	pub top_k: Option<i64>,
+	pub r#type: String,
 }
 
 pub struct DecisionRefusalAnswer {
@@ -1085,7 +1168,13 @@ pub struct DecisionScoreQuestion {
 	pub r#type: String,
 }
 
+pub struct DecisionSpansQuestion {
+	pub instructions: String,
+	pub r#type: String,
+}
+
 pub struct DecisionsRequest {
+	pub audio: Option<Vec<String>>,
 	pub debug: Option<HashMap<String, String>>,
 	pub echo_upstream_request: Option<bool>,
 	pub images: Option<Vec<String>>,
@@ -1114,6 +1203,11 @@ pub struct DecisionsUsage {
 	pub output_tokens: Option<i64>,
 	pub output_tokens_details: Option<HashMap<String, String>>,
 	pub total_tokens: Option<i64>,
+}
+
+pub struct DecisionTextQuestion {
+	pub instructions: String,
+	pub r#type: String,
 }
 
 pub struct DeletedResponse {
@@ -1184,6 +1278,7 @@ pub struct DynamicRouteAction {
 	pub providerIgnore: Option<Vec<String>>,
 	pub providerOnly: Option<Vec<String>>,
 	pub providerOrder: Option<Vec<String>>,
+	pub requireTrustedExecution: Option<bool>,
 	pub routingMode: Option<String>,
 }
 
@@ -1319,6 +1414,49 @@ pub struct EndpointCatalogueResponse {
 	pub sample_models: Vec<String>,
 }
 
+pub struct EndpointModel {
+	pub endpoints: Option<Vec<String>>,
+	pub id: Option<String>,
+	pub input_modalities: Option<Vec<String>>,
+	pub input_types: Option<Vec<String>>,
+	pub limits: Option<HashMap<String, String>>,
+	pub model: Option<String>,
+	pub name: Option<String>,
+	pub object: Option<String>,
+	pub organization: Option<Option<HashMap<String, String>>>,
+	pub output_modalities: Option<Vec<String>>,
+	pub output_types: Option<Vec<String>>,
+	pub parameter_specs: Option<HashMap<String, String>>,
+	pub pricing: Option<HashMap<String, String>>,
+	pub providers: Option<Vec<HashMap<String, String>>>,
+	pub status: Option<Option<String>>,
+	pub supported_parameters: Option<Vec<String>>,
+	pub supported_parameters_detail: Option<HashMap<String, String>>,
+	pub supported_params: Option<Vec<String>>,
+	pub supported_params_detail: Option<HashMap<String, String>>,
+}
+
+pub struct EndpointModelProvider {
+	pub endpoints: Option<Vec<String>>,
+	pub id: Option<String>,
+	pub input_modalities: Option<Vec<String>>,
+	pub name: Option<Option<String>>,
+	pub output_modalities: Option<Vec<String>>,
+	pub parameter_specs: Option<HashMap<String, String>>,
+	pub pricing: Option<HashMap<String, String>>,
+	pub routable: Option<bool>,
+	pub status: Option<String>,
+	pub supported_parameters: Option<Vec<String>>,
+	pub supported_parameters_detail: Option<HashMap<String, String>>,
+	pub supported_params: Option<Vec<String>>,
+	pub supported_params_detail: Option<HashMap<String, String>>,
+}
+
+pub struct EndpointModelsResponse {
+	pub data: Option<Vec<HashMap<String, String>>>,
+	pub object: Option<String>,
+}
+
 pub struct ErrorFailureSampleItem {
 	pub provider: Option<Option<String>>,
 	pub retryable: Option<Option<bool>>,
@@ -1409,6 +1547,11 @@ pub struct ExtractionDatetimeField {
 	pub r#type: String,
 }
 
+pub struct ExtractionDocument {
+	pub base64: String,
+	pub content_type: String,
+}
+
 pub struct ExtractionDurationField {
 	pub decimals: Option<i64>,
 	pub instructions: Option<String>,
@@ -1453,6 +1596,7 @@ pub struct ExtractionNumberField {
 }
 
 pub struct ExtractionRequest {
+	pub documents: Option<Vec<HashMap<String, String>>>,
 	pub fields: HashMap<String, String>,
 	pub images: Option<Vec<HashMap<String, String>>>,
 	pub input: String,
@@ -1486,7 +1630,7 @@ pub struct ExtractionTimeField {
 
 pub struct ExtractionUsage {
 	pub input_tokens: i64,
-	pub output_tokens: String,
+	pub output_tokens: i64,
 	pub total_tokens: i64,
 }
 
@@ -1768,6 +1912,7 @@ pub struct GatewayWebSearchToolDefinition {
 	pub include_text: Option<bool>,
 	pub language: Option<String>,
 	pub max_results: Option<i64>,
+	pub mode: Option<String>,
 	pub page: Option<i64>,
 	pub parameters: Option<HashMap<String, String>>,
 	pub r#type: String,
@@ -1812,6 +1957,8 @@ pub struct Guardrail {
 	pub privacy_enable_free_may_train: Option<Option<bool>>,
 	pub privacy_enable_input_output_logging: Option<Option<bool>>,
 	pub privacy_enable_paid_may_train: Option<Option<bool>>,
+	pub privacy_enable_safety_retention: Option<Option<bool>>,
+	pub privacy_zdr_allow_safety_retention: Option<Option<bool>>,
 	pub privacy_zdr_only: Option<Option<bool>>,
 	pub prompt_injection_action: Option<Option<String>>,
 	pub prompt_injection_enabled: Option<Option<bool>>,
@@ -1835,6 +1982,8 @@ pub struct GuardrailCreateRequest {
 	pub privacyEnableFreeMayTrain: Option<Option<bool>>,
 	pub privacyEnableInputOutputLogging: Option<Option<bool>>,
 	pub privacyEnablePaidMayTrain: Option<Option<bool>>,
+	pub privacyEnableSafetyRetention: Option<bool>,
+	pub privacyZdrAllowSafetyRetention: Option<bool>,
 	pub privacyZdrOnly: Option<Option<bool>>,
 	pub promptInjectionAction: Option<String>,
 	pub promptInjectionEnabled: Option<bool>,
@@ -1916,6 +2065,8 @@ pub struct GuardrailPolicyInput {
 	pub privacyEnableFreeMayTrain: Option<Option<bool>>,
 	pub privacyEnableInputOutputLogging: Option<Option<bool>>,
 	pub privacyEnablePaidMayTrain: Option<Option<bool>>,
+	pub privacyEnableSafetyRetention: Option<bool>,
+	pub privacyZdrAllowSafetyRetention: Option<bool>,
 	pub privacyZdrOnly: Option<Option<bool>>,
 	pub promptInjectionAction: Option<String>,
 	pub promptInjectionEnabled: Option<bool>,
@@ -1945,6 +2096,8 @@ pub struct GuardrailUpdateRequest {
 	pub privacyEnableFreeMayTrain: Option<Option<bool>>,
 	pub privacyEnableInputOutputLogging: Option<Option<bool>>,
 	pub privacyEnablePaidMayTrain: Option<Option<bool>>,
+	pub privacyEnableSafetyRetention: Option<bool>,
+	pub privacyZdrAllowSafetyRetention: Option<bool>,
 	pub privacyZdrOnly: Option<Option<bool>>,
 	pub promptInjectionAction: Option<String>,
 	pub promptInjectionEnabled: Option<bool>,
@@ -2083,7 +2236,13 @@ pub struct LegacyDecisionBoxQuestion {
 	pub r#type: String,
 }
 
+pub struct LegacyDecisionLocateQuestion {
+	pub instructions: String,
+	pub r#type: String,
+}
+
 pub struct LegacyDecisionsRequest {
+	pub audio: Option<Vec<String>>,
 	pub debug: Option<HashMap<String, String>>,
 	pub echo_upstream_request: Option<bool>,
 	pub images: Option<Vec<String>>,
@@ -2109,6 +2268,19 @@ pub struct LegacyDecisionsResponse {
 pub struct ListFilesResponse {
 	pub data: Option<Vec<HashMap<String, String>>>,
 	pub object: Option<String>,
+}
+
+pub struct LiveSessionStatus {
+	pub billing: Option<HashMap<String, String>>,
+	pub ended: Option<Option<HashMap<String, String>>>,
+	pub expires_at: Option<Option<String>>,
+	pub id: Option<String>,
+	pub model: Option<String>,
+	pub session_id: Option<String>,
+	pub standby: Option<Option<bool>>,
+	pub status: Option<String>,
+	pub transport: Option<HashMap<String, String>>,
+	pub warnings: Option<Vec<HashMap<String, String>>>,
 }
 
 pub struct ManagementKeyCollectionResponse {
@@ -2284,6 +2456,7 @@ pub struct ModelEndpointCapability {
 	pub routing: HashMap<String, String>,
 	pub status: String,
 	pub status_reason: String,
+	pub trusted_execution: bool,
 }
 
 pub struct ModelEndpointsResponse {
@@ -2387,6 +2560,7 @@ pub struct MusicGenerateRequest {
 	pub echo_upstream_request: Option<bool>,
 	pub elevenlabs: Option<HashMap<String, String>>,
 	pub format: Option<String>,
+	pub input_audio: Option<HashMap<String, String>>,
 	pub model: String,
 	pub models: Option<Vec<String>>,
 	pub prompt: Option<String>,
@@ -2396,6 +2570,7 @@ pub struct MusicGenerateRequest {
 
 pub struct MusicGenerateResponse {
 	pub audio_base64: Option<String>,
+	pub audio_mime_type: Option<String>,
 	pub audio_url: Option<String>,
 	pub id: String,
 	pub model: String,
@@ -2659,6 +2834,10 @@ pub struct OcrRequest {
 pub struct OcrResponse {
 }
 
+pub struct OpenAIClockToolDefinition {
+	pub r#type: String,
+}
+
 pub struct OpenAIDecisionChoiceQuestion {
 	pub choices: Vec<HashMap<String, String>>,
 	pub instructions: String,
@@ -2714,6 +2893,11 @@ pub struct OpenAIReasoningConfig {
 	pub max_tokens: Option<i64>,
 	pub mode: Option<String>,
 	pub summary: Option<String>,
+}
+
+pub struct OpenAIVideoReadToolDefinition {
+	pub execution: String,
+	pub r#type: String,
 }
 
 pub struct OpenAIWebSearchToolDefinition {
@@ -3227,6 +3411,7 @@ pub struct ProviderOptions {
 	pub anthropic: Option<HashMap<String, String>>,
 	pub google: Option<HashMap<String, String>>,
 	pub openai: Option<HashMap<String, String>>,
+	pub scaledown: Option<HashMap<String, String>>,
 	pub xai: Option<HashMap<String, String>>,
 }
 
@@ -3243,10 +3428,12 @@ pub struct ProviderRoutingOptions {
 	pub preferred_min_throughput: Option<String>,
 	pub quantizations: Option<Option<Vec<String>>>,
 	pub require_parameters: Option<Option<bool>>,
+	pub require_trusted_execution: Option<Option<bool>>,
 	pub require_zero_data_retention: Option<Option<bool>>,
 	pub required_data_region: Option<Option<String>>,
 	pub required_execution_region: Option<Option<String>>,
 	pub sort: Option<String>,
+	pub tee: Option<Option<bool>>,
 	pub zdr: Option<Option<bool>>,
 }
 
@@ -3413,14 +3600,29 @@ pub struct ResponseHealingPlugin {
 }
 
 pub struct ResponsesInputItem {
+	pub audio_url: Option<String>,
+	pub call_id: Option<String>,
+	pub compression: Option<f64>,
 	pub content: Option<String>,
+	pub current_time: Option<String>,
+	pub deadline: Option<String>,
 	pub encrypted_content: Option<String>,
+	pub end_seconds: Option<f64>,
+	pub execution: Option<String>,
+	pub file_id: Option<String>,
 	pub format: Option<String>,
+	pub frames: Option<HashMap<String, String>>,
 	pub id: Option<String>,
+	pub modalities: Option<Vec<String>>,
+	pub output: Option<String>,
+	pub reason: Option<String>,
 	pub role: Option<String>,
 	pub signature: Option<String>,
+	pub start_seconds: Option<f64>,
+	pub status: Option<String>,
 	pub summary: Option<Vec<HashMap<String, String>>>,
 	pub r#type: Option<String>,
+	pub video_id: Option<String>,
 }
 
 pub struct ResponsesOutputAudioPart {
@@ -3443,19 +3645,40 @@ pub struct ResponsesOutputImagePart {
 pub struct ResponsesOutputItem {
 	pub arguments: Option<String>,
 	pub call_id: Option<String>,
+	pub compression: Option<f64>,
 	pub content: Option<Vec<String>>,
+	pub current_time: Option<String>,
+	pub deadline: Option<String>,
 	pub encrypted_content: Option<String>,
+	pub end_seconds: Option<f64>,
+	pub execution: Option<String>,
+	pub frames: Option<HashMap<String, String>>,
 	pub id: Option<String>,
+	pub modalities: Option<Vec<String>>,
 	pub name: Option<String>,
+	pub output: Option<String>,
+	pub reason: Option<String>,
 	pub role: Option<String>,
+	pub start_seconds: Option<f64>,
+	pub status: Option<String>,
 	pub summary: Option<Vec<HashMap<String, String>>>,
 	pub r#type: Option<String>,
+	pub video_id: Option<String>,
 }
 
 pub struct ResponsesOutputTextPart {
 	pub annotations: Option<Vec<HashMap<String, String>>>,
 	pub text: String,
 	pub r#type: String,
+}
+
+pub struct ResponsesReasoningConfig {
+	pub effort: Option<Option<String>>,
+	pub enabled: Option<bool>,
+	pub experimental: Option<HashMap<String, String>>,
+	pub max_tokens: Option<i64>,
+	pub mode: Option<String>,
+	pub summary: Option<String>,
 }
 
 pub struct ResponsesReasoningSummaryPart {
@@ -3470,6 +3693,7 @@ pub struct ResponsesReasoningTextPart {
 
 pub struct ResponsesRequest {
 	pub background: Option<bool>,
+	pub background_options: Option<HashMap<String, String>>,
 	pub cache_control: Option<HashMap<String, String>>,
 	pub debug: Option<HashMap<String, String>>,
 	pub echo_upstream_request: Option<bool>,
@@ -3506,9 +3730,11 @@ pub struct ResponsesRequest {
 	pub truncation: Option<String>,
 	pub usage: Option<bool>,
 	pub user: Option<String>,
+	pub webhook: Option<HashMap<String, String>>,
 }
 
 pub struct ResponsesResponse {
+	pub background: Option<bool>,
 	pub content: Option<Vec<HashMap<String, String>>>,
 	pub cost_cents: Option<i64>,
 	pub cost_nanos: Option<f64>,
@@ -3516,6 +3742,7 @@ pub struct ResponsesResponse {
 	pub currency: Option<String>,
 	pub finish_reason: Option<Option<String>>,
 	pub id: Option<String>,
+	pub incomplete_details: Option<Option<HashMap<String, String>>>,
 	pub meta: Option<HashMap<String, String>>,
 	pub model: Option<String>,
 	pub nativeResponseId: Option<Option<String>>,
@@ -3529,8 +3756,10 @@ pub struct ResponsesResponse {
 	pub status: Option<String>,
 	pub stop_reason: Option<String>,
 	pub r#type: Option<String>,
-	pub usage: Option<HashMap<String, String>>,
+	pub usage: Option<Option<HashMap<String, String>>>,
 }
+
+pub type ResponsesTool = JsonValue;
 
 pub struct SearchModelsToolDefinition {
 	pub parameters: Option<HashMap<String, String>>,
@@ -3848,6 +4077,34 @@ pub struct TextModerationInput {
 
 pub type TextToolChoice = JsonValue;
 
+pub struct ThreeDContent {
+	pub format: String,
+	pub url: String,
+}
+
+pub struct ThreeDGenerationRequest {
+	pub enable_pbr: Option<bool>,
+	pub face_count: Option<i64>,
+	pub image_url: Option<String>,
+	pub images: Option<Vec<HashMap<String, String>>>,
+	pub model: String,
+	pub output_format: Option<String>,
+	pub prompt: Option<String>,
+}
+
+pub struct ThreeDJob {
+	pub error: Option<String>,
+	pub expires_at: Option<String>,
+	pub id: String,
+	pub model: String,
+	pub status: String,
+}
+
+pub struct ThreeDView {
+	pub role: String,
+	pub url: String,
+}
+
 pub struct ToolCall {
 	pub function: HashMap<String, String>,
 	pub id: String,
@@ -4004,10 +4261,13 @@ pub struct VideoListResponse {
 }
 
 pub struct VideoModelCapability {
+	pub input_modalities: Option<Vec<String>>,
 	pub input_types: Option<Vec<String>>,
 	pub model: Option<String>,
 	pub name: Option<String>,
+	pub output_modalities: Option<Vec<String>>,
 	pub output_types: Option<Vec<String>>,
+	pub parameter_specs: Option<HashMap<String, String>>,
 	pub pricing: Option<HashMap<String, String>>,
 	pub providers: Option<Vec<HashMap<String, String>>>,
 	pub status: Option<String>,
@@ -4019,6 +4279,8 @@ pub struct VideoModelCapability {
 
 pub struct VideoModelProviderCapability {
 	pub id: Option<String>,
+	pub input_modalities: Option<Vec<String>>,
+	pub output_modalities: Option<Vec<String>>,
 	pub parameter_specs: Option<HashMap<String, String>>,
 	pub supported_parameters: Option<Vec<String>>,
 	pub supported_parameters_detail: Option<HashMap<String, String>>,
@@ -4131,6 +4393,7 @@ pub struct WebSearchPlugin {
 	pub include_domains: Option<Vec<String>>,
 	pub max_results: Option<i64>,
 	pub max_uses: Option<i64>,
+	pub mode: Option<String>,
 	pub search_context_size: Option<String>,
 }
 
@@ -4789,6 +5052,8 @@ pub struct WorkspaceSettings {
 	pub privacy_enable_free_may_train: Option<Option<bool>>,
 	pub privacy_enable_input_output_logging: Option<Option<bool>>,
 	pub privacy_enable_paid_may_train: Option<Option<bool>>,
+	pub privacy_enable_safety_retention: Option<Option<bool>>,
+	pub privacy_zdr_allow_safety_retention: Option<Option<bool>>,
 	pub privacy_zdr_only: Option<Option<bool>>,
 	pub provider_restriction_enforce_allowed: Option<Option<bool>>,
 	pub provider_restriction_mode: Option<Option<String>>,
@@ -4818,6 +5083,8 @@ pub struct WorkspaceSettingsUpdateRequest {
 	pub privacy_enable_free_may_train: Option<bool>,
 	pub privacy_enable_input_output_logging: Option<bool>,
 	pub privacy_enable_paid_may_train: Option<bool>,
+	pub privacy_enable_safety_retention: Option<bool>,
+	pub privacy_zdr_allow_safety_retention: Option<bool>,
 	pub privacy_zdr_only: Option<bool>,
 	pub provider_restriction_enforce_allowed: Option<bool>,
 	pub provider_restriction_mode: Option<String>,

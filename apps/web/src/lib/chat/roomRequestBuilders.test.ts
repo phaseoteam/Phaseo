@@ -62,6 +62,18 @@ describe("chat room request builders", () => {
 		]);
 	});
 
+	it("decodes base64 images by their format", () => {
+		expect(extractGenerationUrls({ output_format: "svg", data: [{ b64_json: "PHN2Zy8+" }] })).toEqual([
+			"data:image/svg+xml;base64,PHN2Zy8+",
+		]);
+		expect(extractGenerationUrls({ output_format: "jpeg", data: [{ b64_json: "abc" }] })).toEqual([
+			"data:image/jpeg;base64,abc",
+		]);
+		expect(extractGenerationUrls({ data: [{ b64_json: "abc", mime_type: "image/webp" }] })).toEqual([
+			"data:image/webp;base64,abc",
+		]);
+	});
+
 	it("drops unsafe generation url schemes while keeping safe image data urls", () => {
 		const urls = extractGenerationUrls({
 			url: "javascript:alert(1)",

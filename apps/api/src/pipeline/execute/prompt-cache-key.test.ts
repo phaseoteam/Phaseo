@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs } from "@executors/types";
+import { withScopedPromptCacheKey } from "@executors/_shared/text-generate/prompt-cache";
 import { ChatCompletionsSchema, ResponsesSchema } from "@core/schemas";
 import { decodeOpenAIChatRequest } from "@protocols/openai-chat/decode";
 import { decodeOpenAIResponsesRequest } from "@protocols/openai-responses/decode";
@@ -101,7 +102,7 @@ describe("workspace-namespaced prompt_cache_key", () => {
 		expect(irToOpenAIChat(chatIr, "gpt-5.6", "openai")).not.toHaveProperty("prompt_cache_key");
 	});
 
-	it("sends the namespaced key to OpenAI and leaves safety_identifier as the workspace id", async () => {
+	it("scopes the namespaced key to OpenAI and leaves safety_identifier as the workspace id", async () => {
 		const upstream = await resolveUpstreamPromptCacheKey({ workspaceId: "ws_alpha", promptCacheKey: "repo-main" });
 		const ir = applyUpstreamPromptCacheKey({
 			model: "openai/gpt-5.6",
@@ -113,9 +114,12 @@ describe("workspace-namespaced prompt_cache_key", () => {
 			match: (url) => url === "https://api.openai.com/v1/responses",
 			response: jsonResponse(RESPONSES_OK),
 		}]);
-		await openaiExecutor(executorArgs("openai", ir, upstream!.key));
+		const args = executorArgs("openai", ir, upstream!.key);
+		const scoped = await withScopedPromptCacheKey(ir, args, "gateway");
+		await openaiExecutor(args);
 		mock.restore();
-		expect(mock.calls[0]?.bodyJson?.prompt_cache_key).toBe(upstream!.key);
+		expect(mock.calls[0]?.bodyJson?.prompt_cache_key).toBe(scoped.promptCacheKey);
+		expect(scoped.promptCacheKey).not.toBe(upstream!.key);
 		expect(mock.calls[0]?.bodyJson?.safety_identifier).toBe("ws_alpha");
 	});
 

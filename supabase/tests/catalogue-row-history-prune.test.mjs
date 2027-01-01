@@ -5,6 +5,7 @@ const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pgli
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const migration = await read('../migrations/20261110102400_prune_catalogue_row_history_benchmark_noise.sql');
+const dailyMigration = await read('../migrations/20261202093700_prune_catalogue_row_history_daily.sql');
 const schemaFiles = {
     reject: await read('../schemas/public/functions/reject_catalogue_history_change.sql'),
     guard: await read('../schemas/catalogue_private/functions/guard_row_history_delete.sql'),
@@ -15,15 +16,19 @@ const schemaFiles = {
 
 // The migration and the declarative files must define the same function bodies, trigger and schedule.
 const body = sql => sql.match(/\$function\$([\s\S]*?)\$function\$/)[1];
-const migrationBody = name => body(migration.slice(migration.indexOf(`FUNCTION ${name}`)));
-assert.equal(migrationBody('public.reject_catalogue_history_change'), body(schemaFiles.reject));
-assert.equal(migrationBody('catalogue_private.guard_row_history_delete'), body(schemaFiles.guard));
-assert.equal(migrationBody('private.prune_catalogue_row_history'), body(schemaFiles.prune));
+const migrationBody = (sql, name) => body(sql.slice(sql.indexOf(`FUNCTION ${name}`)));
+assert.equal(migrationBody(migration, 'public.reject_catalogue_history_change'), body(schemaFiles.reject));
+assert.equal(migrationBody(migration, 'catalogue_private.guard_row_history_delete'), body(schemaFiles.guard));
+// The prune function was last replaced by the daily migration.
+assert.equal(migrationBody(dailyMigration, 'private.prune_catalogue_row_history'), body(schemaFiles.prune));
+// Runs with nothing to prune must not compare history JSON: that full read is what made the hourly job slow.
+assert.doesNotMatch(body(schemaFiles.prune), /before_state|after_state/);
 assert.match(schemaFiles.table, /CREATE TRIGGER catalogue_history_prune_guard\s+BEFORE DELETE ON public\.v2_catalogue_row_history\s+FOR EACH ROW/);
 assert.match(migration, /CREATE TRIGGER catalogue_history_prune_guard\s+BEFORE DELETE ON public\.v2_catalogue_row_history\s+FOR EACH ROW/);
-assert.match(migration, /cron\.schedule\('prune-catalogue-row-history', '23 \* \* \* \*'/);
-assert.match(schemaFiles.misc, /'prune-catalogue-row-history', '23 \* \* \* \*',\s*'set statement_timeout = ''60s''; set lock_timeout = ''5s''; select private\.prune_catalogue_row_history\(5000\);'/);
+assert.match(dailyMigration, /cron\.schedule\('prune-catalogue-row-history', '23 4 \* \* \*'/);
+assert.match(schemaFiles.misc, /'prune-catalogue-row-history', '23 4 \* \* \*',\s*'set statement_timeout = ''60s''; set lock_timeout = ''5s''; select private\.prune_catalogue_row_history\(5000\);'/);
 assert.match(migration, /^-- phaseo:allow-destructive-migration reason: /m);
+assert.match(dailyMigration, /^-- phaseo:allow-destructive-migration reason: /m);
 
 const db = new PGlite();
 const count = async (where = 'true') => (await db.query(`select count(*)::int n from public.v2_catalogue_row_history where ${where}`)).rows[0].n;
@@ -100,12 +105,13 @@ try {
     assert.equal(await count(), total);
     assert.equal(await prune(0).catch(error => error.message), 'Catalogue history prune batch size must be between 1 and 10000');
 
-    // Batches are bounded: read noise goes first (2 rows for lab/a), then the hidden old rows (5 for lab/b, 1 without a model).
+    // Batches are bounded: only hidden old rows go (5 for lab/b, 1 without a model). Recent updated_at-only
+    // rewrites are no longer a special case; they are kept like any other recent change.
     assert.equal(await prune(1), 1);
-    assert.equal(await count("model_slug = 'lab/a' and operation = 'UPDATE' and table_name = 'v2_benchmark_results'"), 3);
-    assert.equal(await prune(5000), 7);
+    assert.equal(await count("model_slug = 'lab/a' and operation = 'UPDATE' and table_name = 'v2_benchmark_results'"), 4);
+    assert.equal(await prune(5000), 5);
     assert.equal(await prune(5000), 0);
-    assert.equal(await count(), total - 8);
+    assert.equal(await count(), total - 6);
     // The flag does not leak out of the job's transaction.
     assert.notEqual((await db.query("select coalesce(current_setting('phaseo.catalogue_history_prune', true), '') v")).rows[0].v, 'on');
     await assert.rejects(db.exec("delete from public.v2_catalogue_row_history where model_slug = 'lab/a' and operation = 'UPDATE' and table_name = 'v2_benchmark_results'"), /append-only/);
@@ -120,22 +126,19 @@ try {
     assert.equal(await count("table_name = 'v2_benchmark_results' and operation in ('INSERT', 'DELETE')"), 2);
     assert.equal(await count("table_name = 'v2_model_provider_routes'"), 101);
     assert.equal(await count("model_slug is null"), 1);
-    // lab/a keeps its real change and the noise row the capture has not read yet.
-    assert.equal(await count("model_slug = 'lab/a' and table_name = 'v2_benchmark_results' and operation = 'UPDATE' and after_state->>'score' = '2'"), 2);
+    // lab/a keeps all four recent benchmark updates, read or not.
+    assert.equal(await count("model_slug = 'lab/a' and table_name = 'v2_benchmark_results' and operation = 'UPDATE'"), 4);
 
-    // Once the capture reads the newer noise row, the next run removes it.
-    await db.query("update public.catalogue_notification_cursors set last_history_event_id = (select max(event_id) from public.v2_catalogue_row_history)");
-    assert.equal(await prune(5000), 1);
-    assert.equal(await count("model_slug = 'lab/a' and table_name = 'v2_benchmark_results' and operation = 'UPDATE'"), 1);
-    // lab/d: one real 100-day-old change followed by 100 noise rows. The noise is deleted, so it must not count
-    // toward the 100 newer rows: the real change stays visible in the admin view.
+    // lab/d: one 100-day-old change followed by 100 newer benchmark rows. The admin view shows only the newest
+    // 100, so the old change is hidden and goes; what the view shows is unchanged.
     await insert('v2_benchmark_results', 'lab/d', 'UPDATE', bench('1', 'a'), bench('2', 'b'), '100 days');
     for (let i = 0; i < 100; i += 1) await insert('v2_benchmark_results', 'lab/d', 'UPDATE', bench('2', `n${i}`), bench('2', `n${i + 1}`));
     await db.query("update public.catalogue_notification_cursors set last_history_event_id = (select max(event_id) from public.v2_catalogue_row_history)");
-    assert.equal(await prune(5000), 100);
+    const shownD = await shown('lab/d');
+    assert.equal(await prune(5000), 1);
     assert.equal(await prune(5000), 0);
-    assert.equal(await count("model_slug = 'lab/d'"), 1);
-    assert.equal((await shown('lab/d')).length, 1);
+    assert.equal(await count("model_slug = 'lab/d'"), 100);
+    assert.deepEqual(await shown('lab/d'), shownD);
     console.log('catalogue row history prune: ok');
 } finally {
     await db.close();
@@ -157,13 +160,17 @@ try {
     await migrated.exec(schemaFiles.table.replace(/CREATE TRIGGER catalogue_history_prune_guard[\s\S]*?guard_row_history_delete\(\);\n/, ''));
     await migrated.exec(await read('../schemas/public/tables/catalogue_notification_cursors.sql'));
     await migrated.exec(`begin; ${migration} commit;`);
+    await migrated.exec(`begin; ${dailyMigration} commit;`);
     const job = (await migrated.query("select schedule, command from cron.job where jobname = 'prune-catalogue-row-history'")).rows[0];
-    assert.equal(job.schedule, '23 * * * *');
+    assert.equal(job.schedule, '23 4 * * *');
     assert.match(job.command, /select private\.prune_catalogue_row_history\(5000\);$/);
+    // A recent updated_at-only rewrite is kept; an old change no model shows is pruned.
     await migrated.query("insert into public.v2_catalogue_row_history(table_name, model_slug, operation, before_state, after_state) values ('v2_benchmark_results', 'lab/a', 'UPDATE', '{\"s\":1,\"updated_at\":\"a\"}', '{\"s\":1,\"updated_at\":\"b\"}')");
-    await migrated.query("insert into public.catalogue_notification_cursors(source, last_history_event_id) values ('v2_catalogue_row_history', 1)");
+    await migrated.query("insert into public.v2_catalogue_row_history(table_name, model_slug, operation, before_state, after_state, recorded_at) values ('v2_benchmark_results', null, 'UPDATE', '{\"s\":1}', '{\"s\":2}', now() - interval '100 days')");
+    await migrated.query("insert into public.catalogue_notification_cursors(source, last_history_event_id) values ('v2_catalogue_row_history', 2)");
     await assert.rejects(migrated.exec('delete from public.v2_catalogue_row_history'), /append-only/);
     assert.equal((await migrated.query('select private.prune_catalogue_row_history(10) n')).rows[0].n, 1);
+    assert.equal((await migrated.query('select count(*)::int n from public.v2_catalogue_row_history')).rows[0].n, 1);
     console.log('catalogue row history prune migration: ok');
 } finally {
     await migrated.close();

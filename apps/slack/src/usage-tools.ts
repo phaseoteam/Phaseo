@@ -18,7 +18,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const NANOS_PER_USD = 1_000_000_000;
 const MAX_QUERY_CHARS = 80;
 /** Characters allowed in a model search; anything else could change the PostgREST filter. */
-const QUERY_PATTERN = /[^A-Za-z0-9 ._:/-]/g;
+const QUERY_PATTERN = /[^\p{L}\p{M}\p{N} ._:/-]/gu;
 
 export function conversationAllowsUsageData(installation: Pick<Installation, "usage_data_mode" | "usage_data_channel_ids">, turn: Pick<TurnRef, "channel" | "kind">): boolean {
 	if (installation.usage_data_mode === "off") return false;
@@ -81,8 +81,9 @@ export function monthStartIso(now: number): string {
 /** The search text as a safe PostgREST ilike pattern, or null when nothing usable is left. */
 export function modelSearchPattern(query: unknown): string | null {
 	if (typeof query !== "string") return null;
-	const cleaned = query.replace(QUERY_PATTERN, " ").trim().replace(/\s+/g, "*").slice(0, MAX_QUERY_CHARS);
-	return cleaned ? `*${cleaned}*` : null;
+	const pattern = query.replace(QUERY_PATTERN, " ").trim().replace(/\s+/g, "*");
+	const cleaned = Array.from(pattern).slice(0, MAX_QUERY_CHARS).join("");
+	return /[\p{L}\p{N}]/u.test(cleaned) ? `*${cleaned}*` : null;
 }
 
 /** What sending the Connect button did: sent now, sent earlier in this thread, or Slack didn't take it. */

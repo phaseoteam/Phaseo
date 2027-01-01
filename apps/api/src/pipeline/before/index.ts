@@ -1,3 +1,4 @@
+import { admissionSpans } from "../telemetry/request-receipt";
 // lib/gateway/before/index.ts
 // Purpose: Before-stage helpers for auth, validation, and context building.
 // Why: Keeps pre-execution logic centralized and consistent.
@@ -21,6 +22,7 @@ import {
 } from "./requestModelFallbacks";
 import { reviewedMcpRunMatches } from "./mcp-inference";
 import { Timer } from "../telemetry/timer";
+import { prefetchAnthropicUserProfile } from "@core/anthropic-user-profiles";
 import { resolveCapabilityFromEndpoint } from "@/lib/config/capabilityToEndpoints";
 import { validateCapabilities } from "./capabilityValidation";
 import { isDebugAllowed } from "../debug";
@@ -37,6 +39,7 @@ import { normalizeGatewayPlugins, resolveGatewayPlugins } from "@/plugins/normal
 import { findUnknownGatewayPluginIds } from "@/plugins/registry";
 import { applyServerToolPlugins } from "@/plugins/server-tool-plugins";
 import { resolveHostedTools } from "./hostedTools";
+import { filterBackgroundWindowCandidates, isDiscountedCompletionWindow, normalizeFlexWindowRequest } from "@core/background-windows";
 import { validateSynchronousTextServiceTierRequest } from "./serviceTierValidation";
 import { withoutNullTextParams } from "./textParamPolicy";
 import { applyPresetPromptTemplate, capabilityViewOfTemplatedRequest, collectTemplateVariableTargets, extractPromptReference, withoutMessagesPlaceholder, type PromptTemplateApplication } from "./promptTemplate";
@@ -51,9 +54,11 @@ import {
 	normalizeRequestRoutingBody,
 	requestDataLimits,
 	validateProviderQualifiedModelProvider,
+	withRequestDataLimits,
 } from "../requestRouting";
 import { fetchWorkspacePolicy, applyWorkspacePolicy, providerPermittedByPolicy } from "./workspacePolicy";
 import { normalizeSvgAuthorModel, resolveSvgAuthor } from "@providers/openai/endpoints/images-svg";
+import { validateMusicRequestFeatures } from "./musicRequestValidation";
 import {
     findModelSuccessor,
     findWorkspaceModelSuccessor,
@@ -70,6 +75,7 @@ import { generatePublicId } from "./genId";
 import { applyDeploymentRegionPolicy, validateRegionalTextRequest } from "./deployment-region";
 import {
     applyDynamicRouteToBody,
+    dynamicRouteMayRequireTrustedExecution,
     evaluateDynamicRoute,
     selectDynamicRouteContextModels,
     suppressDynamicRouteModelOverrides,
@@ -78,6 +84,7 @@ import {
 import {
 	AUTO_ROUTER_RESIDENCY_REJECTION,
 	autoRouterNeedsZeroDataRetention,
+	autoRouterZdrAllowsSafetyRetention,
 	autoRouterResidencyRequirement,
 	autoRouterUnmetResidency,
 	buildAutoRouterCandidateEvidence,
@@ -145,9 +152,11 @@ function requiredExecutionParams(endpoint: Endpoint): string[] {
  */
 function applyWorkspacePrivacyRoutingDefaults(
     body: any,
-    workspacePolicy: Pick<WorkspacePolicy, "privacyZdrOnly"> | null | undefined,
+    workspacePolicy: Pick<WorkspacePolicy, "privacyZdrOnly" | "privacyZdrAllowSafetyRetention"> | null | undefined,
 ): any {
-    if (!workspacePolicy?.privacyZdrOnly) return body;
+    // A workspace that allows safety retention under ZDR is enforced by applyWorkspacePolicy alone,
+    // which lets confirmed safety-retention routes through; a request-level ZDR flag would drop them.
+    if (!workspacePolicy?.privacyZdrOnly || workspacePolicy.privacyZdrAllowSafetyRetention === true) return body;
     return {
         ...body,
         routing: {
@@ -160,6 +169,28 @@ function applyWorkspacePrivacyRoutingDefaults(
 
 function hasItems(value: unknown): boolean {
     return Array.isArray(value) && value.length > 0;
+}
+
+// Plain-words reasons for routes the workspace privacy settings skipped, in the order shown.
+const DATA_HANDLING_SKIP_REASONS: Array<[reasons: string[], label: string]> = [
+	[["data_policy_unverified"], "data policy not yet checked by Phaseo"],
+	[["data_policy_unknown"], "no data policy on file"],
+	[["zdr_required"], "no zero data retention"],
+	[["input_output_logging_disabled"], "keeps prompt logs"],
+	[["safety_retention_disabled"], "keeps prompts for safety checks"],
+	[["paid_training_disabled", "free_training_disabled"], "may train on prompts"],
+];
+
+/** Says how many routes were skipped and why, so the user knows which privacy setting to change. */
+function describeDataHandlingBlock(dropped: Array<{ reason?: unknown }>): string {
+	const parts: string[] = [];
+	for (const [reasons, label] of DATA_HANDLING_SKIP_REASONS) {
+		const count = dropped.filter((entry) => reasons.includes(String(entry.reason))).length;
+		if (count > 0) parts.push(`${label}: ${count}`);
+	}
+	const total = dropped.length;
+	const routes = total === 1 ? "1 route was" : `${total} routes were`;
+	return `No provider route meets this workspace's privacy settings. ${routes} skipped${parts.length ? ` (${parts.join(", ")})` : ""}. Review them at https://phaseo.app/settings/privacy.`;
 }
 
 function classifyWorkspaceProviderFilterFailure(diagnostics: {
@@ -210,7 +241,7 @@ function classifyWorkspaceProviderFilterFailure(diagnostics: {
 			errorOrigin: "user",
 			operationalKind: "data_handling_policy_no_routes",
 			reason: "data_handling_policy_no_routes",
-			description: "No provider routes satisfy the workspace data-handling policy",
+			description: describeDataHandlingBlock(diagnostics.droppedByPrivacy as Array<{ reason?: unknown }>),
 			keyword: "no_routes_after_data_handling_policy",
 		};
 	}
@@ -336,6 +367,7 @@ async function runBeforeRequest(
 
     // 1) Auth
     const a = await timer.span("guardAuth", () => guardAuth(req));
+    for (const [name, ms] of Object.entries(admissionSpans(req) ?? {})) timer.record(name, ms);
     if (!a.ok) return a as { ok: false; response: Response };
     const { requestId, workspaceId, apiKeyId, apiKeyRef, apiKeyKid, userId, internal } = a.value;
     // Each report adds to the last, so a later model never drops an earlier ZDR flag.
@@ -383,7 +415,7 @@ async function runBeforeRequest(
     );
     if (!j.ok) return j as { ok: false; response: Response };
     // Optional text parameters sent as null count as unset from here on.
-    let rawBody = withoutNullTextParams(endpoint, j.value);
+    let rawBody = normalizeFlexWindowRequest(endpoint, withoutNullTextParams(endpoint, j.value));
     const requestLabels = parseRequestLabels(req, { allowClassifierLabel: isClassifierSubrequest(req) });
     if (requestLabels.ok === false) {
         return {
@@ -551,8 +583,8 @@ async function runBeforeRequest(
         return { ok: false, response: err("gateway_error", { reason: "legacy_speed_model_resolution_failed", request_id: requestId, workspace_id: workspaceId }) };
     }
 
-	if (endpoint === "video.generation" && body?.webhook?.endpointId) {
-		const webhookEndpoint = await timer.span("validateVideoWebhookEndpoint", () =>
+	if ((endpoint === "video.generation" || endpoint === "responses") && body?.webhook?.endpointId) {
+		const webhookEndpoint = await timer.span("validateAsyncWebhookEndpoint", () =>
 			getWebhookEndpointSigningConfig({
 				workspaceId,
 				endpointId: body.webhook.endpointId,
@@ -562,7 +594,9 @@ async function runBeforeRequest(
 			return {
 				ok: false,
 				response: err("validation_error", {
-					reason: "video_webhook_endpoint_not_found_or_inactive",
+					reason: endpoint === "responses"
+						? "response_webhook_endpoint_not_found_or_inactive"
+						: "video_webhook_endpoint_not_found_or_inactive",
 					message: "webhook.endpoint_id must reference an active webhook endpoint in this workspace.",
 					request_id: requestId,
 					workspace_id: workspaceId,
@@ -585,6 +619,8 @@ async function runBeforeRequest(
     const m = await timer.span("guardModel", () => guardModel(body, workspaceId, requestId));
     if (!m.ok) return m as { ok: false; response: Response };
     const { model, stream } = m.value;
+    // Overlaps a cold isolate's Anthropic user profile read with routing (no-op unless enabled).
+    prefetchAnthropicUserProfile({ workspaceId, model });
 	if (isAutoRouterModel(model) && !(await timer.span("checkAutoRoutingFeatureGate", () => isAutoRoutingAccessEnabled(a.value)))) {
 		return {
 			ok: false,
@@ -706,7 +742,16 @@ async function runBeforeRequest(
 		const classifierPromise = options?.autoRouterClassificationOverride
 			? Promise.resolve(options.autoRouterClassificationOverride)
 			: options?.classifyAutoRouterRequest && !options?.autoRouterModelOverride && !collectUnsupportedRoutingFields(autoRouterBody).length
-				? timer.span("classifyAutoRouterRequest", () => options.classifyAutoRouterRequest!({ endpoint, body: autoRouterBody }))
+				? timer.span("classifyAutoRouterRequest", async () => {
+					// The classifier sees the request's text before the dynamic route runs, so a route that
+					// can require trusted execution limits the classifier request too (strictest branch).
+					const policyForClassifier = await loadWorkspacePolicy();
+					const dynamicRoute = "error" in policyForClassifier ? null : policyForClassifier.value.dynamicRoute;
+					const classifierBody = dynamicRoute && dynamicRouteMayRequireTrustedExecution(dynamicRoute)
+						? withRequestDataLimits(autoRouterBody, { require_trusted_execution: true })
+						: autoRouterBody;
+					return options.classifyAutoRouterRequest!({ endpoint, body: classifierBody });
+				})
 					.catch((error) => {
 						console.warn("[beforeRequest] auto_router_classifier_failed", {
 							workspaceId,
@@ -751,7 +796,7 @@ async function runBeforeRequest(
 				config,
 				autoRouterBody,
 				classification,
-				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value) },
+				{ endpoint, residency: shortlistResidency, providerAllowed: providerPermittedByPolicy(autoRouterBody, policyLoad.value), zdrAllowsSafetyRetention: autoRouterZdrAllowsSafetyRetention(autoRouterBody, policyLoad.value) },
 			));
 		} catch (error) {
 			console.error("[beforeRequest] auto_router_candidates_fetch_failed", {
@@ -846,13 +891,16 @@ async function runBeforeRequest(
 			if (unmetRequirements) {
 				// The same error a chosen model gets from the routing gate, so callers
 				// can tell a residency requirement apart from no model at all.
+				const onlyTrustedExecution = Object.keys(unmetRequirements.unmet).join() === "trusted_execution";
 				return {
 					ok: false,
-					response: err("model_region_unavailable", {
+					response: err(onlyTrustedExecution ? "trusted_execution_unavailable" : "model_region_unavailable", {
 						model,
-						reason: "no_provider_meets_residency_requirements",
+						reason: onlyTrustedExecution ? "no_trusted_execution_provider" : "no_provider_meets_residency_requirements",
 						description: unmetRequirements.description,
-						action: "Relax the residency requirements, or choose a model that meets them.",
+						action: onlyTrustedExecution
+							? "Choose a model with a trusted execution route, or remove provider.require_trusted_execution."
+							: "Relax the residency requirements, or choose a model that meets them.",
 						unmet_requirements: unmetRequirements.unmet,
 						routing_diagnostics: { autoRouter: { candidates: selection.candidates } },
 						request_id: requestId,
@@ -943,6 +991,8 @@ async function runBeforeRequest(
         context_private_model: contextTelemetry?.privateModelMs,
         context_byok_hydration: contextTelemetry?.byokHydrationMs,
         context_key_version: contextTelemetry?.keyVersionMs,
+        context_api_key_version: contextTelemetry?.apiKeyVersionMs,
+        context_workspace_version: contextTelemetry?.workspaceVersionMs,
         context_cache_read: contextTelemetry?.cacheReadMs,
         context_catalog_read: contextTelemetry?.catalogReadMs,
         context_credit_refresh: contextTelemetry?.creditRefreshMs,
@@ -1343,6 +1393,30 @@ async function runBeforeRequest(
     }
     mergedBody = providerQualifiedConstraint.body;
 
+    if (endpoint === "music.generate") {
+        const effectiveModel = resolvedModel || mergedBody?.model || model;
+        const musicFeatureIssue = validateMusicRequestFeatures(effectiveModel, mergedBody);
+        if (musicFeatureIssue) {
+            return {
+                ok: false,
+                response: err("validation_error", {
+                    reason: "unsupported_music_request_feature",
+                    description: musicFeatureIssue.message,
+                    error_type: "user",
+                    error_origin: "user",
+                    details: [{
+                        message: musicFeatureIssue.message,
+                        path: [musicFeatureIssue.field],
+                        keyword: "unsupported_music_request_feature",
+                        params: { model: effectiveModel },
+                    }],
+                    request_id: requestId,
+                    workspace_id: workspaceId,
+                }),
+            };
+        }
+    }
+
     const providerQualifiedCandidates =
         filterProviderQualifiedModelCandidates(
             presetFilteredProviders,
@@ -1599,6 +1673,7 @@ async function runBeforeRequest(
         "audio.translations",
         "video.generate",
         "ocr",
+        "3d.generate",
         "music.generate",
     ]);
     const providerEnablementDropped: ProviderEnablementDiagnostics["dropped"] = [];
@@ -1747,6 +1822,35 @@ async function runBeforeRequest(
 		enabledProviders = hostedTools.providers;
 		mergedBody = hostedTools.body;
 	}
+	if (endpoint === "responses" && enabledProviders.length > 0) {
+		const windowRouting = filterBackgroundWindowCandidates(mergedBody, enabledProviders);
+		if (windowRouting.window && windowRouting.providers.length === 0) {
+			const discounted = isDiscountedCompletionWindow(windowRouting.window);
+			return {
+				ok: false,
+				response: err("validation_error", {
+					reason: "background_window_unsupported",
+					description: discounted
+						? `Model "${resolvedModel || model}" has no provider that runs the ${windowRouting.window} background completion window. It is available on OpenAI for GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna.`
+						: `Model "${resolvedModel || model}" has no provider that accepts background_options. Remove it, or choose a model served by OpenAI.`,
+					error_type: "user",
+					error_origin: "user",
+					details: [{
+						message: "No provider serving this model supports this background_options value.",
+						path: ["background_options", "completion_window"],
+						keyword: "background_window_unsupported",
+						params: { completion_window: windowRouting.window, model: resolvedModel || model },
+					}],
+					request_id: requestId,
+					workspace_id: workspaceId,
+				}),
+			};
+		}
+		for (const providerId of windowRouting.droppedProviderIds) {
+			providerEnablementDropped.push({ providerId, reason: "background_window_unsupported" });
+		}
+		enabledProviders = windowRouting.providers;
+	}
     const providerEnablementDiagnostics: ProviderEnablementDiagnostics = {
         capability: normalizedCapability,
         providersBefore: filteredProviders.map((provider) => provider.providerId),
@@ -1845,6 +1949,8 @@ async function runBeforeRequest(
         debug,
         providerCapabilitiesBeta: betaCapabilities,
         beta,
+        contextMissReason: contextTelemetry?.missReason,
+        spendPath: contextTelemetry?.spendPath,
         beforeContextMs: contextTelemetry?.totalMs ?? null,
         beforeContextCacheStatus: contextTelemetry?.cacheStatus ?? null,
         beforeContextKeyVersionMs: contextTelemetry?.keyVersionMs ?? null,

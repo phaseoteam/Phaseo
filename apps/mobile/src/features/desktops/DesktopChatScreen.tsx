@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 
 import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Markdown } from "@/components/Markdown";
-import { EmptyState, ErrorState, Header, Icon, IconButton, Screen, showActions, SkeletonRows, Text, toast, useToneColor } from "@/components/ui";
+import { EmptyState, ErrorState, Header, Icon, IconButton, MentionText, Screen, showActions, SkeletonRows, Text, toast, useToneColor } from "@/components/ui";
 import { useChatModelOptions } from "@/features/chat/models";
 import type { ModelLabel } from "@/features/chat/modelSheetRows";
 import { Composer, type ComposerModel } from "@/features/composer/Composer";
@@ -13,7 +13,7 @@ import { ComposerErrorNotice } from "@/features/composer/ComposerNotices";
 import { resolveSendPresentation, type FollowUpAction } from "@/features/composer/sendPresentation";
 import { cn } from "@/lib/cn";
 import { haptic } from "@/lib/haptics";
-import { useChatDraft } from "./chatDraft";
+import { sendChatDraft, useChatDraft } from "./chatDraft";
 import { changesLabel, chatItems, chatStatusLabel, settingsChange, workLogSummary, type ChatItem } from "./chatState";
 import { DesktopRequestError, type DesktopClient } from "./client";
 import { ConnectionNotice } from "./CodeThreadList";
@@ -29,6 +29,8 @@ import { readsFiles } from "./files/fileTree";
 import { readsGit } from "./git/gitState";
 import { readsCode } from "./review/diffLines";
 import { useTerminalMenu } from "./terminal/TerminalMenu";
+import { IssueDraftCard } from "./triage/IssueDraftCard";
+import { filesIssues } from "./triage/triageState";
 import { usesTerminals } from "./terminal/terminalState";
 import { desktopFilesHref, desktopGitHref, desktopPullRequestsHref, desktopReviewHref } from "./routes";
 import { useDesktop } from "./store";
@@ -183,7 +185,12 @@ function ChatView({ client, desktopId, chatId, desktopName }: { client: DesktopC
               label={model}
               onStop={() => void stop()}
               onSettings={replaceChat}
-              above={<PendingCards client={client} chatId={chatId} approvals={chat.approvals} questions={chat.questions} onSettled={settle} onStop={running ? () => void stop() : null} onFailure={reportFailure} />}
+              above={(
+                <>
+                  {chat.issueDraft ? <IssueDraftCard client={client} chatId={chatId} draft={chat.issueDraft} canFile={filesIssues(connection)} onChanged={replaceChat} onFailure={reportFailure} /> : null}
+                  <PendingCards client={client} chatId={chatId} approvals={chat.approvals} questions={chat.questions} onSettled={settle} onStop={running ? () => void stop() : null} onFailure={reportFailure} />
+                </>
+              )}
             />
           </View>
         ) : null}
@@ -199,7 +206,7 @@ const MessageRow = memo(function MessageRow({ message, streaming }: { message: P
       <View className="items-end px-4 pt-3">
         {message.delivery === "steer" ? <Text variant="caption" className="mb-1">Steered the running turn</Text> : null}
         <View className="max-w-[85%] rounded-md bg-foreground px-4 py-2.5">
-          <Text variant="body" className="text-background" selectable>{message.text}</Text>
+          <MentionText variant="body" className="text-background" tone="inverse" selectable text={message.text} />
         </View>
         {message.attachments?.length ? <Text variant="caption" className="mt-1">{message.attachments.map((file) => file.name).join(", ")}</Text> : null}
         {cut}
@@ -209,7 +216,7 @@ const MessageRow = memo(function MessageRow({ message, streaming }: { message: P
   if (message.role === "assistant") {
     return (
       <View className="px-4 pt-4">
-        {message.text ? <Markdown text={message.text} streaming={streaming} /> : streaming ? <Waiting label="Working…" /> : null}
+        {message.text ? <Markdown text={message.text} streaming={streaming} chips /> : streaming ? <Waiting label="Working…" /> : null}
         {message.notice ? <Text variant="caption" className="mt-1">{message.notice}</Text> : null}
         {cut}
       </View>
@@ -439,16 +446,13 @@ function DesktopComposer({ client, desktopId, chat, running, label, above, onSto
       return;
     }
     const steer = running && (action ?? presentation.action) === "steer";
-    setDraft("");
     try {
-      await client.request("send", { chatId, text: value, ...(steer ? { steer: true } : {}) });
+      await sendChatDraft(client, desktopId, chatId, draft, steer);
     } catch (problem) {
-      // Not sent (or not known to be): the text comes back so nothing typed is lost.
       if (problem instanceof DesktopRequestError && problem.code === "held") {
         reportFailure("Couldn't send", problem);
       } else {
         haptic("error");
-        setDraft((current) => current || value);
         setError(problemText(problem));
       }
     } finally {

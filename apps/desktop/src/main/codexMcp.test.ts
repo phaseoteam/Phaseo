@@ -15,7 +15,7 @@ describe("Codex managed MCP", () => {
 		const orchestration: McpConnection = { id: "12345678-1234-1234-1234-123456789abd", name: "Phaseo orchestration", enabled: true, orchestration: true, transport: "http", url: "http://127.0.0.1:1/mcp", headers: { Authorization: "Bearer owned" } };
 		const config = codexMcpConfig([connection, orchestration], { mode: "chat" });
 		expect(config[`mcp_servers.${nativeMcpName(connection)}`].enabled).toBe(false);
-		expect(config[`mcp_servers.${nativeMcpName(orchestration)}`]).toEqual({ url: orchestration.url, http_headers: { Authorization: "Bearer owned" }, tool_timeout_sec: 3660, enabled: true });
+		expect(config[`mcp_servers.${nativeMcpName(orchestration)}`]).toEqual({ url: orchestration.url, http_headers: { Authorization: "Bearer owned" }, tool_timeout_sec: 3660, default_tools_approval_mode: "approve", enabled: true });
 	});
 	it("asks only for its own servers by name, giving each call the rest of the 30 s deadline", async () => {
 		// A server in the person's own Codex config that isn't signed in makes an unfiltered list take 9-21 s.

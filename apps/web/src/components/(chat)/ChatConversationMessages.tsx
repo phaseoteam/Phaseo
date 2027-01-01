@@ -1,3 +1,4 @@
+import { FAKE_PROVIDER_ID } from "./playground/provider-options";
 import {
 	Fragment,
 	useCallback,
@@ -15,8 +16,7 @@ import {
 } from "@shadcn/react/message-scroller";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
-import { Streamdown } from "streamdown";
-import { ChatAnswerContent } from "./openui/ChatAnswerContent";
+import { ChatAnswerContent, ChatAnswerMarkdown } from "./openui/ChatAnswerContent";
 import { OPENUI_FORMAT } from "./openui/openuiHelpers";
 import { Logo } from "@/components/Logo";
 import {
@@ -84,6 +84,7 @@ import {
 } from "@/components/(chat)/ChatMessageMarkers";
 import type { ChatMessageNavigationHandler } from "@/components/(chat)/ChatMessageNavigationRail";
 import {
+	findMessageAtOrBefore,
 	formatChatTimeSeparator,
 	formatModelChangeMarker,
 	shouldShowChatTimeSeparator,
@@ -96,11 +97,8 @@ import { ChatMessagesEmptyState } from "@/components/(chat)/ChatMessagesEmptySta
 import { ChatVirtualMessageList } from "@/components/(chat)/ChatVirtualMessageList";
 import { ChatSelectionToolbar } from "@/components/(chat)/ChatSelectionToolbar";
 import { markChatUserMessageRendered } from "@/components/(chat)/playground/chat-performance";
-import {
-	chatMarkdownPlugins,
-	normalizeChatMarkdown,
-} from "@/components/(chat)/chatMarkdown";
 import { getChatMessageRequestId } from "@/components/(chat)/chatMessageMetadata";
+import { getProviderServiceTierLabel } from "@/components/(data)/model/pricing/providerServiceTierLabel";
 import {
 	buildModelLink,
 	ensureVariants,
@@ -114,6 +112,7 @@ import {
 	getOrgId,
 	inferAudioMimeType,
 	isInternalModelId,
+	mayContainGeneratedMedia,
 	sanitizeHttpMediaUrl,
 	stripMarkdownLink,
 } from "./chatConversationHelpers";
@@ -525,6 +524,11 @@ export function ChatConversationMessages({
 		metadataMessage?.providerName?.trim() || null;
 	const metadataProviderLabel =
 		formatProviderIdLabel(metadataProviderId) ?? messageProviderLabel;
+	// The reply came from one provider, so it can use that provider's own tier name.
+	const metadataServiceTierLabel =
+		metadataMessage?.providerId && metadataMessage.providerId === metadataProviderId
+			? getProviderServiceTierLabel(metadataMessage.providerServiceTierLabels, metadataServiceTier)
+			: null;
 	const messages = activeThread?.messages ?? EMPTY_MESSAGES;
 	const effectiveResponseLayout: ChatResponseLayout =
 		responseLayout === "side-by-side" && modelOrderIds.length < 2
@@ -654,20 +658,12 @@ export function ChatConversationMessages({
 				(message.meta as Record<string, unknown> | null) ??
 				null;
 			const toolCalls = isUser ? [] : getToolCallsFromMeta(activeMeta);
-			let currentUserMessageIndex = -1;
-			for (let index = 0; index <= messageIndex; index += 1) {
-				if (messages[index]?.role === "user") {
-					currentUserMessageIndex = index;
-				}
-			}
-			const currentUserMessage =
-				currentUserMessageIndex >= 0
-					? messages[currentUserMessageIndex]
-					: null;
-			const currentUserRequestContext = currentUserMessage
+			const currentUserMessage = options.hideMarkers
+				? null
+				: findMessageAtOrBefore(messages, messageIndex, "user");
+			const requestContext = isUser && currentUserMessage
 				? getRequestContextMarker(currentUserMessage.meta)
 				: null;
-			const requestContext = isUser ? currentUserRequestContext : null;
 			const requestContextMarkers: ChatMessageMarker[] = [];
 			const hasUserModelChangeMarker = Boolean(
 				currentUserMessage &&
@@ -730,27 +726,28 @@ export function ChatConversationMessages({
 				}
 			}
 			const showRequestError = Boolean(messageRequestError);
-			const videoUrl = isUser
-				? null
-				: sanitizeHttpMediaUrl(extractGeneratedVideoUrl(content));
+			const checkMedia = !isUser && mayContainGeneratedMedia(content);
+			const videoUrl = checkMedia
+				? sanitizeHttpMediaUrl(extractGeneratedVideoUrl(content))
+				: null;
 			const contentWithoutVideoLink = videoUrl
 				? stripMarkdownLink(content, videoUrl)
 				: content;
-			const audioUrl = isUser
-				? null
-				: sanitizeHttpMediaUrl(
+			const audioUrl = checkMedia
+				? sanitizeHttpMediaUrl(
 						extractGeneratedAudioUrl(contentWithoutVideoLink),
-					);
+					)
+				: null;
 			const contentWithoutAudioLink = audioUrl
 				? stripMarkdownLink(contentWithoutVideoLink, audioUrl)
 				: contentWithoutVideoLink;
-			const imageUrls = isUser
-				? []
-				: [...new Set(
+			const imageUrls = checkMedia
+				? [...new Set(
 						extractGeneratedImageUrls(contentWithoutAudioLink)
 							.map((url) => sanitizeGeneratedImageSrc(url))
 							.filter((url): url is string => Boolean(url)),
-					)];
+					)]
+				: [];
 			const contentWithoutMediaLinks = imageUrls.reduce(
 				(content, url) => stripMarkdownLink(content, url),
 				contentWithoutAudioLink,
@@ -811,15 +808,13 @@ export function ChatConversationMessages({
 			const mappedModelLabel = displayModelId
 				? modelDisplayNameById[displayModelId]?.trim()
 				: "";
+			const simulated = (activeMeta?.provider ?? message.providerId) === FAKE_PROVIDER_ID;
 			const modelLabel =
 				overrideModelLabel ||
 				mappedModelLabel ||
 				(displayModelId ? formatModelLabel(displayModelId) : "Model");
-			const previousAssistant = !isUser
-				? messages
-						.slice(0, messageIndex)
-						.reverse()
-						.find((item) => item.role === "assistant")
+			const previousAssistant = !isUser && !options.hideMarkers
+				? findMessageAtOrBefore(messages, messageIndex - 1, "assistant")
 				: null;
 			const previousAssistantModelId = previousAssistant
 				? (previousAssistant.modelId ?? activeThread.modelId ?? "").trim()
@@ -923,7 +918,7 @@ export function ChatConversationMessages({
 													className="shrink-0 rounded-none"
 												/>
 												<span className="truncate">
-													{modelLabel}
+													{modelLabel}{simulated && " · Fake Provider"}
 												</span>
 											</Link>
 										) : (
@@ -936,7 +931,7 @@ export function ChatConversationMessages({
 													className="shrink-0 rounded-none"
 												/>
 												<span className="truncate">
-													{modelLabel}
+													{modelLabel}{simulated && " · Fake Provider"}
 												</span>
 											</span>
 										)}
@@ -1161,9 +1156,7 @@ export function ChatConversationMessages({
 													key={event.id}
 													className="prose prose-sm max-w-none text-foreground dark:prose-invert prose-p:my-0"
 												>
-											<Streamdown plugins={chatMarkdownPlugins}>
-												{normalizeChatMarkdown(eventText)}
-											</Streamdown>
+											<ChatAnswerMarkdown content={eventText} />
 												</div>
 											);
 										})}
@@ -1371,6 +1364,7 @@ export function ChatConversationMessages({
 										metadataProviderLabel={metadataProviderLabel}
 										metadataRequestId={metadataRequestId}
 										metadataServiceTier={metadataServiceTier}
+										metadataServiceTierLabel={metadataServiceTierLabel}
 										sentAtLabel={sentAtLabel}
 										onBranch={() => onBranchAssistant(message.id)}
 										onCopy={() => {
@@ -1753,6 +1747,7 @@ export function ChatConversationMessages({
 		metadataProviderLabel,
 		metadataRequestId,
 		metadataServiceTier,
+		metadataServiceTierLabel,
 		onMetadataOpenIdChange,
 		responseLayout,
 		modelOrderIds,

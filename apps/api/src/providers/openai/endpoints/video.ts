@@ -7,6 +7,7 @@ import { VideoGenerationSchema, type VideoGenerationRequest } from "@core/schema
 import { buildAdapterPayload } from "../../utils";
 import { openAICompatHeaders, openAICompatUrl, resolveOpenAICompatKey } from "../../openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
+import { decodeBase64ToBuffer } from "@/lib/media/base64";
 
 function pickDefined<T extends Record<string, any>>(value: T): Partial<T> {
     return Object.fromEntries(
@@ -79,7 +80,7 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
         const dataUrlMatch = ref.match(/^data:([^;]+);base64,(.+)$/);
         if (dataUrlMatch) {
             mimeType = dataUrlMatch[1] ?? mimeType;
-            const bytes = Uint8Array.from(atob(dataUrlMatch[2]), (c) => c.charCodeAt(0));
+            const bytes = decodeBase64ToBuffer(dataUrlMatch[2]);
             fileBlob = new Blob([bytes], { type: mimeType });
         } else if (ref.startsWith("http://") || ref.startsWith("https://")) {
             const fetched = await (args.upstreamTiming
@@ -97,13 +98,11 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
             const urlParts = ref.split("/");
             filename = urlParts[urlParts.length - 1] || filename;
         } else if (ref.length) {
-            const bytes = Uint8Array.from(atob(ref), (c) => c.charCodeAt(0));
+            const bytes = decodeBase64ToBuffer(ref);
             fileBlob = new Blob([bytes], { type: mimeType });
         }
 
-        if (nativeInputReference && typeof nativeInputReference === "object" && !(nativeInputReference instanceof Blob)) {
-            form.append("input_reference", JSON.stringify(nativeInputReference));
-        } else if (nativeInputReference instanceof Blob) {
+        if (nativeInputReference instanceof Blob) {
             form.append("input_reference", nativeInputReference, typeof (nativeInputReference as File).name === "string" ? (nativeInputReference as File).name : filename);
         } else if (fileBlob) {
             form.append("input_reference", fileBlob, filename);

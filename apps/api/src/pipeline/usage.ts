@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 import type { Endpoint } from "@core/types";
 import {
     resolveCanonicalTokenUsage,
@@ -241,7 +237,7 @@ export function countRequestMediaInputs(endpoint: Endpoint | undefined, body: an
 
         for (const item of items) {
             inspectContent(item);
-            if (item && Array.isArray((item as any).content)) inspectContent((item as any).content);
+            if (item?.type !== "message" && Array.isArray(item?.content)) inspectContent(item.content);
         }
         return { images: img, audio, video };
     }

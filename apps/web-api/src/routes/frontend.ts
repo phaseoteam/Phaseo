@@ -14,6 +14,8 @@ type CompactSearchData = {
 	m: unknown[];
 	o: unknown[];
 	b: unknown[];
+	/** Benchmark publishers with matched results, for their own search rows. */
+	bp: string[];
 	p: unknown[];
 	s: unknown[];
 	c: unknown[];
@@ -46,7 +48,7 @@ function releaseGroupLabel(value: string | null | undefined): string | null {
 
 async function v2SearchIndex(c: Context<{ Bindings: Env }>): Promise<CompactSearchData> {
 	const db = getDataClient(c.env);
-	const [models, organisationsResult, benchmarksResult, providersResult] = await Promise.all([
+	const [models, organisationsResult, benchmarksResult, providersResult, sourcesResult] = await Promise.all([
 		fetchAllRows((from, to) => db.from("v2_models")
 			.select("model_slug,name,lab_slug,released_at,announced_at,lab:v2_labs!v2_models_lab_slug_fkey(name)")
 			.eq("hidden", false)
@@ -56,21 +58,29 @@ async function v2SearchIndex(c: Context<{ Bindings: Env }>): Promise<CompactSear
 			.select("lab_slug,name")
 			.neq("status", "disabled")
 			.order("name", { ascending: true }),
-		db.from("v2_benchmarks").select("benchmark_id,name,total_models").order("name", { ascending: true }),
+		db.from("v2_benchmarks").select("benchmark_id,name,total_models,source_id").order("name", { ascending: true }),
 		db.from("v2_providers")
 			.select("provider_slug,name,offer_label,offer_scope,provider_family_slug")
 			.order("name", { ascending: true }),
+		db.from("v2_benchmark_sources").select("source_id,name,publisher,last_matched_count"),
 	]);
-	for (const result of [organisationsResult, benchmarksResult, providersResult]) {
+	for (const result of [organisationsResult, benchmarksResult, providersResult, sourcesResult]) {
 		if (result.error) throw result.error;
 	}
-	const benchmarkRows = benchmarksResult.data ?? [];
+	const benchmarkRows: Array<{ benchmark_id: string; name: string | null; total_models: number | null; source_id: string | null }> = benchmarksResult.data ?? [];
+	// A board's publisher comes from the source it belongs to. Boards that mix hand-entered results with a source's
+	// have no source of their own, so they show without one; the directory resolves those from their results.
+	const sources = sourcesResult.data ?? [];
+	const publisherOf = new Map(sources.map((source) => [source.source_id, source.publisher ?? source.name]));
+	// A source that has never matched a model has no public page yet.
+	const publishers = [...new Set(sources.filter((source) => (source.last_matched_count ?? 0) > 0).map((source) => source.publisher ?? source.name).filter((name): name is string => Boolean(name)))]
+		.sort((left, right) => left.localeCompare(right));
 	// Search needs a stable destination, not score coverage. Keep result scans
 	// out of this short-lived global index and resolve the version on the page.
 	const hasVersionedIndex = benchmarkRows.some((row) => /^aa-intelligence-index-v[1-9]\d*$/.test(row.benchmark_id) && (row.total_models ?? 0) > 0);
 	const benchmarkEntries = hasVersionedIndex ? benchmarkRows.filter((row) => !isArtificialAnalysisEntry(row.benchmark_id)) : benchmarkRows;
 	if (hasVersionedIndex) {
-		benchmarkEntries.push({ benchmark_id: ARTIFICIAL_ANALYSIS_ID, name: "Artificial Analysis", total_models: 0 });
+		benchmarkEntries.push({ benchmark_id: ARTIFICIAL_ANALYSIS_ID, name: "Artificial Analysis", total_models: 0, source_id: null });
 	}
 	const orderedModels = [...models].sort((left, right) => {
 		const leftTime = Date.parse(left.released_at ?? left.announced_at ?? "");
@@ -86,7 +96,10 @@ async function v2SearchIndex(c: Context<{ Bindings: Env }>): Promise<CompactSear
 			benchmark.benchmark_id, benchmark.name,
 			benchmark.benchmark_id === ARTIFICIAL_ANALYSIS_ID ? "Intelligence, Coding, Agentic, Evaluation Cost" : `${benchmark.total_models ?? 0} models`,
 			`/benchmarks/${benchmark.benchmark_id}`,
+			benchmark.benchmark_id === ARTIFICIAL_ANALYSIS_ID ? "Artificial Analysis" : (benchmark.source_id ? publisherOf.get(benchmark.source_id) ?? null : null),
+			benchmark.total_models ?? 0,
 		]),
+		bp: publishers,
 		p: (providersResult.data ?? []).map((provider) => [
 			provider.provider_slug,
 			formatProviderOfferDisplayName({

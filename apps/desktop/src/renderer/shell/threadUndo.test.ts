@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteWithUndo, dismissUndo, offerUndo, runUndo } from "./threadUndo";
+import { currentUndo, deleteWithUndo, dismissUndo, offerUndo, runUndo, undoLabel } from "./threadUndo";
 
 afterEach(() => { dismissUndo(); vi.useRealTimers(); });
 
@@ -30,5 +30,24 @@ describe("thread undo", () => {
 		offerUndo("Archived", async () => {});
 		await Promise.resolve();
 		expect(remove).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("batch undo", () => {
+	it("offers one notice for a batch, counting every chat, and one Undo reverses them all", async () => {
+		const undo = vi.fn(async () => {});
+		offerUndo("Settled", undo, undefined, 4);
+		expect(undoLabel(currentUndo()!)).toBe("Settled 4 chats");
+		expect(runUndo()).toBe(true);
+		expect(undo).toHaveBeenCalledTimes(1);
+		expect(currentUndo()).toBeUndefined();
+	});
+	it("adds a batch to a notice of the same kind made just before", async () => {
+		const seen: number[] = [];
+		offerUndo("Snoozed", async () => { seen.push(1); });
+		offerUndo("Snoozed", async () => { seen.push(2); }, undefined, 3);
+		expect(undoLabel(currentUndo()!)).toBe("Snoozed 4 chats");
+		runUndo();
+		await vi.waitFor(() => expect(seen).toEqual([1, 2]));
 	});
 });

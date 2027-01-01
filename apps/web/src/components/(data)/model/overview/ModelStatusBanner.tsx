@@ -1,10 +1,13 @@
-import { AlertTriangle, Info, XCircle } from "lucide-react";
+import { AlertTriangle, Info, KeyRound, XCircle } from "lucide-react";
+import Link from "@/components/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/i18n/react";
 
 interface ModelStatusBannerProps {
 	status?: string | null;
+	/** Limited-access model that Phaseo routes only with the customer's own key. */
+	byokOnly?: boolean;
 	className?: string;
 }
 
@@ -12,6 +15,7 @@ const RUMOURED_DISCORD_LINK = "https://discord.gg/aQyywCvgZ5";
 
 export default function ModelStatusBanner({
 	status,
+	byokOnly = false,
 	className,
 }: ModelStatusBannerProps) {
 	const t = useTranslations("Catalogue.models.detail.statusBanner");
@@ -90,6 +94,29 @@ export default function ModelStatusBanner({
 				<AlertTitle>{t("previewTitle")}</AlertTitle>
 				<AlertDescription className="text-cyan-900/90 dark:text-cyan-100/90">
 					{t("previewDescription")}
+				</AlertDescription>
+			</Alert>
+		);
+	}
+
+	if (status === "Limited Access" && byokOnly) {
+		return (
+			<Alert
+				className={cn(
+					"border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/60 dark:bg-amber-900/20 dark:text-amber-50",
+					className,
+				)}
+			>
+				<KeyRound className="h-4 w-4 text-amber-700 dark:text-amber-300" />
+				<AlertTitle>{t("byokOnlyTitle")}</AlertTitle>
+				<AlertDescription className="text-amber-900/90 dark:text-amber-100/90">
+					{t.rich("byokOnlyDescription", {
+						link: (chunks) => (
+							<Link href="/settings/byok" className="font-medium underline underline-offset-4">
+								{chunks}
+							</Link>
+						),
+					})}
 				</AlertDescription>
 			</Alert>
 		);

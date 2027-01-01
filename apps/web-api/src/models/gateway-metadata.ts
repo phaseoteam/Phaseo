@@ -1,6 +1,7 @@
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
-import { publicProviderDisplayName, publicProviderPayload } from "@/models/provider-identity";
+import { publicProviderDisplayName, publicProviderPayload, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
+import { sharedModelPricingRows } from "@/models/shared-model-queries";
 
 type Row = Record<string, unknown>;
 
@@ -154,11 +155,16 @@ function availabilityReason(row: Row, capability: Row, provider: Row | null, now
 
 export async function fetchGatewayMetadataSource(env: Env, modelId: string): Promise<GatewayMetadataSource | null> {
 	const client = getDataClient(env);
-	const v2Pricing = await client.rpc("get_v2_model_pricing", {
-		p_model_slug: modelId,
-		p_region: null,
-		p_service_tier: "standard",
-	});
+	// Reuse the pricing section's read. A stealth variant redacts its entire provider
+	// group, so only those models need filtering before the database applies redaction.
+	const v2Pricing = await sharedModelPricingRows(env, modelId, null, null)
+		.then(async (all) => {
+			if (!all.some((row) => asRow(row.provider)?.api_provider_id === STEALTH_PROVIDER_ID)) return all;
+			const tiers = await Promise.all(["standard", "default"].map((tier) =>
+				sharedModelPricingRows(env, modelId, null, tier)));
+			return tiers.flat();
+		})
+		.then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }));
 	if (!v2Pricing.error && Array.isArray(v2Pricing.data)) {
 		const routeStatusResult = await client
 			.from("v2_model_provider_routes")
@@ -175,8 +181,15 @@ export async function fetchGatewayMetadataSource(env: Env, modelId: string): Pro
 		const providers: Row[] = [];
 		for (const payload of v2Pricing.data as Row[]) {
 			const provider = asRow(payload.provider);
+			// Providers use either standard or default for ordinary requests.
+			// Preserve the old standard-then-default tie break for equivalent variants.
+			const variants = rows(payload.provider_models);
+			const ordinary = ["standard", "default"].flatMap((tier) =>
+				variants.filter((item) => (item.service_tier ?? "standard") === tier),
+			);
+			if (ordinary.length === 0) continue;
 			if (provider) providers.push(publicProviderPayload(provider));
-			for (const item of rows(payload.provider_models)) {
+			for (const item of ordinary) {
 				const providerModelId = id(item.id);
 				const endpoint = id(item.endpoint) ?? "unmapped";
 				if (!providerModelId) continue;
@@ -201,7 +214,15 @@ export async function fetchGatewayMetadataSource(env: Env, modelId: string): Pro
 					effective_to: explicitStatuses?.effective_to ?? item.effective_to ?? null,
 					credential_mode: explicitStatuses?.credential_mode === "byok_only" ? "byok_only" : "managed_and_byok",
 				};
-				if (!providerModels.has(key) || item.execution_region == null) providerModels.set(key, normalized);
+				// Keep the route and its capability together. Prefer a live offer,
+				// then the global variant when availability is tied.
+				const previous = providerModels.get(key);
+				if (previous) {
+					const wasActive = previous.is_active_gateway === true;
+					const active = item.is_active_gateway === true;
+					if (wasActive !== active ? wasActive : item.execution_region != null) continue;
+				}
+				providerModels.set(key, normalized);
 				caps.set(key, {
 					provider_api_model_id: providerModelId,
 					capability_id: endpoint,

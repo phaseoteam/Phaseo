@@ -50,6 +50,14 @@ export function firstEmoji(value: string) {
 }
 const label = (name: string) => name.split("-").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 
+/** Saved names Lucide has since dropped, mapped to the icon that replaced them. Lucide keeps most renames as aliases itself. */
+const renamedIcons: Record<string, string> = { "circle-euro-sign": "circle-euro" };
+/** A saved Lucide name as an icon Lucide still ships, or undefined. */
+export function lucideIconName(name: string): IconName | undefined {
+	const resolved = renamedIcons[name] ?? name;
+	return (iconNames as string[]).includes(resolved) ? resolved as IconName : undefined;
+}
+
 /** A monogram tile: the letters on a tint of their colour. */
 export function ProjectMonogram({ text, color, className }: { text: string; color: ProjectIconColor; className?: string }) {
 	const single = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].length === 1;
@@ -64,8 +72,9 @@ export function ProjectMonogram({ text, color, className }: { text: string; colo
 export function ProjectIconGlyph({ icon, name, className }: { icon?: Icon; name: string; className?: string }) {
 	const automatic = projectIdentity(name);
 	if (icon?.kind === "emoji") return <span aria-hidden className={cn("inline-flex size-4 shrink-0 items-center justify-center leading-none [container-type:size]", className)}><span className="text-[length:85cqh] leading-none">{icon.emoji}</span></span>;
-	if (icon?.kind === "lucide" && (iconNames as string[]).includes(icon.name)) return <span aria-hidden className={cn("inline-flex size-4 shrink-0 items-center justify-center", colourClass(icon.color), className)}>
-		<DynamicIcon name={icon.name as IconName} className="size-full" fallback={() => <ProjectMonogram text={automatic.monogram} color={icon.color} className="size-full" />} />
+	const lucide = icon?.kind === "lucide" ? lucideIconName(icon.name) : undefined;
+	if (icon?.kind === "lucide" && lucide) return <span aria-hidden className={cn("inline-flex size-4 shrink-0 items-center justify-center", colourClass(icon.color), className)}>
+		<DynamicIcon name={lucide} className="size-full" fallback={() => <ProjectMonogram text={automatic.monogram} color={icon.color} className="size-full" />} />
 	</span>;
 	if (icon?.kind === "monogram") return <ProjectMonogram text={icon.text} color={icon.color} className={className} />;
 	return <ProjectMonogram text={automatic.monogram} color={automatic.color} className={className} />;
@@ -92,7 +101,7 @@ export function ProjectIconPickerDialog({ current, projectName, open, onOpenChan
 	const wasOpen = useRef(false);
 	useEffect(() => {
 		if (open && !wasOpen.current) {
-			setMode(current?.kind ?? "lucide"); setIconName(current?.kind === "lucide" ? current.name : "folder-code");
+			setMode(current?.kind ?? "lucide"); setIconName(current?.kind === "lucide" ? lucideIconName(current.name) ?? "folder-code" : "folder-code");
 			setColor(current && current.kind !== "emoji" ? current.color : automatic.color); setLetters(current?.kind === "monogram" ? current.text : automatic.monogram);
 			setEmoji(current?.kind === "emoji" ? current.emoji : "💻"); setQuery(""); setCustomEmoji("");
 		}

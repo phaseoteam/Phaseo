@@ -708,7 +708,7 @@ namespace PhaseoSdk
                 () => Operations.ListVideosAsync(_client, query: query));
         }
 
-        public Task<object?> CreateSpeech(Dictionary<string, object> request)
+        public Task<byte[]> CreateSpeech(Dictionary<string, object> request)
         {
             return WithLifecycleAndTelemetry(
                 "audio.speech",

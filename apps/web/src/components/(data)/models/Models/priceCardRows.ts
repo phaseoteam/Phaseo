@@ -15,6 +15,8 @@ export type PriceRowKind =
 	| "requests"
 	| "webSearch"
 	| "webFetch"
+	| "text_to_3d"
+	| "image_to_3d"
 	| "tokens";
 
 export type PriceModality = "image" | "video" | "audio";
@@ -131,6 +133,9 @@ export function parsePriceMeterLabel(label: string): ParsedPriceMeter {
 	// "(5 Min TTL)" and "(1 Hour TTL)" are cache windows, not price variants.
 	const noteWindow = note ? cacheWindow(toKey(note)) : null;
 	const key = toKey(base);
+	if (key === "text_to_3d" || key === "image_to_3d") {
+		return { kind: key, modality: null, window: null, variant: note, fallbackLabel: trimmed };
+	}
 	const words = new Set(key.split("_"));
 	const kind = meterKind(words, key);
 	const isCache = kind === "cachedInput" || kind === "cachedWrite";
@@ -254,19 +259,3 @@ export function describePriceCardRow(row: PriceCardRow, labels: PriceCardLabels)
 	return { key: row.key, label, note, value };
 }
 
-/**
- * A US-dollar amount for the card headline: "$2", "$12.50", "$0.0375".
- * Sub-cent amounts keep their significant digits and are cut, never rounded up.
- */
-export function formatCardUsd(value: number): string {
-	if (value === 0) return "$0";
-	const integer = Math.abs(value - Math.round(value)) < 1e-9;
-	const options: Intl.NumberFormatOptions & { roundingMode?: "trunc" } = value < 0.01
-		? { maximumSignificantDigits: 6, roundingMode: "trunc" }
-		: {
-				minimumFractionDigits: integer ? 0 : 2,
-				maximumFractionDigits: integer ? 0 : 4,
-				roundingMode: "trunc",
-			};
-	return `$${value.toLocaleString("en-US", options)}`;
-}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { attachToComposer } from "../chat/composerAttach";
 import { browserDeviceFrame, browserDeviceToolbarHeight, browserResizeRail, browserViewportLimits, planBrowserCrashRecovery, resizeBrowserViewport, stepBrowserZoom, type BrowserCommand, type BrowserCrashRecovery, type BrowserResizeDirection, type BrowserState, type BrowserViewport } from "../../shared/browser";
 import type { BrowserDownload, BrowserDownloadCommand } from "../../shared/browserDownloads";
 import { useWorkspace } from "../app/workspace";
@@ -20,8 +21,8 @@ import { BrowserDownloads } from "./BrowserDownloads";
 type Device = Extract<BrowserViewport, { mode: "device" }>;
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
 const pngFile = (base64: string, name: string) => new File([Uint8Array.from(atob(base64), character => character.charCodeAt(0))], name, { type: "image/png" });
-/** Hands files and text to the open message composer; false when none is open. */
-export function attachToComposer(detail: { files?: File[]; text?: string }) { const payload = { ...detail, handled: false }; window.dispatchEvent(new CustomEvent("phaseo:composer-attach", { detail: payload })); return payload.handled; }
+// Files and text go to the open message box through the shared helper; other surfaces import it from here too.
+export { attachToComposer } from "../chat/composerAttach";
 export const overlayOpen = () => Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"]')).some(element => element.getClientRects().length > 0);
 
 /** One browser tab, as one pane tab: a chrome row over a native page. */

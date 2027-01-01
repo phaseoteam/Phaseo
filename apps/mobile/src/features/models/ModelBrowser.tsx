@@ -51,7 +51,13 @@ export function ModelBrowser() {
   const filters = filtersStore.use();
   const comparing = compareStore.use();
   const query = useDeferredValue(filters.query);
-  const models = useMemo(() => filterModels(catalogue.data?.models ?? [], { ...filters, query }), [catalogue.data, filters, query]);
+  const cards = catalogue.data?.models;
+  const { organisations, inputModalities, outputModalities, availability, includeRetired, sort } = filters;
+  // Keep raw keystrokes out of the memo until the deferred query catches up.
+  const models = useMemo(
+    () => filterModels(cards ?? [], { query, organisations, inputModalities, outputModalities, availability, includeRetired, sort }),
+    [cards, query, organisations, inputModalities, outputModalities, availability, includeRetired, sort],
+  );
   const selectedId = pathname.startsWith("/models/") ? decodeURIComponent(pathname.slice("/models/".length)) : null;
   const filterCount = activeFilterCount(filters);
   const signedIn = Boolean(useAuth().session);

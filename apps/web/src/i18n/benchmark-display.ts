@@ -17,6 +17,15 @@ export const BENCHMARK_CONFIGURATION_KEYS: Record<string, string> = {
 	speed: "Catalogue.rankings.intelligenceValue.speed",
 };
 
+export const CAPABILITY_METRICS = [
+	{ id: "aa-capability-finance-and-accounting-index", key: "financeAndAccounting" },
+	{ id: "aa-capability-strategy-and-ops-index", key: "strategyAndOps" },
+	{ id: "aa-capability-legal-index", key: "legal" },
+	{ id: "aa-capability-healthcare-and-medical-index", key: "healthcareAndMedical" },
+	{ id: "aa-capability-engineering-index", key: "engineering" },
+	{ id: "aa-capability-economics-index", key: "economics" },
+] as const;
+
 export const ARTIFICIAL_ANALYSIS_METRIC_KEYS = ["intelligence", "coding", "agentic", "cost"] as const;
 
 /** Unknown imported configurations retain their identifier. */

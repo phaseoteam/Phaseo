@@ -1,4 +1,4 @@
-import { benchmarkSourceId } from "../benchmark-source-ids";
+import { benchmarkSourceId, type MappingConflict, type MissingMapping } from "../benchmark-source-ids";
 
 export const METRICS = [
 	{ id: "aa-intelligence-index", name: "Artificial Analysis Intelligence Index", field: "artificial_analysis_intelligence_index", higherBetter: true },
@@ -6,6 +6,14 @@ export const METRICS = [
 	{ id: "aa-agentic-index", name: "Artificial Analysis Agentic Index", field: "artificial_analysis_agentic_index", higherBetter: true },
 	{ id: "aa-intelligence-index-cost", name: "Artificial Analysis Evaluation Cost (USD)", field: "total_cost", higherBetter: false },
 ] as const;
+
+// The publisher still requires all four board definitions, including empty boards.
+// AA retired the standalone Coding and Agentic scores. Keep historical imports intact.
+export function scoredMetrics(version: number): ReadonlyArray<typeof METRICS[number]> {
+	return version >= 5.1 ? METRICS.filter(({ field }) =>
+		field === "artificial_analysis_intelligence_index" || field === "total_cost"
+	) : METRICS;
+}
 
 const supportedMajorVersions = new Set([4, 5]);
 export function methodologyVersionFromHtml(html: string, apiVersion: number) {
@@ -99,7 +107,7 @@ export async function fetchModels(apiKey: string, fetcher: typeof fetch = fetch)
 		for (const model of body.data) {
 			if (!model || typeof model.id !== "string" || !model.id || typeof model.name !== "string" || typeof model.slug !== "string" || !/^[a-zA-Z0-9._-]+$/.test(model.slug) || typeof model.model_creator?.name !== "string" || typeof model.model_creator?.id !== "string" || ids.has(model.id)) throw new Error("Invalid or duplicate Artificial Analysis model; no data was written.");
 			if (!Object.hasOwn(model, "evaluations") || !Object.hasOwn(model, "artificial_analysis_intelligence_index_cost")) throw new Error(`Missing benchmark fields for ${model.id}.`);
-			for (const metric of METRICS) {
+			for (const metric of scoredMetrics(body.intelligence_index_version)) {
 				const container = metric.field === "total_cost" ? model.artificial_analysis_intelligence_index_cost : model.evaluations;
 				const score = container === null ? null : container?.[metric.field];
 				if (score !== null && !finite(score)) throw new Error(`Invalid ${metric.field} for ${model.id}.`);
@@ -143,10 +151,29 @@ export function metricValue(source: SourceModel, metric: typeof METRICS[number])
 	const value = metric.field === "total_cost" ? source.artificial_analysis_intelligence_index_cost?.total_cost : source.evaluations?.[metric.field];
 	return finite(value) ? value : null;
 }
-export function matchModels(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
-	const explicitIds = Object.values(config.models).filter((id) => id !== null);
-	if (new Set(explicitIds).size !== explicitIds.length) throw new Error("Each Artificial Analysis source must have only one explicit catalog mapping.");
-	const initialMatches = models.map((model) => matchModel(model, sources, config));
+type ModelMatch = ReturnType<typeof matchModel>;
+
+/**
+ * Matches catalogue models to Artificial Analysis sources. One bad pin must not stop every other model from syncing:
+ * - Two models claiming the same source is a data error. The claimants and the contested source are left unmatched
+ *   (their earlier results are kept) and returned in `conflicts`.
+ * - A pin to a source AA no longer lists leaves that model unmatched, keeping its earlier results, and is returned in
+ *   `missingMappings`. If most pins go missing at once the source format probably changed, so nothing is written.
+ */
+export function matchModelsWithConflicts(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
+	const claims = new Map<string, Set<string>>();
+	const claim = (sourceId: string, modelId: string) => claims.set(sourceId, (claims.get(sourceId) ?? new Set<string>()).add(modelId));
+	const pinned = new Map<string, string[]>();
+	for (const [modelId, id] of Object.entries(config.models)) if (id !== null) pinned.set(id, [...(pinned.get(id) ?? []), modelId]);
+	for (const [id, owners] of pinned) if (owners.length > 1) for (const owner of owners) claim(id, owner);
+	const blocked = new Set([...claims.values()].flatMap((owners) => [...owners]));
+	const noMatch: ModelMatch = { status: "ambiguous", sources: [], candidates: [] };
+	const stale: ModelMatch = { status: "unmatched", sources: [], candidates: [] };
+	const present = new Set(sources.map((source) => source.id));
+	const pins = Object.entries(config.models).filter((entry): entry is [string, string] => entry[1] !== null && !blocked.has(entry[0]));
+	const missingMappings: MissingMapping[] = pins.filter(([, sourceId]) => !present.has(sourceId)).map(([model_id, sourceId]) => ({ model_id, sourceId }));
+	const missingModels = new Set(missingMappings.map(({ model_id }) => model_id));
+	const initialMatches = models.map((model) => blocked.has(model.model_id) ? noMatch : missingModels.has(model.model_id) ? stale : matchModel(model, sources, config));
 	const directOwners = new Map<string, Set<string>>();
 	for (let index = 0; index < initialMatches.length; index++) {
 		const sourceId = initialMatches[index].source?.id;
@@ -171,26 +198,40 @@ export function matchModels(models: CatalogModel[], sources: SourceModel[], conf
 		for (const source of matches[index].sources ?? []) {
 			const previous = explicitlyMappedSources.get(source.id);
 			if (previous && previous !== models[index].model_id) {
-				throw new Error(`Artificial Analysis source ${source.id} maps to both ${previous} and ${models[index].model_id}.`);
+				claim(source.id, previous);
+				claim(source.id, models[index].model_id);
 			}
 			explicitlyMappedSources.set(source.id, models[index].model_id);
 		}
 	}
-	return matches.map((match, index) => {
+	const conflicted = new Set([...claims.values()].flatMap((owners) => [...owners]));
+	// Losing most pinned sources at once points to a source format change, not routine removals.
+	const livePins = pins.filter(([modelId]) => !conflicted.has(modelId));
+	if (missingMappings.length * 2 > livePins.length) throw new Error(`${missingMappings.length} of ${livePins.length} Artificial Analysis mappings refer to missing source IDs; no data was written.`);
+	const settled = matches.map((match, index) => conflicted.has(models[index].model_id) ? noMatch : match);
+	const contested = new Set(claims.keys());
+	const result = settled.map((match, index) => {
 		if (!match.source || Object.hasOwn(config.models, models[index].model_id)) return match;
+		if (contested.has(match.source.id)) return { status: "ambiguous" as const, sources: [], candidates: match.candidates };
 		const explicitOwner = explicitlyMappedSources.get(match.source.id);
 		if (explicitOwner && explicitOwner !== models[index].model_id) {
 			return { status: "ambiguous" as const, sources: [], candidates: match.candidates };
 		}
-		if (matches.some((other, otherIndex) => otherIndex !== index && other.source?.id === match.source.id)) {
+		if (settled.some((other, otherIndex) => otherIndex !== index && other.source?.id === match.source.id)) {
 			return { status: "ambiguous" as const, sources: [], candidates: match.candidates };
 		}
 		return match;
 	});
+	const conflicts: MappingConflict[] = [...claims].map(([sourceId, owners]) => ({ sourceId, models: [...owners].sort() }));
+	return { matches: result, conflicts, missingMappings };
+}
+
+export function matchModels(models: CatalogModel[], sources: SourceModel[], config: MappingConfig) {
+	return matchModelsWithConflicts(models, sources, config).matches;
 }
 
 export function resultsFor(source: SourceModel, version: number, allSources: SourceModel[], updated_at = new Date().toISOString(), methodologyVersion = String(version)) {
-	return METRICS.flatMap((metric) => {
+	return scoredMetrics(version).flatMap((metric) => {
 		const score = metricValue(source, metric);
 		if (score === null) return [];
 		const scores = allSources.map((entry) => metricValue(entry, metric)).filter(finite);

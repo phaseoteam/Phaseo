@@ -12,6 +12,7 @@ export type MusicJobMeta = {
 	status?: "queued" | "in_progress" | "completed" | "failed" | string | null;
 	nativeResponseId?: string | null;
 	audioBase64?: string | null;
+	audioMimeType?: string | null;
 	result?: unknown;
 	rawResponse?: unknown;
 	output?: Array<{
@@ -40,6 +41,7 @@ function parseMusicJobMeta(value: unknown): MusicJobMeta | null {
 	if (typeof source.status === "string") out.status = source.status;
 	if (typeof source.nativeResponseId === "string") out.nativeResponseId = source.nativeResponseId;
 	if (typeof source.audioBase64 === "string") out.audioBase64 = source.audioBase64;
+	if (typeof source.audioMimeType === "string") out.audioMimeType = source.audioMimeType;
 	if ("result" in source) out.result = source.result;
 	if ("rawResponse" in source) out.rawResponse = source.rawResponse;
 	if (Array.isArray(source.output)) out.output = source.output as MusicJobMeta["output"];

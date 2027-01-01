@@ -42,7 +42,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -89,6 +89,16 @@ jobs:
                   env-slug: prod
                   secret-path: /provider-keys
                   secret-name: ELEVENLABS_API_KEY
+
+            - name: Load Mistral ZDR key from Infisical
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /provider-keys
+                  secret-name: MISTRAL_ZDR_API_KEY
 
             - name: Deploy phaseo-realtime
               shell: pwsh

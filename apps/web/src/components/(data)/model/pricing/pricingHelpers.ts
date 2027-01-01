@@ -1,3 +1,5 @@
+import { isThreeDAddon, isThreeDBaseMeter } from "@/lib/pricing/meters";
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { audienceLabel, withoutAudienceConditions } from "@/lib/pricing/promotionAudience";
 import {
@@ -167,6 +169,8 @@ export type ProviderTablePriceCandidate = {
     label: string;
     modality: Modality;
     isPrimary: boolean;
+    /** A time-billed price with no input/output split, shown in a "Usage" column. */
+    isUsage?: boolean;
     price: number;
     formattedPrice: string;
     unitLabel: string;
@@ -182,11 +186,6 @@ export type ProviderTablePriceSummary = {
 };
 
 /* ---------- small utils ---------- */
-export function fmtUSD(n: number, max = 6) {
-    if (!isFinite(n)) return "—";
-    const s = n.toFixed(max);
-    return "$" + s.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
-}
 export function fmtCompact(n: number) {
     if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}b`;
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}m`;
@@ -304,6 +303,35 @@ export function formatPricingHistoryUnitLabel(
         ?? `USD per ${quantity.toLocaleString()} ${normalizedUnit}${quantity === 1 ? "" : "s"}`;
 }
 
+/**
+ * Label for a request meter whose display unit names another unit ("1 search unit", "search units").
+ * A billing quantity above one stays in the label, so a bulk price is never read as a single-unit rate.
+ */
+export function formatRequestMeterUnit(
+    label: string | null | undefined,
+    translate: (key: `${"unitsSingular" | "units"}.${"request" | "view" | "generation"}`) => string,
+    locale: string,
+): string {
+    if (!label) return "/ " + translate("unitsSingular.request");
+    const match = label.match(/^per\s+(?:([\d,]+)\s+)?(request|view|generation)s?$/i);
+    if (!match) return label.replace(/^per\s+/i, "/ ");
+    const unit = match[2]!.toLowerCase() as "request" | "view" | "generation";
+    if (!match[1]) return "/ " + translate(`unitsSingular.${unit}`);
+    const count = Number(match[1].replace(/,/g, ""));
+    const quantity = count.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 });
+    return `/ ${quantity} ${translate(count === 1 ? `unitsSingular.${unit}` : `units.${unit}`)}`;
+}
+
+function namedRequestUnitLabel(displayUnit: string, unitSize?: number | null): string {
+    const text = displayUnit.trim();
+    if (/^per\s/i.test(text)) return text;
+    const match = text.match(/^([0-9][0-9,.]*)\s+(.+)$/);
+    const size = Number(unitSize ?? 1);
+    const quantity = match ? Number(match[1]!.replace(/,/g, "")) : Number.isFinite(size) && size > 1 ? size : 1;
+    const name = match ? match[2]! : text;
+    return quantity > 1 ? `Per ${quantity.toLocaleString("en-US")} ${name}` : `Per ${name}`;
+}
+
 function requestUnitLabel(unitSize?: number | null) {
     const size = Number(unitSize ?? 1);
     if (!Number.isFinite(size) || size <= 1) return "Per request";
@@ -351,6 +379,7 @@ function parseUnitClass(explicitUnit: string, meter: string): UnitClass {
 export function parseMeter(meter?: string, explicitUnit?: string | null): { dir: Direction; mod: Modality; unit: UnitClass; raw: string } {
     const m = (meter || "").toLowerCase();
     const u = (explicitUnit || "").toLowerCase();
+    if (isThreeDBaseMeter(m) || isThreeDAddon(m)) return { dir: "other", mod: "other", unit: "call", raw: m };
     let dir: Direction = "other";
     if (m.startsWith("input")) dir = "input";
     else if (m.startsWith("output")) dir = "output";
@@ -448,6 +477,12 @@ export function conciseConditionLabel(conds?: Condition[] | null, pref: Conditio
         const geoLabel = region.toLowerCase() === "us" ? "US-only inference" : `${region.toUpperCase()}-only inference`;
         const rest = conds.filter((_, index) => index !== geoIndex);
         return rest.length ? `${conciseConditionLabel(rest, pref)} · ${geoLabel}` : geoLabel;
+    }
+    // Speech-to-text keyterm prompting (ElevenLabs Scribe) has its own, higher rate.
+    const keytermIndex = conds.findIndex((x) => String(x.path ?? "").toLowerCase() === "keyterms" && x.op === "eq" && (x.value === true || x.value === "true"));
+    if (keytermIndex !== -1) {
+        const rest = conds.filter((_, index) => index !== keytermIndex);
+        return rest.length ? `${conciseConditionLabel(rest, pref)} · With keyterms` : "With keyterms";
     }
     const picks = pref.prefer ?? ["cache_ttl", "quality", "resolution", "size"];
     for (const key of picks) {
@@ -731,6 +766,10 @@ function buildUpcomingChangeLabels(
         if (audioLabel) parts.push(audioLabel);
         if (parts.length) subtitle = parts.join(" - ");
         return { sectionKey: "videoGen", title: "Video Generation", subtitle };
+    }
+
+    if (isThreeDBaseMeter(rule.meter) || isThreeDAddon(rule.meter)) {
+        return { sectionKey: "requests", title: rule.display_label ?? formatMeterName(rule.meter ?? ""), subtitle: null };
     }
 
     if (unit === "call" && String(rule.meter || "").toLowerCase().includes("request")) {
@@ -1078,6 +1117,63 @@ export function buildProviderSections(
     }
     const entries: RuleEntry[] = [];
     const upcomingChanges: UpcomingPricingChange[] = [];
+    const buildUpcomingChange = (
+        upcomingRule: any,
+        currentRules: any[],
+    ): { change: UpcomingPricingChange; unchanged: boolean } | null => {
+        if (!upcomingRule.effective_from) return null;
+        const endpoint = endpointForRule(upcomingRule);
+        const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(upcomingRule, endpoint);
+        const nextPriceRaw = resolvePricingMeterPrice(upcomingRule, pricingTimeUtc, now).pricePerUnit;
+        if (!Number.isFinite(nextPriceRaw)) return null;
+        const exactCurrentCandidate = [...currentRules].sort(sortByPriorityAndFromDesc)[0];
+        const signatureCurrentPool = currentRulesBySignature.get(ruleSignature(upcomingRule)) ?? [];
+        const coverageCurrentCandidate = signatureCurrentPool
+            .filter((candidate) => ruleMatchCovers(candidate, upcomingRule))
+            .sort(sortByPriorityAndFromDesc)[0];
+        const currentCandidate = exactCurrentCandidate ?? coverageCurrentCandidate;
+        const currentPriceRaw = currentCandidate
+            ? resolvePricingMeterPrice(currentCandidate, pricingTimeUtc, now).pricePerUnit
+            : Number.NaN;
+        const currentPrice = Number.isFinite(currentPriceRaw) ? currentPriceRaw : null;
+        let trend: UpcomingPricingChange["trend"] = null;
+        if (currentPrice != null) {
+            if (nextPriceRaw > currentPrice) trend = "up";
+            else if (nextPriceRaw < currentPrice) trend = "down";
+            else trend = "flat";
+        }
+        // A flat price now can still hide a change in another time window, so
+        // only treat the rule as unchanged when the whole schedule matches.
+        // Window prices may be stored as numbers or strings. A missing price
+        // (window ignored) must stay different from 0 (window free).
+        const scheduleKey = (rule: any) =>
+            JSON.stringify(
+                (Array.isArray(rule?.time_windows) ? rule.time_windows : []).map((window: any) => ({
+                    ...window,
+                    price_per_unit: window?.price_per_unit == null ? null : Number(window.price_per_unit),
+                })),
+            );
+        const unchanged =
+            trend === "flat" &&
+            Number(upcomingRule.price_per_unit) === Number(currentCandidate?.price_per_unit) &&
+            JSON.stringify(upcomingRule.match ?? []) === JSON.stringify(currentCandidate?.match ?? []) &&
+            scheduleKey(upcomingRule) === scheduleKey(currentCandidate);
+        const change: UpcomingPricingChange = {
+            sectionKey,
+            title,
+            subtitle,
+            price: nextPriceRaw,
+            currentPrice,
+            unitLabel: unitLabel(
+                classifyMeterWithEndpoint(upcomingRule.meter || "", upcomingRule.unit || "", endpoint).unit,
+                upcomingRule.unit_size ?? 1,
+            ),
+            effectiveFrom: upcomingRule.effective_from,
+            endpoint,
+            trend,
+        };
+        return { change, unchanged };
+    };
     for (const [groupKey, group] of grouped) {
         const currentRules = group.filter(isCurrentRule);
         const upcomingRules = group
@@ -1094,54 +1190,28 @@ export function buildProviderSections(
             });
         const nextUpcoming = upcomingRules[0];
 
-        if (nextUpcoming?.effective_from) {
-            const { sectionKey, title, subtitle } = buildUpcomingChangeLabels(
-                nextUpcoming,
-                endpointForRule(nextUpcoming),
-            );
-            const nextPriceRaw = resolvePricingMeterPrice(
-                nextUpcoming,
-                pricingTimeUtc,
-                now,
-            ).pricePerUnit;
-            const nextPrice = Number.isFinite(nextPriceRaw) ? nextPriceRaw : null;
-            const exactCurrentCandidate = [...currentRules].sort(sortByPriorityAndFromDesc)[0];
-            const signatureCurrentPool =
-                currentRulesBySignature.get(ruleSignature(nextUpcoming)) ?? [];
-            const coverageCurrentCandidate = signatureCurrentPool
-                .filter((candidate) => ruleMatchCovers(candidate, nextUpcoming))
-                .sort(sortByPriorityAndFromDesc)[0];
-            const currentCandidate = exactCurrentCandidate ?? coverageCurrentCandidate;
-            const currentPriceRaw = currentCandidate
-                ? resolvePricingMeterPrice(currentCandidate, pricingTimeUtc, now).pricePerUnit
-                : Number.NaN;
-            const currentPrice = Number.isFinite(currentPriceRaw) ? currentPriceRaw : null;
-            let trend: UpcomingPricingChange["trend"] = null;
-            if (nextPrice != null && currentPrice != null) {
-                if (nextPrice > currentPrice) trend = "up";
-                else if (nextPrice < currentPrice) trend = "down";
-                else trend = "flat";
-            }
-            if (nextPrice != null) {
-                upcomingChanges.push({
-                    sectionKey,
-                    title,
-                    subtitle,
-                    price: nextPrice,
-                    currentPrice,
-                    unitLabel: unitLabel(
-                        classifyMeterWithEndpoint(
-                            nextUpcoming.meter || "",
-                            nextUpcoming.unit || "",
-                            endpointForRule(nextUpcoming),
-                        ).unit,
-                        nextUpcoming.unit_size ?? 1,
-                    ),
-                    effectiveFrom: nextUpcoming.effective_from,
-                    endpoint: endpointForRule(nextUpcoming),
-                    trend,
-                });
-            }
+        // Show the first scheduled rule that actually changes the price. A
+        // later version that repeats today's price is not an upcoming change.
+        // Rules are sorted by start time, then priority. Skip a rule that an
+        // earlier scheduled rule still outranks when it starts, because it
+        // never takes effect then.
+        const checked: any[] = [];
+        for (const upcomingRule of upcomingRules) {
+            const startMs = toMs(upcomingRule.effective_from) ?? Infinity;
+            const outranked = checked.some((earlier) => {
+                const earlierStart = toMs(earlier.effective_from) ?? Infinity;
+                const earlierEnd = toMs(earlier.effective_to) ?? Infinity;
+                if (earlierEnd <= startMs) return false;
+                return earlierStart === startMs
+                    ? earlier.priority >= upcomingRule.priority
+                    : earlier.priority > upcomingRule.priority;
+            });
+            checked.push(upcomingRule);
+            if (outranked) continue;
+            const result = buildUpcomingChange(upcomingRule, currentRules);
+            if (!result || result.unchanged) continue;
+            upcomingChanges.push(result.change);
+            break;
         }
 
         if (!currentRules.length) continue;
@@ -1481,14 +1551,21 @@ export function buildProviderSections(
         }
 
         // 5) requests (per call/request)
-        if (unit === "call" && (r.meter || "").toLowerCase().includes("request")) {
+        if (isThreeDBaseMeter(r.meter) || isThreeDAddon(r.meter) || (unit === "call" && (r.meter || "").toLowerCase().includes("request"))) {
             const label = conciseConditionLabel(conds);
+            const billingUnit = r.unit?.trim().toLowerCase();
+            const displayUnit = r.display_unit?.trim() ||
+                (billingUnit === "view" || billingUnit === "generation" ? billingUnit : null);
             const tier: TokenTier = {
                 per1M: 0, // Not applicable for requests
                 price,
                 label,
                 meter: r.meter ?? null,
-                unitLabel: requestUnitLabel(unitSize),
+                // Some request meters count another unit (Cohere rerank bills search units of up to
+                // 100 documents); a display unit that names it wins over "per request".
+                unitLabel: displayUnit && !/request/i.test(displayUnit)
+                    ? namedRequestUnitLabel(displayUnit, unitSize)
+                    : requestUnitLabel(unitSize),
                 unitSize,
                 basePer1M: null,
                 basePrice: displayBasePrice,
@@ -1553,7 +1630,7 @@ export function buildProviderSections(
     });
     out.videoGen?.sort((a, b) => a.resolution.localeCompare(b.resolution));
     out.mediaInputs?.sort((a, b) => a.price - b.price);
-    out.requests?.sort((a, b) => a.price - b.price);
+    out.requests?.sort((a, b) => Number(isThreeDAddon(a.meter)) - Number(isThreeDAddon(b.meter)) || a.price - b.price);
 
     return out;
 }
@@ -1563,6 +1640,7 @@ function createTablePriceCandidate(args: {
     label: string;
     modality: Modality;
     isPrimary?: boolean;
+    isUsage?: boolean;
     price: number;
     unitLabel: string;
     unit?: UnitClass;
@@ -1579,10 +1657,11 @@ function createTablePriceCandidate(args: {
         label: args.label,
         modality: args.modality,
         isPrimary: args.isPrimary ?? true,
+        ...(args.isUsage ? { isUsage: true } : {}),
         price: normalizedRate.price,
         formattedPrice:
             normalizedRate.formattedPrice ??
-            (normalizedRate.price === 0 ? "Free" : fmtUSD(normalizedRate.price)),
+            (normalizedRate.price === 0 ? "Free" : formatUsdExact(normalizedRate.price) ?? "—"),
         unitLabel: normalizedRate.unitLabel,
         unitShortLabel: formatTableUnitShortLabel(normalizedRate.unitLabel),
         sortValue: normalizedRate.sortValue,
@@ -1706,6 +1785,8 @@ export type ProviderTablePriceColumn = {
     key: string;
     direction: ProviderTablePriceDirection;
     modality: Modality;
+    /** A "Usage" column: time-billed session prices, or the per-unit price of a route with no other price. */
+    usage?: boolean;
     label: string;
     unitLabel: string;
     headerUnitLabel: string;
@@ -1726,6 +1807,7 @@ function getBaseTokenTier(tiers?: TokenTier[] | null): TokenTier | null {
 export function getProviderTablePriceCandidates(
     sections: ProviderSections,
     direction: ProviderTablePriceDirection,
+    options: { skipRequestFallback?: boolean } = {},
 ): ProviderTablePriceCandidate[] {
     const candidates: ProviderTablePriceCandidate[] = [];
     const pushTokenCandidate = (
@@ -1878,6 +1960,8 @@ export function getProviderTablePriceCandidates(
     }
 
     const fallbackRules = (sections.otherRules ?? [])
+        // A discounted standby rate only applies while a session is paused, so it never stands for the model's price.
+        .filter((row) => !row.meter.startsWith("standby_"))
         .map((row, index) => ({
             row,
             index,
@@ -1887,37 +1971,57 @@ export function getProviderTablePriceCandidates(
             parsed.dir === direction ||
             (direction === "input" && parsed.dir === "other"),
         )
-        .map(({ row, index, parsed }) =>
-            createTablePriceCandidate({
+        .map(({ row, index, parsed }) => {
+            // Time-billed prices with no input/output split (such as a voice session billed per
+            // minute) are the model's headline price, so they get their own "Usage" column.
+            const isUsage =
+                direction === "input" &&
+                parsed.dir === "other" &&
+                parsed.mod !== "other" &&
+                (parsed.unit === "minute" || parsed.unit === "second");
+            return createTablePriceCandidate({
                 key: `${direction}-usage-${index}`,
                 label: parsed.mod === "other" ? "usage" : parsed.mod,
                 modality: parsed.mod,
                 isPrimary:
-                    parsed.dir === direction &&
-                    parsed.mod !== "other" &&
-                    parsed.unit !== "call" &&
-                    parsed.unit !== "usd",
+                    isUsage ||
+                    (parsed.dir === direction &&
+                        parsed.mod !== "other" &&
+                        parsed.unit !== "call" &&
+                        parsed.unit !== "usd"),
+                isUsage,
                 price: row.price,
                 unitLabel: row.unitLabel,
                 unit: row.unit,
                 unitQuantity: row.unitQuantity,
-            }),
-        );
+            });
+        });
     sortTablePriceCandidates(fallbackRules);
     candidates.push(...fallbackRules);
 
     if (direction === "input") {
-        const requestCandidates = (sections.requests ?? [])
-            .filter((tier) => tier.isCurrent)
+        const currentRequests = (sections.requests ?? []).filter((tier) => tier.isCurrent && !isThreeDAddon(tier.meter));
+        // A per-request price is the headline price only when the route has no other price to show
+        // (rerankers, music clips, Decisions): it then fills the "Usage" column instead of nothing.
+        const requestOnly =
+            !options.skipRequestFallback &&
+            currentRequests.length > 0 &&
+            PROVIDER_TABLE_PRICE_DIRECTIONS.every((other) =>
+                !getProviderTablePriceCandidates(sections, other, { skipRequestFallback: true })
+                    .some((candidate) => candidate.isPrimary),
+            );
+        const requestCandidates = currentRequests
             .map((tier, index) =>
                 createTablePriceCandidate({
                     key: `input-request-${index}`,
                     label: "request",
                     modality: "other",
-                    isPrimary: false,
+                    isPrimary: requestOnly,
+                    isUsage: requestOnly,
                     price: tier.price,
                     unitLabel: tier.unitLabel ?? "Per request",
-                    unit: "call",
+                    // Only a true per-request label normalises to "Per request"; keep a named unit such as "search unit".
+                    unit: /request/i.test(tier.unitLabel ?? "request") ? "call" : undefined,
                     unitQuantity: tier.unitSize,
                 }),
             );
@@ -2000,12 +2104,14 @@ export function buildProviderTablePriceColumns(
     const showModality = visibleModalities.size > 1;
 
     let columns: ProviderTablePriceColumn[] = PROVIDER_TABLE_PRICE_DIRECTIONS.flatMap((direction) => {
-        const columnKeys = new Map<string, { modality: Modality; unitLabel: string }>();
+        const columnKeys = new Map<string, { modality: Modality; unitLabel: string; usageOnly: boolean }>();
         for (const candidate of candidatesByDirection.get(direction) ?? []) {
             const key = `${candidate.modality}:${candidate.unitLabel}`;
+            const isUsage = candidate.isUsage === true;
             columnKeys.set(key, {
                 modality: candidate.modality,
                 unitLabel: candidate.unitLabel,
+                usageOnly: (columnKeys.get(key)?.usageOnly ?? true) && isUsage,
             });
         }
         return Array.from(columnKeys.values())
@@ -2022,10 +2128,14 @@ export function buildProviderTablePriceColumns(
                 }
                 return left.unitLabel.localeCompare(right.unitLabel);
             })
-            .map(({ modality, unitLabel }) => ({
+            .map(({ modality, unitLabel, usageOnly }) => ({
                 key: `${direction}:${modality}:${unitLabel}`,
                 direction,
-                label: showModality
+                ...(usageOnly ? { usage: true } : {}),
+                // The page replaces a usage column's label with the translated "Usage" message.
+                label: usageOnly
+                    ? "Usage"
+                    : showModality
                     ? `${modalityLabel(modality) ?? "Usage"} ${PROVIDER_TABLE_PRICE_DIRECTION_LABELS[direction]}`
                     : PROVIDER_TABLE_PRICE_DIRECTION_LABELS[direction],
                 unitLabel,

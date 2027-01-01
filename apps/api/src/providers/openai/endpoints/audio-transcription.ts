@@ -126,7 +126,7 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
     };
 
     const modelName = normalizeModelName(body.model).toLowerCase();
-    const responseFormat = body.response_format ?? (args.providerId === "scaleway" ? "json" : defaultTranscriptionResponseFormat(body.model));
+    const responseFormat = body.response_format ?? (args.providerId === "scaleway" || args.providerId === "tinfoil" ? "json" : defaultTranscriptionResponseFormat(body.model));
     const isGptTranscribe = modelName.includes("transcribe") && modelName !== "whisper-1";
     const isDiarize = modelName.includes("transcribe-diarize");
 	const supportsLogprobs = modelName === "gpt-4o-transcribe" ||

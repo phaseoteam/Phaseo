@@ -24,21 +24,25 @@ import {
 	geminiFunctionCallId,
 	geminiReplayableAssistantParts,
 	geminiThoughtPartToIR,
+	geminiSignedTextPartsToIR,
 	irToolCallsToGeminiParts,
 	withoutEmptyGeminiTextParts,
+	GEMINI_SKIP_THOUGHT_SIGNATURE,
+	requiresGeminiFunctionCallSignature,
 } from "../../google/shared/function-history";
 import { normalizeGoogleModelSlug, resolveGoogleModelCandidates } from "../../google/shared/model";
 import { applyGoogleOutputTokenFallback, applyOpenAIUsageFallback, applyStreamedOutputTokenFallback } from "../../google/shared/usage-fallback";
 import {
 	getDefaultGoogleThinkingLevel,
 	getLowestGoogleThinkingLevel,
+	modelRejectsGoogleThinkingBudget,
 	modelSupportsGoogleThinkingLevels,
 	resolveGoogleThinkingLevelForEffort,
 } from "../../google/shared/thinking";
 import { googleUsageMetadataToIRUsage } from "@providers/google-ai-studio/usage";
 import { normalizeGoogleServiceTier } from "../../google/shared/service-tier";
 import { encodeOpenAIChatResponse } from "@protocols/openai-chat/encode";
-import { geminiGroundingToAnnotations, toChatAnnotations } from "@protocols/shared/citations";
+import { geminiGroundingToAnnotations, geminiPartCitations, geminiTextStarts, toChatAnnotations } from "@protocols/shared/citations";
 import { createSyntheticResponsesStreamFromIR } from "@executors/_shared/text-generate/synthetic-responses-stream";
 import { buildSyntheticServerToolStream } from "@pipeline/surfaces/server-tools.stream";
 import { sanitizeGeminiSchema } from "@executors/google/shared/schema";
@@ -85,6 +89,7 @@ export function supportsGoogleInteractions(value: string): boolean {
 function hasUsableIRResponse(response: IRChatResponse | undefined): boolean {
 	if (!response?.choices?.length) return false;
 	return response.choices.some((choice) => {
+		if (choice.finishReason === "content_filter") return true;
 		if ((choice.message?.toolCalls?.length ?? 0) > 0) return true;
 		return (choice.message?.content ?? []).some((part: any) => {
 			if (!part || typeof part !== "object") return false;
@@ -194,7 +199,14 @@ async function irToLegacyGemini(
 					? ir.reasoning?.includeThoughts ?? true
 					: false,
 		};
-		if (supportsThinkingLevel) {
+		// An explicit token budget with no effort is forwarded unchanged, as on Vertex, unless the
+		// model rejects budgets (Argon, Carbon). Google then accepts it or returns an explicit 400;
+		// rewriting it as a level would drop the caller's limit without a signal.
+		const forwardBudget = !explicitlyDisabled
+			&& !ir.reasoning?.effort
+			&& ir.reasoning?.maxTokens !== undefined
+			&& !modelRejectsGoogleThinkingBudget(modelName ?? "");
+		if (supportsThinkingLevel && !forwardBudget) {
 			const requestedLevel = explicitlyDisabled
 				? getLowestGoogleThinkingLevel(modelName ?? "")
 				: resolveGoogleThinkingLevelForEffort(modelName ?? "", ir.reasoning?.effort)
@@ -298,14 +310,16 @@ export async function irToGemini(
 				return {
 					type: "thought",
 					...(part.thoughtSignature ? { signature: part.thoughtSignature } : {}),
-					...(summaryText ? { summary: { type: "text", text: summaryText } } : {}),
+					// Interactions takes a thought summary as a list of content items.
+					...(summaryText ? { summary: [{ type: "text", text: summaryText }] } : {}),
 				};
 			};
 			// Stateless Interactions needs every model-generated step back in
 			// order, with its signature: thoughts, then output and calls.
 			// https://ai.google.dev/gemini-api/docs/interactions/function-calling
 			for (const part of replayable) {
-				if (part.type !== "reasoning_text") continue;
+				// A generateContent text signature has no Interactions step to go on.
+				if (part.type !== "reasoning_text" || part.signsText) continue;
 				if (part.beforeToolCallId && toolCallIds.has(part.beforeToolCallId)) continue;
 				input.push(thoughtStep(part));
 			}
@@ -320,6 +334,19 @@ export async function irToGemini(
 				});
 			}
 			if (Array.isArray(msg.toolCalls)) {
+				// A client that dropped reasoning sends calls with no signed thought before them,
+				// which stateless Interactions rejects (400 "Request contains an invalid argument",
+				// seen live 2026-11-13). A thought step carrying Google's skip value is accepted,
+				// as generateContent accepts it on the first functionCall.
+				// https://ai.google.dev/gemini-api/docs/thought-signatures
+				const signed = replayable.some((part) => part.type === "reasoning_text" && Boolean(part.thoughtSignature))
+					|| msg.toolCalls.some((call) => call.thoughtSignature && canReplayReasoning(
+						{ format: GOOGLE_REASONING_FORMAT, model: call.thoughtSignatureModel },
+						target,
+					));
+				if (msg.toolCalls.length > 0 && !signed && requiresGeminiFunctionCallSignature(target.model)) {
+					input.push({ type: "thought", signature: GEMINI_SKIP_THOUGHT_SIGNATURE });
+				}
 				for (const toolCall of msg.toolCalls) {
 					for (const part of replayable) {
 						if (part.type === "reasoning_text" && part.beforeToolCallId === toolCall.id) input.push(thoughtStep(part));
@@ -576,7 +603,9 @@ async function irPartsToInteractionContent(
 function geminiPartToInteractionContent(part: any): any[] {
 	if (!part || typeof part !== "object") return [];
 	if (typeof part.text === "string") {
-		return [{ type: "text", text: part.text }];
+		// Interactions rejects an empty text item ("Missing text in content of
+		// type text"); Chat clients send content: "" next to their tool calls.
+		return part.text ? [{ type: "text", text: part.text }] : [];
 	}
 
 	const inlineData = normalizeGeminiInlineData(part);
@@ -653,6 +682,12 @@ function resolvePreviousInteractionId(ir: IRChatRequest): string | undefined {
 	return candidates.find((value): value is string => typeof value === "string" && value.length > 0);
 }
 
+function isBlockedPrompt(payload: any): boolean {
+	const reason = payload?.promptFeedback?.blockReason;
+	return !payload?.candidates?.length && typeof reason === "string" &&
+		reason.trim() !== "" && reason.trim() !== "BLOCK_REASON_UNSPECIFIED";
+}
+
 /**
  * Transform Google Gemini response to IR format
  */
@@ -664,19 +699,27 @@ function geminiToIR(
 ): IRChatResponse {
 	const choices: IRChoice[] = [];
 
+	if (isBlockedPrompt(json)) {
+		choices.push({ index: 0, message: { role: "assistant", content: [] }, finishReason: "content_filter" });
+	}
+
 	// Process candidates
 	for (const candidate of json.candidates || []) {
 		const contentParts: IRContentPart[] = [];
 		const toolCalls: any[] = [];
 		const callIds = new Map<string, number>();
 
-		// Extract parts from candidate.content.parts
+		const textByPart = new Map<number, Extract<IRContentPart, { type: "text" }>>();
 		if (candidate.content?.parts) {
-			for (const part of candidate.content.parts) {
+			for (const [partIndex, part] of candidate.content.parts.entries()) {
+				const before = contentParts.length;
 				const inlineData = normalizeGeminiInlineData(part);
 				if (part.thought && (part.text || part.thoughtSignature || part.thought_signature)) {
 					// Thought, with its signature tagged so it goes back only to Gemini.
 					contentParts.push(geminiThoughtPartToIR(part, model, provider));
+				} else if ((part.thoughtSignature || part.thought_signature) && !part.functionCall && !part.inlineData && !part.inline_data) {
+					// A final text answer carries its signature on its last text part.
+					contentParts.push(...geminiSignedTextPartsToIR(part, model, provider));
 				} else if (part.text) {
 					// Regular text part
 					contentParts.push({
@@ -700,12 +743,15 @@ function geminiToIR(
 							: {}),
 					});
 				}
+				const added = contentParts[before];
+				if (added?.type === "text") textByPart.set(partIndex, added);
 			}
 		}
 
-		const groundingAnnotations = geminiGroundingToAnnotations(candidate);
-		const firstText = contentParts.find((part): part is Extract<IRContentPart, { type: "text" }> => part.type === "text");
-		if (firstText && groundingAnnotations.length > 0) firstText.annotations = groundingAnnotations;
+		for (const { partIndex, annotation } of geminiPartCitations(candidate)) {
+			const target = textByPart.get(partIndex) ?? textByPart.values().next().value;
+			if (target) (target.annotations ??= []).push(annotation);
+		}
 
 		// Map finish reason (tool calls should surface as tool_calls, not stop)
 		let finishReason = mapGeminiFinishReason(candidate.finishReason);
@@ -1028,6 +1074,7 @@ function interactionUsageToIRUsage(usage: any): IRUsage | undefined {
 }
 
 function mergeGeminiChunkArray(chunks: any[]): any {
+	let promptFeedback;
 	const byIndex = new Map<number, any>();
 	let usageMetadata: any = undefined;
 	let responseId: string | undefined;
@@ -1035,6 +1082,7 @@ function mergeGeminiChunkArray(chunks: any[]): any {
 
 	for (const chunk of chunks) {
 		if (!chunk || typeof chunk !== "object") continue;
+		if (isBlockedPrompt(chunk)) promptFeedback = chunk.promptFeedback;
 		if (chunk.usageMetadata !== undefined) {
 			usageMetadata = chunk.usageMetadata;
 		}
@@ -1065,6 +1113,8 @@ function mergeGeminiChunkArray(chunks: any[]): any {
 			if (parts.length > 0) {
 				merged.content.parts.push(...parts);
 			}
+			if (candidate.groundingMetadata) merged.groundingMetadata = candidate.groundingMetadata;
+			if (candidate.citationMetadata) merged.citationMetadata = candidate.citationMetadata;
 
 			if (candidate.finishReason !== undefined) {
 				merged.finishReason = candidate.finishReason;
@@ -1073,6 +1123,7 @@ function mergeGeminiChunkArray(chunks: any[]): any {
 	}
 
 	return {
+		promptFeedback,
 		candidates: [...byIndex.values()].sort((a, b) => a.index - b.index),
 		usageMetadata,
 		responseId,
@@ -1720,8 +1771,16 @@ export function transformStream(
 	let sawUsableOutput = false;
 	let streamedOutputChars = 0;
 	const emittedAnnotationKeys = new Set<string>();
+	const partStarts = new Map<number, number[]>();
 	// reasoning_details entries are numbered across the whole stream, per choice.
 	const reasoningDetailIndexes = new Map<number, number>();
+	// The reasoning.text entry still open per choice: consecutive thought chunks
+	// extend one entry, as the non-streamed reply has one entry per thought part.
+	const openThoughtDetails = new Map<number, number>();
+	const thoughtTextOpen = new Map<number, boolean>();
+	// Answer text streamed so far per candidate: a signature on a text part records it,
+	// so Chat clients send it back after that text.
+	const answerTextChars = new Map<number, number>();
 
 	let created = Math.floor(Date.now() / 1000);
 	const model = args.providerModelSlug || args.ir.model || "gemini-2.0-flash-exp";
@@ -1783,7 +1842,7 @@ export function transformStream(
 				// Usage observers must never break the client stream.
 			}
 		}
-		const openAIChunk = encodeIRChunkToOpenAI(irChunk, reasoningDetailIndexes);
+		const openAIChunk = encodeIRChunkToOpenAI(irChunk, reasoningDetailIndexes, openThoughtDetails);
 		controller.enqueue(encoder.encode(`data: ${JSON.stringify(openAIChunk)}\n\n`));
 	};
 	const buildBaseIRChunk = (): IRStreamChunk => ({
@@ -1994,6 +2053,9 @@ export function transformStream(
 				for (const cand of payloadEntry.candidates) {
 					const index = cand.index || 0;
 					const parts = cand.content?.parts || [];
+					const starts = partStarts.get(index) ?? [];
+					starts.push(...geminiTextStarts(parts, answerTextChars.get(index) ?? 0));
+					partStarts.set(index, starts);
 
 					let content = "";
 					let reasoning = "";
@@ -2007,21 +2069,46 @@ export function transformStream(
 					// Thought signatures, sealed so chat clients can return them
 					// and the gateway replays them only to this Gemini model.
 					const signatureDetails: Array<Record<string, any>> = [];
-					const sealGeminiSignature = (signature: string, callId?: string) => sealReasoningState({
+					const sealGeminiSignature = (signature: string, callId?: string, onText?: { textOffset: number }) => sealReasoningState({
 						format: GOOGLE_REASONING_FORMAT,
 						kind: "signature",
 						value: signature,
 						model,
 						provider,
 						...(callId ? { callId } : {}),
+						...(onText ? { signsText: true, ...(onText.textOffset > 0 ? { textOffset: onText.textOffset } : {}) } : {}),
 					});
 
 					for (const [partIdx, part] of parts.entries()) {
 						const partSignature = part.thoughtSignature ?? part.thought_signature;
+						// Thought text goes out as reasoning_details too (as in the
+						// non-streamed reply), so clients that send back only
+						// reasoning_details keep it for the next turn.
+						if (part.thought && part.text) {
+							signatureDetails.push({
+								type: "reasoning.text",
+								text: part.text,
+								format: "unknown",
+								...(thoughtTextOpen.get(index) ? { continues: true } : {}),
+							});
+							thoughtTextOpen.set(index, true);
+						} else if (part.text || part.functionCall || part.inlineData || part.inline_data) {
+							thoughtTextOpen.set(index, false);
+						}
 						if (part.thought && typeof partSignature === "string" && partSignature && !part.functionCall) {
+							thoughtTextOpen.set(index, false);
 							signatureDetails.push({
 								type: "reasoning.encrypted",
 								data: sealGeminiSignature(partSignature),
+								format: GOOGLE_REASONING_FORMAT,
+							});
+						}
+						if (!part.thought && part.text) answerTextChars.set(index, (answerTextChars.get(index) ?? 0) + part.text.length);
+						if (!part.thought && !part.functionCall && !part.inlineData && !part.inline_data && typeof partSignature === "string" && partSignature) {
+							// A final answer signs its last text part; it goes back on that text.
+							signatureDetails.push({
+								type: "reasoning.encrypted",
+								data: sealGeminiSignature(partSignature, undefined, { textOffset: answerTextChars.get(index) ?? 0 }),
 								format: GOOGLE_REASONING_FORMAT,
 							});
 						}
@@ -2184,7 +2271,7 @@ export function transformStream(
 						choice.delta.reasoningDetails = signatureDetails;
 					}
 					// Grounding citations, once each, as Chat url_citation annotations.
-					const annotations = geminiGroundingToAnnotations(cand).filter((annotation) => {
+					const annotations = geminiGroundingToAnnotations(cand, starts).filter((annotation) => {
 						const key = `${index}:${JSON.stringify(annotation)}`;
 						if (emittedAnnotationKeys.has(key)) return false;
 						emittedAnnotationKeys.add(key);
@@ -2200,8 +2287,7 @@ export function transformStream(
 				}
 			}
 			// A blocked prompt arrives as promptFeedback.blockReason with no candidates.
-			const blockReason = payloadEntry?.promptFeedback?.blockReason;
-			if (!payloadEntry?.candidates?.length && blockReason && blockReason !== "BLOCK_REASON_UNSPECIFIED") {
+			if (isBlockedPrompt(payloadEntry)) {
 				irChunk.choices.push({ index: 0, delta: { role: "assistant" }, finishReason: "content_filter" } as any);
 			}
 
@@ -2372,7 +2458,11 @@ export function transformStream(
  * index across chunks: a client that merges stream entries by index would
  * otherwise collapse every Gemini signature into one.
  */
-function encodeIRChunkToOpenAI(chunk: IRStreamChunk, reasoningDetailIndexes?: Map<number, number>): any {
+function encodeIRChunkToOpenAI(
+	chunk: IRStreamChunk,
+	reasoningDetailIndexes?: Map<number, number>,
+	openThoughtDetails?: Map<number, number>,
+): any {
 	const choices = chunk.choices.map(c => {
 		const delta: any = {};
 		if (c.delta.role) delta.role = c.delta.role;
@@ -2425,9 +2515,17 @@ function encodeIRChunkToOpenAI(chunk: IRStreamChunk, reasoningDetailIndexes?: Ma
 		}
 		const reasoningDetails = (c.delta as any).reasoningDetails;
 		if (Array.isArray(reasoningDetails) && reasoningDetails.length > 0) {
-			const start = reasoningDetailIndexes?.get(c.index) ?? 0;
-			delta.reasoning_details = reasoningDetails.map((detail: Record<string, any>, offset: number) => ({ ...detail, index: start + offset }));
-			reasoningDetailIndexes?.set(c.index, start + reasoningDetails.length);
+			let next = reasoningDetailIndexes?.get(c.index) ?? 0;
+			delta.reasoning_details = reasoningDetails.map(({ continues, ...detail }: Record<string, any>) => {
+				// A thought chunk that continues the open reasoning.text entry reuses
+				// its index, so clients that merge entries by index join the text.
+				const open = openThoughtDetails?.get(c.index);
+				const index = continues && open !== undefined ? open : next++;
+				if (detail.type === "reasoning.text") openThoughtDetails?.set(c.index, index);
+				else openThoughtDetails?.delete(c.index);
+				return { ...detail, index };
+			});
+			reasoningDetailIndexes?.set(c.index, next);
 		}
 		const annotations = toChatAnnotations((c.delta as any).annotations);
 		if (annotations.length > 0) delta.annotations = annotations;

@@ -1,8 +1,8 @@
 event: response.created
-data: {"type":"response.created","response":{"id":"resp_1","object":"response","created_at":1700000000,"model":"gpt-x","status":"in_progress"},"rewritten":true,"sequence_number":0}
+data: {"type":"response.created","response":{"object":"response","error":null,"incomplete_details":null,"instructions":null,"metadata":{},"parallel_tool_calls":true,"temperature":null,"tool_choice":"auto","tools":[],"top_p":null,"created_at":1700000000,"output":[],"model":"gpt-x","id":"resp_1","status":"in_progress"},"rewritten":true,"sequence_number":0}
 
 event: response.in_progress
-data: {"type":"response.in_progress","response":{"id":"resp_1","object":"response","created_at":1700000000,"model":"gpt-x","status":"in_progress"},"sequence_number":1}
+data: {"type":"response.in_progress","response":{"object":"response","error":null,"incomplete_details":null,"instructions":null,"metadata":{},"parallel_tool_calls":true,"temperature":null,"tool_choice":"auto","tools":[],"top_p":null,"created_at":1700000000,"output":[],"model":"gpt-x","id":"resp_1","status":"in_progress"},"sequence_number":1}
 
 event: response.output_item.added
 data: {"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"rs_1"},"rewritten":true,"sequence_number":2}
@@ -47,5 +47,5 @@ event: response.content_part.done
 data: {"type":"response.content_part.done","item_id":"msg_1","output_index":1,"content_index":0,"part":{"type":"output_text","text":"Hello wörld","annotations":[]},"sequence_number":14}
 
 event: response.completed
-data: {"type":"response.completed","response":{"id":"resp_1","object":"response","created_at":1700000000,"status":"completed","model":"gpt-x","output":[{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"thinking"}]},{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","text":"Hello wörld","annotations":[]}]},{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_weather","arguments":"{\"city\":\"Paris\"}","status":"completed"}],"usage":{"input_tokens":10,"output_tokens":20,"total_tokens":30,"input_tokens_details":{"cached_tokens":3},"output_tokens_details":{"reasoning_tokens":5}}},"rewritten":true,"sequence_number":15}
+data: {"type":"response.completed","response":{"object":"response","error":null,"incomplete_details":null,"instructions":null,"metadata":{},"parallel_tool_calls":true,"temperature":null,"tool_choice":"auto","tools":[],"top_p":null,"created_at":1700000000,"output":[{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"thinking"}]},{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","text":"Hello wörld","annotations":[]}]},{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_weather","arguments":"{\"city\":\"Paris\"}","status":"completed"}],"model":"gpt-x","id":"resp_1","status":"completed","usage":{"input_tokens":10,"output_tokens":20,"total_tokens":30,"input_tokens_details":{"cached_tokens":3},"output_tokens_details":{"reasoning_tokens":5}}},"rewritten":true,"sequence_number":15}
 

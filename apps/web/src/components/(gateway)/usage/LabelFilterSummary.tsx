@@ -1,16 +1,9 @@
+import { formatUsageUsd } from "@phaseo/app-kit/format";
 import { useTranslations } from "@/i18n/react";
 
-// Money reads "$0.00003", not "US$0.00003", whatever the page locale.
-const MONEY_LOCALE = "en-US";
-
+/** What the filtered requests cost, in the usage dashboard's style: "$0.00003", "$12.50". */
 export function formatLabelSpend(nanos: number): string {
-	const usd = Number.isFinite(nanos) ? nanos / 1e9 : 0;
-	return new Intl.NumberFormat(MONEY_LOCALE, {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: usd !== 0 && Math.abs(usd) < 0.01 ? 6 : 2,
-	}).format(usd);
+	return formatUsageUsd(Number.isFinite(nanos) ? nanos / 1e9 : 0);
 }
 
 /**

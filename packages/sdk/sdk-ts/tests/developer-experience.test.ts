@@ -33,6 +33,38 @@ test("paid POST is never retried and preserves error context", async () => {
   expect(mock.requests).toHaveLength(1);
 });
 
+test.each(["getHealth", "getModels", "getCredits", "raw", "override"] as const)(
+  "applies constructor hooks exactly once per event on %s", async method => {
+    const events: string[] = [];
+    let calls = 0;
+    const client = new Phaseo({
+      apiKey: "test",
+      baseUrl: "https://example.test/v1",
+      maxRetries: 1,
+      onRequest: event => events.push(`request:${event.attempt}`),
+      onRetry: event => events.push(`retry:${event.attempt}`),
+      onResponse: event => events.push(`response:${event.status}`),
+      fetchImpl: async () => new Response("{}", {
+        status: ++calls === 1 ? 503 : 200,
+        headers: { "content-type": "application/json", "retry-after": "0" },
+      }),
+    });
+    if (method === "override") {
+      await client.requestWithResponse("GET", "/health", {
+        onResponse: event => events.push(`override:${event.status}`),
+      });
+    } else if (method === "raw") {
+      await client.requestWithResponse("GET", "/health");
+    } else {
+      await client[method]();
+    }
+    expect(calls).toBe(2);
+    expect(events).toEqual([
+      "request:0", "retry:1", "request:1", method === "override" ? "override:200" : "response:200",
+    ]);
+  }
+);
+
 test("raw responses, idempotency headers, and transport hooks share one request pipeline", async () => {
   const events: string[] = [];
   const { client, mock } = setup([
@@ -133,9 +165,14 @@ test("scoped polling shares one devtools session without accumulating listeners"
     })), { devtools: { enabled: true } });
     const counts = events.map(event => process.listenerCount(event));
     const pending = client.withOptions({ timeoutMs: 2000 }).videos.wait("v1", { intervalMs: 250 });
+    await vi.advanceTimersByTimeAsync(0);
+    const active = events.map(event => process.listenerCount(event));
+    expect(active).toEqual(counts.map(count => count + 1));
     await vi.advanceTimersByTimeAsync(500);
     await pending;
     expect(sessions).toHaveBeenCalledTimes(1);
+    expect(events.map(event => process.listenerCount(event))).toEqual(active);
+    await vi.advanceTimersByTimeAsync(500);
     expect(events.map(event => process.listenerCount(event))).toEqual(counts);
     mock.assertDone();
   } finally {
@@ -200,6 +237,24 @@ test("batch line limits count UTF-8 bytes across split code points and reset per
   const read = async (limit: number) => { const rows = []; for await (const value of batchResults(source(), limit)) rows.push(value); return rows; };
   expect(await read(bytes.length)).toHaveLength(2);
   await expect(read(bytes.length - 1)).rejects.toThrow("Batch result line exceeds size limit");
+});
+
+test("batch rows enforce byte limits across whole and fragmented lines in one read", async () => {
+  const encoder = new TextEncoder();
+  const wide = JSON.stringify({ text: "界".repeat(12) });
+  const source = () => new ReadableStream<Uint8Array>({ start(c) {
+    c.enqueue(encoder.encode('{"a":'));
+    c.enqueue(encoder.encode('1}\n{}\n' + wide + '\n{}\n'));
+    c.close();
+  } });
+  const limit = encoder.encode(wide).length;
+  const rows = [];
+  for await (const row of batchResults(source(), limit)) rows.push(row);
+  expect(rows).toEqual([{ a: 1 }, {}, { text: "界".repeat(12) }, {}]);
+  const limited = batchResults(source(), limit - 1);
+  expect((await limited.next()).value).toEqual({ a: 1 });
+  expect((await limited.next()).value).toEqual({});
+  await expect(limited.next()).rejects.toThrow("Batch result line exceeds size limit");
 });
 
 test("collecting Responses events does not duplicate completed text", async () => {
@@ -342,4 +397,34 @@ test("model capability lookup rejects ambiguous model IDs before requesting", as
   await expect(client.models.capabilities("author/slug/extra")).rejects.toThrow("author/slug format");
   await expect(client.models.capabilities("author//slug")).rejects.toThrow("author/slug format");
   mock.assertDone();
+});
+
+test.each(["request", "stream"])("a throwing response hook cancels the %s body once", async mode => {
+  const error = new TypeError("hook failed");
+  const onResponse = () => { throw error; };
+  const cancel = vi.fn(() => { throw new Error("cancel failed"); });
+  const client = new Phaseo({
+    apiKey: "test",
+    fetchImpl: async () => new Response(new ReadableStream({ cancel })),
+    onResponse,
+    modelLifecycleChecks: false,
+    maxRetries: 1,
+  });
+  const run = async () => {
+    if (mode === "request") return client.requestWithResponse("GET", "/health", { onResponse });
+    for await (const event of client.streamResponse({ model: "test", input: "hi" })) return event;
+  };
+  await expect(run()).rejects.toBe(error);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
+test("parameter matches preserve route order and repeated IDs", () => {
+  const route = (id: string, parameters: string[]) => ({
+    provider: { id }, endpoint: "responses", routable: true, status: "active", capabilities: { parameters },
+  });
+  const model = { endpoints: [route("z", ["a", "b"]), route("y", ["a"]), route("x", ["a", "b"]), route("z", ["a", "b"])] };
+  const report = checkParameterSupport(model, { a: 1, b: 2 });
+  expect(report.matchingRoutes.map(r => r.id)).toEqual(["z:responses", "x:responses", "z:responses"]);
+  expect(checkParameterSupport(model, {}).matchingRoutes).toHaveLength(4);
+  expect(checkParameterSupport(model, { missing: 1 }).matchingRoutes).toEqual([]);
 });

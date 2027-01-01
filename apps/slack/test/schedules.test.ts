@@ -65,15 +65,13 @@ function failRpc(fn: string, times: number) {
 
 /** Runs steps like Workflows does (retries up to the limit, outputs kept as JSON). */
 class FakeStep implements StepRunner {
-	names: string[] = [];
 	async waitForEvent(): Promise<unknown> {
 		throw new Error("no questions in a scheduled run");
 	}
-	async do<T>(name: string, config: StepConfig, callback: (context: { attempt: number }) => Promise<T>): Promise<T> {
+	async do<T>(_name: string, config: StepConfig, callback: (context: { attempt: number }) => Promise<T>): Promise<T> {
 		for (let attempt = 1; ; attempt += 1) {
 			try {
 				const output = JSON.parse(JSON.stringify((await callback({ attempt })) ?? null)) as T;
-				this.names.push(name);
 				return output;
 			} catch (error) {
 				if (attempt > (config.retries?.limit ?? 0)) throw error;

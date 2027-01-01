@@ -200,7 +200,7 @@ export function dropUnsupportedParams(
 }
 
 /** Response header naming the client parameters the gateway removed. */
-export const DROPPED_PARAMS_HEADER = "X-Phaseo-Dropped-Params";
+export { DROPPED_PARAMS_HEADER } from "@core/gateway-headers";
 
 /** `X-Phaseo-Dropped-Params` value: the dropped client parameter names, comma separated. */
 export function droppedParamsHeader(dropped: Array<Pick<DroppedParam, "param">>): string {

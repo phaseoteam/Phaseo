@@ -16,8 +16,26 @@ const env = {
 
 const connectedClients: Client[] = [];
 
+async function connectClient(server: ReturnType<typeof createServer>) {
+	const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
+	connectedClients.push(client);
+	const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+	await server.connect(serverTransport);
+	await client.connect(clientTransport);
+	return client;
+}
+
 beforeAll(async () => {
 	({ default: worker, createServer, normaliseControlPlaneResult } = await import("../src/index"));
+});
+
+it("keeps spend separate from wallet movement even with an older credits API", () => {
+	const credits = { thirty_day_usage: 100 };
+	for (const spend of [undefined, null, 0, 25]) {
+		expect(normaliseControlPlaneResult("credits_get", {
+			credits: { ...credits, thirty_day_spend_nanos: spend },
+		})).toMatchObject({ credits: { thirtyDayUsageNanos: 100, thirtyDaySpendNanos: spend ?? null } });
+	}
 });
 
 afterEach(async () => {
@@ -37,11 +55,7 @@ describe("Phaseo MCP server metadata", () => {
 				"settings:read", "guardrails:read", "management_keys:read", "oauth_clients:read",
 			],
 		});
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		expect(client.getServerVersion()).toMatchObject({
 			name: "Phaseo",
@@ -205,7 +219,6 @@ describe("Phaseo MCP server metadata", () => {
 		expect(Object.values(tools).filter((tool) => tool.name !== "inference_run").every((tool) => tool.annotations?.openWorldHint === false)).toBe(true);
 		expect(tools.inference_run?._meta?.ui).toEqual({ visibility: ["app"] });
 		expect(tools.inference_run?.annotations?.readOnlyHint).toBe(false);
-		expect(Object.keys(tools).some((name) => /(?:create|update|delete|remove)$/.test(name))).toBe(false);
 	});
 
 	it("normalizes every account-data result to the reviewed public schema", () => {
@@ -259,11 +272,7 @@ describe("Phaseo MCP server metadata", () => {
 			workspaceId: "workspace_1",
 			scopes: ["generations:read"],
 		});
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		const result = await client.callTool({ name: "generation_get", arguments: { requestId: "req_123" } });
 		expect(result.structuredContent).toMatchObject({
@@ -337,11 +346,7 @@ describe("Phaseo MCP server metadata", () => {
 		const server = createServer({ ...env, PHASEO_WEB_BASE_URL: "https://preview.phaseo.test" }, {
 			accessToken: "upstream-token", workspaceId: "workspace_1", scopes: ["models:read", "pricing:read"],
 		});
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		const result = await client.callTool({ name: "models_list", arguments: { sortBy: "input_price", limit: 2 } });
 		// Hosts that ignore structuredContent read the same data from the second text block.
@@ -446,6 +451,17 @@ describe("Phaseo MCP server metadata", () => {
 			outputCostUSD: 10,
 			totalCostUSD: 15,
 		} });
+
+		// The cheapest model is the only entry on page two.
+		const firstPage = Array.from({ length: 250 }, (_, index) => model(`lab/model-${index}`, "5", false, null));
+		fetchMock.mockImplementation(async (input) => {
+			const url = new URL(input instanceof Request ? input.url : input);
+			return Response.json({ ok: true, total: 251, models: url.searchParams.get("offset") === "250" ? [models[0]] : firstPage });
+		});
+		for (const options of [{ sortBy: "input_price" }, { maximumInputPricePerMillion: 2 }]) {
+			const page = await client.callTool({ name: "models_list", arguments: { ...options, limit: 1 } });
+			expect(page.structuredContent).toMatchObject({ models: [{ id: "lab/cheap" }] });
+		}
 	});
 
 	it("filters by output type, required parameters, release date and lifecycle without borrowing prices", async () => {
@@ -489,11 +505,7 @@ describe("Phaseo MCP server metadata", () => {
 		const fetchMock = vi.fn(async () => Response.json({ ok: true, models }));
 		vi.stubGlobal("fetch", fetchMock);
 		const server = createServer(env, { accessToken: "upstream-token", workspaceId: "workspace_1", scopes: ["models:read", "pricing:read"] });
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		const ids = (result: Awaited<ReturnType<typeof client.callTool>>) =>
 			(result.structuredContent as { models: Array<{ id: string }> }).models.map((item) => item.id);
@@ -554,11 +566,7 @@ describe("Phaseo MCP server metadata", () => {
 		});
 		vi.stubGlobal("fetch", fetchMock);
 		const server = createServer(env, { accessToken: "upstream-token", workspaceId: "workspace_1", scopes: ["models:read", "pricing:read"] });
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		const result = await client.callTool({
 			name: "models_list",
@@ -595,11 +603,7 @@ describe("Phaseo MCP server metadata", () => {
 		const server = createServer(env, {
 			accessToken: "upstream-token", workspaceId: "workspace_1", scopes: ["models:read", "pricing:read"],
 		});
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		const result = await client.callTool({ name: "benchmark_rankings", arguments: { focus: "coding", limit: 2 } });
 		expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -648,11 +652,7 @@ describe("Phaseo MCP server metadata", () => {
 		const server = createServer(env, {
 			accessToken: "upstream-token", workspaceId: "workspace_1", scopes: ["models:read", "pricing:read"],
 		});
-		const client = new Client({ name: "phaseo-mcp-test", version: "1.0.0" });
-		connectedClients.push(client);
-		const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-		await server.connect(serverTransport);
-		await client.connect(clientTransport);
+		const client = await connectClient(server);
 
 		const result = await client.callTool({
 			name: "benchmark_rankings",

@@ -29,7 +29,11 @@ async function handlePost(req: Request) {
 			notificationCheckoutKind: "legacy_checkout",
 			originHeader: req.headers.get("origin"),
 			refererHeader: req.headers.get("referer"),
+			acceptLanguage: req.headers.get("accept-language"),
 			requestedWorkspaceId,
+			request: req,
+			riskSignals: body?.risk_signals,
+			riskAssessmentId: body?.risk_assessment_id,
 		});
 	} catch (err: any) {
 		if (err?.message === "unauthorized") {

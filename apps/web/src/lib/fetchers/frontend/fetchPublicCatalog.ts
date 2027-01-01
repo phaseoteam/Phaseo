@@ -4,6 +4,7 @@ import type {
 	RangeKey,
 } from "@/lib/fetchers/apps/types";
 import { fetchAdminModelBenchmarks } from "@/lib/fetchers/internal/fetchAdminModelBenchmarks";
+import { shareDetailRead } from "./shareDetailRead";
 import getModelSubscriptionPlans from "@/lib/fetchers/models/getModelSubscriptionPlans";
 import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
 import type { ProfileSnapshot } from "@/lib/fetchers/profile/types";
@@ -22,7 +23,8 @@ import type { APIProviderModelListItem } from "@/lib/fetchers/api-providers/prov
 import type { ProviderAppTokenTimeseries, ProviderTokenTimeseries } from "@/lib/fetchers/api-providers/providerDataTypes";
 import type { AppStats, ModelStats, APIProviderUpdates } from "@/lib/fetchers/api-providers/providerDataTypes";
 import type { ProviderMetrics } from "@/lib/fetchers/api-providers/providerDataTypes";
-import type { ArtificialAnalysisPublicData, BenchmarkCard, BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
+import type { ArtificialAnalysisPublicData, BenchmarkCard, BenchmarkDirectoryEntry, BenchmarkPage } from "@/lib/fetchers/benchmarks/types";
+import type { ProfileRow } from "@/lib/benchmarks/boardResults";
 import type { CountryListSummary, CountrySummary } from "@/lib/fetchers/countries/types";
 import type { ComparePeerBoard, CompareView } from "@/components/(data)/compare/view/types";
 import type { FamilyCard, FamilyInfo } from "@/lib/fetchers/families/types";
@@ -149,12 +151,18 @@ export type ProviderModelMapping = {
 export async function fetchFrontendModels(options: {
 	includeMonitorRows?: boolean;
 	includeGatewayData?: boolean;
+	/**
+	 * When gateway enrichment timed out, leave the provider counts undefined
+	 * instead of zero, so callers can tell "unknown" from "no providers".
+	 */
+	unknownProviderCountsWhenIncomplete?: boolean;
 } = {}): Promise<ModelCard[]> {
 	type ModelsResponse = {
 		models: unknown[];
 		total: number;
 		limit: number;
 		offset: number;
+		gateway_data_complete?: boolean;
 	};
 	const pageSize = 2_000;
 	const gatewayQuery = options.includeGatewayData === false ? "&include_gateway_data=false" : "";
@@ -170,7 +178,11 @@ export async function fetchFrontendModels(options: {
 			`/api/_web/models?limit=${pageSize}&offset=${offset}${gatewayQuery}`,
 		)),
 	);
-	return [firstPage, ...laterPages]
+	const pages = [firstPage, ...laterPages];
+	const providerCountsUnknown =
+		options.unknownProviderCountsWhenIncomplete === true &&
+		pages.some((page) => page.gateway_data_complete === false);
+	return pages
 		.flatMap((page) => page.models)
 		.map((raw) => {
 			const model = mapRawToModelCard(raw);
@@ -178,6 +190,9 @@ export async function fetchFrontendModels(options: {
 			return {
 				...model,
 				...summarizeMonitorRowsForModel(monitorRows),
+				...(providerCountsUnknown
+					? { gateway_provider_count: undefined, gateway_active_provider_count: undefined }
+					: {}),
 				gateway_monitor_rows: options.includeMonitorRows
 					? monitorRows
 					: undefined,
@@ -340,12 +355,16 @@ export async function fetchFrontendModelPendingApiReleaseState(
 	return getModelPendingApiReleaseState(modelId, includeHidden);
 }
 
+const readStandardPricing = shareDetailRead((modelId) => getModelPricing(modelId, false));
+
 export async function fetchFrontendModelPricing(
 	modelId: string,
 	signal?: AbortSignal,
 	includeHidden = false,
+	includeExternal = false,
 ): Promise<ProviderPricing[]> {
-	return getModelPricing(modelId, includeHidden, includeHidden, signal);
+	if (!signal && !includeHidden && !includeExternal) return readStandardPricing(modelId);
+	return getModelPricing(modelId, includeHidden, includeHidden, signal, includeExternal);
 }
 
 export async function fetchFrontendModelPricingHistory(
@@ -535,20 +554,32 @@ export async function fetchFrontendModelBenchmarkResults(
 	return payload?.results ?? [];
 }
 
+/** Every benchmark result for the model with its rank on each benchmark, ranked server-side. */
+export async function fetchFrontendModelBenchmarkProfile(modelId: string): Promise<ProfileRow[]> {
+	const payload = await fetchOptionalPublicWebApi<{ results: ProfileRow[] }>(`/api/_web/models/${encodeURIComponent(modelId)}/benchmark-profile`);
+	return payload?.results ?? [];
+}
+
+/** Benchmarks with public results, with counts and freshness aggregated server-side. */
+export async function fetchFrontendBenchmarkDirectory(): Promise<BenchmarkDirectoryEntry[]> {
+	const payload = await fetchOptionalPublicWebApi<{ benchmarks: BenchmarkDirectoryEntry[] }>("/api/_web/benchmark-directory");
+	return payload?.benchmarks ?? [];
+}
+
 export async function fetchFrontendAPIProviders(): Promise<APIProviderCard[]> {
 	const payload = await fetchPublicWebApi<{ providers: APIProviderCard[] }>("/api/_web/api-providers");
 	return payload.providers.map((provider) => ({ ...provider, api_provider_name: resolveProviderDisplayName({ providerId: provider.api_provider_id, providerName: provider.api_provider_name }) }));
 }
 
-export async function fetchFrontendAPIProviderHeader(
+export const fetchFrontendAPIProviderHeader = shareDetailRead(async (
 	apiProviderId: string,
-): Promise<APIProviderHeader | null> {
+): Promise<APIProviderHeader | null> => {
 	const payload = await fetchOptionalPublicWebApi<{ provider: APIProviderHeader }>(
 		`/api/_web/api-providers/${encodeURIComponent(apiProviderId)}/header`,
 	);
 	const provider = payload?.provider;
 	return provider ? { ...provider, api_provider_name: resolveProviderDisplayName({ providerId: apiProviderId, providerName: provider.api_provider_name }) } : null;
-}
+});
 
 export async function fetchFrontendAPIProviderModels(
 	apiProviderId: string,
@@ -985,8 +1016,8 @@ export async function fetchFrontendMarketShareTimeseries(
 }
 
 export async function fetchFrontendRankingTimeseries(
-	timeRange = "week",
-	bucketSize = "hour",
+	timeRange: "today" | "24h" | "week" | "4w" | "month" | "year" = "week",
+	bucketSize: "hour" | "day" | "week" | "month" = ["today", "24h", "week"].includes(timeRange) ? "hour" : "day",
 	topN = 10,
 ): Promise<{ data: TimeseriesData[] }> {
 	return fetchPublicWebApi<{ data: TimeseriesData[] }>(`/api/_web/rankings/timeseries?time_range=${encodeURIComponent(timeRange)}&bucket_size=${encodeURIComponent(bucketSize)}&top_n=${encodeURIComponent(String(topN))}`);

@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { useEffect, useState, useTransition } from "react";
 import { useSearchParams } from "@/lib/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -36,7 +37,6 @@ import {
 	SLACK_SEARCH_SCOPE,
 	callbackNotice,
 	chargeMonth,
-	formatUsd,
 	installDraftDefaults,
 	installPayload,
 	settingsDraftFrom,

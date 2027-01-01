@@ -1,0 +1,9 @@
+---
+title: "List rerank models"
+"og:image": "https://phaseo.app/og/dynamic?title=List%20rerank%20models&pathname=/docs/v1/api-reference/endpoint/rerank-models"
+openapi: "/openapi/v1/openapi.yaml GET /rerank/models"
+---
+
+Returns the models you can call on `POST /v1/rerank`, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+
+Responses may be cached for five minutes. Send the last `ETag` in `If-None-Match` to get `304 Not Modified` when nothing has changed.

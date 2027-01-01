@@ -23,6 +23,7 @@ import { protectStealthAuditArgs } from "./stealth-identity";
 import { buildRoutingObservability, toProviderModelId } from "./routing-observability";
 import { archiveRoutingMetadata } from "./routing-archive";
 import { lifecycleMetadata } from "../lifecycle";
+import { BACKGROUND_RESPONSE_USAGE_MARKER } from "@core/background-responses";
 import {
 	structuredFormat,
 	validateStructuredOutputResponse,
@@ -312,6 +313,12 @@ export function rateLimitPolicyRejection(
     return { policy_id: policyId, limit_scope: limitScope, limit };
 }
 
+/** True for the usage after/background-response.ts records on a background Responses submission. */
+export function isAsyncSubmissionUsage(usage: unknown): boolean {
+    return Boolean(usage) && typeof usage === "object" && !Array.isArray(usage) &&
+        (usage as Record<string, unknown>)[BACKGROUND_RESPONSE_USAGE_MARKER] === true;
+}
+
 async function upsertV2RequestFact(args: {
     testingMode?: boolean;
     requestId: string;
@@ -376,6 +383,13 @@ async function upsertV2RequestFact(args: {
     rateLimitPolicy?: RateLimitPolicyRejection | null;
 }) {
 	const serviceTier = resolveAuditServiceTiers(args);
+	// A background Responses submission (after/background-response.ts marks its usage) returns a
+	// queued handle: its timings are the submit round-trip, not a generation. Live latency, TTFT and
+	// throughput percentiles would read them as an instant answer, so the fact keeps its
+	// success/status (uptime) and leaves the performance metrics null; time to result is recorded
+	// per job in v2_async_job_facts.
+	const asyncSubmission = isAsyncSubmissionUsage(args.usage);
+	const metric = <T,>(value: T): T | null => (asyncSubmission ? null : value);
 	const publicRoutedModel = (() => {
 		const requested = args.requestedModel.trim();
 		const routed = args.routedModel?.trim() ?? "";
@@ -442,17 +456,17 @@ async function upsertV2RequestFact(args: {
             stop_reason: args.finishReason ?? null,
             stream: args.stream,
             byok: args.byok,
-            latency_ms: args.latencyMs == null ? null : Math.max(0, Math.round(args.latencyMs)),
-            generation_ms: args.generationMs == null ? null : Math.max(0, Math.round(args.generationMs)),
-            provider_ttft_ms: positiveMetric(args.providerTtftMs, true),
-            gateway_ttft_ms: positiveMetric(args.gatewayTtftMs, true),
-            output_speed_tps: positiveMetric(args.outputSpeedTps),
-            tpot_ms: positiveMetric(args.tpotMs),
-            itl_ms: positiveMetric(args.itlMs),
+            latency_ms: metric(args.latencyMs == null ? null : Math.max(0, Math.round(args.latencyMs))),
+            generation_ms: metric(args.generationMs == null ? null : Math.max(0, Math.round(args.generationMs))),
+            provider_ttft_ms: metric(positiveMetric(args.providerTtftMs, true)),
+            gateway_ttft_ms: metric(positiveMetric(args.gatewayTtftMs, true)),
+            output_speed_tps: metric(positiveMetric(args.outputSpeedTps)),
+            tpot_ms: metric(positiveMetric(args.tpotMs)),
+            itl_ms: metric(positiveMetric(args.itlMs)),
             phaseo_overhead_ms: args.phaseoOverheadMs == null ? null : Math.max(0, args.phaseoOverheadMs),
             internal_dispatch_ms: args.internalDispatchMs == null ? null : Math.max(0, args.internalDispatchMs),
             gateway_total_ms: args.gatewayTotalMs == null ? null : Math.max(0, args.gatewayTotalMs),
-            throughput: args.throughput == null ? null : Math.max(0, args.throughput),
+            throughput: metric(args.throughput == null ? null : Math.max(0, args.throughput)),
             cloudflare_colo: args.edgeColo ? args.edgeColo.trim().toUpperCase() : null,
             session_id: args.sessionId ?? null,
             end_user_id: args.endUserId ?? null,
@@ -476,6 +490,7 @@ async function upsertV2RequestFact(args: {
             routing_archive: routingArchive ?? null,
             safe_metadata: {
                 testing_mode: args.testingMode === true,
+                ...(asyncSubmission ? { async_submission: true } : {}),
                 provider: args.provider ?? null,
                 response_timeline: args.responseTimeline ?? null,
                 lifecycle_events: args.lifecycleEvents ?? null,
@@ -504,11 +519,11 @@ async function upsertV2RequestFact(args: {
                 stream_provider_billing_on_cancel: args.streamProviderBillingOnCancel ?? "unknown",
                 stream_disconnect_action: args.streamDisconnectAction ?? null,
                 performance: {
-                    provider_ttft_ms: positiveMetric(args.providerTtftMs, true),
-                    gateway_ttft_ms: positiveMetric(args.gatewayTtftMs, true),
-                    output_speed_tps: positiveMetric(args.outputSpeedTps),
-                    tpot_ms: positiveMetric(args.tpotMs),
-                    itl_ms: positiveMetric(args.itlMs),
+                    provider_ttft_ms: metric(positiveMetric(args.providerTtftMs, true)),
+                    gateway_ttft_ms: metric(positiveMetric(args.gatewayTtftMs, true)),
+                    output_speed_tps: metric(positiveMetric(args.outputSpeedTps)),
+                    tpot_ms: metric(positiveMetric(args.tpotMs)),
+                    itl_ms: metric(positiveMetric(args.itlMs)),
                     phaseo_overhead_ms: args.phaseoOverheadMs == null ? null : Math.max(0, Math.round(args.phaseoOverheadMs)),
                 },
             },

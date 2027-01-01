@@ -1,5 +1,5 @@
 name = "phaseo-web-api"
-main = "src/index.ts"
+main = "src/worker.ts"
 compatibility_date = "2026-07-20"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 workers_dev = false
@@ -66,6 +66,35 @@ preview_bucket_name = "phaseo-gateway-io-logs-preview"
 binding = "SLACK_AGENT"
 service = "phaseo-slack-agent"
 entrypoint = "SlackAgentAdmin"
+
+[[migrations]]
+tag = "provider-schedules-v1"
+new_sqlite_classes = ["ProviderPriceSchedule"]
+
+[[migrations]]
+tag = "security-alert-v1"
+new_sqlite_classes = ["SecurityAlert"]
+
+[[migrations]]
+tag = "egress-batches-v1"
+new_sqlite_classes = ["EgressBatch"]
+
+[[durable_objects.bindings]]
+name = "EGRESS_BATCHES"
+class_name = "EgressBatch"
+
+[[durable_objects.bindings]]
+name = "SECURITY_ALERTS"
+class_name = "SecurityAlert"
+
+[[durable_objects.bindings]]
+name = "PROVIDER_SCHEDULES"
+class_name = "ProviderPriceSchedule"
+
+[[durable_objects.bindings]]
+name = "PROVIDER_EXPERIMENTS"
+class_name = "ProviderExperimentDurableObject"
+script_name = "phaseo-gateway"
 
 # PR previews deploy this separately named Worker to the account's workers.dev
 # subdomain. It deliberately has no phaseo.app route, so it cannot intercept
@@ -141,8 +170,24 @@ zone_name = "phaseo.app"
 pattern = "phaseo.app/api/internal/*"
 zone_name = "phaseo.app"
 
+# Cloudflare Workers Logs are off. Grafana still receives this Worker's logs and
+# traces through its own OTLP export (src/observability.ts).
 [observability]
-[observability.logs]
-enabled = true
-head_sampling_rate = 1
-invocation_logs = true
+enabled = false
+
+[[env.staging.durable_objects.bindings]]
+name = "EGRESS_BATCHES"
+class_name = "EgressBatch"
+
+[[env.staging.durable_objects.bindings]]
+name = "SECURITY_ALERTS"
+class_name = "SecurityAlert"
+
+[[env.staging.durable_objects.bindings]]
+name = "PROVIDER_SCHEDULES"
+class_name = "ProviderPriceSchedule"
+
+[[env.staging.durable_objects.bindings]]
+name = "PROVIDER_EXPERIMENTS"
+class_name = "ProviderExperimentDurableObject"
+script_name = "phaseo-gateway-staging"

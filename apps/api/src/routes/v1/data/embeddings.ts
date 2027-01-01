@@ -8,17 +8,11 @@ import type { Env } from "@/runtime/types";
 import { makeEndpointHandler } from "@pipeline/index";
 import { EmbeddingsSchema } from "@core/schemas";
 import { withRuntime } from "../../utils";
+import { lazyEndpointModels } from "./endpoint-models";
 
 const embeddingsHandler = makeEndpointHandler({ endpoint: "embeddings", schema: EmbeddingsSchema });
 
 export const embeddingsRoutes = new Hono<Env>();
 
 embeddingsRoutes.post("/", withRuntime(embeddingsHandler));
-
-
-
-
-
-
-
-
+embeddingsRoutes.get("/models", withRuntime(lazyEndpointModels("embeddings")));

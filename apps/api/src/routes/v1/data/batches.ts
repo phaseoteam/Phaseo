@@ -75,6 +75,8 @@ import {
 	XIAOMI_BATCH_PROVIDER_ID,
 } from "@core/batch-provider-adapters";
 import { releaseWalletReservation } from "@core/wallet-reservations";
+import { claudeControlBetas, isClaude56 } from "@core/claudeModelCapabilities";
+import { anthropicUserProfileHeaders } from "@core/anthropic-user-profiles";
 import { getBatchApiFeatureGateName, isBatchApiAccessEnabled } from "@core/feature-flags";
 import { getWebhookEndpointSigningConfig } from "@core/webhook-endpoints";
 import { BodyLimitExceededError, readStreamTextWithLimit } from "@core/bounded-stream";
@@ -503,6 +505,16 @@ function normalizeRequestBodyForProvider(
 	const model = rowModel ?? inheritedModel;
 	if (!model) throw new Error("missing_model");
 	validateBatchBodyForEndpoint(endpoint, record);
+	if (providerId === ANTHROPIC_PROVIDER_ID && isClaude56(model)) {
+		const limit = record.max_tokens ?? record.max_output_tokens;
+		if (limit != null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 128000)) {
+			throw new Error("anthropic_batch_max_tokens_invalid");
+		}
+		// Batch requests are stored for reconciliation. Never persist connector credentials.
+		if (record.mcp_servers != null || record.fallbacks != null || record.speed === "fast") {
+			throw new Error("anthropic_batch_option_unsupported");
+		}
+	}
 	if (providerId === MOONSHOT_PROVIDER_ID) {
 		const {
 			temperature: _temperature,
@@ -912,15 +924,18 @@ async function fetchProviderBatchApi(providerId: string, args: {
 	endpointPath: string;
 	method: string;
 	body?: BodyInit | null;
+	claudeBetas?: string[];
 	contentType?: string | null;
 	idempotencyKey?: string | null;
 	redirect?: RequestRedirect;
 	credential?: BatchProviderCredential;
+	/** Batch creation only: the workspace whose Anthropic user profile the batch is attributed to. */
+	userProfileWorkspaceId?: string;
 }): Promise<Response> {
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
 	if (providerId === GOOGLE_VERTEX_PROVIDER_ID) return fetchVertexBatchApi(args);
 	if (providerId === ANTHROPIC_PROVIDER_ID) {
-		let keyInfo: { key: string };
+		let keyInfo: { key: string; source?: string };
 		try {
 			keyInfo = args.credential ?? resolveProviderKey(
 				{ providerId, byokMeta: [] },
@@ -932,9 +947,19 @@ async function fetchProviderBatchApi(providerId: string, args: {
 		const headers = new Headers({
 			"x-api-key": keyInfo.key,
 			"anthropic-version": "2023-06-01",
+			...(args.claudeBetas?.length ? { "anthropic-beta": args.claudeBetas.join(",") } : {}),
 			"Content-Type": args.contentType ?? JSON_BATCH_CONTENT_TYPE,
 		});
 		if (args.idempotencyKey) headers.set("Idempotency-Key", args.idempotencyKey);
+		if (args.userProfileWorkspaceId) {
+			// Same rule as Messages: only gateway-key batches carry the workspace's profile.
+			const profileHeaders = await anthropicUserProfileHeaders({
+				providerId,
+				keySource: keyInfo.source,
+				workspaceId: args.userProfileWorkspaceId,
+			});
+			for (const [name, value] of Object.entries(profileHeaders)) headers.set(name, value);
+		}
 		return fetch(`${buildProviderBaseUrl(providerId, bindings)}${args.endpointPath}`, {
 			method: args.method,
 			headers,
@@ -2419,9 +2444,13 @@ async function handleCreate(req: Request) {
 			endpointPath: providerCreate.endpointPath,
 			method: "POST",
 			body: JSON.stringify(providerCreate.body),
+			claudeBetas: providerId === ANTHROPIC_PROVIDER_ID
+				? [...new Set((requestRows ?? []).flatMap(row => claudeControlBetas(row.body)))]
+				: undefined,
 			contentType: JSON_BATCH_CONTENT_TYPE,
 			idempotencyKey: `phaseo:${batchId}`,
 			credential: batchCredential,
+			userProfileWorkspaceId: auth.workspaceId,
 		});
 	} catch (error) {
 		if (error instanceof ProviderBatchPreDispatchError || error instanceof VertexBatchPreDispatchError) {

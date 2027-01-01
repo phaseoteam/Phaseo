@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { type BundledLanguage, codeToHtml, type ShikiTransformer } from "shiki";
+import { writeClipboardText } from "@/lib/clipboard";
 
 type CodeBlockProps = HTMLAttributes<HTMLDivElement> & {
   code: string;
@@ -59,12 +60,12 @@ export async function highlightCode(
   return await Promise.all([
     codeToHtml(code, {
       lang: language,
-      theme: "one-light",
+      theme: "github-light-default",
       transformers,
     }),
     codeToHtml(code, {
       lang: language,
-      theme: "one-dark-pro",
+      theme: "github-dark-default",
       transformers,
     }),
   ]);
@@ -160,13 +161,13 @@ export const CodeBlockCopyButton = ({
   const t = useTranslations("Product.chatRooms.aiElements");
 
   const copyToClipboard = async () => {
-    if (typeof window === "undefined" || !navigator?.clipboard?.writeText) {
+    if (typeof window === "undefined") {
       onError?.(new Error("Clipboard API not available"));
       return;
     }
 
     try {
-      await navigator.clipboard.writeText(code);
+      if (!(await writeClipboardText(code))) throw new Error("Clipboard write failed");
       setIsCopied(true);
       onCopy?.();
       setTimeout(() => setIsCopied(false), timeout);

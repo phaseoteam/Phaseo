@@ -1,0 +1,270 @@
+---
+icon: "hourglass"
+title: "बैकग्राउंड जवाब"
+badge: "Beta"
+description: "Responses अनुरोध को बैकग्राउंड में चलाएँ, उसे ID से प्राप्त या रद्द करें, और 2h या 8h कंप्लीशन विंडो से OpenAI पर कम भुगतान करें।"
+---
+
+`POST /v1/responses` पर `background: true` सेट करें, ताकि जवाब ID तुरंत मिल जाए और नतीजा बाद में लिया जा सके। OpenAI पर, जब नतीजे का इंतज़ार किया जा सकता हो, तो `background_options.completion_window` को `2h` या `8h` पर सेट करें और 30% या 40% कम भुगतान करें।
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-6.2-sol",
+    "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    "max_output_tokens": 4000,
+    "background": true,
+    "service_tier": "flex",
+    "background_options": { "completion_window": "8h" }
+  }'
+```
+
+```ts TypeScript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+	apiKey: process.env.PHASEO_API_KEY,
+	baseURL: "https://api.phaseo.app/v1",
+});
+
+const job = await client.responses.create({
+	model: "openai/gpt-6.2-sol",
+	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+	max_output_tokens: 4000,
+	background: true,
+	service_tier: "flex",
+	// Spread so this compiles whether or not your SDK version types background_options
+	...({ background_options: { completion_window: "8h" } } as object),
+});
+
+console.log(job.id, job.status); // store job.id, status is "queued"
+```
+
+```python Python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["PHASEO_API_KEY"],
+    base_url="https://api.phaseo.app/v1",
+)
+
+job = client.responses.create(
+    model="openai/gpt-6.2-sol",
+    input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    max_output_tokens=4000,
+    background=True,
+    service_tier="flex",
+    extra_body={"background_options": {"completion_window": "8h"}},
+)
+
+print(job.id, job.status)  # store job.id, status is "queued"
+```
+</CodeGroup>
+
+जवाब एक Responses ऑब्जेक्ट होता है, जिसमें अभी कोई आउटपुट नहीं होता:
+
+```json
+{
+  "id": "RESPONSE_ID",
+  "object": "response",
+  "model": "openai/gpt-6.2-sol",
+  "status": "queued",
+  "background": true,
+  "output": [],
+  "usage": null,
+  "nativeResponseId": "resp_..."
+}
+```
+
+`id` सहेजें: यह Phaseo जवाब ID है, और प्राप्त करने व रद्द करने वाले एंडपॉइंट केवल यही ID स्वीकार करते हैं। `nativeResponseId` OpenAI की अपनी ID है, जो सपोर्ट अनुरोधों के लिए है।
+
+## कंप्लीशन विंडो चुनें
+
+| `completion_window` | कीमत | OpenAI इतने समय में पूरा करने का लक्ष्य रखता है | पूरा न होने पर Phaseo इतने समय बाद जॉब रद्द करता है |
+| --- | --- | --- | --- |
+| `soonest` (डिफ़ॉल्ट) | Standard | जितनी जल्दी हो सके | 6 घंटे |
+| `2h` | Standard से 30% कम | 2 घंटे | 24 घंटे |
+| `8h` | Standard से 40% कम | 8 घंटे | 48 घंटे |
+
+मॉडल पेज `2h` और `8h` विंडो को **Flex 2h** और **Flex 8h** के रूप में दिखाते हैं, और इन्हें उसी तरह माँगा जाता है: `2h` या `8h` विंडो के साथ `service_tier: "flex"`। Phaseo उस विंडो के साथ OpenAI को Standard टियर भेजता है, क्योंकि OpenAI छूट इसी तरह लागू करता है। `service_tier` सेट न करने पर भी यह काम करता है।
+
+विंडो एक लक्ष्य है, समय-सीमा नहीं: `2h` जॉब कुछ मिनटों में पूरा हो सकता है या दो घंटे से ज़्यादा चल सकता है। उदाहरण के लिए, प्रति मिलियन टोकन $10 की आउटपुट दर `2h` के साथ $7 और `8h` के साथ $6 हो जाती है।
+
+`2h` और `8h` विंडो केवल OpenAI पर, इन मॉडलों के लिए चलती हैं:
+
+- `openai/gpt-6.2-astra`
+- `openai/gpt-6.2-sol`
+- `openai/gpt-6.1-terra`
+- `openai/gpt-6-luna`
+
+कोई भी दूसरा मॉडल `background_window_unsupported` कारण के साथ `400 validation_error` लौटाता है। Pro वेरिएंट शामिल नहीं हैं। कोई भी `background_options`, `soonest` समेत, अनुरोध को केवल OpenAI पर रूट करता है, इसलिए मॉडल देने वाले दूसरे प्रोवाइडर छोड़ दिए जाते हैं।
+
+`2h` या `8h` विंडो के लिए यह भी ज़रूरी है:
+
+- `background: true`, या `background` छोड़ दें, क्योंकि विंडो से यह अपने-आप माना जाता है;
+- `stream` सेट न हो या `false` हो;
+- `service_tier` का मान `flex` हो, सेट न हो, या `auto`, `default` या `standard` हो। Phaseo, OpenAI को `service_tier: "default"` भेजता है, क्योंकि OpenAI केवल Standard प्रोसेसिंग पर छूट देता है।
+
+## नतीजा प्राप्त करें
+
+`GET /v1/responses/{id}` को तब तक पोल करें जब तक `status` का मान `completed`, `failed`, `incomplete` या `cancelled` न हो जाए। जब तक जॉब `queued` या `in_progress` है, `output` खाली रहता है और `usage` का मान `null` होता है। पूरा हुआ जॉब सिंक्रोनस Responses जवाब जैसे ही स्वरूप में होता है, और `model` वही Phaseo मॉडल ID होती है जो आपने भेजी थी।
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses/$RESPONSE_ID \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+```ts TypeScript
+let response = await client.responses.retrieve(job.id);
+while (response.status === "queued" || response.status === "in_progress") {
+	await new Promise((resolve) => setTimeout(resolve, 60_000));
+	response = await client.responses.retrieve(job.id);
+}
+console.log(response.status, response.output_text);
+```
+
+```python Python
+import time
+
+response = client.responses.retrieve(job.id)
+while response.status in ("queued", "in_progress"):
+    time.sleep(60)
+    response = client.responses.retrieve(job.id)
+print(response.status, response.output_text)
+```
+</CodeGroup>
+
+`soonest` के लिए लगभग हर मिनट और `2h` व `8h` के लिए हर कुछ मिनट में पोल करें। केवल बैकग्राउंड जवाब ही प्राप्त किए जा सकते हैं, और केवल उसी वर्कस्पेस की कुंजी से जिसने उन्हें बनाया: कोई भी दूसरी ID `404 not_found` लौटाती है।
+
+## जॉब रद्द करें
+
+`POST /v1/responses/{id}/cancel` भेजें। जवाब में मौजूदा स्थिति वाला जवाब ऑब्जेक्ट मिलता है; पहले ही पूरा हो चुके जॉब को रद्द करने पर वह बिना बदलाव के लौटता है।
+
+```bash
+curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+जॉब रुकने से पहले इस्तेमाल हुए टोकन का भुगतान आप करते हैं। बिना उपयोग वाले रद्द जॉब का कोई शुल्क नहीं लगता।
+
+## पूरा होने पर वेबहुक पाएँ
+
+पोलिंग के बजाय सूचना पाने के लिए अनुरोध में `webhook` जोड़ें। `endpoint_id` आपके वर्कस्पेस का एक वेबहुक एंडपॉइंट है; देखें [webhook endpoint बनाएँ](../api-reference/endpoint/webhook-endpoints-create.mdx)।
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+  "background": true,
+  "background_options": { "completion_window": "8h" },
+  "webhook": {
+    "endpoint_id": "YOUR_ENDPOINT_ID",
+    "events": ["response.completed", "response.failed", "response.cancelled"]
+  }
+}
+```
+
+| इवेंट | कब भेजा जाता है |
+| --- | --- |
+| `response.completed` | जॉब `completed` या `incomplete` पर पहुँचता है |
+| `response.failed` | जॉब `failed` पर पहुँचता है |
+| `response.cancelled` | जॉब `cancelled` पर पहुँचता है |
+| `response.status_changed` | जॉब की स्थिति बदलती है, अंतिम स्थिति में जाने पर भी |
+
+पूरा हुआ जॉब `response.status_changed` और अपना अंतिम इवेंट, दोनों भेजता है। बनने, प्रगति या समाप्ति के कोई इवेंट नहीं हैं: जिस जॉब को Phaseo बहुत देर तक चलने के कारण रद्द करता है, वह `response.cancelled` भेजता है, और जो जॉब OpenAI के पास अब नहीं है, वह `response.failed` भेजता है।
+
+`webhook` के लिए `background: true` और `stream` का सेट न होना या `false` होना ज़रूरी है, और `endpoint_id` आपके वर्कस्पेस का सक्रिय एंडपॉइंट होना चाहिए। `events` सामान्य `job.*` इवेंट और `completed` जैसे बिना प्रीफ़िक्स वाले चरण भी स्वीकार करता है; `canceled` को `cancelled` माना जाता है।
+
+एंडपॉइंट के सब्सक्राइब किए गए इवेंट इस्तेमाल करने के लिए `events` छोड़ दें। नए एंडपॉइंट `response.*` इवेंट के लिए सब्सक्राइब नहीं होते, इसलिए या तो अनुरोध में इवेंट सूचीबद्ध करें या एंडपॉइंट में `response.*` इवेंट, या मेल खाते `job.*` इवेंट, जोड़ें।
+
+### पेलोड पढ़ें
+
+डिलीवरी वीडियो और बैच वेबहुक जैसे ही एनवेलप का इस्तेमाल करती हैं, और उन पर हस्ताक्षर व दोबारा प्रयास भी उसी तरह होते हैं; देखें [डिलीवरी सत्यापित करें और स्वीकार करें](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)। `data.id` Phaseo जवाब ID है और `data.status` जॉब की स्थिति है, इसलिए `incomplete` जॉब `data.status: "incomplete"` के साथ `response.completed` के रूप में आता है। `data.billing` होल्ड दिखाता है और, जॉब का निपटान होने पर, शुल्क भी। `response.status_changed` में `status_change` भी होता है। एक संक्षिप्त उदाहरण:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+वेबहुक में आउटपुट नहीं होता: उसे पढ़ने के लिए `GET /v1/responses/{id}` से जवाब प्राप्त करें।
+
+## कई अनुरोधों वाली प्रक्रिया जारी रखें
+
+Phaseo जवाब संग्रहीत नहीं करता, इसलिए `previous_response_id` पर `400 validation_error` (`unsupported_param`) मिलता है। फ़ॉलो-अप अनुरोध के लिए पूरी बातचीत `input` में भेजें, जिसमें पिछले जवाब के आउटपुट आइटम भी शामिल हों।
+
+कई बैकग्राउंड अनुरोधों वाली प्रक्रिया के लिए, पहले अनुरोध पर `background_options.continuation_id` (अधिकतम 256 अक्षर) सेट करें और हर फ़ॉलो-अप अनुरोध पर उसी मॉडल और विंडो के साथ उसे दोबारा इस्तेमाल करें। OpenAI ज्ञात निरंतरता वाले अनुरोधों को कतार में ऊँची प्राथमिकता देता है।
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": [
+    { "role": "user", "content": "Write a migration plan for moving our job queue from Redis to PostgreSQL." },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "output_text", "text": "1. Inventory the queues..." }]
+    },
+    { "role": "user", "content": "Add a rollback section." }
+  ],
+  "background": true,
+  "background_options": {
+    "completion_window": "8h",
+    "continuation_id": "migration-plan-42"
+  }
+}
+```
+
+## बिलिंग कैसे काम करती है
+
+जॉब सबमिट करते समय Phaseo क्रेडिट होल्ड करता है और जॉब पूरा होने पर एक बार शुल्क लेता है, चाहे आप उसे प्राप्त करें या नहीं: जिन जॉब को कोई प्राप्त नहीं करता, उन्हें पूरा होने तक पोल किया जाता है।
+
+- **होल्ड** अधिकतम लागत को कवर करता है: इनपुट की ऊपरी सीमा (अनुरोध बॉडी के हर बाइट को एक टोकन माना जाता है) और `max_output_tokens`, या इसे सेट न करने पर मॉडल की आउटपुट सीमा। होल्ड छोटा रखने के लिए `max_output_tokens` सेट करें। जॉब का निपटान होने तक होल्ड, API कुंजी की खर्च और अनुरोध सीमाओं में गिना जाता है।
+- **शुल्क** जॉब के वास्तविक उपयोग पर लगता है। जब OpenAI बताता है कि उसने जॉब Standard प्रोसेसिंग पर चलाया, तो विंडो की छूट मिलती है; नहीं तो Standard कीमतें लागू होती हैं। बिना उपयोग वाला विफल या रद्द जॉब होल्ड छोड़ देता है।
+- **विंडो तालिका के रद्द करने के समय से आगे निकले जॉब** रद्द कर दिए जाते हैं, और उनके किसी भी उपयोग का शुल्क लिया जाता है।
+- **BYOK अनुरोध** काम करते हैं: OpenAI आपकी अपनी कुंजी पर बिल करता है, और BYOK शुल्क लागू होता है।
+
+अगर होल्ड अस्वीकार हो जाए, तो Phaseo OpenAI पर जॉब रद्द कर देता है और `402 insufficient_funds` (पर्याप्त क्रेडिट नहीं) या `429` (API कुंजी, विभाग या वर्कस्पेस की खर्च सीमा) लौटाता है।
+
+## OpenAI पर क्या बदलता है
+
+- `2h` या `8h` विंडो वाले अनुरोध, मॉडल की Standard सीमा के बजाय, OpenAI की Batch रेट सीमा साझा करते हैं।
+- `2h` और `8h` अनुरोधों से लिखी गई प्रॉम्प्ट-कैश प्रविष्टियाँ Standard अनुरोधों में दोबारा इस्तेमाल नहीं हो सकतीं।
+- पहला टोकन सबमिट करने के कई घंटे बाद आ सकता है।
+- Phaseo `store: false` भेजता है, फिर भी OpenAI बैकग्राउंड जवाब को पूरा होने तक एन्क्रिप्ट करके अस्थायी रूप से रखता है। ज़ीरो डेटा रिटेंशन माँगने वाले वर्कस्पेस को किसी भी बैकग्राउंड अनुरोध पर `400 invalid_request` मिलता है।
+
+## त्रुटियाँ
+
+| स्थिति | कोड | कारण |
+| --- | --- | --- |
+| 400 | `validation_error` | `2h` या `8h` विंडो `background: false` के साथ ("A completion window runs in the background. Remove background: false."), `stream: true` के साथ ("A completion window requires stream to be false."), या `flex`, `auto`, `default` या `standard` के अलावा किसी `service_tier` के साथ ("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.")। `completion_window` का अज्ञात मान स्कीमा सत्यापन में विफल होता है। |
+| 400 | `validation_error`, कारण `background_window_unsupported` | इस मॉडल और विंडो के लिए कोई OpenAI रूट नहीं है। |
+| 400 | `validation_error`, कीवर्ड `unsupported_param` | `previous_response_id` या `conversation` सेट है। |
+| 400 | `validation_error` | `background: true` के बिना `webhook` ("webhook requires background to be true.") या `stream: true` के साथ `webhook` ("webhook requires stream to be false.")। |
+| 400 | `validation_error`, कारण `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` आपके वर्कस्पेस का सक्रिय वेबहुक एंडपॉइंट नहीं है। |
+| 400 | `invalid_request` | वर्कस्पेस ज़ीरो डेटा रिटेंशन माँगता है। |
+| 402 | `insufficient_funds` | होल्ड आपके उपलब्ध क्रेडिट से ज़्यादा है। |
+| 429 | `key_limit_exceeded` या `spend_rule_blocked` | होल्ड API कुंजी, विभाग या वर्कस्पेस की सीमा पार कर देगा। |
+| 404 | `not_found` | ऐसी ID के साथ `GET` या `cancel`, जो आपके वर्कस्पेस का बैकग्राउंड जवाब नहीं है। |
+| 502 | `upstream_error` | प्राप्त या रद्द करते समय OpenAI तक नहीं पहुँचा जा सका। अनुरोध दोबारा भेजें; जॉब पर कोई असर नहीं पड़ता। |
+
+फ़ील्ड का पूरा संदर्भ [रिस्पॉन्स बनाएं](../api-reference/endpoint/responses.mdx) पर है।

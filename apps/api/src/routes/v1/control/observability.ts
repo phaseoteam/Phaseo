@@ -330,8 +330,9 @@ async function updateLoggingPolicy(req: Request) {
 	const update: Record<string, unknown> = {};
 	if (body.enabled !== undefined) {
 		if (typeof body.enabled !== "boolean") return json({ error: "bad_request", message: "enabled must be boolean" }, 400, NO_STORE);
+		// Phaseo's own log storage only. Whether providers that keep logs may be used is a separate
+		// privacy setting (privacy_enable_input_output_logging), so turning storage off must not block them.
 		update.io_logging_enabled = body.enabled;
-		update.privacy_enable_input_output_logging = body.enabled;
 	}
 	if (body.retention_days !== undefined) {
 		const days = Number(body.retention_days);

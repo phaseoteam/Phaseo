@@ -43,6 +43,7 @@ function normalizeRecentItems(items: readonly PaletteItem[]): PaletteItem[] {
 			href: item.href,
 			logoId: item.logoId,
 			flagIso: item.flagIso,
+			publisher: item.publisher,
 			workspaceId: item.workspaceId,
 			persistable: item.workspaceId ? false : item.persistable,
 		});

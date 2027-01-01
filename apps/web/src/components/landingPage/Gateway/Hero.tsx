@@ -133,7 +133,7 @@ function ExperimentalHeroIntro({ heroStats }: { heroStats: HeroStatItem[] }) {
 		<div className="rounded-[2.25rem] border border-zinc-200/70 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950 sm:p-10">
 			<div className="relative grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
 				<div>
-					<Badge className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs uppercase tracking-[0.22em] text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+					<Badge className="rounded-md border border-zinc-200 bg-white px-3 py-1 text-xs uppercase tracking-[0.22em] text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
 						{t("experimentalBadge")}
 					</Badge>
 

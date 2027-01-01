@@ -1,22 +1,6 @@
 import { MonitorDataTable } from "@/components/monitor/MonitorDataTable";
 import { Skeleton } from "@/components/ui/skeleton";
-
-function SidebarSkeleton() {
-	return (
-		<div className="space-y-4 px-4 py-2 pb-6">
-			{Array.from({ length: 7 }).map((_, index) => (
-				<div key={index} className="space-y-2">
-					<Skeleton className="h-4 w-32" />
-					<div className="space-y-1.5">
-						<Skeleton className="h-8 w-full rounded-md" />
-						<Skeleton className="h-8 w-full rounded-md" />
-						<Skeleton className="h-8 w-full rounded-md" />
-					</div>
-				</div>
-			))}
-		</div>
-	);
-}
+import { SidebarSkeleton } from "@/components/(data)/SidebarSkeleton";
 
 export function ModelsTablePageSkeleton() {
 	return (
@@ -24,7 +8,7 @@ export function ModelsTablePageSkeleton() {
 			<aside className="hidden lg:block w-[20rem] shrink-0 border-r border-border/70 bg-background/95">
 				<div className="sticky top-[calc(var(--site-notice-height,0px)+4rem)] flex h-[calc(100dvh-var(--site-notice-height,0px)-4rem)] min-h-0 flex-col">
 					<div className="min-h-0 flex-1 overflow-hidden">
-						<SidebarSkeleton />
+						<SidebarSkeleton groups={7} />
 					</div>
 				</div>
 			</aside>

@@ -103,6 +103,7 @@ function hasPricingLines(pricedUsage: Record<string, unknown>): boolean {
 
 function hasPositiveVideoPricingRule(card: PriceCard): boolean {
 	const videoMeters = new Set([
+		"bfl_credits",
 		"output_video_seconds",
 		"output_video",
 		"input_video_seconds",

@@ -16,7 +16,7 @@ import {
     type OfferServiceTier,
     type PricingMeterSummary,
     type PricingSummary,
-    type SupportedParamDetail,
+    mergeParamDetails,
     type SupportedParamDetails,
 } from "./models.catalogue";
 import { buildFeedResponse, parseFeedFormat, type FeedItem } from "./models.feeds";
@@ -25,6 +25,7 @@ import { normalizeParameterSpecs } from "@core/model-parameters";
 import { getBindingsIfConfigured, getSupabaseAdmin } from "@/runtime/env";
 import { normalizeGatewayRoutingRegion } from "@pipeline/before/deployment-region";
 import { fetchMemberWorkspacePolicy, fetchWorkspacePolicy } from "@pipeline/before/workspacePolicy";
+import type { WorkspacePolicy } from "@pipeline/before/types";
 import { modelAccessSummary, modelsForPolicy, type PolicyRouteFacts } from "./models.policy";
 
 type LifecycleStatus = "active" | "deprecated" | "retired" | null;
@@ -277,7 +278,7 @@ function toUnixSeconds(value: string | null): number | null {
     return Math.floor(parsed / 1000);
 }
 
-function detailNumber(model: CatalogueModel, names: string[]): number | null {
+export function detailNumber(model: CatalogueModel, names: string[]): number | null {
     for (const name of names) {
         const value = model.details?.[name];
         if (typeof value !== "number" && typeof value !== "string") continue;
@@ -389,38 +390,6 @@ function toModelOffer(
         pricing: model.provider_pricing?.[provider.api_provider_id]
             ?? scopePricingSummary(model.pricing, new Set([provider.api_provider_id])),
     };
-}
-
-function mergeParamDetail(a: SupportedParamDetail, b: SupportedParamDetail): SupportedParamDetail {
-    const merged: SupportedParamDetail = { ...a, ...b };
-    const values = [
-        ...(Array.isArray(a.values) ? a.values : []),
-        ...(Array.isArray(b.values) ? b.values : []),
-    ];
-    if (values.length > 0) {
-        merged.values = Array.from(new Set(values.map((value) => JSON.stringify(value))))
-            .map((value) => JSON.parse(value))
-            .sort((left, right) => String(left).localeCompare(String(right)));
-    }
-    const providers = [
-        ...(Array.isArray(a.providers) ? a.providers : []),
-        ...(Array.isArray(b.providers) ? b.providers : []),
-    ].filter((provider): provider is string => typeof provider === "string" && provider.length > 0);
-    if (providers.length > 0) {
-        merged.providers = Array.from(new Set(providers)).sort((left, right) => left.localeCompare(right));
-    }
-    return merged;
-}
-
-function mergeParamDetails(...items: Array<SupportedParamDetails | undefined | null>): SupportedParamDetails {
-    const out: SupportedParamDetails = {};
-    for (const item of items) {
-        if (!item) continue;
-        for (const [name, detail] of Object.entries(item)) {
-            out[name] = out[name] ? mergeParamDetail(out[name], detail) : { ...detail };
-        }
-    }
-    return out;
 }
 
 function detailsForParamNames(params: string[], providerId: string): SupportedParamDetails {
@@ -698,39 +667,42 @@ function filterAndSortModels(
 ): PhaseoModel[] {
     const queryTerms = normalizeModelSearch(filters.search).split(/\s+/).filter(Boolean);
     const providerQuery = normalizeModelSearch(filters.provider);
-    const filtered = models.filter((model) => {
-        const searchable = normalizeModelSearch([
-            model.id,
-            model.name,
-            model.description,
-            model.organization?.name,
-        ].filter(Boolean).join(" "));
-        const providerMatches = !providerQuery
-            || normalizeModelSearch(model.organization?.name).includes(providerQuery)
-            || model.offers.some((offer) => offer.routable && normalizeModelSearch(offer.provider.name).includes(providerQuery));
-        const inputPrice = modelTokenRate(model, ["input_tokens", "input_text_tokens"]);
-        return queryTerms.every((term) => searchable.includes(term))
-            && providerMatches
-            && (!filters.inputModality || model.modalities.input.map(normalizeModelSearch).includes(filters.inputModality))
-            && (filters.minimumContextTokens === null || (model.limits.input_tokens ?? 0) >= filters.minimumContextTokens)
-            && (filters.maximumInputPricePerMillion === null
-                || (inputPrice !== null && inputPrice * 1_000_000 <= filters.maximumInputPricePerMillion))
-            && (!filters.gatewayAvailableOnly || model.offers.some((offer) => offer.routable));
+    const hasFilters = queryTerms.length > 0 || providerQuery || filters.inputModality
+        || filters.minimumContextTokens !== null || filters.maximumInputPricePerMillion !== null
+        || filters.gatewayAvailableOnly;
+    const filtered = !hasFilters ? models : models.filter((model) => {
+        if (queryTerms.length) {
+            const searchable = normalizeModelSearch([
+                model.id, model.name, model.description, model.organization?.name,
+            ].filter(Boolean).join(" "));
+            if (!queryTerms.every((term) => searchable.includes(term))) return false;
+        }
+        if (providerQuery && !normalizeModelSearch(model.organization?.name).includes(providerQuery)
+            && !model.offers.some((offer) => offer.routable && normalizeModelSearch(offer.provider.name).includes(providerQuery))) {
+            return false;
+        }
+        if (filters.inputModality && !model.modalities.input.some((input) => normalizeModelSearch(input) === filters.inputModality)) return false;
+        if (filters.minimumContextTokens !== null && !((model.limits.input_tokens ?? 0) >= filters.minimumContextTokens)) return false;
+        if (filters.maximumInputPricePerMillion !== null) {
+            const inputPrice = modelTokenRate(model, ["input_tokens", "input_text_tokens"]);
+            if (inputPrice === null || inputPrice * 1_000_000 > filters.maximumInputPricePerMillion) return false;
+        }
+        return !filters.gatewayAvailableOnly || model.offers.some((offer) => offer.routable);
     });
-    if (filters.sortBy === "relevance") return filtered;
-    const direction = filters.sortOrder
-        ?? (filters.sortBy === "input_price" || filters.sortBy === "output_price" ? "asc" : "desc");
-    return filtered.sort((left, right) => {
-        const leftValue = modelSortValue(left, filters.sortBy as Exclude<ModelListSort, "relevance">);
-        const rightValue = modelSortValue(right, filters.sortBy as Exclude<ModelListSort, "relevance">);
-        if (leftValue === null && rightValue === null) return left.id.localeCompare(right.id);
-        if (leftValue === null) return 1;
-        if (rightValue === null) return -1;
-        const comparison = leftValue - rightValue;
+    const { sortBy } = filters;
+    if (sortBy === "relevance" || filtered.length < 2) return filtered;
+    const direction = filters.sortOrder ?? (sortBy === "input_price" || sortBy === "output_price" ? "asc" : "desc");
+    const ranked = filtered.map((model) => ({ model, value: modelSortValue(model, sortBy) }));
+    ranked.sort((left, right) => {
+        if (left.value === null && right.value === null) return left.model.id.localeCompare(right.model.id);
+        if (left.value === null) return 1;
+        if (right.value === null) return -1;
+        const comparison = left.value - right.value;
         return comparison === 0
-            ? left.id.localeCompare(right.id)
+            ? left.model.id.localeCompare(right.model.id)
             : direction === "asc" ? comparison : -comparison;
     });
+    return ranked.map(({ model }) => model);
 }
 
 function parseOptionalNonNegativeNumber(raw: string | null): number | null | "invalid" {
@@ -817,6 +789,173 @@ async function fetchWorkspacePrivateCatalogue(args: {
             }],
         }];
     });
+}
+
+/** What one listing asks the catalogue for (GET /v1/models filters, or none for a whole-catalogue check). */
+export type ModelListingQuery = {
+    modelIds: string[];
+    endpoints: string[];
+    statuses: string[];
+    providerIds: string[];
+    providerStatuses: string[];
+    providerRoutingStatuses: string[];
+    modelRoutingStatuses: string[];
+    capabilityStatuses: string[];
+    providerAvailabilityStatuses: string[];
+    providerAvailabilityReasons: string[];
+    organisationIds: string[];
+    inputTypes: string[];
+    outputTypes: string[];
+    params: string[];
+    availability: AvailabilityMode;
+    includeParameterSpecs: boolean;
+    gatewayRegion: ReturnType<typeof normalizeGatewayRoutingRegion>;
+};
+
+/** The whole active catalogue, unfiltered: what a workspace member's model access is worked out over. */
+export function wholeCatalogueQuery(gatewayRegion: ModelListingQuery["gatewayRegion"]): ModelListingQuery {
+    return {
+        modelIds: [], endpoints: [], statuses: [], providerIds: [], providerStatuses: [], providerRoutingStatuses: [],
+        modelRoutingStatuses: [], capabilityStatuses: [], providerAvailabilityStatuses: [], providerAvailabilityReasons: [],
+        organisationIds: [], inputTypes: [], outputTypes: [], params: [], availability: "active",
+        includeParameterSpecs: false, gatewayRegion,
+    };
+}
+
+/**
+ * The models a workspace lists (the shared catalogue, the Free router as the key would get it, and the workspace's
+ * private models), and what a policy permits of them. Shared by GET /v1/models(/me) and the web's model access
+ * check (/internal/model-access), so both filter the same list the same way. Without a key (`apiKeyId` null) the
+ * Free router is left out: which models it serves depends on the key.
+ */
+export async function loadModelListing(
+    owner: { workspaceId: string; apiKeyId: string | null },
+    query: ModelListingQuery,
+    policyInput: WorkspacePolicy | Promise<WorkspacePolicy> | null,
+): Promise<{ listed: PhaseoModel[]; permitted: PhaseoModel[]; policy: WorkspacePolicy | null }> {
+    const {
+        modelIds, endpoints, statuses, providerIds, providerStatuses, providerRoutingStatuses, modelRoutingStatuses,
+        capabilityStatuses, providerAvailabilityStatuses, providerAvailabilityReasons, organisationIds, inputTypes,
+        outputTypes, params, includeParameterSpecs, gatewayRegion,
+    } = query;
+    const availabilityMode = query.availability;
+    // A rejected policy read must not go unhandled while the catalogue loads; it is awaited (and thrown) below.
+    const policyPromise = Promise.resolve(policyInput);
+    policyPromise.catch(() => undefined);
+    let prefetchedFreeContext: Awaited<ReturnType<typeof fetchGatewayContext>> | null | undefined;
+    let catalogueModelIds = modelIds;
+    let freeRouterModelIds: string[] = [];
+    if (owner.apiKeyId && modelIds.includes(FREE_ROUTER_MODEL_ID) && canIncludeFreeRouter(endpoints)) {
+        try {
+            prefetchedFreeContext = await fetchGatewayContext({
+                workspaceId: owner.workspaceId,
+                apiKeyId: owner.apiKeyId,
+                model: FREE_ROUTER_MODEL_ID,
+                endpoint: "text.generate",
+            });
+            catalogueModelIds = modelIds.filter((modelId) => modelId !== FREE_ROUTER_MODEL_ID);
+            freeRouterModelIds = Array.from(new Set(
+                prefetchedFreeContext.providers
+                    .map((provider) => String(provider.apiModelId ?? "").trim())
+                    .filter(Boolean)
+            )).slice(0, MAX_EXACT_MODEL_IDS);
+        } catch {
+            prefetchedFreeContext = null;
+            catalogueModelIds = modelIds.filter((modelId) => modelId !== FREE_ROUTER_MODEL_ID);
+        }
+    }
+    const catalogueArgs = {
+        modelIds: catalogueModelIds,
+        endpoints,
+        statuses,
+        providerIds,
+        providerStatuses,
+        providerRoutingStatuses,
+        modelRoutingStatuses,
+        capabilityStatuses,
+        providerAvailabilityStatuses,
+        providerAvailabilityReasons,
+        organisationIds,
+        inputTypes,
+        outputTypes,
+        params,
+        availability: availabilityMode,
+			...(gatewayRegion ? { region: gatewayRegion, textOnly: true } : {}),
+		};
+    const catalogue = await fetchCatalogue(catalogueArgs);
+    if (freeRouterModelIds.length) {
+        const freeRouterCatalogue = await fetchCatalogue({
+            ...catalogueArgs,
+            modelIds: freeRouterModelIds,
+        });
+        const knownModelIds = new Set(catalogue.map((model) => model.model_id));
+        catalogue.push(...freeRouterCatalogue.filter((model) => !knownModelIds.has(model.model_id)));
+    }
+    const freeRouter = owner.apiKeyId === null ? null : await buildFreeRouterCatalogueModel({
+        workspaceId: owner.workspaceId,
+        apiKeyId: owner.apiKeyId,
+        endpoints,
+        catalogue,
+        freeContext: prefetchedFreeContext,
+    });
+    const freeRouterModel = freeRouter?.model ?? null;
+    const enrichedCatalogue =
+        freeRouterModel && !catalogue.some((model) => model.model_id === freeRouterModel.model_id)
+            ? [freeRouterModel, ...catalogue]
+            : catalogue;
+    const replacementByPreviousModel = buildReplacementByPreviousModel(enrichedCatalogue);
+    const variantsByBaseModel = buildModelVariants(enrichedCatalogue);
+    const publicModels = enrichedCatalogue
+        .filter((model) => !modelIds.length || modelIds.includes(model.model_id))
+        .map((model) =>
+            toPhaseoModel(
+                model,
+                model.replacement_model_id ?? replacementByPreviousModel.get(model.model_id) ?? null,
+                variantsByBaseModel.get(model.base_model_id || model.model_id) ?? {},
+					gatewayRegion !== null,
+                includeParameterSpecs,
+            )
+        );
+    const privateModels = await fetchWorkspacePrivateCatalogue({
+        workspaceId: owner.workspaceId,
+        endpoints,
+        modelIds,
+        providerIds,
+        organisationIds,
+        inputTypes,
+        outputTypes,
+    });
+    const privateByModelId = new Map(privateModels.map((model) => [model.id, model]));
+    const mergedPublicModels = publicModels.map((model) => {
+        const privateModel = privateByModelId.get(model.id);
+        if (!privateModel) return model;
+        privateByModelId.delete(model.id);
+        return {
+            ...model,
+            offers: [...model.offers, ...privateModel.offers],
+            availability: {
+                ...model.availability,
+                provider_count: model.availability.provider_count + privateModel.availability.provider_count,
+                active_provider_count: model.availability.active_provider_count + privateModel.availability.active_provider_count,
+            },
+        };
+    });
+    const listed = [...privateByModelId.values(), ...mergedPublicModels] as PhaseoModel[];
+    const policy = await policyPromise;
+    // What the request pipeline checks per route, which the listing doesn't show: the Free router's concrete
+    // models and data facts, and each text route's id (its effective data policy is read by it).
+    const routeFacts = new Map<string, Map<string, PolicyRouteFacts>>();
+    if (policy) {
+        for (const model of enrichedCatalogue) {
+            if (model.model_id === FREE_ROUTER_MODEL_ID && freeRouter) { routeFacts.set(model.model_id, freeRouter.routes); continue; }
+            routeFacts.set(model.model_id, new Map(model.providers.map((provider) => {
+                const routeId = provider.route_id_by_endpoint?.["text.generate"];
+                return [provider.api_provider_id, routeId ? { routeId } : {}];
+            })));
+        }
+    }
+    const permitted = policy ? await modelsForPolicy(listed, policy, routeFacts) : listed;
+    return { listed, permitted, policy };
 }
 
 export function handleModels(req: Request) {
@@ -983,126 +1122,38 @@ async function listModels(req: Request, scope: "shared" | "me") {
     }
 
     try {
-        let prefetchedFreeContext: Awaited<ReturnType<typeof fetchGatewayContext>> | null | undefined;
-        let catalogueModelIds = modelIds;
-        let freeRouterModelIds: string[] = [];
-        if (modelIds.includes(FREE_ROUTER_MODEL_ID) && canIncludeFreeRouter(endpoints)) {
-            try {
-                prefetchedFreeContext = await fetchGatewayContext({
-                    workspaceId: auth.value.workspaceId,
-                    apiKeyId: auth.value.apiKeyId,
-                    model: FREE_ROUTER_MODEL_ID,
-                    endpoint: "text.generate",
-                });
-                catalogueModelIds = modelIds.filter((modelId) => modelId !== FREE_ROUTER_MODEL_ID);
-                freeRouterModelIds = Array.from(new Set(
-                    prefetchedFreeContext.providers
-                        .map((provider) => String(provider.apiModelId ?? "").trim())
-                        .filter(Boolean)
-                )).slice(0, MAX_EXACT_MODEL_IDS);
-            } catch {
-                prefetchedFreeContext = null;
-                catalogueModelIds = modelIds.filter((modelId) => modelId !== FREE_ROUTER_MODEL_ID);
-            }
-        }
-        const catalogueArgs = {
-            modelIds: catalogueModelIds,
-            endpoints,
-            statuses,
-            providerIds,
-            providerStatuses,
-            providerRoutingStatuses,
-            modelRoutingStatuses,
-            capabilityStatuses,
-            providerAvailabilityStatuses,
-            providerAvailabilityReasons,
-            organisationIds,
-            inputTypes,
-            outputTypes,
-            params,
-            availability: availabilityMode,
-			...(gatewayRegion ? { region: gatewayRegion, textOnly: true } : {}),
-		};
-        const catalogue = await fetchCatalogue(catalogueArgs);
-        if (freeRouterModelIds.length) {
-            const freeRouterCatalogue = await fetchCatalogue({
-                ...catalogueArgs,
-                modelIds: freeRouterModelIds,
-            });
-            const knownModelIds = new Set(catalogue.map((model) => model.model_id));
-            catalogue.push(...freeRouterCatalogue.filter((model) => !knownModelIds.has(model.model_id)));
-        }
-        const freeRouter = await buildFreeRouterCatalogueModel({
-            workspaceId: auth.value.workspaceId,
-            apiKeyId: auth.value.apiKeyId,
-            endpoints,
-            catalogue,
-            freeContext: prefetchedFreeContext,
-        });
-        const freeRouterModel = freeRouter?.model ?? null;
-        const enrichedCatalogue =
-            freeRouterModel && !catalogue.some((model) => model.model_id === freeRouterModel.model_id)
-                ? [freeRouterModel, ...catalogue]
-                : catalogue;
-        const replacementByPreviousModel = buildReplacementByPreviousModel(enrichedCatalogue);
-        const variantsByBaseModel = buildModelVariants(enrichedCatalogue);
-        const publicModels = enrichedCatalogue
-            .filter((model) => !modelIds.length || modelIds.includes(model.model_id))
-            .map((model) =>
-                toPhaseoModel(
-                    model,
-                    model.replacement_model_id ?? replacementByPreviousModel.get(model.model_id) ?? null,
-                    variantsByBaseModel.get(model.base_model_id || model.model_id) ?? {},
-					gatewayRegion !== null,
-                    includeParameterSpecs,
-                )
-            );
-        const privateModels = await fetchWorkspacePrivateCatalogue({
-            workspaceId: auth.value.workspaceId,
-            endpoints,
-            modelIds,
-            providerIds,
-            organisationIds,
-            inputTypes,
-            outputTypes,
-        });
-        const privateByModelId = new Map(privateModels.map((model) => [model.id, model]));
-        const mergedPublicModels = publicModels.map((model) => {
-            const privateModel = privateByModelId.get(model.id);
-            if (!privateModel) return model;
-            privateByModelId.delete(model.id);
-            return {
-                ...model,
-                offers: [...model.offers, ...privateModel.offers],
-                availability: {
-                    ...model.availability,
-                    provider_count: model.availability.provider_count + privateModel.availability.provider_count,
-                    active_provider_count: model.availability.active_provider_count + privateModel.availability.active_provider_count,
-                },
-            };
-        });
-        const listed = [...privateByModelId.values(), ...mergedPublicModels] as PhaseoModel[];
-        // Filtered before search and paging, so totals and pages count only what the key may use.
+        // The key's rules, read alongside the catalogue; the listing is filtered before search and paging, so totals
+        // and pages count only what the key may use.
         const policy = scope !== "me"
             ? null
             : oauthUserId
-                ? await fetchMemberWorkspacePolicy({ workspaceId: auth.value.workspaceId, userId: oauthUserId })
-                : await fetchWorkspacePolicy({ workspaceId: auth.value.workspaceId, apiKeyId: auth.value.apiKeyId });
-        // What the request pipeline checks per route, which the listing doesn't show: the Free router's concrete
-        // models and data facts, and each text route's id (its effective data policy is read by it).
-        const routeFacts = new Map<string, Map<string, PolicyRouteFacts>>();
-        if (policy) {
-            for (const model of enrichedCatalogue) {
-                if (model.model_id === FREE_ROUTER_MODEL_ID && freeRouter) { routeFacts.set(model.model_id, freeRouter.routes); continue; }
-                routeFacts.set(model.model_id, new Map(model.providers.map((provider) => {
-                    const routeId = provider.route_id_by_endpoint?.["text.generate"];
-                    return [provider.api_provider_id, routeId ? { routeId } : {}];
-                })));
-            }
-        }
-        const permitted = policy ? await modelsForPolicy(listed, policy, routeFacts) : listed;
+                ? fetchMemberWorkspacePolicy({ workspaceId: auth.value.workspaceId, userId: oauthUserId })
+                : fetchWorkspacePolicy({ workspaceId: auth.value.workspaceId, apiKeyId: auth.value.apiKeyId });
+        const { listed, permitted, policy: appliedPolicy } = await loadModelListing(
+            { workspaceId: auth.value.workspaceId, apiKeyId: auth.value.apiKeyId },
+            {
+                modelIds,
+                endpoints,
+                statuses,
+                providerIds,
+                providerStatuses,
+                providerRoutingStatuses,
+                modelRoutingStatuses,
+                capabilityStatuses,
+                providerAvailabilityStatuses,
+                providerAvailabilityReasons,
+                organisationIds,
+                inputTypes,
+                outputTypes,
+                params,
+                availability: availabilityMode,
+                includeParameterSpecs,
+                gatewayRegion,
+            },
+            policy,
+        );
         // What the key's rules leave out of this listing (before search), so apps can say why a model is missing.
-        const access = policy ? modelAccessSummary(listed, permitted, policy) : undefined;
+        const access = appliedPolicy ? modelAccessSummary(listed, permitted, appliedPolicy) : undefined;
         const models = filterAndSortModels(
             permitted,
             {
@@ -1298,6 +1349,8 @@ export async function handleModelEndpoints(req: Request) {
                     routable: provider.is_active_gateway,
                     status: provider.availability_status,
                     status_reason: provider.availability_reason,
+                    // Eligible for provider.require_trusted_execution.
+                    trusted_execution: provider.trusted_execution === true,
                     modalities: {
                         input: provider.input_modalities.length
                             ? [...provider.input_modalities]

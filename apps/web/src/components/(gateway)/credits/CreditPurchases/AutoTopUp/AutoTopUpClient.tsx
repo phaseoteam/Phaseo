@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import React, { useMemo, useState, useEffect } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Link } from "@/i18n/navigation";
@@ -10,11 +11,11 @@ import {
 	DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -32,7 +33,7 @@ import {
 } from "@/features/settings/credits/actions";
 import { toast } from "sonner";
 import { CreditCard, Info, Loader2, ShieldCheck } from "lucide-react";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 interface PaymentMethodCard {
 	brand?: string | null;
@@ -66,13 +67,7 @@ interface Props {
 	embedded?: boolean;
 }
 
-const MFA_BYPASS_CONFIRMATION = "I ACCEPT THE RISK";
 
-const fmtUSD = (v: number, _locale: string) =>
-	new Intl.NumberFormat(MONEY_LOCALE, {
-		style: "currency",
-		currency: "USD",
-	}).format(v);
 
 const toNumber = (value: string, locale: string): number | "" => {
 	if (value === "") return "";
@@ -129,8 +124,7 @@ export default function AutoTopUpClient({
 	const locale = useLocale();
 	const t = useTranslations("SettingsUI");
 	const text = (key: string) => t(`credits.autoTopUpPanel.${key}` as never);
-	const riskConfirmationPhrase = text("riskConfirmationPhrase");
-	const minimumTopUpText = text("minimumTopUp").replace("{amount}", fmtUSD(5, locale));
+	const minimumTopUpText = text("minimumTopUp").replace("{amount}", formatUsd(5));
 	// Compute current "best" default PM based on provided stripeInfo
 	const initialDefaultPm = useMemo(
 		() => getDefaultPmId(stripeInfo),
@@ -162,8 +156,6 @@ export default function AutoTopUpClient({
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [hasChanges, setHasChanges] = useState(false);
-	const [mfaBypassAcknowledged, setMfaBypassAcknowledged] = useState(false);
-	const [mfaBypassPhrase, setMfaBypassPhrase] = useState("");
 
 	const methods: PaymentMethod[] = stripeInfo?.paymentMethods ?? [];
 	const methodIds = useMemo(
@@ -191,7 +183,7 @@ export default function AutoTopUpClient({
 				loading: text("disabling"),
 				success: text("disabledToast"),
 				error: text("disableFailed"),
-			});
+			}).unwrap();
 			setEnabled(false);
 			setOpen(false);
 			setHasChanges(false);
@@ -203,11 +195,8 @@ export default function AutoTopUpClient({
 	}
 
 	const canSubmit = useMemo(() => {
-		const securityRequirementMet =
-			enabled ||
-			mfaEnabled ||
-			(mfaBypassAcknowledged && mfaBypassPhrase === riskConfirmationPhrase);
-		if (!securityRequirementMet) return false;
+		// Turning Auto Top-Up on, or changing it, needs two-factor sign-in (and a fresh code, asked for on save).
+		if (!mfaEnabled) return false;
 		if (!selectedPm || selectedPm === "new") return false;
 		if (!methodIds.has(selectedPm)) return false;
 		if (minBefore === "" || topUpAmount === "") return false;
@@ -218,11 +207,7 @@ export default function AutoTopUpClient({
 		if (topUpAmount < 5 || topUpAmount > 1_000_000) return false;
 		return true;
 	}, [
-		enabled,
 		mfaEnabled,
-		mfaBypassAcknowledged,
-		mfaBypassPhrase,
-		riskConfirmationPhrase,
 		selectedPm,
 		minBefore,
 		topUpAmount,
@@ -247,20 +232,19 @@ export default function AutoTopUpClient({
 					selectedPm && selectedPm !== "new" ? selectedPm : null,
 			};
 
+			// Sonner's toast.promise returns at once; unwrap() waits for the save (and any "Confirm it's you").
 			await toast.promise(
-				SetUpAutoTopUp({ data: {
+				runWithStepUp(() => SetUpAutoTopUp({ data: {
 					balanceThreshold: payload.min_balance_nanos ?? 0,
 					topUpAmount: payload.top_up_amount_nanos ?? 0,
 					paymentMethodId: payload.auto_top_up_account_id ?? null,
-					mfaBypassAcknowledged: !mfaEnabled && mfaBypassAcknowledged,
-					mfaBypassPhrase: !mfaEnabled && mfaBypassPhrase === riskConfirmationPhrase ? MFA_BYPASS_CONFIRMATION : undefined,
-				} }),
+				} })),
 				{
 					loading: text("saving"),
 					success: text("enabledToast"),
 					error: text("saveFailed"),
 				}
-			);
+			).unwrap();
 
 			setEnabled(true);
 			setOpen(false);
@@ -314,7 +298,7 @@ export default function AutoTopUpClient({
 					{/* right-side check/default area */}
 					<div className="flex items-center gap-2">
 						{isDefault && (
-							<span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+							<span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
 								{text("default")}
 							</span>
 						)}
@@ -377,13 +361,7 @@ export default function AutoTopUpClient({
 			<CardContent className={cn("space-y-3", embedded && "p-0")}>
 				<Dialog
 					open={open}
-					onOpenChange={(nextOpen) => {
-						setOpen(nextOpen);
-						if (!nextOpen) {
-							setMfaBypassAcknowledged(false);
-							setMfaBypassPhrase("");
-						}
-					}}
+					onOpenChange={setOpen}
 				>
 					<DialogTrigger asChild>
 						<Button variant="outline" className="w-full">
@@ -420,58 +398,10 @@ export default function AutoTopUpClient({
 										>
 											{enabled
 												? text("activeWithoutMfa")
-												: text("mfaRecommended")}
+												: text("mfaRequired")}
 										</AlertTitle>
-										<AlertDescription>{t.rich(`credits.autoTopUpPanel.${enabled ? "activeMfaDescription" : "mfaDescription"}`, { mfa: (chunks) => <Link href="/settings/account/mfa">{chunks}</Link> })}</AlertDescription>
+										<AlertDescription>{t.rich(`credits.autoTopUpPanel.${enabled ? "activeMfaRequiredDescription" : "mfaRequiredDescription"}`, { mfa: (chunks) => <Link href="/settings/account/mfa">{chunks}</Link> })}</AlertDescription>
 									</Alert>
-								) : null}
-
-								{!mfaEnabled && !enabled ? (
-									<div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-										<div className="space-y-1">
-											<div className="font-medium">{text("continueWithoutMfa")}</div>
-											<p className="text-sm text-muted-foreground">
-												{text("mfaRisk")}
-											</p>
-										</div>
-
-										<div className="flex items-start gap-3">
-											<Checkbox
-												id="mfa-bypass-acknowledgement"
-												checked={mfaBypassAcknowledged}
-												onCheckedChange={(checked) => {
-													setMfaBypassAcknowledged(checked === true);
-													if (checked !== true) setMfaBypassPhrase("");
-												}}
-											/>
-														<Label
-															htmlFor="mfa-bypass-acknowledgement"
-															className="cursor-pointer text-sm font-normal leading-relaxed"
-														>
-															<span className="min-w-0 flex-1">
-																{t.rich("credits.autoTopUpPanel.acceptRisk", { terms: (chunks) => <Link href="/terms" className="whitespace-nowrap underline underline-offset-2">{chunks}</Link> })}
-												</span>
-											</Label>
-										</div>
-
-										{mfaBypassAcknowledged ? (
-											<div className="space-y-2 border-t border-border pt-3">
-												<Label htmlFor="mfa-bypass-phrase">
-													{t.rich("credits.autoTopUpPanel.typeConfirmation", { phrase: (chunks) => <span className="font-mono">{chunks}</span>, confirmation: riskConfirmationPhrase })}
-												</Label>
-												<Input
-													id="mfa-bypass-phrase"
-													value={mfaBypassPhrase}
-													onChange={(event) => setMfaBypassPhrase(event.target.value)}
-													autoComplete="off"
-													placeholder={riskConfirmationPhrase}
-												/>
-												<p className="text-xs text-muted-foreground">
-													{t.rich("credits.autoTopUpPanel.reviewTerms", { terms: (chunks) => <Link href="/terms" className="whitespace-nowrap underline underline-offset-2">{chunks}</Link> })}
-												</p>
-											</div>
-										) : null}
-									</div>
 								) : null}
 
 								{/* Payment methods */}
@@ -520,9 +450,11 @@ export default function AutoTopUpClient({
 											{methods.length > 2 ? (
 												<div className="flex items-center">
 													<div className="relative">
-														<button
+														<Button
 															type="button"
-															className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-background p-3 hover:bg-muted"
+															variant="outline"
+															size="icon"
+															className="size-12 rounded-2xl p-3"
 															aria-haspopup="menu"
 															aria-label={text("morePaymentMethods")}
 														>
@@ -540,7 +472,7 @@ export default function AutoTopUpClient({
 																	d="M6 9l6 6 6-6"
 																/>
 															</svg>
-														</button>
+														</Button>
 
 														<div className="absolute left-0 z-10 mt-2 w-72 rounded-md border border-border bg-popover text-popover-foreground shadow-lg">
 															<div className="p-2">
@@ -666,9 +598,9 @@ export default function AutoTopUpClient({
 							</section>
 
 							{error && (
-								<div className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">
+								<Callout tone="critical" role="alert">
 									{error}
-								</div>
+								</Callout>
 							)}
 							</div>
 						</ScrollArea>
@@ -753,7 +685,7 @@ export default function AutoTopUpClient({
 					<div className="rounded-lg border border-border bg-muted/20 p-2.5">
 						<div className="text-xs text-muted-foreground">{text("triggersAt")}</div>
 						<div className="font-medium">
-							{minBefore === "" ? "—" : fmtUSD(Number(minBefore), locale)}
+							{minBefore === "" ? "—" : formatUsd(Number(minBefore))}
 						</div>
 					</div>
 					<div className="rounded-lg border border-border bg-muted/20 p-2.5">
@@ -763,7 +695,7 @@ export default function AutoTopUpClient({
 						<div className="font-medium">
 							{topUpAmount === ""
 								? "—"
-								: fmtUSD(Number(topUpAmount), locale)}
+								: formatUsd(Number(topUpAmount))}
 						</div>
 					</div>
 				</div>

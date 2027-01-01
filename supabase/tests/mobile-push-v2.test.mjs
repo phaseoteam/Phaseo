@@ -57,8 +57,15 @@ try {
     const v2 = await read(v2File);
     const digest = await read(digestFile);
     const v3 = await read(v3File);
-    const latest = new Map([[functionFiles[5], digest], [functionFiles[6], v3]]);
-    for (const file of functionFiles) assert.ok((latest.get(file) ?? v2).includes((await read(file)).trim()), `${file} is in the migration`);
+    const batches = await read('../migrations/20261218215906_mobile_release_batches.sql');
+    const latest = new Map([[functionFiles[5], digest], [functionFiles[2], batches], [functionFiles[6], batches]]);
+    for (const file of functionFiles) {
+        const migration = latest.get(file) ?? v2;
+        const sql = (await read(file)).trim();
+        // CREATE OR REPLACE preserves existing grants, so the generated delta omits them.
+        const definition = migration === batches ? sql.split(/\n(?:GRANT|REVOKE) /)[0].trim() : sql;
+        assert.ok(migration.includes(definition), `${file} is in the migration`);
+    }
     const tables = {};
     for (const name of ['mobile_push_devices', 'mobile_notification_preferences', 'mobile_push_deliveries', 'catalogue_notification_events', 'mobile_notification_rules']) {
         tables[name] = await read(`../schemas/public/tables/${name}.sql`);

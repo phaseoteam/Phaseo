@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ArrowUpRight } from "lucide-react";
+import { fetchWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Props = {
 	customerId: string;
@@ -31,7 +32,7 @@ export function StripePortalButton({
 				if (!customerId) return;
 				setLoading(true);
 				try {
-					const resp = await fetch("/api/stripe/billing-portal", {
+					const resp = await fetchWithStepUp("/api/stripe/billing-portal", {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
 						body: JSON.stringify({

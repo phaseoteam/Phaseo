@@ -3,6 +3,7 @@ import EnterpriseSubscriptionCard from "@/components/(gateway)/credits/Enterpris
 import Banner from "@/components/(gateway)/credits/Banner";
 import BuyCreditsClient from "@/components/(gateway)/credits/CreditPurchases/TopUp/BuyCreditsClient";
 import AutoTopUpClient from "@/components/(gateway)/credits/CreditPurchases/AutoTopUp/AutoTopUpClient";
+import StripeSandboxTestCard from "@/components/(gateway)/credits/StripeSandboxTestCard";
 import { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getTranslations } from "@/i18n/server";
 import { useTranslations } from "@/i18n/react";
@@ -17,6 +18,7 @@ import { creditsInitialDataQuery } from "./credits.functions";
 import { projectCreditRunway } from "@/lib/gateway/usage/creditRunway";
 import { getSettingsMessages } from "@/i18n/settings";
 import { isPublicLocale, type PublicLocale } from "@/i18n/routing";
+import { ReviewGate } from "@/features/account-review/AccountUnderReview";
 
 export async function getCreditsMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("SettingsUI");
@@ -87,12 +89,16 @@ function CreditsSettingsContent() {
 					<CardContent className="p-0">
 						<div className="grid grid-cols-1 md:grid-cols-2">
 							<div className="p-4 md:p-5">
-								<BuyCreditsClient
-									declaredCountryCode={initialData.declaredCountryCode}
-									wallet={initialData.wallet}
-									stripeInfo={initialData.stripeInfo}
-									embedded
-								/>
+								{/* A restricted workspace can't buy credit. Auto top-up stays visible so it can be switched off;
+								    turning it on is refused by web-api with the under-review message. */}
+								<ReviewGate>
+									<BuyCreditsClient
+										declaredCountryCode={initialData.declaredCountryCode}
+										wallet={initialData.wallet}
+										stripeInfo={initialData.stripeInfo}
+										embedded
+									/>
+								</ReviewGate>
 							</div>
 							<div className="border-t p-4 md:border-t-0 md:border-l md:p-5">
 								<AutoTopUpClient
@@ -106,6 +112,8 @@ function CreditsSettingsContent() {
 					</CardContent>
 				</Card>
 			</div>
+
+			<StripeSandboxTestCard result={typeof searchParams.stripe_sandbox === "string" ? searchParams.stripe_sandbox : null} />
 		</div>
 	);
 }

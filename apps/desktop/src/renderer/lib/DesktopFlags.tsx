@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { StatsigClient } from "@statsig/js-client";
 
 const defaults = { browserSuggestions: true };
 const FlagsContext = createContext(defaults);
@@ -7,6 +6,7 @@ let initialization: Promise<typeof defaults> | undefined;
 export async function loadDesktopFlags() {
 	const key = import.meta.env.VITE_STATSIG_CLIENT_KEY?.trim();
 	if (!key?.startsWith("client-")) return defaults;
+	const { StatsigClient } = await import("@statsig/js-client");
 	let id: string;
 	try { id = localStorage.getItem("phaseo.desktop.flags.id") || crypto.randomUUID(); localStorage.setItem("phaseo.desktop.flags.id", id); }
 	catch { id = crypto.randomUUID(); }

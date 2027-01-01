@@ -11,7 +11,10 @@ import type {
 	IREmbeddingsInputItem,
 	IRMessage,
 } from "@core/ir";
-import { DECISION_QUESTION_CEILING, DEFAULT_ROUTE_QUESTION_LIMIT } from "@core/decisions";
+import {
+	DECISION_QUESTION_CEILING, DEFAULT_ROUTE_QUESTION_LIMIT, decisionQuestionFeature, isInlineAudioUrl, isRankingQuestion,
+	rankingQuestionAsChoice, type TypedDecisionFeature,
+} from "@core/decisions";
 import type { ProviderCandidate } from "../before/types";
 
 export type Modality = "text" | "image" | "audio" | "video";
@@ -29,6 +32,50 @@ export function decisionQuestionLimit(candidate: Pick<ProviderCandidate, "capabi
 		: DEFAULT_ROUTE_QUESTION_LIMIT;
 }
 
+/**
+ * The typed-answer features (text, number, spans, boxes …) a request needs from its route.
+ * Multi-select is left out: `multiple` used to pass through to every provider, so it is
+ * only a preference (see filterDecisionCandidatesByModalities).
+ */
+export function requiredTypedDecisionFeatures(ir: IRDecisionsRequest): TypedDecisionFeature[] {
+	const features = new Set<TypedDecisionFeature>();
+	for (const question of Object.values(ir.questions ?? {})) {
+		const feature = decisionQuestionFeature(question);
+		if (feature && feature !== "multi_choice") features.add(feature);
+	}
+	return Array.from(features);
+}
+
+function requestsMultiChoice(ir: IRDecisionsRequest): boolean {
+	return Object.values(ir.questions ?? {}).some(question => decisionQuestionFeature(question) === "multi_choice");
+}
+
+/** Typed answers are opt-in per route: its capability lists them in params.question_types. */
+export function routeServesTypedDecisionFeatures(
+	candidate: Pick<ProviderCandidate, "capabilityParams">,
+	features: readonly TypedDecisionFeature[],
+): boolean {
+	if (!features.length) return true;
+	const declared = candidate.capabilityParams?.question_types;
+	return Array.isArray(declared) && features.every(feature => declared.includes(feature));
+}
+
+/**
+ * Providers whose decision routes never return a probability per choice option: Together
+ * Tev answers with a label only, and Respan Span-01 answers noul questions only. Kept in
+ * code so ranking requests stay off them even where the catalogue lacks the flag below.
+ */
+const NO_CHOICE_PROBABILITY_PROVIDERS = new Set(["together", "respan"]);
+
+/**
+ * Whether a route answers choice questions with a probability per option. A capability
+ * can also declare params.choice_probabilities false.
+ */
+export function routeGivesChoiceProbabilities(candidate: Pick<ProviderCandidate, "providerId" | "capabilityParams">): boolean {
+	return !NO_CHOICE_PROBABILITY_PROVIDERS.has(candidate.providerId) &&
+		candidate.capabilityParams?.choice_probabilities !== false;
+}
+
 export function filterDecisionCandidatesByModalities(
 	candidates: ProviderCandidate[],
 	ir: IRDecisionsRequest,
@@ -36,19 +83,77 @@ export function filterDecisionCandidatesByModalities(
 ): ProviderCandidate[] {
 	const questionCount = options.ignoreQuestionLimit ? 0 : Object.keys(ir.questions ?? {}).length;
 	const requestsBox = Object.values(ir.questions ?? {}).some(question => question.type === "box");
+	// Locate is opt-in per route: only capabilities declaring params.locate serve it.
+	const requestsLocate = Object.values(ir.questions ?? {}).some(question => question.type === "locate");
 	const requestsLongContext = ir.providerOptions?.typesafe?.long_context === true;
 	const requestsImageUrls = (ir.images ?? []).some(image => typeof image === "string" && !/^data:/i.test(image));
+	const requestsPdf = Array.isArray(ir.decisionContext?.input) && ir.decisionContext.input.some(message =>
+		typeof message.content !== "string" && message.content.some(part => part.type === "input_file"));
+	// Routes that take only inline clips declare params.audio_urls false.
+	const requestsAudioUrls = (ir.audio ?? []).some(clip => clip.source === "url" && !isInlineAudioUrl(clip));
+	const typedFeatures = requiredTypedDecisionFeatures(ir);
+	// A ranking is built from choice probabilities, so label-only routes can't answer it.
+	const requestsRanking = Object.values(ir.questions ?? {}).some(isRankingQuestion);
 	const media = [
 		{ modality: "image", parameter: "images", requested: Boolean(ir.images?.length) },
 		{ modality: "audio", parameter: "audio", requested: Boolean(ir.audio?.length) },
 		{ modality: "video", parameter: "videos", requested: Boolean(ir.videos?.length) },
 	].filter(item => item.requested);
-	return candidates.filter(candidate =>
+	const eligible = candidates.filter(candidate =>
 		questionCount <= decisionQuestionLimit(candidate) &&
 		(!requestsBox || (Boolean(ir.images?.length) && candidate.capabilityParams?.box === true)) &&
+		(!requestsLocate || candidate.capabilityParams?.locate === true) &&
 		(!requestsLongContext || (candidate.providerId === "typesafe" && candidate.capabilityParams?.long_context === true)) &&
+		(!requestsPdf || (candidate.providerId === "google-ai-studio" && candidate.capabilityParams?.pdf === true)) &&
 		(!requestsImageUrls || candidate.capabilityParams?.image_urls === true) &&
+		(!requestsAudioUrls || candidate.capabilityParams?.audio_urls !== false) &&
+		routeServesTypedDecisionFeatures(candidate, typedFeatures) &&
+		(!requestsRanking || routeGivesChoiceProbabilities(candidate)) &&
 		media.every(item => candidate.inputModalities?.includes(item.modality) && candidate.capabilityParams?.[item.parameter] === true));
+	// Prefer routes that answer multi-select; others still get the question as before.
+	if (requestsMultiChoice(ir)) {
+		const multi = eligible.filter(candidate => routeServesTypedDecisionFeatures(candidate, ["multi_choice"]));
+		if (multi.length) return multi;
+	}
+	return eligible;
+}
+
+/**
+ * The decisions request as one route receives it. A ranking question is asked as a
+ * choice question (the answer is ranked afterwards; see rankingAnswerFromChoice), and a
+ * choice question's `multiple` is dropped on routes that don't answer multi-select, so
+ * they get a plain choice question.
+ */
+export function decisionIrForRoute(
+	ir: IRDecisionsRequest,
+	candidate: Pick<ProviderCandidate, "capabilityParams">,
+): IRDecisionsRequest {
+	const questionList = Object.values(ir.questions ?? {});
+	const stripMultiple = questionList.some(question => "multiple" in question) &&
+		!routeServesTypedDecisionFeatures(candidate, ["multi_choice"]);
+	if (!stripMultiple && !questionList.some(isRankingQuestion)) return ir;
+	const questions = Object.fromEntries(Object.entries(ir.questions).map(([id, question]) => {
+		if (isRankingQuestion(question)) return [id, rankingQuestionAsChoice(question)];
+		if (!stripMultiple || !("multiple" in question)) return [id, question];
+		const { multiple: _multiple, ...rest } = question;
+		return [id, rest as IRDecisionsRequest["questions"][string]];
+	}));
+	return { ...ir, questions };
+}
+
+/**
+ * Routes for a decisions request. Audio sent in the state/map format's `audio` field
+ * (`optionalAudio`) used to be ignored, so when no route hears audio the request is
+ * routed without it, as before, and `dropAudio` tells the caller to remove it.
+ */
+export function routeDecisionCandidates(
+	candidates: ProviderCandidate[],
+	ir: IRDecisionsRequest,
+): { candidates: ProviderCandidate[]; dropAudio: boolean } {
+	const routed = filterDecisionCandidatesByModalities(candidates, ir);
+	if (routed.length || !ir.optionalAudio || !ir.audio?.length) return { candidates: routed, dropAudio: false };
+	const withoutAudio = filterDecisionCandidatesByModalities(candidates, { ...ir, audio: undefined });
+	return withoutAudio.length ? { candidates: withoutAudio, dropAudio: true } : { candidates: routed, dropAudio: false };
 }
 
 type ModalityRequirements = {
@@ -135,6 +240,9 @@ function collectInputModalities(messages: IRMessage[]): Set<Modality> {
 				case "video":
 					required.add("video");
 					break;
+				case "responses_media":
+					required.add((part as Extract<IRContentPart, { type: "responses_media" }>).modality);
+					break;
 				case "file": {
 					// A Gemini Files API upload of audio or video stays a file
 					// reference, but the model still has to hear or watch it.
@@ -178,6 +286,8 @@ function collectFileRequirements(messages: IRMessage[]): FileRequirements {
 				if (part.source === "id") requirements.fileIds.push(part.data);
 			} else if (part.type === "image" && part.source === "id") {
 				requirements.fileIds.push(part.data);
+			} else if (part.type === "responses_media" && typeof part.block.file_id === "string") {
+				requirements.fileIds.push(part.block.file_id);
 			} else if (part.type === "provider_block" && part.block?.type === "document") {
 				requirements.files = true;
 				requirements.nativeDocuments = true;
@@ -195,9 +305,9 @@ function collectFileRequirements(messages: IRMessage[]): FileRequirements {
 const FILE_INPUT_PROVIDERS = new Set([
 	"openai", "openai-eu", "azure",
 	"anthropic", "anthropic-us", "anthropic-aws", "anthropic-aws-us",
-	"google-ai-studio", "google-vertex", "google-vertex-eu", "amazon-bedrock",
+	"google-ai-studio", "google-vertex", "google-vertex-eu", "google-vertex-us", "amazon-bedrock",
 	"spacex-ai", "x-ai", "xai",
-	"mistral", "mistral-eu",
+	"mistral", "mistral-eu", "mistral-zdr",
 	"deepinfra", "ambient", "io-net", "morpheus", "nebius-token-factory",
 	"nebius-token-factory-eu-north-1", "nebius-token-factory-us-central-1",
 	"ovhcloud", "sail-research", "scaleway", "venice", "z-ai", "zai",
@@ -305,6 +415,10 @@ function candidateFileIdAccount(candidate: ProviderCandidate, modelId: string): 
 		case "mistral":
 		case "mistral-eu":
 			return { issuer: "mistral", account: "mistral" };
+		case "mistral-zdr":
+			// A provider pin cannot identify the credential that owns an uploaded file.
+			// Keep inline and URL inputs available, but never try an ID on another account.
+			return null;
 		default:
 			return null;
 	}
@@ -470,8 +584,12 @@ export function filterCandidatesByModalities(
 	const fileRequirements = collectFileRequirements(ir.messages);
 	const needsNonTextInput = Array.from(requirements.input).some((m) => m !== "text");
 	const needsNonTextOutput = Array.from(requirements.output).some((m) => m !== "text");
+	// These wire formats are defined only for OpenAI's Responses API.
+	const needsResponsesMedia = ir.messages.some((message) =>
+		messageParts(message).some((part) => part.type === "responses_media"));
 
 	return candidates.filter((candidate) => {
+		if (needsResponsesMedia && (options.protocol !== "openai.responses" || !["openai", "openai-eu"].includes(candidate.providerId))) return false;
 		let input = normalizeModalities(candidate.inputModalities ?? undefined, toBaseInputModality);
 		let output = normalizeModalities(candidate.outputModalities ?? undefined, toBaseOutputModality);
 

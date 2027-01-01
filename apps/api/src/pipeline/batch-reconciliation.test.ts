@@ -229,6 +229,7 @@ describe("runBatchReconciliationJob", () => {
 		});
 		expect(updateBatchJobReconciliationMock).toHaveBeenCalledTimes(3);
 		expect(updateBatchJobReconciliationMock).toHaveBeenCalledWith({
+			claim: expect.any(Object),
 			workspaceId: "ws_1",
 			batchId: "batch_complete_123",
 			nextReconcileAt: null,
@@ -405,6 +406,7 @@ describe("runBatchReconciliationJob", () => {
 		expect(summary).toMatchObject({ jobsScanned: 1, jobsUpdated: 0, jobsErrored: 1 });
 		expect(markBatchJobBilledMock).not.toHaveBeenCalled();
 		expect(updateBatchJobReconciliationMock).toHaveBeenCalledWith({
+			claim: expect.any(Object),
 			workspaceId: "ws_1",
 			batchId: "msgbatch_reserved",
 			nextReconcileAt: "2026-07-21T10:00:00.000Z",
@@ -448,6 +450,7 @@ describe("runBatchReconciliationJob", () => {
 		expect(dispatchAsyncWebhookEventInBackgroundMock).not.toHaveBeenCalled();
 		expect(updateBatchJobReconciliationMock).toHaveBeenCalledTimes(1);
 		expect(updateBatchJobReconciliationMock).toHaveBeenCalledWith({
+			claim: expect.any(Object),
 			workspaceId: "ws_1",
 			batchId: "batch_missing_usage_123",
 			nextReconcileAt: expect.any(String),

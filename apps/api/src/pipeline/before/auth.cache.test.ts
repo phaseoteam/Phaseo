@@ -665,6 +665,9 @@ describe("authenticate hot-path caching", () => {
     });
 
     it("accepts legacy aistats-prefixed keys before the cutoff", async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
+
         const kid = "KIDLEGACY001";
         const secret = "secret_legacy";
         const hash = hashSecret(secret);

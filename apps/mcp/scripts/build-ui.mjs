@@ -9,7 +9,6 @@ const result = await build({
   target: "es2022",
   minify: true,
   jsx: "automatic",
-  loader: { ".svg": "text" },
   define: { "process.env.NODE_ENV": '"production"' },
 });
 // No bundled font: the cards use the host's font stack, as OpenAI's app guidelines ask.

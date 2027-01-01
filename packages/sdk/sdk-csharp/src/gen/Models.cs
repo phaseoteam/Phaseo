@@ -93,7 +93,10 @@ public sealed class AnthropicContentBlock
 	public Dictionary<string, object>? CacheControl { get; set; }
 
 	[JsonPropertyName("content")]
-	public string? Content { get; set; }
+	public object? Content { get; set; }
+
+	[JsonPropertyName("data")]
+	public string? Data { get; set; }
 
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
@@ -101,8 +104,14 @@ public sealed class AnthropicContentBlock
 	[JsonPropertyName("input")]
 	public Dictionary<string, object>? Input { get; set; }
 
+	[JsonPropertyName("mcp_server_name")]
+	public string? McpServerName { get; set; }
+
 	[JsonPropertyName("name")]
 	public string? Name { get; set; }
+
+	[JsonPropertyName("signature")]
+	public string? Signature { get; set; }
 
 	[JsonPropertyName("source")]
 	public Dictionary<string, object>? Source { get; set; }
@@ -110,8 +119,14 @@ public sealed class AnthropicContentBlock
 	[JsonPropertyName("text")]
 	public string? Text { get; set; }
 
+	[JsonPropertyName("thinking")]
+	public string? Thinking { get; set; }
+
 	[JsonPropertyName("tool_use_id")]
 	public string? ToolUseId { get; set; }
+
+	[JsonPropertyName("tools")]
+	public List<Dictionary<string, object>>? Tools { get; set; }
 
 	[JsonPropertyName("type")]
 	public string? Type { get; set; }
@@ -145,6 +160,9 @@ public sealed class AnthropicMessagesRequest
 	[JsonPropertyName("max_tokens")]
 	public long MaxTokens { get; set; }
 
+	[JsonPropertyName("mcp_servers")]
+	public List<Dictionary<string, object>>? McpServers { get; set; }
+
 	[JsonPropertyName("messages")]
 	public List<object> Messages { get; set; }
 
@@ -159,6 +177,12 @@ public sealed class AnthropicMessagesRequest
 
 	[JsonPropertyName("models")]
 	public List<string>? Models { get; set; }
+
+	[JsonPropertyName("output_config")]
+	public Dictionary<string, object>? OutputConfig { get; set; }
+
+	[JsonPropertyName("output_format")]
+	public Dictionary<string, object>? OutputFormat { get; set; }
 
 	[JsonPropertyName("plugins")]
 	public List<object>? Plugins { get; set; }
@@ -196,6 +220,9 @@ public sealed class AnthropicMessagesRequest
 	[JsonPropertyName("temperature")]
 	public double? Temperature { get; set; }
 
+	[JsonPropertyName("thinking")]
+	public Dictionary<string, object>? Thinking { get; set; }
+
 	[JsonPropertyName("tool_choice")]
 	public object? ToolChoice { get; set; }
 
@@ -227,11 +254,17 @@ public sealed class AnthropicMessagesResponse
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
 
+	[JsonPropertyName("input_transformations")]
+	public List<Dictionary<string, object>>? InputTransformations { get; set; }
+
 	[JsonPropertyName("model")]
 	public string? Model { get; set; }
 
 	[JsonPropertyName("role")]
 	public string? Role { get; set; }
+
+	[JsonPropertyName("stop_details")]
+	public Dictionary<string, object>? StopDetails { get; set; }
 
 	[JsonPropertyName("stop_reason")]
 	public string? StopReason { get; set; }
@@ -286,6 +319,9 @@ public sealed class AnthropicTool
 
 	[JsonPropertyName("name")]
 	public string Name { get; set; }
+
+	[JsonPropertyName("strict")]
+	public bool? Strict { get; set; }
 
 }
 
@@ -884,6 +920,9 @@ public sealed class AudioTranscriptionRequest
 
 	[JsonPropertyName("provider")]
 	public Dictionary<string, object>? Provider { get; set; }
+
+	[JsonPropertyName("transcript_mode")]
+	public string? TranscriptMode { get; set; }
 
 }
 
@@ -1734,6 +1773,28 @@ public sealed class ChatImageOutputPart
 
 }
 
+public sealed class ChatInputContentPart { }
+
+public sealed class ChatInputImagePart
+{
+	[JsonPropertyName("image_url")]
+	public object ImageUrl { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class ChatInputVideoPart
+{
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+	[JsonPropertyName("video_url")]
+	public object VideoUrl { get; set; }
+
+}
+
 public sealed class ChatMessage
 {
 	[JsonPropertyName("audio")]
@@ -2418,6 +2479,19 @@ public sealed class DecisionBoxAnswer
 
 }
 
+public sealed class DecisionBoxesQuestion
+{
+	[JsonPropertyName("instructions")]
+	public object Instructions { get; set; }
+
+	[JsonPropertyName("max")]
+	public long? Max { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
 public sealed class DecisionBoxQuestion
 {
 	[JsonPropertyName("instructions")]
@@ -2458,6 +2532,9 @@ public sealed class DecisionChoiceQuestion
 	[JsonPropertyName("instructions")]
 	public object Instructions { get; set; }
 
+	[JsonPropertyName("multiple")]
+	public bool? Multiple { get; set; }
+
 	[JsonPropertyName("type")]
 	public string Type { get; set; }
 
@@ -2466,6 +2543,16 @@ public sealed class DecisionChoiceQuestion
 public sealed class DecisionCreateRequest { }
 
 public sealed class DecisionCreateResponse { }
+
+public sealed class DecisionDateQuestion
+{
+	[JsonPropertyName("instructions")]
+	public object Instructions { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
 
 public sealed class DecisionImage
 {
@@ -2481,6 +2568,28 @@ public sealed class DecisionInputAudio
 {
 	[JsonPropertyName("input_audio")]
 	public Dictionary<string, object> InputAudio { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class DecisionInputFile { }
+
+public sealed class DecisionInputFileData
+{
+	[JsonPropertyName("file_data")]
+	public string FileData { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class DecisionInputFileUrl
+{
+	[JsonPropertyName("file_url")]
+	public string FileUrl { get; set; }
 
 	[JsonPropertyName("type")]
 	public string Type { get; set; }
@@ -2535,6 +2644,48 @@ public sealed class DecisionInputVideo
 
 public sealed class DecisionInstructions { }
 
+public sealed class DecisionLocateAnswer
+{
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("spans")]
+	public List<Dictionary<string, object>> Spans { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class DecisionLocateQuestion
+{
+	[JsonPropertyName("instructions")]
+	public string Instructions { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
+public sealed class DecisionLocateSpan
+{
+	[JsonPropertyName("end")]
+	public long End { get; set; }
+
+	[JsonPropertyName("score")]
+	public double Score { get; set; }
+
+	[JsonPropertyName("start")]
+	public long Start { get; set; }
+
+	[JsonPropertyName("text")]
+	public string Text { get; set; }
+
+}
+
 public sealed class DecisionNoulQuestion
 {
 	[JsonPropertyName("criteria")]
@@ -2545,6 +2696,25 @@ public sealed class DecisionNoulQuestion
 
 	[JsonPropertyName("type")]
 	public string Type { get; set; }
+
+}
+
+public sealed class DecisionNumberQuestion
+{
+	[JsonPropertyName("instructions")]
+	public object Instructions { get; set; }
+
+	[JsonPropertyName("range")]
+	public List<double>? Range { get; set; }
+
+	[JsonPropertyName("step")]
+	public double? Step { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+	[JsonPropertyName("unit")]
+	public string? Unit { get; set; }
 
 }
 
@@ -2578,6 +2748,22 @@ public sealed class DecisionProviderOptions
 {
 	[JsonPropertyName("typesafe")]
 	public Dictionary<string, object>? Typesafe { get; set; }
+
+}
+
+public sealed class DecisionRankingQuestion
+{
+	[JsonPropertyName("criteria")]
+	public Dictionary<string, object> Criteria { get; set; }
+
+	[JsonPropertyName("instructions")]
+	public object Instructions { get; set; }
+
+	[JsonPropertyName("top_k")]
+	public long? TopK { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
 
 }
 
@@ -2623,8 +2809,21 @@ public sealed class DecisionScoreQuestion
 
 }
 
+public sealed class DecisionSpansQuestion
+{
+	[JsonPropertyName("instructions")]
+	public object Instructions { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
 public sealed class DecisionsRequest
 {
+	[JsonPropertyName("audio")]
+	public List<string>? Audio { get; set; }
+
 	[JsonPropertyName("debug")]
 	public Dictionary<string, object>? Debug { get; set; }
 
@@ -2698,6 +2897,16 @@ public sealed class DecisionsUsage
 
 	[JsonPropertyName("total_tokens")]
 	public long? TotalTokens { get; set; }
+
+}
+
+public sealed class DecisionTextQuestion
+{
+	[JsonPropertyName("instructions")]
+	public object Instructions { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
 
 }
 
@@ -2864,6 +3073,9 @@ public sealed class DynamicRouteAction
 
 	[JsonPropertyName("providerOrder")]
 	public List<string>? ProviderOrder { get; set; }
+
+	[JsonPropertyName("requireTrustedExecution")]
+	public bool? RequireTrustedExecution { get; set; }
 
 	[JsonPropertyName("routingMode")]
 	public string? RoutingMode { get; set; }
@@ -3166,6 +3378,120 @@ public sealed class EndpointCatalogueResponse
 
 }
 
+public sealed class EndpointModel
+{
+	[JsonPropertyName("endpoints")]
+	public List<string>? Endpoints { get; set; }
+
+	[JsonPropertyName("id")]
+	public string? Id { get; set; }
+
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
+	[JsonPropertyName("input_types")]
+	public List<string>? InputTypes { get; set; }
+
+	[JsonPropertyName("limits")]
+	public Dictionary<string, object>? Limits { get; set; }
+
+	[JsonPropertyName("model")]
+	public string? Model { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("object")]
+	public string? Object { get; set; }
+
+	[JsonPropertyName("organization")]
+	public Dictionary<string, object>? Organization { get; set; }
+
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
+
+	[JsonPropertyName("output_types")]
+	public List<string>? OutputTypes { get; set; }
+
+	[JsonPropertyName("parameter_specs")]
+	public Dictionary<string, object>? ParameterSpecs { get; set; }
+
+	[JsonPropertyName("pricing")]
+	public Dictionary<string, object>? Pricing { get; set; }
+
+	[JsonPropertyName("providers")]
+	public List<Dictionary<string, object>>? Providers { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
+	[JsonPropertyName("supported_parameters")]
+	public List<string>? SupportedParameters { get; set; }
+
+	[JsonPropertyName("supported_parameters_detail")]
+	public Dictionary<string, object>? SupportedParametersDetail { get; set; }
+
+	[JsonPropertyName("supported_params")]
+	public List<string>? SupportedParams { get; set; }
+
+	[JsonPropertyName("supported_params_detail")]
+	public Dictionary<string, object>? SupportedParamsDetail { get; set; }
+
+}
+
+public sealed class EndpointModelProvider
+{
+	[JsonPropertyName("endpoints")]
+	public List<string>? Endpoints { get; set; }
+
+	[JsonPropertyName("id")]
+	public string? Id { get; set; }
+
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
+
+	[JsonPropertyName("parameter_specs")]
+	public Dictionary<string, object>? ParameterSpecs { get; set; }
+
+	[JsonPropertyName("pricing")]
+	public Dictionary<string, object>? Pricing { get; set; }
+
+	[JsonPropertyName("routable")]
+	public bool? Routable { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
+	[JsonPropertyName("supported_parameters")]
+	public List<string>? SupportedParameters { get; set; }
+
+	[JsonPropertyName("supported_parameters_detail")]
+	public Dictionary<string, object>? SupportedParametersDetail { get; set; }
+
+	[JsonPropertyName("supported_params")]
+	public List<string>? SupportedParams { get; set; }
+
+	[JsonPropertyName("supported_params_detail")]
+	public Dictionary<string, object>? SupportedParamsDetail { get; set; }
+
+}
+
+public sealed class EndpointModelsResponse
+{
+	[JsonPropertyName("data")]
+	public List<Dictionary<string, object>>? Data { get; set; }
+
+	[JsonPropertyName("object")]
+	public string? Object { get; set; }
+
+}
+
 public sealed class ErrorFailureSampleItem
 {
 	[JsonPropertyName("provider")]
@@ -3382,6 +3708,16 @@ public sealed class ExtractionDatetimeField
 
 }
 
+public sealed class ExtractionDocument
+{
+	[JsonPropertyName("base64")]
+	public string Base64 { get; set; }
+
+	[JsonPropertyName("content_type")]
+	public string ContentType { get; set; }
+
+}
+
 public sealed class ExtractionDurationField
 {
 	[JsonPropertyName("decimals")]
@@ -3479,6 +3815,9 @@ public sealed class ExtractionNumberField
 
 public sealed class ExtractionRequest
 {
+	[JsonPropertyName("documents")]
+	public List<Dictionary<string, object>>? Documents { get; set; }
+
 	[JsonPropertyName("fields")]
 	public Dictionary<string, object> Fields { get; set; }
 
@@ -3554,7 +3893,7 @@ public sealed class ExtractionUsage
 	public long InputTokens { get; set; }
 
 	[JsonPropertyName("output_tokens")]
-	public string OutputTokens { get; set; }
+	public long OutputTokens { get; set; }
 
 	[JsonPropertyName("total_tokens")]
 	public long TotalTokens { get; set; }
@@ -4230,6 +4569,9 @@ public sealed class GatewayWebSearchToolDefinition
 	[JsonPropertyName("max_results")]
 	public long? MaxResults { get; set; }
 
+	[JsonPropertyName("mode")]
+	public string? Mode { get; set; }
+
 	[JsonPropertyName("page")]
 	public long? Page { get; set; }
 
@@ -4352,6 +4694,12 @@ public sealed class Guardrail
 	[JsonPropertyName("privacy_enable_paid_may_train")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
 
+	[JsonPropertyName("privacy_enable_safety_retention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacy_zdr_allow_safety_retention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
+
 	[JsonPropertyName("privacy_zdr_only")]
 	public bool? PrivacyZdrOnly { get; set; }
 
@@ -4415,6 +4763,12 @@ public sealed class GuardrailCreateRequest
 
 	[JsonPropertyName("privacyEnablePaidMayTrain")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
+
+	[JsonPropertyName("privacyEnableSafetyRetention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacyZdrAllowSafetyRetention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
 
 	[JsonPropertyName("privacyZdrOnly")]
 	public bool? PrivacyZdrOnly { get; set; }
@@ -4594,6 +4948,12 @@ public sealed class GuardrailPolicyInput
 	[JsonPropertyName("privacyEnablePaidMayTrain")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
 
+	[JsonPropertyName("privacyEnableSafetyRetention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacyZdrAllowSafetyRetention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
+
 	[JsonPropertyName("privacyZdrOnly")]
 	public bool? PrivacyZdrOnly { get; set; }
 
@@ -4665,6 +5025,12 @@ public sealed class GuardrailUpdateRequest
 
 	[JsonPropertyName("privacyEnablePaidMayTrain")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
+
+	[JsonPropertyName("privacyEnableSafetyRetention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacyZdrAllowSafetyRetention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
 
 	[JsonPropertyName("privacyZdrOnly")]
 	public bool? PrivacyZdrOnly { get; set; }
@@ -4997,8 +5363,21 @@ public sealed class LegacyDecisionBoxQuestion
 
 }
 
+public sealed class LegacyDecisionLocateQuestion
+{
+	[JsonPropertyName("instructions")]
+	public string Instructions { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
 public sealed class LegacyDecisionsRequest
 {
+	[JsonPropertyName("audio")]
+	public List<string>? Audio { get; set; }
+
 	[JsonPropertyName("debug")]
 	public Dictionary<string, object>? Debug { get; set; }
 
@@ -5063,6 +5442,40 @@ public sealed class ListFilesResponse
 
 	[JsonPropertyName("object")]
 	public string? Object { get; set; }
+
+}
+
+public sealed class LiveSessionStatus
+{
+	[JsonPropertyName("billing")]
+	public Dictionary<string, object>? Billing { get; set; }
+
+	[JsonPropertyName("ended")]
+	public Dictionary<string, object>? Ended { get; set; }
+
+	[JsonPropertyName("expires_at")]
+	public string? ExpiresAt { get; set; }
+
+	[JsonPropertyName("id")]
+	public string? Id { get; set; }
+
+	[JsonPropertyName("model")]
+	public string? Model { get; set; }
+
+	[JsonPropertyName("session_id")]
+	public string? SessionId { get; set; }
+
+	[JsonPropertyName("standby")]
+	public bool? Standby { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
+	[JsonPropertyName("transport")]
+	public Dictionary<string, object>? Transport { get; set; }
+
+	[JsonPropertyName("warnings")]
+	public List<Dictionary<string, object>>? Warnings { get; set; }
 
 }
 
@@ -5490,6 +5903,9 @@ public sealed class ModelEndpointCapability
 	[JsonPropertyName("status_reason")]
 	public string StatusReason { get; set; }
 
+	[JsonPropertyName("trusted_execution")]
+	public bool TrustedExecution { get; set; }
+
 }
 
 public sealed class ModelEndpointsResponse
@@ -5746,6 +6162,9 @@ public sealed class MusicGenerateRequest
 	[JsonPropertyName("format")]
 	public string? Format { get; set; }
 
+	[JsonPropertyName("input_audio")]
+	public Dictionary<string, object>? InputAudio { get; set; }
+
 	[JsonPropertyName("model")]
 	public string Model { get; set; }
 
@@ -5767,6 +6186,9 @@ public sealed class MusicGenerateResponse
 {
 	[JsonPropertyName("audio_base64")]
 	public string? AudioBase64 { get; set; }
+
+	[JsonPropertyName("audio_mime_type")]
+	public string? AudioMimeType { get; set; }
 
 	[JsonPropertyName("audio_url")]
 	public string? AudioUrl { get; set; }
@@ -6409,6 +6831,13 @@ public sealed class OcrResponse
 {
 }
 
+public sealed class OpenAIClockToolDefinition
+{
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
+
+}
+
 public sealed class OpenAIDecisionChoiceQuestion
 {
 	[JsonPropertyName("choices")]
@@ -6542,6 +6971,16 @@ public sealed class OpenAIReasoningConfig
 
 	[JsonPropertyName("summary")]
 	public string? Summary { get; set; }
+
+}
+
+public sealed class OpenAIVideoReadToolDefinition
+{
+	[JsonPropertyName("execution")]
+	public string Execution { get; set; }
+
+	[JsonPropertyName("type")]
+	public string Type { get; set; }
 
 }
 
@@ -7746,6 +8185,9 @@ public sealed class ProviderOptions
 	[JsonPropertyName("openai")]
 	public Dictionary<string, object>? Openai { get; set; }
 
+	[JsonPropertyName("scaledown")]
+	public Dictionary<string, object>? Scaledown { get; set; }
+
 	[JsonPropertyName("xai")]
 	public Dictionary<string, object>? Xai { get; set; }
 
@@ -7789,6 +8231,9 @@ public sealed class ProviderRoutingOptions
 	[JsonPropertyName("require_parameters")]
 	public bool? RequireParameters { get; set; }
 
+	[JsonPropertyName("require_trusted_execution")]
+	public bool? RequireTrustedExecution { get; set; }
+
 	[JsonPropertyName("require_zero_data_retention")]
 	public bool? RequireZeroDataRetention { get; set; }
 
@@ -7800,6 +8245,9 @@ public sealed class ProviderRoutingOptions
 
 	[JsonPropertyName("sort")]
 	public object? Sort { get; set; }
+
+	[JsonPropertyName("tee")]
+	public bool? Tee { get; set; }
 
 	[JsonPropertyName("zdr")]
 	public bool? Zdr { get; set; }
@@ -8186,17 +8634,53 @@ public sealed class ResponseHealingPlugin
 
 public sealed class ResponsesInputItem
 {
+	[JsonPropertyName("audio_url")]
+	public string? AudioUrl { get; set; }
+
+	[JsonPropertyName("call_id")]
+	public string? CallId { get; set; }
+
+	[JsonPropertyName("compression")]
+	public double? Compression { get; set; }
+
 	[JsonPropertyName("content")]
 	public object? Content { get; set; }
+
+	[JsonPropertyName("current_time")]
+	public string? CurrentTime { get; set; }
+
+	[JsonPropertyName("deadline")]
+	public string? Deadline { get; set; }
 
 	[JsonPropertyName("encrypted_content")]
 	public string? EncryptedContent { get; set; }
 
+	[JsonPropertyName("end_seconds")]
+	public double? EndSeconds { get; set; }
+
+	[JsonPropertyName("execution")]
+	public string? Execution { get; set; }
+
+	[JsonPropertyName("file_id")]
+	public string? FileId { get; set; }
+
 	[JsonPropertyName("format")]
-	public string? Format { get; set; }
+	public object? Format { get; set; }
+
+	[JsonPropertyName("frames")]
+	public Dictionary<string, object>? Frames { get; set; }
 
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
+
+	[JsonPropertyName("modalities")]
+	public List<string>? Modalities { get; set; }
+
+	[JsonPropertyName("output")]
+	public object? Output { get; set; }
+
+	[JsonPropertyName("reason")]
+	public string? Reason { get; set; }
 
 	[JsonPropertyName("role")]
 	public string? Role { get; set; }
@@ -8204,11 +8688,20 @@ public sealed class ResponsesInputItem
 	[JsonPropertyName("signature")]
 	public string? Signature { get; set; }
 
+	[JsonPropertyName("start_seconds")]
+	public double? StartSeconds { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+
 	[JsonPropertyName("summary")]
 	public List<Dictionary<string, object>>? Summary { get; set; }
 
 	[JsonPropertyName("type")]
 	public string? Type { get; set; }
+
+	[JsonPropertyName("video_id")]
+	public string? VideoId { get; set; }
 
 }
 
@@ -8257,26 +8750,62 @@ public sealed class ResponsesOutputItem
 	[JsonPropertyName("call_id")]
 	public string? CallId { get; set; }
 
+	[JsonPropertyName("compression")]
+	public double? Compression { get; set; }
+
 	[JsonPropertyName("content")]
 	public List<object>? Content { get; set; }
+
+	[JsonPropertyName("current_time")]
+	public string? CurrentTime { get; set; }
+
+	[JsonPropertyName("deadline")]
+	public string? Deadline { get; set; }
 
 	[JsonPropertyName("encrypted_content")]
 	public string? EncryptedContent { get; set; }
 
+	[JsonPropertyName("end_seconds")]
+	public double? EndSeconds { get; set; }
+
+	[JsonPropertyName("execution")]
+	public string? Execution { get; set; }
+
+	[JsonPropertyName("frames")]
+	public Dictionary<string, object>? Frames { get; set; }
+
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
+
+	[JsonPropertyName("modalities")]
+	public List<string>? Modalities { get; set; }
 
 	[JsonPropertyName("name")]
 	public string? Name { get; set; }
 
+	[JsonPropertyName("output")]
+	public object? Output { get; set; }
+
+	[JsonPropertyName("reason")]
+	public string? Reason { get; set; }
+
 	[JsonPropertyName("role")]
 	public string? Role { get; set; }
+
+	[JsonPropertyName("start_seconds")]
+	public double? StartSeconds { get; set; }
+
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
 
 	[JsonPropertyName("summary")]
 	public List<Dictionary<string, object>>? Summary { get; set; }
 
 	[JsonPropertyName("type")]
 	public string? Type { get; set; }
+
+	[JsonPropertyName("video_id")]
+	public string? VideoId { get; set; }
 
 }
 
@@ -8290,6 +8819,28 @@ public sealed class ResponsesOutputTextPart
 
 	[JsonPropertyName("type")]
 	public string Type { get; set; }
+
+}
+
+public sealed class ResponsesReasoningConfig
+{
+	[JsonPropertyName("effort")]
+	public string? Effort { get; set; }
+
+	[JsonPropertyName("enabled")]
+	public bool? Enabled { get; set; }
+
+	[JsonPropertyName("experimental")]
+	public Dictionary<string, object>? Experimental { get; set; }
+
+	[JsonPropertyName("max_tokens")]
+	public long? MaxTokens { get; set; }
+
+	[JsonPropertyName("mode")]
+	public string? Mode { get; set; }
+
+	[JsonPropertyName("summary")]
+	public string? Summary { get; set; }
 
 }
 
@@ -8317,6 +8868,9 @@ public sealed class ResponsesRequest
 {
 	[JsonPropertyName("background")]
 	public bool? Background { get; set; }
+
+	[JsonPropertyName("background_options")]
+	public Dictionary<string, object>? BackgroundOptions { get; set; }
 
 	[JsonPropertyName("cache_control")]
 	public Dictionary<string, object>? CacheControl { get; set; }
@@ -8426,10 +8980,16 @@ public sealed class ResponsesRequest
 	[JsonPropertyName("user")]
 	public string? User { get; set; }
 
+	[JsonPropertyName("webhook")]
+	public Dictionary<string, object>? Webhook { get; set; }
+
 }
 
 public sealed class ResponsesResponse
 {
+	[JsonPropertyName("background")]
+	public bool? Background { get; set; }
+
 	[JsonPropertyName("content")]
 	public List<Dictionary<string, object>>? Content { get; set; }
 
@@ -8450,6 +9010,9 @@ public sealed class ResponsesResponse
 
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
+
+	[JsonPropertyName("incomplete_details")]
+	public Dictionary<string, object>? IncompleteDetails { get; set; }
 
 	[JsonPropertyName("meta")]
 	public Dictionary<string, object>? Meta { get; set; }
@@ -8494,6 +9057,8 @@ public sealed class ResponsesResponse
 	public Dictionary<string, object>? Usage { get; set; }
 
 }
+
+public sealed class ResponsesTool { }
 
 public sealed class SearchModelsToolDefinition
 {
@@ -9251,6 +9816,70 @@ public sealed class TextModerationInput
 
 public sealed class TextToolChoice { }
 
+public sealed class ThreeDContent
+{
+	[JsonPropertyName("format")]
+	public string Format { get; set; }
+
+	[JsonPropertyName("url")]
+	public string Url { get; set; }
+
+}
+
+public sealed class ThreeDGenerationRequest
+{
+	[JsonPropertyName("enable_pbr")]
+	public bool? EnablePbr { get; set; }
+
+	[JsonPropertyName("face_count")]
+	public long? FaceCount { get; set; }
+
+	[JsonPropertyName("image_url")]
+	public string? ImageUrl { get; set; }
+
+	[JsonPropertyName("images")]
+	public List<Dictionary<string, object>>? Images { get; set; }
+
+	[JsonPropertyName("model")]
+	public string Model { get; set; }
+
+	[JsonPropertyName("output_format")]
+	public string? OutputFormat { get; set; }
+
+	[JsonPropertyName("prompt")]
+	public string? Prompt { get; set; }
+
+}
+
+public sealed class ThreeDJob
+{
+	[JsonPropertyName("error")]
+	public string? Error { get; set; }
+
+	[JsonPropertyName("expires_at")]
+	public string? ExpiresAt { get; set; }
+
+	[JsonPropertyName("id")]
+	public string Id { get; set; }
+
+	[JsonPropertyName("model")]
+	public string Model { get; set; }
+
+	[JsonPropertyName("status")]
+	public string Status { get; set; }
+
+}
+
+public sealed class ThreeDView
+{
+	[JsonPropertyName("role")]
+	public string Role { get; set; }
+
+	[JsonPropertyName("url")]
+	public string Url { get; set; }
+
+}
+
 public sealed class ToolCall
 {
 	[JsonPropertyName("function")]
@@ -9644,6 +10273,9 @@ public sealed class VideoListResponse
 
 public sealed class VideoModelCapability
 {
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
 	[JsonPropertyName("input_types")]
 	public List<string>? InputTypes { get; set; }
 
@@ -9653,8 +10285,14 @@ public sealed class VideoModelCapability
 	[JsonPropertyName("name")]
 	public string? Name { get; set; }
 
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
+
 	[JsonPropertyName("output_types")]
 	public List<string>? OutputTypes { get; set; }
+
+	[JsonPropertyName("parameter_specs")]
+	public Dictionary<string, object>? ParameterSpecs { get; set; }
 
 	[JsonPropertyName("pricing")]
 	public Dictionary<string, object>? Pricing { get; set; }
@@ -9683,6 +10321,12 @@ public sealed class VideoModelProviderCapability
 {
 	[JsonPropertyName("id")]
 	public string? Id { get; set; }
+
+	[JsonPropertyName("input_modalities")]
+	public List<string>? InputModalities { get; set; }
+
+	[JsonPropertyName("output_modalities")]
+	public List<string>? OutputModalities { get; set; }
 
 	[JsonPropertyName("parameter_specs")]
 	public Dictionary<string, object>? ParameterSpecs { get; set; }
@@ -9950,6 +10594,9 @@ public sealed class WebSearchPlugin
 
 	[JsonPropertyName("max_uses")]
 	public long? MaxUses { get; set; }
+
+	[JsonPropertyName("mode")]
+	public string? Mode { get; set; }
 
 	[JsonPropertyName("search_context_size")]
 	public string? SearchContextSize { get; set; }
@@ -11416,6 +12063,12 @@ public sealed class WorkspaceSettings
 	[JsonPropertyName("privacy_enable_paid_may_train")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
 
+	[JsonPropertyName("privacy_enable_safety_retention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacy_zdr_allow_safety_retention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
+
 	[JsonPropertyName("privacy_zdr_only")]
 	public bool? PrivacyZdrOnly { get; set; }
 
@@ -11492,6 +12145,12 @@ public sealed class WorkspaceSettingsUpdateRequest
 
 	[JsonPropertyName("privacy_enable_paid_may_train")]
 	public bool? PrivacyEnablePaidMayTrain { get; set; }
+
+	[JsonPropertyName("privacy_enable_safety_retention")]
+	public bool? PrivacyEnableSafetyRetention { get; set; }
+
+	[JsonPropertyName("privacy_zdr_allow_safety_retention")]
+	public bool? PrivacyZdrAllowSafetyRetention { get; set; }
 
 	[JsonPropertyName("privacy_zdr_only")]
 	public bool? PrivacyZdrOnly { get; set; }

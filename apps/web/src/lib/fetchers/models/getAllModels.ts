@@ -36,6 +36,8 @@ export interface ModelCard {
     primary_group_key: string | null;
     model_source?: "api_backed" | "internal_only";
     gateway_status?: "active" | "coming_soon" | "inactive" | "not_listed";
+    /** Every live route needs the customer's own provider key. */
+    gateway_byok_only?: boolean;
     gateway_provider_count?: number;
     gateway_active_provider_count?: number;
     gateway_endpoints?: string[];
@@ -170,13 +172,18 @@ export function summarizeMonitorRowsForModel(
         const status = normalizeGatewayStatus(row.gatewayStatus);
         const key = id || name.toLowerCase();
         const existing = providerById.get(key);
+        // The displayed status follows priority, but any callable route keeps
+        // the provider active (a deranked route next to a coming-soon one).
+        const isActive = Boolean(existing?.is_active) || ACTIVE_GATEWAY_STATUSES.has(status);
         if (!existing || statusPriority(status) < statusPriority(existing.status)) {
             providerById.set(key, {
                 id,
                 name,
                 status,
-                is_active: ACTIVE_GATEWAY_STATUSES.has(status),
+                is_active: isActive,
             });
+        } else if (isActive && !existing.is_active) {
+            existing.is_active = true;
         }
     }
 
@@ -366,6 +373,7 @@ export function mapRawToModelCard(
         gateway_monitor_rows: Array.isArray(raw.gateway_monitor_rows)
             ? raw.gateway_monitor_rows
             : undefined,
+        gateway_byok_only: raw.gateway_byok_only === true ? true : undefined,
     };
 
     return {

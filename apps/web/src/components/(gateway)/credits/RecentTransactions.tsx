@@ -75,6 +75,7 @@ import {
 	type DisplayFormattingPreferences,
 } from "@/lib/displayPreferences";
 import { toast } from "sonner";
+import { fetchWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Transaction = {
 	id: string;
@@ -567,7 +568,7 @@ export default function RecentTransactions({
 					onClick={async (e) => {
 						e.preventDefault();
 						try {
-							const resp = await fetch("/api/stripe/billing-portal", {
+							const resp = await fetchWithStepUp("/api/stripe/billing-portal", {
 								method: "POST",
 								headers: { "Content-Type": "application/json" },
 								body: JSON.stringify({
@@ -595,7 +596,7 @@ export default function RecentTransactions({
 								<TableHead className="w-[220px]">{transactionText("timestamp")}</TableHead>
 								<TableHead className="w-[130px]">{transactionText("amount")}</TableHead>
 								<TableHead className="w-[170px]">{transactionText("reason")}</TableHead>
-								<TableHead className="w-[140px]">{transactionText("status")}</TableHead>
+								<TableHead className="w-[140px]">{transactionText("statusColumn")}</TableHead>
 								<TableHead className="w-[150px]">{transactionText("balance")}</TableHead>
 								<TableHead className="w-[120px]">{transactionText("actions")}</TableHead>
 							</TableRow>
@@ -680,12 +681,12 @@ export default function RecentTransactions({
 												{after !== null ? (
 													<HoverCard>
 														<HoverCardTrigger asChild>
-															<span
-																tabIndex={0}
+															<button
+																type="button"
 																className="cursor-help rounded-sm font-medium tabular-nums underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 															>
 																{formatNanos(after, currency, preferences)}
-															</span>
+															</button>
 														</HoverCardTrigger>
 														<HoverCardContent align="start" className="w-64">
 															<HoverCardBody>

@@ -17,6 +17,7 @@ vi.mock("@/lib/stripe", () => ({
 }));
 
 import {
+	enrollMFAAction,
 	changeEmailAction,
 	changePasswordAction,
 	verifyMFAEnrollmentAction,
@@ -65,8 +66,9 @@ function sessionClient(options: { aal?: { currentLevel: string; nextLevel: strin
 					data: options.aal ?? { currentLevel: "aal1", nextLevel: "aal1" },
 					error: null,
 				}),
+				enroll: vi.fn().mockResolvedValue({ data: { id: FACTOR_ID, totp: { qr_code: "qr", secret: "test" } }, error: null }),
 				listFactors: vi.fn().mockResolvedValue({
-					data: { totp: [{ id: FACTOR_ID, status: "unverified" }] },
+					data: { totp: [], all: [{ id: FACTOR_ID, factor_type: "totp", status: "unverified" }] },
 					error: null,
 				}),
 				challenge: vi.fn().mockResolvedValue({ data: { id: "challenge_1" }, error: null }),
@@ -122,13 +124,57 @@ function expectOtherSessionsRevoked(
 	}
 }
 
-describe("account credential changes end other sessions", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		process.env.PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-		process.env.PUBLIC_SUPABASE_ANON_KEY = "public-anon-key";
+beforeEach(() => {
+	vi.clearAllMocks();
+	process.env.PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+	process.env.PUBLIC_SUPABASE_ANON_KEY = "public-anon-key";
+});
+
+describe("MFA enrolment", () => {
+	it.each([true, false])("handles a Google session with recent sign-in = %s", async (recent) => {
+		const client = sessionClient();
+		client.auth.getUser.mockResolvedValue({
+			data: { user: { id: USER_ID, app_metadata: { provider: "google" } } },
+			error: null,
+		});
+		if (recent) client.auth.getClaims.mockResolvedValue({
+			data: { claims: { amr: [{ method: "oauth", timestamp: Math.floor(Date.now() / 1000) }] } },
+			error: null,
+		});
+		mockCreateClient.mockResolvedValue(client as never);
+		const result = await enrollMFAAction({ data: undefined });
+		expect(result).toMatchObject(recent ? { factorId: FACTOR_ID } : { reauthProvider: "google" });
+		expect(client.auth.mfa.enroll).toHaveBeenCalledTimes(recent ? 1 : 0);
+		if (!recent) {
+			await expect(verifyMFAEnrollmentAction({ data: { factorId: FACTOR_ID, code: "123456" } }))
+				.resolves.toMatchObject({ reauthProvider: "google" });
+			expect(client.auth.mfa.challenge).not.toHaveBeenCalled();
+		}
 	});
 
+	it("rejects a pending factor of a different type", async () => {
+		const client = sessionClient();
+		mockCreateClient.mockResolvedValue(client as never);
+		passwordVerifier();
+		client.auth.mfa.listFactors.mockResolvedValue({
+			data: { all: [{ id: FACTOR_ID, status: "unverified", factor_type: "phone" }], totp: [] },
+			error: null,
+		});
+		await expectActionError(() => verifyMFAEnrollmentAction({
+			data: { factorId: FACTOR_ID, code: "123456", currentPassword: "old-password" },
+		}), "MFA enrollment is not bound to this account");
+		expect(client.auth.mfa.challenge).not.toHaveBeenCalled();
+	});
+
+	it("still requires a password for email accounts", async () => {
+		const client = sessionClient();
+		mockCreateClient.mockResolvedValue(client as never);
+		await expectActionError(() => enrollMFAAction({ data: undefined }), "Enter your current password");
+		expect(client.auth.mfa.enroll).not.toHaveBeenCalled();
+	});
+});
+
+describe("account credential changes end other sessions", () => {
 	it("changing the password checks it without touching the session, then revokes other sessions and app grants", async () => {
 		const supabase = sessionClient();
 		mockCreateClient.mockResolvedValue(supabase as never);

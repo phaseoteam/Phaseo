@@ -3,17 +3,19 @@
 // How: Exposes reusable building blocks for the gateway.
 
 import * as z from "zod";
+import { ThreeDGenerationSchema } from "./three-d-schema";
 import { lazySchema } from "./lazy-schema";
 import type { Endpoint } from "./types";
-import { NativeDecisionsBodySchema, DecisionProviderOptionsSchema, DECISION_QUESTION_CEILING } from "./decisions";
+import { NativeDecisionsBodySchema, DecisionProviderOptionsSchema, DECISION_QUESTION_CEILING, LOCATE_REQUIRES_TEXT_STATE } from "./decisions";
 import { parseAsyncWebhookConfig } from "./async-notifications";
+import { BACKGROUND_COMPLETION_WINDOWS, validateBackgroundOptions } from "./background-windows";
 import {
 	ANTHROPIC_NATIVE_ADVISOR_TOOL_TYPES,
 	ANTHROPIC_NATIVE_WEB_FETCH_TOOL_TYPES,
 	ANTHROPIC_NATIVE_WEB_SEARCH_TOOL_TYPES,
 	OPENAI_NATIVE_WEB_SEARCH_TOOL_TYPES,
 } from "./nativeTools";
-import { isAnthropicSystemMessagePlacementValid } from "./claudeModelCapabilities";
+import { isClaude56, isAnthropicSystemMessagePlacementValid } from "./claudeModelCapabilities";
 
 const ProviderRoutingSchema = lazySchema(() => z.object({
     // Existing gateway routing hints
@@ -34,6 +36,9 @@ const ProviderRoutingSchema = lazySchema(() => z.object({
     requiredDataRegion: z.string().nullable().optional(),
     require_zero_data_retention: z.boolean().nullable().optional(),
     requireZeroDataRetention: z.boolean().nullable().optional(),
+    require_trusted_execution: z.boolean().nullable().optional(),
+    requireTrustedExecution: z.boolean().nullable().optional(),
+    tee: z.boolean().nullable().optional(),
     data_collection: z.enum(["allow", "deny"]).nullable().optional(),
     dataCollection: z.enum(["allow", "deny"]).nullable().optional(),
     zdr: z.boolean().nullable().optional(),
@@ -203,6 +208,11 @@ const GMICloudProviderOptionsSchema = lazySchema(() => z.object({
 	context_length_exceeded_behavior: z.enum(["truncate", "error"]).optional(),
 }).passthrough());
 
+// ScaleDown Compress: "auto" or the fraction of tokens to remove.
+const ScaleDownProviderOptionsSchema = lazySchema(() => z.object({
+	rate: z.union([z.literal("auto"), z.number().gt(0).lt(1)]).optional(),
+}).passthrough());
+
 
 const ResponsesProviderOptionsSchema = lazySchema(() => z.object({
 	openai: OpenAIProviderOptionsSchema.optional(),
@@ -211,6 +221,7 @@ const ResponsesProviderOptionsSchema = lazySchema(() => z.object({
 	deepinfra: DeepInfraProviderOptionsSchema.optional(),
 	fireworks: FireworksProviderOptionsSchema.optional(),
 	gmicloud: GMICloudProviderOptionsSchema.optional(),
+	scaledown: ScaleDownProviderOptionsSchema.optional(),
 }).passthrough());
 
 const OPENAI_ASSISTANT_PHASE_VALUES = new Set(["commentary", "final_answer"]);
@@ -252,6 +263,33 @@ function isFileLike(value: unknown): boolean {
     if (!value || typeof value !== "object") return false;
     const candidate = value as { arrayBuffer?: unknown; stream?: unknown };
     return typeof candidate.arrayBuffer === "function" && typeof candidate.stream === "function";
+}
+
+function validateResponsesMedia(input: unknown, tools: Array<Record<string, any>> | undefined, ctx: z.RefinementCtx): void {
+    if (!Array.isArray(input)) return;
+    for (const [itemIndex, item] of input.entries()) {
+        if (!item || typeof item !== "object") continue;
+        const parts = Array.isArray(item.content) ? item.content : [item];
+        for (const [partIndex, part] of parts.entries()) {
+            if (!part || typeof part !== "object") continue;
+            const path = Array.isArray(item.content) ? ["input", itemIndex, "content", partIndex] : ["input", itemIndex];
+            if (part.type === "input_audio" && ("file_id" in part || typeof part.audio_url === "string")) {
+                const fileId = typeof part.file_id === "string" && part.file_id.trim().length > 0;
+                const dataUrl = typeof part.audio_url === "string" && /^data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(part.audio_url);
+                if (fileId === dataUrl || ("file_id" in part && !fileId) || ("audio_url" in part && !dataUrl)) {
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "input_audio requires exactly one non-empty file_id or base64 audio_url data URL." });
+                }
+                if (dataUrl && part.audio_url.length > 50 * 1024 * 1024) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path, "audio_url"], message: "Inline audio exceeds the 50 MiB data URL limit." });
+            }
+            if (part.type === "input_video_reference") {
+                const valid = part.execution === "server"
+                    ? typeof part.file_id === "string" && part.file_id.trim().length > 0 && part.video_id === undefined
+                    : part.execution === "client" && typeof part.video_id === "string" && part.video_id.trim().length > 0 && part.file_id === undefined;
+                if (!valid) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "input_video_reference requires server execution with file_id or client execution with video_id." });
+                if (!tools?.some((tool) => tool.type === "video_read" && tool.execution === part.execution)) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: "input_video_reference requires a video_read tool with matching execution." });
+            }
+        }
+    }
 }
 
 const UploadFileSchema = lazySchema(() => z.custom<File | Blob>(isFileLike, {
@@ -300,12 +338,33 @@ export const BatchSchema = lazySchema(() => z.object({
 }));
 export type BatchRequest = z.infer<typeof BatchSchema>;
 
+// Gateway-only webhook for a background response (never forwarded upstream). Same shape as video.
+const ResponseWebhookSchema = lazySchema(() => z.object({
+    endpoint_id: z.string().min(1),
+    events: z.array(z.string().min(1)).optional(),
+}).strict().transform((value, ctx) => {
+    const parsed = parseAsyncWebhookConfig("response", value);
+    if (!parsed) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Invalid response webhook configuration. Supported events: response.status_changed, response.completed, response.failed, response.cancelled.",
+        });
+        return z.NEVER;
+    }
+    return parsed;
+}));
+
 // Responses schema (OAI Responses API)
 export const ResponsesSchema = lazySchema(() => z.object({
     model: z.string().min(1),
     input: z.union([z.string(), z.array(z.any()), z.record(z.string(), z.any())]),
     session_id: z.string().trim().min(1).max(256).optional(),
     background: z.boolean().optional(),
+    webhook: ResponseWebhookSchema.optional(),
+    background_options: z.object({
+        completion_window: z.enum(BACKGROUND_COMPLETION_WINDOWS).optional(),
+        continuation_id: z.string().trim().min(1).max(256).optional(),
+    }).strict().optional(),
     include: z.array(z.string()).optional(),
     instructions: z.string().optional(),
     max_output_tokens: z.number().int().positive().optional(),
@@ -314,6 +373,7 @@ export const ResponsesSchema = lazySchema(() => z.object({
     previous_response_id: z.string().optional(),
 	context_management: OpenAIContextManagementSchema.optional(),
     reasoning: z.object({
+        experimental: z.object({ persistent: z.object({ deadline: z.literal("24h") }).strict() }).strict().optional(),
         effort: z.enum(["none", "instant", "minimal", "low", "medium", "high", "xhigh", "max"]).nullable().optional(),
         mode: z.enum(["standard", "pro"]).nullable().optional(),
         summary: z.enum(["auto", "concise", "detailed"]).nullable().optional(),
@@ -350,6 +410,27 @@ export const ResponsesSchema = lazySchema(() => z.object({
     routing: ProviderRoutingSchema,
 }).passthrough().superRefine((obj, ctx) => {
     validateResponsesInputAssistantPhase((obj as any).input, ctx);
+    validateResponsesMedia(obj.input, obj.tools, ctx);
+    if (obj.reasoning?.experimental?.persistent) {
+        if (obj.reasoning.effort != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "effort"], message: "Persistent reasoning cannot be combined with reasoning effort." });
+        if (obj.reasoning.enabled === false) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "enabled"], message: "Persistent reasoning cannot disable reasoning." });
+        if (obj.reasoning.max_tokens != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning", "max_tokens"], message: "Persistent reasoning cannot be combined with a reasoning token budget." });
+        if ((obj as any).reasoning_effort != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reasoning_effort"], message: "Persistent reasoning cannot be combined with reasoning effort." });
+        if ((obj as any).thinking != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["thinking"], message: "Persistent reasoning cannot be combined with thinking controls." });
+        if (!obj.tools?.some((tool) => tool.type === "clock")) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["tools"], message: "Persistent reasoning requires the clock tool." });
+        if (obj.truncation != null) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["truncation"], message: "Persistent reasoning does not support truncation." });
+    }
+    for (const issue of validateBackgroundOptions(obj as Record<string, unknown>)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
+    }
+    if ((obj as any).webhook !== undefined) {
+        if ((obj as any).background !== true) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["webhook"], message: "webhook requires background to be true." });
+        } else if ((obj as any).stream === true) {
+            // A streamed background response is not recorded as a job, so the webhook could never fire.
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["webhook"], message: "webhook requires stream to be false." });
+        }
+    }
 }).transform((obj) => {
     const next: any = { ...obj };
     if (!("prompt_cache_key" in next)) {
@@ -538,12 +619,16 @@ const TextPartSchema = lazySchema(() => z.object({
     ...ContentCacheMarkFields(),
 }));
 
+function normalizeMediaUrl(value: unknown) {
+    return typeof value === "string" ? { url: value } : value;
+}
+
 const ImageUrlPartSchema = lazySchema(() => z.object({
     type: z.literal("image_url"),
-    image_url: z.object({
+    image_url: z.preprocess(normalizeMediaUrl, z.object({
         url: z.string().min(1),
 		detail: z.enum(["auto", "low", "high", "original"]).optional(),
-    }),
+    })),
     ...ContentCacheMarkFields(),
 }));
 
@@ -567,16 +652,16 @@ const AudioUrlPartSchema = lazySchema(() => z.object({
 
 const InputVideoPartSchema = lazySchema(() => z.object({
     type: z.literal("input_video"),
-    video_url: z.object({
+    video_url: z.preprocess(normalizeMediaUrl, z.object({
         url: z.string().url(),
-    }),
+    })),
 }));
 
 const VideoUrlPartSchema = lazySchema(() => z.object({
     type: z.literal("video_url"),
-    video_url: z.object({
+    video_url: z.preprocess(normalizeMediaUrl, z.object({
         url: z.string().url(),
-    }),
+    })),
 }));
 
 // OpenAI Chat file input: base64 `file_data` (a data URL) or an uploaded
@@ -663,7 +748,8 @@ const GatewayDatetimeToolSchema = lazySchema(() => z.object({
 const GatewayWebSearchToolSchema = lazySchema(() => z.object({
 	type: z.enum(["phaseo:web_search", "gateway:web_search"]),
 	parameters: z.object({
-		engine: z.enum(["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish"]).optional(),
+		engine: z.enum(["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish", "deepseek"]).optional(),
+		mode: z.string().optional(),
 		max_results: z.number().int().positive().max(25).optional(),
 		max_total_results: z.number().int().positive().max(100).optional(),
 		search_context_size: z.enum(["low", "medium", "high"]).optional(),
@@ -679,7 +765,8 @@ const GatewayWebSearchToolSchema = lazySchema(() => z.object({
 		language: z.string().optional(),
 		page: z.number().int().min(0).max(10).optional(),
 	}).optional(),
-	engine: z.enum(["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish"]).optional(),
+	engine: z.enum(["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish", "deepseek"]).optional(),
+	mode: z.string().optional(),
 	max_results: z.number().int().positive().max(25).optional(),
 	max_total_results: z.number().int().positive().max(100).optional(),
 	search_context_size: z.enum(["low", "medium", "high"]).optional(),
@@ -699,7 +786,7 @@ const GatewayWebSearchToolSchema = lazySchema(() => z.object({
 const GatewayWebFetchToolSchema = lazySchema(() => z.object({
 	type: z.enum(["phaseo:web_fetch", "gateway:web_fetch"]),
 	parameters: z.object({
-		engine: z.enum(["auto", "native", "direct", "exa", "firecrawl", "parallel"]).optional(),
+		engine: z.enum(["auto", "native", "direct", "exa", "firecrawl", "parallel", "deepseek"]).optional(),
 		max_chars: z.number().int().positive().max(100000).optional(),
 		max_content_tokens: z.number().int().positive().max(100000).optional(),
 		max_uses: z.number().int().positive().optional(),
@@ -707,7 +794,7 @@ const GatewayWebFetchToolSchema = lazySchema(() => z.object({
 		blocked_domains: z.array(z.string().min(1)).optional(),
 		excluded_domains: z.array(z.string().min(1)).optional(),
 	}).optional(),
-	engine: z.enum(["auto", "native", "direct", "exa", "firecrawl", "parallel"]).optional(),
+	engine: z.enum(["auto", "native", "direct", "exa", "firecrawl", "parallel", "deepseek"]).optional(),
 	url: z.string().url().optional(),
 	max_chars: z.number().int().positive().max(100000).optional(),
 	max_content_tokens: z.number().int().positive().max(100000).optional(),
@@ -724,9 +811,9 @@ const GatewayAdvisorToolSchema = lazySchema(() => z.object({
 		model: z.string().min(1).optional(),
 		instructions: z.string().min(1).optional(),
 		forward_transcript: z.boolean().optional(),
-		max_uses: z.number().int().positive().optional(),
-		max_tokens: z.number().int().min(1024).optional(),
-		max_completion_tokens: z.number().int().min(1024).optional(),
+		max_uses: z.number().int().positive().max(8).optional(),
+		max_tokens: z.number().int().min(1024).max(32000).optional(),
+		max_completion_tokens: z.number().int().min(1024).max(32000).optional(),
 		reasoning: z.record(z.string(), z.unknown()).optional(),
 		temperature: z.number().min(0).max(2).optional(),
 	}).optional(),
@@ -734,9 +821,9 @@ const GatewayAdvisorToolSchema = lazySchema(() => z.object({
 	model: z.string().min(1).optional(),
 	instructions: z.string().min(1).optional(),
 	forward_transcript: z.boolean().optional(),
-	max_uses: z.number().int().positive().optional(),
-	max_tokens: z.number().int().min(1024).optional(),
-	max_completion_tokens: z.number().int().min(1024).optional(),
+	max_uses: z.number().int().positive().max(8).optional(),
+	max_tokens: z.number().int().min(1024).max(32000).optional(),
+	max_completion_tokens: z.number().int().min(1024).max(32000).optional(),
 	reasoning: z.record(z.string(), z.unknown()).optional(),
 	temperature: z.number().min(0).max(2).optional(),
 }));
@@ -746,17 +833,17 @@ const GatewaySubagentToolSchema = lazySchema(() => z.object({
 	parameters: z.object({
 		model: z.string().min(1).optional(),
 		instructions: z.string().min(1).optional(),
-		max_uses: z.number().int().positive().optional(),
-		max_tokens: z.number().int().min(1024).optional(),
-		max_completion_tokens: z.number().int().min(1024).optional(),
+		max_uses: z.number().int().positive().max(8).optional(),
+		max_tokens: z.number().int().min(1024).max(32000).optional(),
+		max_completion_tokens: z.number().int().min(1024).max(32000).optional(),
 		reasoning: z.record(z.string(), z.unknown()).optional(),
 		temperature: z.number().min(0).max(2).optional(),
 	}).optional(),
 	model: z.string().min(1).optional(),
 	instructions: z.string().min(1).optional(),
-	max_uses: z.number().int().positive().optional(),
-	max_tokens: z.number().int().min(1024).optional(),
-	max_completion_tokens: z.number().int().min(1024).optional(),
+	max_uses: z.number().int().positive().max(8).optional(),
+	max_tokens: z.number().int().min(1024).max(32000).optional(),
+	max_completion_tokens: z.number().int().min(1024).max(32000).optional(),
 	reasoning: z.record(z.string(), z.unknown()).optional(),
 	temperature: z.number().min(0).max(2).optional(),
 }));
@@ -1106,13 +1193,24 @@ const AnthropicToolChoiceSchema = lazySchema(() => z.union([
 // Mid-conversation system message
 // (https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages).
 // Strict, so the beta-only `clear_at` is refused rather than dropped;
-// `tool_addition` and `tool_removal` blocks fail the text schema.
+// Tool changes require a native 5.6 route and the inline tools beta.
 // With `output_config.effort` and empty content it is an effort-only message
 // (https://platform.claude.com/docs/en/build-with-claude/effort-per-message);
 // the gateway adds the beta header itself.
+const ClaudeToolReference = z.object({ type: z.literal("tool_reference"), name: z.string().min(1) }).strict();
+const ClaudeToolChange = z.discriminatedUnion("type", [
+	z.object({ type: z.literal("tool_removal"), tool: ClaudeToolReference }).strict(),
+	z.object({
+		type: z.literal("tool_addition"),
+		tool: z.union([ClaudeToolReference, z.object({
+			type: z.literal("tool_definition"),
+			definition: z.object({ name: z.string().min(1), input_schema: z.record(z.string(), z.any()) }).passthrough(),
+		}).strict()]),
+	}).strict(),
+]);
 const AnthropicSystemMessageSchema = lazySchema(() => z.object({
     role: z.literal("system"),
-    content: z.union([z.string(), z.array(AnthropicTextContentSchema)]),
+    content: z.union([z.string(), z.array(z.union([AnthropicTextContentSchema, ClaudeToolChange]))]),
     output_config: z.object({
         effort: z.enum(["low", "medium", "high", "xhigh", "max"]),
     }).strict().optional(),
@@ -1199,13 +1297,26 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
 		z.object({ type: z.literal("between_tools") }).passthrough(),
 		z.object({
 			type: z.literal("adaptive"),
-			display: z.enum(["summarized", "omitted"]).optional(),
+			display: z.enum(["summarized", "omitted", "titles"]).optional(),
+			block_binding: z.object({ prefix_mismatch_behavior: z.enum(["error", "drop_block"]) }).strict().optional(),
 		}).passthrough(),
 	]).optional(),
 	// https://platform.claude.com/docs/en/api/messages/create
 	inference_geo: z.string().nullable().optional(),
+	mcp_servers: z.array(z.object({
+		type: z.literal("url"),
+		name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+		authorization_token: z.string().min(1).optional(),
+		url: z.string().url().regex(/^https:\/\//i),
+	}).strict()).min(1).optional(),
+	output_format: z.object({ type: z.literal("json_schema"), schema: z.record(z.string(), z.any()) }).optional(),
 	output_config: z.object({
 		effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
+		task_budget: z.object({
+			type: z.literal("tokens"),
+			total: z.number().int().min(20000),
+			remaining: z.number().int().optional(),
+		}).strict().optional(),
 		format: z.object({
 			type: z.literal("json_schema"),
 			schema: z.record(z.string(), z.any()),
@@ -1246,7 +1357,21 @@ export const AnthropicMessagesSchema = lazySchema(() => z.object({
     beta: BetaOptionsSchema,
     provider: ProviderRoutingSchema,
     routing: ProviderRoutingSchema,
-}).passthrough());
+}).passthrough().superRefine((body, ctx) => {
+	const modern = isClaude56(body.model);
+	if (body.thinking?.block_binding !== undefined && body.thinking.type !== "adaptive") {
+		ctx.addIssue({ code: "custom", path: ["thinking", "block_binding"], message: "Block binding requires adaptive thinking." });
+	}
+	if (modern && body.fallbacks !== undefined) {
+		ctx.addIssue({ code: "custom", path: ["fallbacks"], message: "Provider-managed fallbacks are unavailable on Phaseo." });
+	}
+	if (body.thinking?.type === "adaptive" && body.thinking.display === "titles" && (!modern || !body.stream)) {
+		ctx.addIssue({ code: "custom", path: ["thinking", "display"], message: "Thinking titles require a streaming Claude 5.6 request." });
+	}
+	if (!modern && body.messages.some(m => m.role === "system" && Array.isArray(m.content) && m.content.some(b => b.type !== "text"))) {
+		ctx.addIssue({ code: "custom", path: ["messages"], message: "Inline tool changes require Claude 5.6." });
+	}
+}));
 
 export type AnthropicMessagesRequest = z.infer<typeof AnthropicMessagesSchema>;
 
@@ -1491,6 +1616,20 @@ export const ImagesGenerationSchema = lazySchema(() => z.object({
     height: z.number().int().optional(),
     seed: z.number().int().optional(),
     prompt_optimizer: z.boolean().optional(),
+    // Provider settings that executors read from the request (Baidu, DeepInfra, OVHcloud,
+    // MiniMax, Together); each route's catalogue params say which it accepts. Without
+    // them here, validation drops the fields before the provider sees them.
+    negative_prompt: z.string().optional(),
+    steps: z.number().int().min(1).optional(),
+    num_inference_steps: z.number().int().min(1).optional(),
+    guidance: z.number().optional(),
+    guidance_scale: z.number().optional(),
+    prompt_extend: z.boolean().optional(),
+    prompt_upsampling: z.boolean().optional(),
+    disable_prompt_enhanced: z.boolean().optional(),
+    watermark: z.boolean().optional(),
+    safety_tolerance: z.number().int().min(0).optional(),
+    area: z.string().min(1).optional(),
     echo_upstream_request: z.boolean().optional(),
     debug: DebugOptionsSchema,
     beta: BetaOptionsSchema,
@@ -1499,6 +1638,27 @@ export const ImagesGenerationSchema = lazySchema(() => z.object({
 }).superRefine((request, ctx) => {
     validateMiniMaxImageRequest(request, ctx, { allowSubjectReference: false });
     const model = request.model.trim().toLowerCase().replace(/^openai\//, "");
+    // Same size and resolution rules as image edits for Grok Imagine Image 2.0.
+    if (model.split("/").pop() === "grok-imagine-image-2.0") {
+        const size = request.size?.toLowerCase();
+        const resolution = request.resolution?.toLowerCase();
+        if (size && resolution && size !== resolution) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["size"],
+                message: "Grok Imagine Image 2.0 size and resolution must match when both are provided",
+            });
+        }
+        for (const [field, value] of [["size", size], ["resolution", resolution]] as const) {
+            if (value && value !== "1k" && value !== "2k") {
+                ctx.addIssue({
+                    code: "custom",
+                    path: [field],
+                    message: `Grok Imagine Image 2.0 ${field} must be 1k or 2k`,
+                });
+            }
+        }
+    }
     const isGptImage = model.startsWith("gpt-image-") || model === "chatgpt-image-latest";
     if (!isGptImage) {
         for (const field of ["complexity", "frame_count", "frame_duration_ms", "svg"] as const) {
@@ -1506,8 +1666,10 @@ export const ImagesGenerationSchema = lazySchema(() => z.object({
                 ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `${field} is only supported by GPT Image 2.6 models` });
             }
         }
-        if (request.output_format === "gif" || request.output_format === "svg") {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["output_format"], message: `${request.output_format} output is only supported by GPT Image 2.6 models` });
+        // Nano Banana 3 writes layered SVG itself (Gemini's SVG_LAYERING task), so it needs no svg.model.
+        const nativeSvg = request.output_format === "svg" && /nano-banana-3/.test(model);
+        if (request.output_format === "gif" || (request.output_format === "svg" && !nativeSvg)) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["output_format"], message: `${request.output_format} output is only supported by GPT Image 2.6 and Nano Banana 3 models` });
         }
         return;
     }
@@ -1583,7 +1745,7 @@ export const ImagesEditSchema = lazySchema(() => z.object({
     size: z.string().optional(),
     resolution: z.string().min(1).optional(),
     n: ImageEditOptionalInteger(1, 10),
-    quality: z.enum(["standard", "low", "medium", "high", "xhigh", "max", "auto"]).optional(),
+    quality: z.enum(["standard", "low", "medium", "high", "xhigh", "max", "auto", "fast", "quality"]).optional(),
     stream: ImageEditOptionalBoolean,
     partial_images: ImageEditOptionalInteger(0, 3),
     response_format: z.enum(["url", "b64_json"]).optional(),
@@ -1617,6 +1779,9 @@ export const ImagesEditSchema = lazySchema(() => z.object({
 }).superRefine((body, ctx) => {
     validateMiniMaxImageRequest(body, ctx, { allowSubjectReference: true });
     const model = body.model.split("/").pop()?.toLowerCase();
+    if ((body.quality === "fast" || body.quality === "quality") && model !== "flux-3.1-image") {
+        ctx.addIssue({ code: "custom", path: ["quality"], message: "fast and quality require FLUX 3.1 Image" });
+    }
     const isDallE2 = model === "dall-e-2";
     const isGptImage = model?.startsWith("gpt-image-") || model === "chatgpt-image-latest";
     const isGptImage25 = isGptImage25Model(model);
@@ -1830,8 +1995,14 @@ const DecisionInstructionsSchema = lazySchema(() => z.union([
     z.array(z.any()),
 ]));
 
+/** A legacy-format audio clip: `data:audio/<format>;base64,<data>`. */
+export const LEGACY_DECISION_AUDIO_DATA_URL = /^data:audio\/(wav|x-wav|wave|mp3|mpeg|flac|m4a|mp4|ogg);base64,[A-Za-z0-9+/]+={0,2}$/i;
+
 const DecisionQuestionSchema = lazySchema(() => z.discriminatedUnion("type", [
     z.object({ type: z.literal("box"), instructions: DecisionInstructionsSchema }).strict(),
+    // Perplexity ignores every member besides type and instructions; reject them
+    // here rather than silently dropping criteria the caller expected to matter.
+    z.object({ type: z.literal("locate"), instructions: z.string().min(1).max(50_000) }).strict(),
     z.object({
         type: z.literal("noul"),
         instructions: DecisionInstructionsSchema,
@@ -1847,7 +2018,54 @@ const DecisionQuestionSchema = lazySchema(() => z.discriminatedUnion("type", [
             (criteria) => Object.keys(criteria).length > 0,
             { message: "Choice questions require at least one criterion." },
         ),
+        // Every option that applies, each with its own probability (typed-answer routes only).
+        multiple: z.boolean().optional(),
     }).passthrough(),
+    // Every option ordered best first, or the best top_k. Routes that return choice
+    // probabilities answer it (see routeGivesChoiceProbabilities).
+    z.object({
+        type: z.literal("ranking"),
+        instructions: DecisionInstructionsSchema,
+        criteria: z.record(z.string(), z.string().nullable()).refine(
+            (criteria) => Object.keys(criteria).length >= 2,
+            { message: "Ranking questions require at least two criteria." },
+        ),
+        // Generated SDKs (C#, PHP) send null for an unset optional field; null means "rank every option".
+        top_k: z.number().int().min(1).nullable().optional(),
+    }).strict().superRefine((question, ctx) => {
+        if (typeof question.top_k === "number" && question.top_k > Object.keys(question.criteria).length) {
+            ctx.addIssue({ code: "custom", path: ["top_k"], message: "top_k cannot exceed the number of criteria." });
+        }
+    }),
+    // Typed answers (Liquid d1.2): read a value or every matching passage from the state.
+    z.object({ type: z.literal("text"), instructions: DecisionInstructionsSchema }).strict(),
+    z.object({ type: z.literal("date"), instructions: DecisionInstructionsSchema }).strict(),
+    z.object({ type: z.literal("spans"), instructions: DecisionInstructionsSchema }).strict(),
+    z.object({
+        type: z.literal("number"),
+        instructions: DecisionInstructionsSchema,
+        unit: z.string().min(1).max(64).optional(),
+        // With a range the answer is an estimate (median and p10/p90) rather than a read value.
+        range: z.tuple([z.number().finite(), z.number().finite()])
+            .refine(([low, high]) => low < high, { message: "range must be [low, high] with low below high." })
+            .optional(),
+        step: z.number().finite().positive().optional(),
+    }).strict().superRefine((question, ctx) => {
+        if (question.step === undefined) return;
+        if (!question.range) {
+            ctx.addIssue({ code: "custom", path: ["step"], message: "step needs a range." });
+            return;
+        }
+        const steps = (question.range[1] - question.range[0]) / question.step;
+        if (Math.abs(steps - Math.round(steps)) > 1e-9) {
+            ctx.addIssue({ code: "custom", path: ["step"], message: "step must divide high - low." });
+        }
+    }),
+    z.object({
+        type: z.literal("boxes"),
+        instructions: DecisionInstructionsSchema,
+        max: z.number().int().min(1).max(16).optional(),
+    }).strict(),
     z.object({
         type: z.literal("score"),
         instructions: DecisionInstructionsSchema,
@@ -1855,17 +2073,23 @@ const DecisionQuestionSchema = lazySchema(() => z.discriminatedUnion("type", [
     }).passthrough(),
 ]));
 
+export const DecisionImageSchema = lazySchema(() => z.union([
+    z.string().regex(/^[Dd][Aa][Tt][Aa]:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
+    z.object({
+        content_type: z.enum(["image/png", "image/jpeg", "image/webp"]),
+        base64: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
+    }),
+]));
+
 export const LegacyDecisionsSchema = lazySchema(() => z.object({
     provider_options: DecisionProviderOptionsSchema.optional(),
     model: z.string().min(1).default("typesafe/jev-1.13.0"),
     state: DecisionsStateSchema,
-    images: z.array(z.union([
-        z.string().regex(/^[Dd][Aa][Tt][Aa]:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/),
-        z.object({
-            content_type: z.enum(["image/png", "image/jpeg", "image/webp"]),
-            base64: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/),
-        }),
-    ])).max(4).optional(),
+    images: z.array(DecisionImageSchema).max(32).optional(),
+    // Audio clips as base64 data URLs, for routes whose model hears audio. Older gateways
+    // ignored this field, so anything that is not 1–8 valid clips is still ignored
+    // (see decodeDecisionsRequest) rather than refused.
+    audio: z.unknown().optional(),
     questions: z.record(z.string().min(1).max(128), DecisionQuestionSchema)
         .refine((questions) => Object.keys(questions).length > 0, {
             message: "At least one decision question is required.",
@@ -1898,8 +2122,12 @@ export const DecisionsSchema = lazySchema(() => z.union([OpenAIDecisionsSchema, 
     const hasImages = Array.isArray(body.questions) ? typeof body.input !== "string" && Array.isArray(body.input) && body.input.some(message =>
         typeof message.content !== "string" && message.content.some(part => part.type === "input_image"))
         : Array.isArray(body.images) && body.images.length > 0;
-    if (questions.some(question => question.type === "box") && !hasImages) {
+    if (questions.some(question => question.type === "box" || question.type === "boxes") && !hasImages) {
         ctx.addIssue({ code: "custom", path: ["questions"], message: "Box questions require image input." });
+    }    // The native format checks its own `input`; this covers the state/map format.
+    if (!Array.isArray(body.questions) && questions.some(question => question.type === "locate") &&
+        (typeof (body as { state?: unknown }).state !== "string" || hasImages)) {
+        ctx.addIssue({ code: "custom", path: ["state"], message: LOCATE_REQUIRES_TEXT_STATE });
     }
 }));
 export type DecisionsRequest = z.infer<typeof DecisionsSchema>;
@@ -1967,7 +2195,11 @@ export const AudioSpeechSchema = lazySchema(() => z.object({
 				: compactModel === "elevenv3"
 					? 5000
 					: 10000;
-	if (isElevenLabs && body.input.length > elevenLabsLimit) {
+	if (normalizedModel === "heygen/heygen-voice-1-turbo:free") {
+		if ([...body.input].length > 10_000) {
+			ctx.addIssue({ code: "custom", path: ["input"], message: "HeyGen Turbo Free speech input must be at most 10,000 characters" });
+		}
+	} else if (isElevenLabs && body.input.length > elevenLabsLimit) {
 		ctx.addIssue({ code: "custom", path: ["input"], message: `Speech input must be at most ${elevenLabsLimit} characters for this ElevenLabs model` });
 	} else if (!isElevenLabs && !isMiniMax && !isXAi && body.input.length > 4096) {
 		ctx.addIssue({ code: "custom", path: ["input"], message: "Speech input must be at most 4096 characters for this provider" });
@@ -2016,6 +2248,8 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 		z.boolean().optional(),
 	),
 	output_content: z.string().optional(),
+	// Cohere Transcribe 2 only (https://docs.cohere.com/v2/docs/transcribe).
+	transcript_mode: z.enum(["verbatim", "clean"]).optional(),
 	session_id: z.string().trim().min(1).max(256).optional(),
     // Per-model rules live in the superRefine below (Voxtral 3 takes phrases).
     context_bias: z.array(z.string().min(1)).optional(),
@@ -2043,7 +2277,7 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     const model = body.model.split("/").pop()?.toLowerCase() ?? "";
     const isMistralTranscription = body.model.toLowerCase().startsWith("mistral/") || model.startsWith("voxtral-");
     const isGptTranscribe = model === "gpt-transcribe";
-    const isStepTranscription = ["stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model);
+    const isStepTranscription = ["stepaudio-3-asr-max", "stepaudio-2.5-asr", "stepaudio-2-asr-pro", "step-asr-1.1-stream"].includes(model);
     const isDiarize = model === "gpt-4o-transcribe-diarize";
     const isMorpheusTranscription = body.model.toLowerCase().startsWith("morpheus/");
 	// Voxtral 3 changed context_bias: phrases with spaces and no fixed count.
@@ -2052,12 +2286,24 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	const isXAiTranscription = body.model.toLowerCase().startsWith("spacex-ai/") || model === "grok-transcribe" || model.startsWith("grok-voice-transcribe");
 	const isMetaTranscription = model === "muse-voice-transcribe-1.0";
 	const isElevenLabsTranscription = body.model.toLowerCase().startsWith("eleven-labs/") || model.startsWith("scribe-");
+	// AssemblyAI Sync STT (universal-3-6-pro and successors): file or a public audio URL, language
+	// codes and keyterms (at most 100 terms, 8000 characters in all).
+	const isAssemblyAITranscription = body.model.toLowerCase().startsWith("assemblyai/") || /^universal-\d/.test(model);
+	// Fish Audio /v1/asr (transcribe-2-pro and older): file or a public audio URL, one language hint,
+	// keyterms (at most 128, each at most 50 characters and 8 words), Pro audio up to 60 minutes.
+	const isFishTranscription = body.model.toLowerCase().startsWith("fish-audio/") || /^transcribe-(?:\d|stream-\d)/.test(model);
+	// Gemini batch transcription (gemini-3.5-transcribe, gemini-transcribe-1): keywords map to custom_vocabulary.
+	const isGeminiTranscription = /^gemini-(?:[\d.]+-)?transcribe(?:-\d+)?$/.test(model);
     const sources = [body.file, body.file_url, body.s3_presigned_url, body.file_id].filter(Boolean);
     if (isMistralTranscription && sources.length !== 1) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "Mistral transcription requires exactly one of file, file_url, or file_id" });
 	} else if (isElevenLabsTranscription && sources.length !== 1) {
 		ctx.addIssue({ code: "custom", path: ["file"], message: "ElevenLabs transcription requires exactly one of file, file_url, or s3_presigned_url" });
-	} else if (!isMistralTranscription && !isMorpheusTranscription && !isElevenLabsTranscription && !body.file) {
+	} else if (isAssemblyAITranscription && sources.length !== 1) {
+		ctx.addIssue({ code: "custom", path: ["file"], message: "AssemblyAI transcription requires exactly one of file, file_url, or s3_presigned_url" });
+	} else if (isFishTranscription && sources.length !== 1) {
+		ctx.addIssue({ code: "custom", path: ["file"], message: "Fish Audio transcription requires exactly one of file, file_url, or s3_presigned_url" });
+	} else if (!isMistralTranscription && !isMorpheusTranscription && !isElevenLabsTranscription && !isAssemblyAITranscription && !isFishTranscription && !body.file) {
         ctx.addIssue({ code: "custom", path: ["file"], message: "file is required" });
 	} else if (isMorpheusTranscription && sources.length !== 1) {
 		ctx.addIssue({ code: "custom", path: ["file"], message: "Morpheus transcription requires exactly one of file, file_url, or s3_presigned_url" });
@@ -2068,9 +2314,9 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	// limit comes from each route's stored max_file_size_bytes and the provider's
 	// adapter (see OPENAI_COMPAT_TRANSCRIPTION_MAX_BYTES).
 	const isOpenWhisperLargeV3 = model === "whisper-large-v3" || model === "whisper-large-v3-turbo";
-	const maxFileBytes = isElevenLabsTranscription ? 5 * 1024 * 1024 * 1024 : isXAiTranscription ? 500 * 1024 * 1024 : isMetaTranscription ? 32 * 1024 * 1024 : isOpenWhisperLargeV3 ? 2048 * 1024 * 1024 : 25 * 1024 * 1024;
+	const maxFileBytes = isElevenLabsTranscription ? 5 * 1024 * 1024 * 1024 : isXAiTranscription ? 500 * 1024 * 1024 : isMetaTranscription ? 32 * 1024 * 1024 : isOpenWhisperLargeV3 ? 2048 * 1024 * 1024 : isFishTranscription ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
     if (!isMistralTranscription && body.file && body.file.size > maxFileBytes) {
-		ctx.addIssue({ code: "custom", path: ["file"], message: `Transcription files must be ${isElevenLabsTranscription ? "5 GB" : isXAiTranscription ? "500 MB" : isMetaTranscription ? "32 MB" : isOpenWhisperLargeV3 ? "2048 MB" : "25 MB"} or smaller` });
+		ctx.addIssue({ code: "custom", path: ["file"], message: `Transcription files must be ${isElevenLabsTranscription ? "5 GB" : isXAiTranscription ? "500 MB" : isMetaTranscription ? "32 MB" : isOpenWhisperLargeV3 ? "2048 MB" : isFishTranscription ? "100 MB" : "25 MB"} or smaller` });
     }
     const file = body.file;
     const filename = file && typeof File !== "undefined" && file instanceof File ? file.name.toLowerCase() : "";
@@ -2090,11 +2336,14 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
 	if (!isMistralTranscription && ((body.temperature ?? 0) < 0 || (body.temperature ?? 0) > (isElevenLabsTranscription ? 2 : 1))) {
 		ctx.addIssue({ code: "custom", path: ["temperature"], message: `temperature must be between 0 and ${isElevenLabsTranscription ? 2 : 1}` });
     }
-    if (body.languages && !isGptTranscribe) {
-        ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe" });
+    if (body.languages && !isGptTranscribe && !isAssemblyAITranscription) {
+        ctx.addIssue({ code: "custom", path: ["languages"], message: "languages is only supported by gpt-transcribe and AssemblyAI transcription" });
     }
-	if (body.keywords && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription) {
+	if (body.keywords && model !== "moss-transcribe-diarize-pro" && !isGptTranscribe && !isXAiTranscription && !isElevenLabsTranscription && !isMetaTranscription && !isStepTranscription && !isAssemblyAITranscription && !isFishTranscription && !isGeminiTranscription) {
         ctx.addIssue({ code: "custom", path: ["keywords"], message: "keywords is not supported by this transcription model" });
+    }
+    if (body.transcript_mode && !(body.model.toLowerCase().startsWith("cohere/") || model.startsWith("cohere-transcribe"))) {
+        ctx.addIssue({ code: "custom", path: ["transcript_mode"], message: "transcript_mode is only supported by Cohere Transcribe models" });
     }
     if (body.language && body.languages) {
         ctx.addIssue({ code: "custom", path: ["languages"], message: "Send either language or languages, not both" });
@@ -2106,6 +2355,18 @@ export const AudioTranscriptionSchema = lazySchema(() => z.object({
     }
 	if (isElevenLabsTranscription && (body.keywords?.length ?? 0) > 1000) {
 		ctx.addIssue({ code: "custom", path: ["keywords"], message: "ElevenLabs supports at most 1000 keyterms" });
+	}
+	if (isAssemblyAITranscription && ((body.keywords?.length ?? 0) > 100 || (body.keywords ?? []).join("").length > 8000)) {
+		ctx.addIssue({ code: "custom", path: ["keywords"], message: "AssemblyAI supports at most 100 keyterms and 8000 characters in all" });
+	}
+	if (isFishTranscription && (body.keywords?.length ?? 0) > 128) {
+		ctx.addIssue({ code: "custom", path: ["keywords"], message: "Fish Audio supports at most 128 keyterms" });
+	}
+	for (const [index, keyword] of (isFishTranscription ? body.keywords ?? [] : []).entries()) {
+		// Fish Audio: at most 50 characters and 8 words; no ASCII comma, backslash, < > [ ] { }.
+		if (keyword.length > 50 || keyword.trim().split(/\s+/).length > 8 || /[,<>{}\[\]\\]/.test(keyword)) {
+			ctx.addIssue({ code: "custom", path: ["keywords", index], message: "Fish Audio keyterms must be at most 50 characters and 8 words, without commas, backslashes or < > [ ] { }" });
+		}
 	}
 	for (const [index, keyword] of (isElevenLabsTranscription ? body.keywords ?? [] : []).entries()) {
 		// ElevenLabs: "at most 50 characters", "at most 5 words".
@@ -2487,6 +2748,13 @@ export const MusicGenerateSchema = lazySchema(() => z.object({
     prompt: z.string().optional(),
     duration: z.number().int().positive().optional(),
     format: z.enum(["mp3", "wav", "ogg", "aac"]).optional(),
+    input_audio: z.object({
+        data: z.string().min(1).optional(),
+        url: z.string().url().optional(),
+        format: z.enum(["wav", "mp3", "flac", "m4a", "ogg"]).optional(),
+    }).strict().refine((audio) => Boolean(audio.data) !== Boolean(audio.url), {
+        message: "input_audio requires exactly one of data or url",
+    }).optional(),
     provider: ProviderRoutingSchema,
     routing: ProviderRoutingSchema,
     suno: z.object({
@@ -2587,6 +2855,7 @@ export function schemaFor(endpoint: Endpoint): z.ZodTypeAny | null {
         case "batch": return BatchSchema;
         case "ocr": return OcrSchema;
         case "parse": return ParseSchema;
+        case "3d.generate": return ThreeDGenerationSchema;
         case "music.generate": return MusicGenerateSchema;
         case "files.upload":
         case "files.list":

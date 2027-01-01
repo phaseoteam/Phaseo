@@ -1,9 +1,28 @@
 # Intelligence Index v5 rollout
 
-Preparation as of 27 October 2026. The official methodology page still described
-v4.3.2 when checked; these tests use synthetic v5 data, not released v5 results.
-The read-only full frontend extraction returned 715 configurations and only
-methodology `4.3.2`. No production data was changed for this preparation.
+## December 2026 update
+
+Reviewed the official sources below on 18 December 2026 at 15:39 UTC.
+The API and methodology both report **v5.1**. Keep the v5 IDs and record the
+full version on each result. Use AA's published composite (higher is better)
+and evaluation cost in USD (lower is better). Do not recompute the composite.
+
+The nine evaluations span four equally weighted categories.
+
+- Knowledge Work includes AA-Briefcase v1.1, AutomationBench-AA 1.5 and GDP.pdf v1.1.
+- Coding includes Terminal-Bench 4.1 and FrontierCode-AA 2.0.
+- Science includes FrontierPhysics and Terminal-Bench-Science 0.1.
+- General includes AA-Omniscience v1.1 and HLE-Diamond.
+
+Since v5.0.2, FrontierPhysics replaces CritPt v2 (Hard Subset) at 10%.
+AutomationBench-AA runs each task three times. GDP.pdf uses agents for
+generation and grading.
+
+The API documents Coding and Agentic as permanently null. Retain their
+empty metadata for the four-board publication contract. The explorer only
+offers populated metrics. Historical scores remain available. The six
+Capability Indexes have separate versions and incomplete coverage. Keep
+them out of Intelligence Index rankings and snapshot version checks.
 
 Sources: [methodology](https://artificialanalysis.ai/methodology/intelligence-benchmarking),
 [API documentation](https://artificialanalysis.ai/data-api/docs).

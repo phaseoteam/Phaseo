@@ -70,6 +70,15 @@ describe("keyboard shortcuts", () => {
 		expect(() => validateKeybindings({})).toThrow("list");
 	});
 
+	it("sends and goes to the next chat on a chord no other message box key uses", () => {
+		const rows = keybindingRows([]);
+		const row = rows.find(value => value.command === "composer.sendAndNextChat");
+		expect(row).toMatchObject({ key: "alt+enter", when: "composerFocused", source: "Default" });
+		expect(keybindingConflicts(rows, row!)).toEqual([]);
+		// Mod+Enter keeps its jobs: the send key when chosen, and steer or queue while a turn runs.
+		expect(rows.find(value => value.command === "composer.sendAlternate")?.key).toBe("mod+enter");
+	});
+
 	it("keeps keybindings.json and falls back to defaults when a hand edit breaks it", () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-keybindings-"));
 		try {

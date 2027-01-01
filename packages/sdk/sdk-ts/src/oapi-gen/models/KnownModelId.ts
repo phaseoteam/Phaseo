@@ -178,6 +178,7 @@ export type KnownModelId =
   | "google/imagen-4.0-preview"
   | "google/lyria-3-clip-preview"
   | "google/lyria-3-pro-preview"
+  | "google/lyria-4"
   | "google/veo-3.1"
   | "google/veo-3.1-fast"
   | "google/veo-3.1-fast-preview"

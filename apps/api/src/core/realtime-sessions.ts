@@ -9,11 +9,8 @@ import { loadPriceCard } from "@pipeline/pricing/loader";
 import { computeBill } from "@pipeline/pricing/engine";
 import type { PriceCard } from "@pipeline/pricing/types";
 import { ulid } from "@pipeline/before/genId";
-import { fetchGatewayContext } from "@pipeline/before/context";
-import { buildProviderCandidatesWithDiagnostics } from "@pipeline/before/utils";
-import { applyWorkspacePolicy, fetchWorkspacePolicy } from "@pipeline/before/workspacePolicy";
 import { enqueueAsyncGenAiOtlpExport } from "@observability/otlp-export";
-import { isLiveModel, liveConfig, createLiveConfig, priceLiveUsage, assertLiveFinalUsage, livePolicyCandidates, liveUsageMeters, LIVE_VOICES, type LiveUsage } from "./live-sessions";
+import { isLiveModel, liveConfig, createLiveConfig, priceLiveUsage, assertLiveFinalUsage, livePolicyCandidates, liveVoiceCard, withLiveUsageMeters, LIVE_VOICES, type LiveUsage } from "./live-sessions";
 import {
 	ELEVENLABS_DEFAULT_VOICE,
 	ELEVENLABS_PROVIDER,
@@ -25,6 +22,7 @@ import {
 import {
 	MISTRAL_REALTIME_MAX_DURATION_SECONDS,
 	MISTRAL_REALTIME_PROVIDER,
+	isMistralRealtimeProvider,
 	isMistralRealtimeModel,
 	mistralCanonicalModel,
 	mistralProviderModel,
@@ -37,6 +35,12 @@ import {
 	elevenLabsScribeProviderModel,
 	isElevenLabsScribeRealtimeModel,
 } from "./elevenlabs-scribe-realtime";
+import {
+	isGoogleLiveTranslateModel,
+	resolveGoogleLiveThinkingLevel,
+	type GoogleLiveThinkingLevel,
+	type GoogleLiveTranslation,
+} from "./google-live-models";
 
 export const REALTIME_INITIAL_HOLD_NANOS = 5_000_000_000;
 export const REALTIME_HOLD_INCREMENT_NANOS = 5_000_000_000;
@@ -80,11 +84,11 @@ const GOOGLE_LIVE_CONSTRAINED_URL =
 // "elevenlabs-scribe" is internal: Scribe Live sessions are provider "elevenlabs" in the
 // catalogue and on the session row, but use a different protocol and billing from the
 // Eleven Realtime voice models. realtimeCatalogueProvider maps it back.
-export type RealtimeProvider = "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral";
+export type RealtimeProvider = "meta" | "openai" | "x-ai" | "spacex-ai" | "google-ai-studio" | "elevenlabs" | "elevenlabs-scribe" | "mistral" | "mistral-zdr";
 
 /** Streaming transcription: no voice, no instructions, billed on the audio the relay forwards. */
 export function isRealtimeTranscriptionProvider(provider: string | null | undefined): boolean {
-	return provider === MISTRAL_REALTIME_PROVIDER || provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER;
+	return isMistralRealtimeProvider(provider) || provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER;
 }
 
 /** The catalogue provider id (routes, prices, workspace policy, session rows). */
@@ -97,7 +101,7 @@ export function realtimeCatalogueProvider(provider: RealtimeProvider): string {
  * per-turn usage events, so the relay meters the connection's wall clock.
  */
 export function isDurationBilledRealtimeProvider(provider: string | null | undefined): boolean {
-	return provider === "x-ai" || provider === "spacex-ai" || provider === ELEVENLABS_PROVIDER;
+	return provider === "meta" || provider === "x-ai" || provider === "spacex-ai" || provider === ELEVENLABS_PROVIDER;
 }
 
 /**
@@ -110,7 +114,7 @@ export function isRelayMeteredRealtimeProvider(provider: string | null | undefin
 }
 export type RealtimeSource = "api" | "chat";
 export type RealtimeTerminalStatus = "completed" | "failed" | "cancelled" | "expired";
-export type GoogleRealtimeThinkingLevel = "low" | "medium" | "high";
+export type GoogleRealtimeThinkingLevel = GoogleLiveThinkingLevel;
 
 export function isRealtimeRelaySecret(value: string): boolean {
 	return /^rtsec_[0-9a-hjkmnp-tv-z]{52}$/.test(value);
@@ -143,10 +147,11 @@ export function realtimeOtelContext(
 }
 
 export function realtimeMaxDurationSeconds(provider: RealtimeProvider, model?: string | null): number {
+	if (provider === "meta") return 60 * 60;
 	if (provider === "google-ai-studio") return GOOGLE_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === "x-ai" || provider === "spacex-ai") return XAI_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_REALTIME_MAX_DURATION_SECONDS;
-	if (provider === MISTRAL_REALTIME_PROVIDER) return MISTRAL_REALTIME_MAX_DURATION_SECONDS;
+	if (isMistralRealtimeProvider(provider)) return MISTRAL_REALTIME_MAX_DURATION_SECONDS;
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return ELEVENLABS_SCRIBE_MAX_DURATION_SECONDS;
 	if (model && isLiveModel(model)) return LIVE_MAX_DURATION_SECONDS;
 	return OPENAI_REALTIME_MAX_DURATION_SECONDS;
@@ -367,13 +372,17 @@ function secondsFromDuration(source: any, kind: "input" | "output" | "total"): n
 
 export function providerFromModel(model: string, explicitProvider?: string | null): RealtimeProvider | null {
 	const provider = String(explicitProvider ?? "").trim().toLowerCase();
+	if (provider === "meta" || (!provider && model.trim() === "meta/muse-realtime-voice-1.0")) {
+		return /^(meta\/)?muse-realtime-voice-1\.0$/.test(model.trim()) ? "meta" : null;
+	}
 	if (provider === "openai") return "openai";
 	if (provider === "xai" || provider === "x-ai" || provider === "spacex-ai") return "spacex-ai";
 	if (provider === "google" || provider === "google-ai-studio") return "google-ai-studio";
 	if (provider === ELEVENLABS_PROVIDER || provider === "eleven-labs" || provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) {
 		return isElevenLabsScribeRealtimeModel(model) ? ELEVENLABS_SCRIBE_REALTIME_PROVIDER : ELEVENLABS_PROVIDER;
 	}
-	if (provider === MISTRAL_REALTIME_PROVIDER || provider === "mistralai") return MISTRAL_REALTIME_PROVIDER;
+	if (isMistralRealtimeProvider(provider)) return provider;
+	if (provider === "mistralai") return MISTRAL_REALTIME_PROVIDER;
 	const normalized = model.trim().toLowerCase();
 	if (normalized.startsWith("openai/")) return "openai";
 	if (/^(x-ai|xai|spacex-ai)\//.test(normalized)) return "spacex-ai";
@@ -389,8 +398,9 @@ export function canonicalModel(provider: RealtimeProvider, model: string): strin
 	const trimmed = model.trim();
 	if (provider === ELEVENLABS_PROVIDER) return elevenLabsCanonicalModel(trimmed);
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeCanonicalModel(trimmed);
-	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralCanonicalModel(trimmed);
+	if (isMistralRealtimeProvider(provider)) return mistralCanonicalModel(trimmed);
 	if (!trimmed.includes("/")) {
+		if (provider === "meta") return `meta/${trimmed}`;
 		if (provider === "openai") return `openai/${trimmed}`;
 		if (provider === "x-ai" || provider === "spacex-ai") return `spacex-ai/${trimmed}`;
 		return `google/${trimmed}`;
@@ -403,7 +413,8 @@ function providerModel(provider: RealtimeProvider, model: string): string {
 	const canonical = canonicalModel(provider, model);
 	if (provider === ELEVENLABS_PROVIDER) return elevenLabsProviderModel(canonical);
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return elevenLabsScribeProviderModel(canonical);
-	if (provider === MISTRAL_REALTIME_PROVIDER) return mistralProviderModel(canonical);
+	if (isMistralRealtimeProvider(provider)) return mistralProviderModel(canonical);
+	if (provider === "meta") return canonical.slice("meta/".length);
 	if (provider === "openai") return canonical.replace(/^openai\//, "");
 	if (provider === "x-ai" || provider === "spacex-ai") return canonical.replace(/^spacex-ai\//, "");
 	return canonical.replace(/^google\//, "");
@@ -412,6 +423,7 @@ function providerModel(provider: RealtimeProvider, model: string): string {
 function defaultVoice(provider: RealtimeProvider, requested?: string | null): string {
 	const trimmed = normalizeText(requested);
 	if (trimmed) return trimmed;
+	if (provider === "meta") return "jade";
 	if (provider === "openai") return "marin";
 	if (provider === "google-ai-studio") return "Puck";
 	if (provider === ELEVENLABS_PROVIDER) return ELEVENLABS_DEFAULT_VOICE;
@@ -494,30 +506,48 @@ export function buildGoogleBidiGenerateContentSetup(args?: {
 	voice?: string | null;
 	instructions?: string | null;
 	thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+	/** Live Translate models only: the language to speak. */
+	translation?: GoogleLiveTranslation | null;
 	/**
 	 * Relay only: ask Google for resumption handles (null) or resume from one
 	 * (a handle). Omitted for ephemeral tokens handed to clients.
 	 */
 	resumptionHandle?: string | null;
 }) {
-	const voice = normalizeText(args?.voice) ?? "Puck";
 	const model = normalizeText(args?.model) ?? "gemini-3.1-flash-live-preview";
-	const extendedThinking = model === "gemini-3.8-live-extended-thinking";
+	const translate = isGoogleLiveTranslateModel(model);
+	if (translate && !args?.translation) throw new Error("realtime_translation_target_required");
+	// Translate models replicate the speaker's voice unless a preset is chosen, so no default voice.
+	const voice = translate ? normalizeText(args?.voice) : normalizeText(args?.voice) ?? "Puck";
+	// Thinking models without a level get their own default (thinkingConfig left out when that is null).
+	const thinkingLevel = translate ? null : resolveGoogleLiveThinkingLevel(model, args?.thinkingLevel ?? null);
 	return {
 		model: `models/${model}`,
 		generationConfig: {
 			responseModalities: ["AUDIO"],
-			temperature: 0.7,
-			...(extendedThinking
-				? { thinkingConfig: { thinkingLevel: (args?.thinkingLevel ?? "low").toUpperCase() } }
+			...(translate ? {} : { temperature: 0.7 }),
+			...(thinkingLevel ? { thinkingConfig: { thinkingLevel: thinkingLevel.toUpperCase() } } : {}),
+			...(translate && args?.translation
+				? {
+						translationConfig: {
+							targetLanguageCode: args.translation.targetLanguageCode,
+							...(args.translation.echoTargetLanguage !== undefined
+								? { echoTargetLanguage: args.translation.echoTargetLanguage }
+								: {}),
+						},
+					}
 				: {}),
-			speechConfig: {
-				voiceConfig: {
-					prebuiltVoiceConfig: {
-						voiceName: voice,
-					},
-				},
-			},
+			...(voice
+				? {
+						speechConfig: {
+							voiceConfig: {
+								prebuiltVoiceConfig: {
+									voiceName: voice,
+								},
+							},
+						},
+					}
+				: {}),
 		},
 		...(args?.instructions
 			? {
@@ -555,6 +585,7 @@ export function buildGoogleRealtimeAuthTokenRequest(
 		voice?: string | null;
 		instructions?: string | null;
 		thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+		translation?: GoogleLiveTranslation | null;
 	},
 ) {
 	const model = normalizeText(args?.model);
@@ -731,9 +762,10 @@ async function createXAIProviderSession(args: { model: string }): Promise<Provid
 
 async function createGoogleProviderSession(args: {
 	model: string;
-	voice: string;
+	voice: string | null;
 	instructions?: string | null;
 	thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+	translation?: GoogleLiveTranslation | null;
 }): Promise<ProviderSession> {
 	const apiKey = resolveGoogleKey();
 	if (!apiKey) throw new Error("google_key_missing");
@@ -778,9 +810,13 @@ function modalityTokens(details: unknown, modality: string): number {
 	}, 0);
 }
 
-export function normalizeRealtimeUsage(rawUsage: Record<string, unknown>): Record<string, unknown> {
+/**
+ * Canonical usage for storage and reporting. For GPT Live, pass the session's metadata so the
+ * voice meters match what its snapshotted card bills (see liveUsageMeters).
+ */
+export function normalizeRealtimeUsage(rawUsage: Record<string, unknown>, metadata?: Record<string, unknown> | null): Record<string, unknown> {
 	const source = rawUsage && typeof rawUsage === "object"
-		? { ...rawUsage, ...(rawUsage.live_started === true ? liveUsageMeters(rawUsage) : {}) } as any : {};
+		? (rawUsage.live_started === true ? withLiveUsageMeters(rawUsage, liveVoiceCard(metadata)) : { ...rawUsage }) as any : {};
 	const usageMetadata = source.usageMetadata && typeof source.usageMetadata === "object"
 		? source.usageMetadata as any
 		: source;
@@ -969,13 +1005,26 @@ export function realtimeBilledMeters(provider: RealtimeProvider): string[] {
 	return ["input_text_tokens", "input_audio_tokens", "output_text_tokens", "output_audio_tokens"];
 }
 
+/**
+ * Meters a model's price card must have before a session can start. Google's Live Translate
+ * models take and return audio only, and Google prices only those two meters, so their cards
+ * have no text rows. Settlement still checks every billed meter (`priceRealtimeUsage`), so
+ * text usage on a translate call goes to billing review rather than being billed at $0.
+ */
+export function realtimeRequiredPriceMeters(provider: RealtimeProvider, modelId: string): string[] {
+	if (provider === "google-ai-studio" && isGoogleLiveTranslateModel(modelId)) {
+		return ["input_audio_tokens", "output_audio_tokens"];
+	}
+	return realtimeBilledMeters(provider);
+}
+
 async function requireRealtimePriceCard(provider: RealtimeProvider, modelId: string) {
 	const card = await loadPriceCard(realtimeCatalogueProvider(provider), modelId, "audio.realtime");
 	if (!card || !Array.isArray(card.rules) || card.rules.length === 0) {
 		throw new Error("realtime_price_card_missing");
 	}
 	// A call is refused up front rather than billed $0 for a meter with no price.
-	const missing = realtimeBilledMeters(provider).filter((meter) => !card.rules.some((rule) => rule.meter === meter));
+	const missing = realtimeRequiredPriceMeters(provider, modelId).filter((meter) => !card.rules.some((rule) => rule.meter === meter));
 	if (missing.length > 0) throw new Error("realtime_price_card_missing");
 	return card;
 }
@@ -1072,6 +1121,10 @@ async function evaluateActiveRealtimePolicy(
 	if (accessReason) return { ok: false, reason: accessReason, spendLimit: false };
 	const live = isLiveModel(session.model_id);
 	const policyModel = live ? liveConfig(session.metadata).backendModel : session.model_id;
+	// The global gateway also exports the relay class. Avoid initializing the
+	// provider registry and schemas until a relay needs an active policy check.
+	const [{ fetchGatewayContext }, { buildProviderCandidatesWithDiagnostics }, { applyWorkspacePolicy, fetchWorkspacePolicy }] =
+		await Promise.all([import("@pipeline/before/context"), import("@pipeline/before/utils"), import("@pipeline/before/workspacePolicy")]);
 	const context = await fetchGatewayContext({
 		workspaceId: session.workspace_id,
 		apiKeyId: session.key_id ?? "00000000-0000-0000-0000-000000000000",
@@ -1098,7 +1151,7 @@ async function evaluateActiveRealtimePolicy(
 	if (!policyResult.ok) {
 		return { ok: false, reason: "realtime_workspace_policy_blocked", spendLimit: false };
 	}
-	if (live && !applyWorkspacePolicy({ providers: livePolicyCandidates(candidates), resolvedModel: session.model_id,
+	if (live && !applyWorkspacePolicy({ providers: livePolicyCandidates(candidates, session.model_id), resolvedModel: session.model_id,
 		body: { model: session.model_id, provider }, workspacePolicy }).ok) {
 		return { ok: false, reason: "realtime_workspace_policy_blocked", spendLimit: false };
 	}
@@ -1122,12 +1175,16 @@ export async function createRealtimeSession(args: {
 	voice?: string | null;
 	instructions?: string | null;
 	thinkingLevel?: GoogleRealtimeThinkingLevel | null;
+	/** Google Live Translate models only (required for them). */
+	translation?: GoogleLiveTranslation | null;
 	source?: RealtimeSource;
 	metadata?: Record<string, unknown>;
 	otelTraceContext?: RealtimeOtelContext | null;
 	relay?: boolean;
 	liveBackendModel?: string;
 	liveBackendSettings?: unknown;
+	/** GPT Live only: "webrtc" sessions are started by the relay with the caller's SDP offer. */
+	liveTransport?: "websocket" | "webrtc";
 }): Promise<{
 	session: RealtimeSessionRow;
 	clientSecret: string;
@@ -1139,15 +1196,26 @@ export async function createRealtimeSession(args: {
 	if (!provider) throw new Error("realtime_provider_required");
 	const modelId = canonicalModel(provider, args.model);
 	const providerModelId = providerModel(provider, args.model);
-	const thinkingLevel =
-		providerModelId === "gemini-3.8-live-extended-thinking"
-			? args.thinkingLevel ?? "low"
-			: null;
+	const googleTranslate = provider === "google-ai-studio" && isGoogleLiveTranslateModel(providerModelId);
+	if (args.translation && !googleTranslate) throw new Error("realtime_translation_not_supported");
+	if (googleTranslate && !args.translation) throw new Error("realtime_translation_target_required");
+	if (args.thinkingLevel && (provider !== "google-ai-studio" || googleTranslate)) {
+		throw new Error("realtime_thinking_level_not_supported");
+	}
+	// Stored on the session so the relay (and resumed connections) send the same level.
+	const thinkingLevel = provider === "google-ai-studio" && !googleTranslate
+		? resolveGoogleLiveThinkingLevel(providerModelId, args.thinkingLevel ?? null)
+		: null;
 	// Streaming transcription has no voice or instructions: nothing is spoken back.
 	if (isRealtimeTranscriptionProvider(provider) && (args.voice || args.instructions)) {
 		throw new Error("realtime_transcription_option_not_supported");
 	}
-	const voice = isRealtimeTranscriptionProvider(provider) ? null : defaultVoice(provider, args.voice);
+	// Live Translate keeps the speaker's own voice unless a preset is asked for.
+	const voice = isRealtimeTranscriptionProvider(provider)
+		? null
+		: googleTranslate
+			? normalizeText(args.voice)
+			: defaultVoice(provider, args.voice);
 	const live = isLiveModel(modelId);
 	// GPT Live runs only through the relay (it owns billing). Playground sessions
 	// also need the signed-in user; API sessions are authorised by the key.
@@ -1155,7 +1223,7 @@ export async function createRealtimeSession(args: {
 		throw new Error("live_session_invalid");
 	}
 	if (live && !LIVE_VOICES.includes(voice as typeof LIVE_VOICES[number])) throw new Error("live_voice_not_supported");
-	const liveSettings = live ? await createLiveConfig(args.liveBackendModel!, args.liveBackendSettings) : null;
+	const liveSettings = live ? await createLiveConfig(modelId, args.liveBackendModel!, args.liveBackendSettings) : null;
 	const priceCard = live ? null : await requireRealtimePriceCard(provider, modelId);
 
 	const supabase = getSupabaseAdmin();
@@ -1164,8 +1232,8 @@ export async function createRealtimeSession(args: {
 	const expiresAt = new Date(Date.now() + realtimeMaxDurationSeconds(provider, modelId) * 1000).toISOString();
 
 	const useRelay = args.relay !== false || !args.auth.internal;
-	// ElevenLabs and Mistral are only reachable through the relay: their keys never leave the gateway.
-	if ((provider === ELEVENLABS_PROVIDER || isRealtimeTranscriptionProvider(provider)) && !useRelay) {
+	// Meta, ElevenLabs and Mistral are only reachable through the relay: their keys never leave the gateway.
+	if ((provider === "meta" || provider === ELEVENLABS_PROVIDER || isRealtimeTranscriptionProvider(provider)) && !useRelay) {
 		throw new Error("realtime_relay_required");
 	}
 	const relaySecret = useRelay ? `rtsec_${ulid().toLowerCase()}${ulid().toLowerCase()}` : null;
@@ -1182,6 +1250,7 @@ export async function createRealtimeSession(args: {
 	const sessionMetadata = {
 		...(args.metadata ?? {}),
 		live: liveSettings,
+		...(live ? { live_transport: args.liveTransport ?? "websocket" } : {}),
 		// Rates are fixed for the call, like GPT Live's (see realtimeSessionPriceCard).
 		price_card: priceCard,
 		...(useRelay
@@ -1189,6 +1258,16 @@ export async function createRealtimeSession(args: {
 					relay: true,
 					instructions: args.instructions ?? null,
 					...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+					...(googleTranslate && args.translation
+						? {
+								translation: {
+									target_language_code: args.translation.targetLanguageCode,
+									...(args.translation.echoTargetLanguage !== undefined
+										? { echo_target_language: args.translation.echoTargetLanguage }
+										: {}),
+								},
+							}
+						: {}),
 				}
 			: {}),
 		phaseo_otel_parent_context: args.otelTraceContext ?? null,
@@ -1241,6 +1320,9 @@ export async function createRealtimeSession(args: {
 			voice,
 			instructions: args.instructions ?? null,
 			...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+			...(googleTranslate && args.translation
+				? { target_language: args.translation.targetLanguageCode }
+				: {}),
 		},
 	}).catch((error) => console.error("realtime_otel_submit_failed", {
 		sessionId,
@@ -1273,6 +1355,7 @@ export async function createRealtimeSession(args: {
 							voice,
 							instructions: args.instructions,
 							thinkingLevel,
+							translation: googleTranslate ? args.translation : null,
 						})
 					: await createXAIProviderSession({ model: providerModelId });
 		const secretHash = await sha256Hex(providerSession.clientSecret);
@@ -1434,7 +1517,7 @@ export async function updateRealtimeSessionUsage(args: {
 	}
 	const provider = providerFromModel(session.model_id, session.provider);
 	if (!provider) throw new Error("realtime_provider_required");
-	const normalizedUsage = normalizeRealtimeUsage(args.usage ?? session.usage ?? {});
+	const normalizedUsage = normalizeRealtimeUsage(args.usage ?? session.usage ?? {}, session.metadata);
 	const pricedUsage = isLiveModel(session.model_id)
 		? priceLiveUsage(normalizedUsage, liveConfig(session.metadata))
 		: priceRealtimeUsage(normalizedUsage, await realtimeSessionPriceCard(provider, session), provider);
@@ -1571,8 +1654,8 @@ export async function markRealtimeSessionBillingUnresolved(args: {
 	reason: string;
 	session?: Pick<RealtimeSessionRow, "model_id" | "provider" | "metadata"> | null;
 }): Promise<RealtimeSessionRow> {
-	const usage = normalizeRealtimeUsage(args.usage);
 	const session = args.session ?? await getRealtimeSessionForInternal(args.sessionId).catch(() => null);
+	const usage = normalizeRealtimeUsage(args.usage, session?.metadata);
 	const confirmedCostNanos = session
 		? await realtimeConfirmedCostNanos({
 			modelId: session.model_id,
@@ -1646,7 +1729,7 @@ export async function settleRealtimeSession(args: {
 	}
 	const provider = providerFromModel(session.model_id, session.provider);
 	if (!provider) throw new Error("realtime_provider_required");
-	const normalizedUsage = normalizeRealtimeUsage(args.usage ?? {});
+	const normalizedUsage = normalizeRealtimeUsage(args.usage ?? {}, session.metadata);
 	const live = isLiveModel(session.model_id);
 	const pricedUsage = live ? priceLiveUsage(normalizedUsage, liveConfig(session.metadata))
 		: priceRealtimeUsage(normalizedUsage, await realtimeSessionPriceCard(provider, session), provider);

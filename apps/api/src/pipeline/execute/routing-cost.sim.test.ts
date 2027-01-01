@@ -1,8 +1,10 @@
+// Dynamic v9/v10 comparison: ROUTING_V10_SIM=1 pnpm exec vitest run src/pipeline/execute/routing-cost.sim.test.ts
 // Offline before/after comparison of default text routing (provider-score-v8 vs routing-cost-v9).
 // Opt-in: ROUTING_COST_SIM=1 pnpm exec vitest run src/pipeline/execute/routing-cost.sim.test.ts
 // Each request goes through the real routeProviders; attempts then succeed, fail or hit a
 // rate limit with each simulated provider's true rates, falling back down the ranked list.
 import { describe, expect, it, vi } from "vitest";
+import { emptyHealth, reduceHealth, type HealthObservation } from "./health-evidence";
 import { routeProviders } from "./routing";
 
 let algorithmSetting = "v9";
@@ -94,17 +96,21 @@ function percentile(values: number[], q: number) {
     return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 }
 
-async function run(s: Scenario, algorithm: "v8" | "v9", requests: number) {
-    algorithmSetting = algorithm;
-    const now = Date.now();
-    healthByProvider = Object.fromEntries(s.providers.map((p) => [p.id, steadyHealth(p, s, now)]));
-    const candidates = s.providers.map((p) => ({
+function candidatesFor(providers: SimProvider[]) {
+    return providers.map((p) => ({
         providerId: p.id, providerFamilyId: null, offerScope: null, offerLabel: null, dataPolicyVariant: "standard",
         providerStatus: "active", externalRoutingOverride: false, providerRoutingStatus: "active", modelRoutingStatus: "active",
         capabilityStatus: "active", residencyMode: "unknown", executionRegions: null, dataRegions: null,
         zeroDataRetention: false, availabilityPolicy: null, apiModelId: null, adapter: { name: p.id },
         baseWeight: 1, byokMeta: [], pricingCard: card(p), providerModelSlug: null,
     })) as any[];
+}
+
+async function run(s: Scenario, algorithm: "v8" | "v9", requests: number) {
+    algorithmSetting = algorithm;
+    const now = Date.now();
+    healthByProvider = Object.fromEntries(s.providers.map((p) => [p.id, steadyHealth(p, s, now)]));
+    const candidates = candidatesFor(s.providers);
     const byId = new Map(s.providers.map((p) => [p.id, p]));
     const random = rng(17);
     const ttft: number[] = [], total: number[] = [], speed: number[] = [];
@@ -196,5 +202,71 @@ describe.runIf(process.env.ROUTING_COST_SIM === "1")("routing cost simulation", 
             report[scenario.name] = { before, after };
         }
         console.log(JSON.stringify({ requests, report }, null, 2));
+    });
+});
+
+type Change = "slowdown" | "latency" | "steady" | "sparse" | "delayed" | "noise";
+
+async function replay(change: Change, version: "v9" | "v10", seed: number) {
+    algorithmSetting = version;
+    const providers = ["a", "b"].map(id => ({
+        id, input: 1, output: 3, ttftMs: 300, tps: 80, errorRate: 0, limitRate: 0,
+    }));
+    const candidates = candidatesFor(providers);
+    const endpoint = "chat.completions", model = "sim/model";
+    healthByProvider = Object.fromEntries(providers.map(p => [p.id, emptyHealth(endpoint, model, p.id)]));
+    const pending: HealthObservation[] = [];
+    const delay = change === "delayed" ? 30000 : 0;
+    const buckets = Array<number>(12).fill(0);
+    const step = change === "sparse" ? 5000 : 250;
+    const random = rng(seed);
+    const clock = vi.spyOn(Date, "now");
+    let wait = 0, count = 0, exposed = 0, recovered = 0;
+    try {
+        // Warm for two minutes. Degrade A for two minutes, then restore it.
+        for (let ms = -120000; ms < 240000; ms += step) {
+            const now = 1700000000000 + ms;
+            clock.mockReturnValue(now);
+            while (pending.length && pending[0].observedAt + delay <= now) {
+                const event = pending.shift()!;
+                healthByProvider[event.provider] = reduceHealth(healthByProvider[event.provider], event);
+            }
+            const requestId = [change, seed, ms].join("-");
+            const route = await routeProviders(candidates, { endpoint, model, workspaceId: "sim", requestId, body: {} });
+            if (!ms) expect(route.diagnostics.algorithm.version).toBe("routing-cost-" + version);
+            const provider = route.ranked[0].candidate.providerId;
+            const incident = provider === "a" && ms >= 0 && ms < 120000;
+            const latencyMs = incident && change === "latency" ? 3000 : 300;
+            const speed = incident && (change === "slowdown" || change === "sparse" || change === "delayed") ? 20 : provider === "a" ? 100 : 65;
+            const duration = latencyMs + Math.round(200000 / speed * (change === "noise" ? 0.5 + random() : 1));
+            pending.push({
+                id: requestId, endpoint, model, provider, startedAt: now, observedAt: now + duration,
+                ok: true, limited: false, probe: false, latencyMs, tps: 200000 / duration,
+                tokens: { prompt: 2000, cached: 0, output: 200 },
+            });
+            pending.sort((a, b) => a.observedAt - b.observedAt);
+            if (ms < 0) continue;
+            wait += duration;
+            count++;
+            if (provider === "a") buckets[Math.floor(ms / 20000)] += 100 * step / 20000;
+            if (incident) exposed++;
+            if (ms >= 120000 && provider === "a") recovered++;
+        }
+    } finally { clock.mockRestore(); }
+    return [wait / count, 200 * exposed / count, 200 * recovered / count, ...buckets];
+}
+
+describe.runIf(process.env.ROUTING_V10_SIM === "1")("adaptive routing", () => {
+    it("compares completed-request feedback on identical traffic", { timeout: 180000 }, async () => {
+        for (const change of ["slowdown", "latency", "steady", "sparse", "delayed", "noise"] as const) {
+            for (const version of ["v9", "v10"] as const) {
+                const totals = Array<number>(15).fill(0);
+                for (let seed = 1; seed <= 10; seed++) {
+                    const result = await replay(change, version, seed);
+                    result.forEach((v, i) => totals[i] += v / 10);
+                }
+                console.log(change, version, "mean ms, A share during / after (%), 20s bins", totals.map(v => v.toFixed(2)).join(" "));
+            }
+        }
     });
 });

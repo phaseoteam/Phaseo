@@ -9,7 +9,13 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import { BlogTableOfContents } from "@/components/announcements/BlogTableOfContents";
 import { announcementMdxComponents } from "@/components/announcements/announcementMdxComponents";
 import { Badge } from "@/components/ui/badge";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { buttonVariants } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 // announcements.ts reads the content folder, so the server-only paths load it lazily.
 import { isAnnouncementPublished } from "@/lib/content/announcementDates";
 import { loadCompiledAnnouncement } from "@/components/announcements/compiledAnnouncements";
@@ -146,7 +152,7 @@ export function BlogPostPage() {
 					<header className="mx-auto max-w-3xl space-y-4 text-center">
 						{isPreview ? (
 							<div className="flex justify-center">
-								<Badge className="rounded-full border-amber-300 bg-amber-100 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+								<Badge className="rounded-md border-amber-300 bg-amber-100 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
 									{t("preview")}
 								</Badge>
 							</div>
@@ -176,7 +182,7 @@ export function BlogPostPage() {
 						<div className="mx-auto flex max-w-2xl justify-center">
 							<img
 								src={post.coverImage}
-								alt={`${post.title} cover image`}
+								alt={post.title}
 								className="h-auto max-h-[320px] max-w-full rounded-lg object-contain"
 							/>
 						</div>
@@ -185,9 +191,9 @@ export function BlogPostPage() {
 					<hr className="border-zinc-200 dark:border-zinc-800" />
 
 					{!locale.startsWith("en-") && post.contentLocale !== locale ? (
-						<div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+						<Callout tone="info">
 							{t("englishBodyNotice")}
-						</div>
+						</Callout>
 					) : null}
 					<div><Content components={announcementMdxComponents} /></div>
 					{post.faq.length ? (
@@ -200,18 +206,20 @@ export function BlogPostPage() {
 							</h2>
 							<div className="mt-6 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
 								{post.faq.map((item) => (
-									<details key={item.question} className="group">
-										<summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-semibold text-zinc-950 marker:hidden dark:text-zinc-50 [&::-webkit-details-marker]:hidden">
+									<Collapsible key={item.question}>
+										<CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-base font-semibold text-zinc-950 dark:text-zinc-50">
 											<span>{item.question}</span>
 											<ChevronDown
 												aria-hidden="true"
-												className="size-4 shrink-0 text-zinc-500 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none dark:text-zinc-400"
+												className="size-4 shrink-0 text-zinc-500 transition-transform duration-200 group-data-[panel-open]:rotate-180 motion-reduce:transition-none dark:text-zinc-400"
 											/>
-										</summary>
-										<p className="pb-5 text-base leading-7 text-zinc-700 dark:text-zinc-300">
-											{item.answer}
-										</p>
-									</details>
+										</CollapsibleTrigger>
+										<CollapsibleContent hiddenUntilFound>
+											<p className="pb-5 text-base leading-7 text-zinc-700 dark:text-zinc-300">
+												{item.answer}
+											</p>
+										</CollapsibleContent>
+									</Collapsible>
 								))}
 							</div>
 						</section>

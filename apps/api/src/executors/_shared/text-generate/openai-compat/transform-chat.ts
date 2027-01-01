@@ -107,9 +107,19 @@ export function irToOpenAIChat(
 				providerId === "arcee" ||
 				providerId === "arcee-ai" ||
 				providerId === "together" ||
-				providerId === "deepinfra";
+				providerId === "deepinfra" ||
+				// Fireworks: "MUST include the reasoning_content" when the last message is a tool result
+				// (https://docs.fireworks.ai/guides/reasoning). Cerebras resends history reasoning as
+				// `reasoning`. Alibaba (DashScope) keeps reasoning_content for preserved thinking and for
+				// the Kimi, GLM and DeepSeek models it serves.
+				providerId === "fireworks" ||
+				providerId === "cerebras" ||
+				providerId === "alibaba-cloud" ||
+				providerId === "alibaba";
 			if (providerSupportsAssistantReasoningContent && assistantReasoning.length > 0) {
-				if (providerId === "minimax" || providerId === "minimax-lightning") {
+				if (providerId === "cerebras") {
+					message.reasoning = assistantReasoning;
+				} else if (providerId === "minimax" || providerId === "minimax-lightning") {
 					// With reasoning_split, MiniMax returns thinking in reasoning_details
 					// and documents passing that field back unchanged in tool loops.
 					// https://platform.minimax.io/docs/guides/text-m3-function-call
@@ -329,7 +339,7 @@ export function irToOpenAIChat(
 			request.mcp_servers = [...clarifaiOptions.mcp_servers];
 		}
 	}
-	if (providerId === "mistral" || providerId === "mistral-eu") {
+	if (isMistralProvider(providerId)) {
 		const mistralOptions = (ir.vendor as any)?.mistral;
 		for (const field of ["n", "prediction", "safe_prompt", "prompt_mode", "guardrails"] as const) {
 			if (mistralOptions?.[field] !== undefined) request[field] = mistralOptions[field];
@@ -401,7 +411,7 @@ const MESSAGE_NAME_PROVIDERS = new Set([
 // OpenAI's schema. Others take a string.
 const TOOL_CONTENT_PARTS_PROVIDERS = new Set([
 	"openai", "openai-eu", "azure", "akashml", "ambient", "baseten", "cerebras", "deepinfra",
-	"deepseek", "groq", "inception", "io-net", "meta", "mistral", "mistral-eu", "moonshot-ai", "moonshotai",
+	"deepseek", "groq", "inception", "io-net", "meta", "mistral", "mistral-eu", "mistral-zdr", "moonshot-ai", "moonshotai",
 	"nebius-token-factory", "nebius-token-factory-eu-north-1", "nebius-token-factory-us-central-1",
 	"ovhcloud", "perplexity", "reka", "sail-research", "sambanova",
 ]);
@@ -483,66 +493,70 @@ function mapIRContentToOpenAI(content: IRContentPart[], providerId?: string): an
 		return content[0].text;
 	}
 
-	return content.flatMap((part) => {
-		if (part.type === "text") {
-			return mapTextPartToOpenAI(part);
+	const parts: any[] = [];
+	content.forEach((part) => parts.push(mapChatPart(part, providerId)));
+	return parts;
+}
+
+function mapChatPart(part: IRContentPart, providerId?: string) {
+	if (part.type === "text") {
+		return mapTextPartToOpenAI(part);
+	}
+
+	if (part.type === "file") {
+		if (isMistralProvider(providerId)) return mapFilePartToMistral(part);
+		const mapped = mapFilePartToOpenAIChat(part);
+		// Chat Completions has no file-by-URL field. Dropping the document would let the model
+		// answer without it, so fail this attempt instead: routing then tries a provider that can
+		// carry it, and the client gets an explicit error if none can.
+		if (!mapped) {
+			throw Object.assign(
+				new Error("This provider's Chat Completions API cannot take a file by URL; send the file as file_data or file_id."),
+				{ code: "unsupported_parameter", param: "file" },
+			);
 		}
+		return mapped;
+	}
 
-		if (part.type === "file") {
-			if (providerId === "mistral" || providerId === "mistral-eu") return [mapFilePartToMistral(part)];
-			const mapped = mapFilePartToOpenAIChat(part);
-			// Chat Completions has no file-by-URL field. Dropping the document would let the model
-			// answer without it, so fail this attempt instead: routing then tries a provider that can
-			// carry it, and the client gets an explicit error if none can.
-			if (!mapped) {
-				throw Object.assign(
-					new Error("This provider's Chat Completions API cannot take a file by URL; send the file as file_data or file_id."),
-					{ code: "unsupported_parameter", param: "file" },
-				);
-			}
-			return [mapped];
-		}
+	if (part.type === "image") {
+		// Chat Completions has no image file_id; OpenAI's executor sends such
+		// requests through Responses, and routing keeps them off other hosts.
+		if (part.source === "id") throw unsupportedImageFileIdError("Chat Completions");
+		const detail = imageDetailForProvider(part.detail, providerId);
+		const url = part.source === "url" ? part.data : `data:${part.mimeType || "image/jpeg"};base64,${part.data}`;
+		return {
+			type: "image_url",
+			image_url: { url, ...(detail ? { detail } : {}) },
+			...cacheMarkFields(part.cacheControl),
+		};
+	}
 
-		if (part.type === "image") {
-			// Chat Completions has no image file_id; OpenAI's executor sends such
-			// requests through Responses, and routing keeps them off other hosts.
-			if (part.source === "id") throw unsupportedImageFileIdError("Chat Completions");
-			const detail = imageDetailForProvider(part.detail, providerId);
-			const url = part.source === "url" ? part.data : `data:${part.mimeType || "image/jpeg"};base64,${part.data}`;
-			return {
-				type: "image_url",
-				image_url: { url, ...(detail ? { detail } : {}) },
-				...cacheMarkFields(part.cacheControl),
-			};
-		}
+	if (part.type === "audio") {
+		const inputAudio = part.source === "url"
+			? { url: part.data, ...(part.format ? { format: part.format } : {}) }
+			: { data: part.data, format: part.format || "wav" };
+		return {
+			type: "input_audio",
+			input_audio: inputAudio,
+			...(part.cacheControl?.type === "prompt_cache_breakpoint"
+				? { prompt_cache_breakpoint: promptCacheBreakpointValue(part.cacheControl) }
+				: {}),
+		};
+	}
 
-		if (part.type === "audio") {
-			const inputAudio = part.source === "url"
-				? { url: part.data, ...(part.format ? { format: part.format } : {}) }
-				: { data: part.data, format: part.format || "wav" };
-			return {
-				type: "input_audio",
-				input_audio: inputAudio,
-				...(part.cacheControl?.type === "prompt_cache_breakpoint"
-					? { prompt_cache_breakpoint: promptCacheBreakpointValue(part.cacheControl) }
-					: {}),
-			};
-		}
+	if (part.type === "provider_block") return { ...part.block };
 
-		if (part.type === "provider_block") return { ...part.block };
+	// The Chat part for video is `video_url` on every host that documents
+	// one (DeepInfra, Novita, Z.ai, Venice, Friendli, io.net, SambaNova, ...).
+	if (part.type === "video") {
+		return {
+			type: "video_url",
+			video_url: { url: part.url },
+		};
+	}
 
-		// The Chat part for video is `video_url` on every host that documents
-		// one (DeepInfra, Novita, Z.ai, Venice, Friendli, io.net, SambaNova, ...).
-		if (part.type === "video") {
-			return {
-				type: "video_url",
-				video_url: { url: part.url },
-			};
-		}
-
-		// Fallback
-		return { type: "text", text: String(part) };
-	});
+	// Fallback
+	return { type: "text", text: String(part) };
 }
 
 /**
@@ -569,7 +583,8 @@ function applySealedReasoningDetails(
 		const plain = contentParts.find((candidate): candidate is Extract<IRContentPart, { type: "reasoning_text" }> =>
 			candidate.type === "reasoning_text" && !candidate.reasoningFormat);
 		// The signed detail repeats the plain reasoning_content text, or carries none.
-		if (plain && (!part.text || part.text === plain.text)) {
+		// A Gemini signature from a text part stays its own part, after the text.
+		if (plain && !part.signsText && (!part.text || part.text === plain.text)) {
 			Object.assign(plain, { ...part, text: plain.text });
 		} else {
 			contentParts.push(part);

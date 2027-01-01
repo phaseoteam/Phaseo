@@ -140,7 +140,7 @@ try {
       // Generated replacements retain privileges and normalize signature formatting.
       const expected = path === 'private/functions/unbilled_spend.sql' ? definition.split('$function$')[1] : definition.trim();
       assert.ok(carrier.includes(expected), `${path} is in ${followUp ?? 'the migration'}`);
-      if (followUp) assert.ok(migration.includes(`CREATE OR REPLACE FUNCTION private.${path.split('/').at(-1).replace('.sql', '')} (`), `${path} is first created by the migration`);
+      if (followUp) assert.ok(migration.includes(`CREATE OR REPLACE FUNCTION ${path.split('/')[0]}.${path.split('/').at(-1).replace('.sql', '')} (`), `${path} is first created by the migration`);
     }
     const manifest = JSON.parse(await readSchema('.pgdelta-export.json'));
     for (const list of ['loadOrder', 'files']) {
@@ -958,6 +958,119 @@ try {
     assert.equal(released, 4);
     const { reserved_nanos } = await one(`select reserved_nanos from public.wallets where workspace_id = $1`, [WS_REAP]);
     assert.equal(Number(reserved_nanos), 30 * DOLLAR);
+  });
+
+  // Background responses (20261211111100): a response_hold counts like a video hold. It counts against
+  // its key's limits and budgets until settled, creates no batch placeholder rows, and is then counted
+  // through its request row (its async_job_charge debit is not in private.unbilled_spend).
+  await check('3D holds count once against API key and workspace limits through settlement', async () => {
+    const ws = id('1', 81), key = id('3', 81);
+    await db.exec(`
+      insert into public.workspaces (id) values ('${ws}');
+      insert into public.wallets (workspace_id, balance_nanos, reserved_nanos) values ('${ws}', ${100 * DOLLAR}, 0);
+      insert into public.keys (id, workspace_id, daily_limit_cost_nanos, daily_limit_requests)
+        values ('${key}', '${ws}', ${DOLLAR}, 2);`);
+    const amount = 0.75 * DOLLAR;
+    const first = await asService(() => one(
+      "select * from public.gateway_wallet_reserve_once($1, '3d_hold:job1', $2, 'job1', $3, 1)", [ws, amount, key]));
+    assert.equal(first.ok, true);
+    await request(ws, 'job1', key, 0);
+    const spend = async () => Number((await one('select sum(nanos) as n from private.budget_spend_items($1, null)', [ws])).n);
+    assert.equal(await spend(), amount);
+    assert.equal((await reserve(ws, '3d_hold:job2', amount, key, 1)).reason, 'daily_cost_limit_reached');
+    await db.query("update public.gateway_wallet_reservations set status = 'captured', captured_nanos = $2 where workspace_id = $1", [ws, amount]);
+    await db.query(`insert into public.credit_ledger (workspace_id, kind, amount_nanos, ref_type, ref_id, source_ref_type, source_ref_id, status)
+      values ($1::uuid, 'charge', $2, 'async_job_charge', $1::text || ':3d_hold:job1', 'async_job', 'job1', 'captured')`, [ws, -amount]);
+    assert.equal(await spend(), amount);
+    assert.equal((await reserve(ws, '3d_hold:job2', amount, key, 1)).reason, 'daily_cost_limit_reached');
+    await db.query("update public.gateway_requests set cost_nanos = $2 where workspace_id = $1 and request_id = 'job1'", [ws, amount]);
+    assert.equal(await spend(), amount);
+    assert.equal((await reserve(ws, '3d_hold:job2', DOLLAR - amount, key, 1)).ok, true);
+  });
+
+  const WS_RESP = id('1', 17);
+  const RESP_KEY = id('3', 18);
+  const RESP_DAY = `(date_trunc('day', now() at time zone 'utc') at time zone 'utc')`;
+  await check('background response holds count against key limits and budgets, once', async () => {
+    await db.exec(`
+      insert into public.workspaces (id) values ('${WS_RESP}');
+      insert into public.wallets (workspace_id, balance_nanos, reserved_nanos) values ('${WS_RESP}', ${1000 * DOLLAR}, 0);
+      insert into public.keys (id, workspace_id, daily_limit_cost_nanos, daily_limit_requests)
+        values ('${RESP_KEY}', '${WS_RESP}', ${5 * DOLLAR}, 2);`);
+    const first = await reserve(WS_RESP, 'response_hold:r1', 3 * DOLLAR, RESP_KEY, 1);
+    assert.equal(first.ok, true, JSON.stringify(first));
+    await db.query(`update public.gateway_wallet_reservations set hold_ref_id = 'r1' where reservation_id = 'response_hold:r1'`);
+    const placeholders = await one(`select count(*)::int as n from public.gateway_requests where workspace_id = $1 and starts_with(request_id, 'batch_hold_usage:')`, [WS_RESP]);
+    assert.equal(placeholders.n, 0, 'no batch placeholder rows for a response hold');
+    // The submission's row is written at $0 when the job is queued.
+    await db.query(`insert into public.gateway_requests (workspace_id, request_id, key_id, endpoint, success, cost_nanos, usage)
+      values ($1, 'r1', $2, 'responses', true, 0, '{"background_response": true}')`, [WS_RESP, RESP_KEY]);
+    const overLimit = await reserve(WS_RESP, 'response_hold:r2', 3 * DOLLAR, RESP_KEY, 1);
+    assert.equal(overLimit.reason, 'daily_cost_limit_reached', 'the open $3 hold counts against the $5 key limit');
+
+    // r1 finishes at $1: the hold is captured with its debit, and the row carries the cost.
+    await db.query(`update public.gateway_wallet_reservations set status = 'captured', settled_amount_nanos = $2, captured_nanos = $2
+      where reservation_id = 'response_hold:r1' and workspace_id = $1`, [WS_RESP, 1 * DOLLAR]);
+    await db.query(`insert into public.credit_ledger (workspace_id, kind, amount_nanos, ref_type, ref_id, source_ref_type, source_ref_id, status)
+      values ($1::uuid, 'charge', $2, 'async_job_charge', $1::text || ':response_hold:r1', 'async_job', 'r1', 'captured')`, [WS_RESP, -1 * DOLLAR]);
+    // Settled and debited, but the row still says $0 (its update failed or hasn't run): the
+    // captured hold keeps counting, because the debit is not in private.unbilled_spend.
+    const unsynced = Number((await one(`select sum(nanos) as n from private.budget_spend_items($1, ${RESP_DAY})`, [WS_RESP])).n);
+    assert.equal(unsynced, 1 * DOLLAR, 'a captured response counts before its row carries the cost');
+    await db.query(`update public.gateway_requests set cost_nanos = $2 where workspace_id = $1 and request_id = 'r1'`, [WS_RESP, 1 * DOLLAR]);
+    const second = await reserve(WS_RESP, 'response_hold:r2', 3 * DOLLAR, RESP_KEY, 1);
+    assert.equal(second.ok, true, `$1 settled + $3 held is within $5: ${JSON.stringify(second)}`);
+    await db.query(`update public.gateway_wallet_reservations set hold_ref_id = 'r2' where reservation_id = 'response_hold:r2'`);
+
+    const keySpend = Number((await one(`select sum(nanos) as n from private.budget_spend_items($1, ${RESP_DAY}, array[$2]::uuid[])`, [WS_RESP, RESP_KEY])).n);
+    assert.equal(keySpend, 4 * DOLLAR, 'r1 once through its row ($1) and the open r2 hold ($3)');
+    const workspaceSpend = Number((await one(`select sum(nanos) as n from private.budget_spend_items($1, ${RESP_DAY})`, [WS_RESP])).n);
+    assert.equal(workspaceSpend, 4 * DOLLAR);
+
+    // Two requests a day: r1's row and r2's open hold.
+    const third = await reserve(WS_RESP, 'response_hold:r3', 1, RESP_KEY, 1);
+    assert.equal(third.reason, 'daily_request_limit_reached', JSON.stringify(third));
+  });
+
+  await check('3D cleanup respects workspace, age and pending settlements across sweeps', async () => {
+    const balance = async () => Number((await one('select reserved_nanos from public.wallets where workspace_id = $1', [WS_REAP])).reserved_nanos);
+    const before = await balance();
+    await db.exec(`
+      insert into public.gateway_wallet_reservations (reservation_id, workspace_id, amount_nanos, status, hold_ref_id, created_at) values
+        ('3d_hold:missing', '${WS_REAP}', 10, 'held', 'missing', now() - interval '7 days'),
+        ('3d_hold:young', '${WS_REAP}', 10, 'reserved', 'young', now() - interval '12 hours'),
+        ('3d_hold:active', '${WS_REAP}', 10, 'held', 'active', now() - interval '7 days'),
+        ('3d_hold:pending', '${WS_REAP}', 10, 'reserved', 'pending', now() - interval '7 days');
+      insert into public.gateway_async_operations (workspace_id, kind, status, request_id, meta) values
+        ('${WS_RESP}', '3d', 'queued', 'missing', '{"reservationId":"3d_hold:missing"}'),
+        ('${WS_REAP}', '3d', 'in_progress', 'active', '{}'),
+        ('${WS_REAP}', '3d', 'completed', null, '{"reservationId":"3d_hold:pending"}');
+    `);
+    const sweep = () => asService(() => one('select public.gateway_wallet_release_stale_orphan_batch_reservations() as n'));
+    assert.equal((await sweep()).n, 1);
+    assert.equal((await sweep()).n, 0);
+    assert.equal(await balance(), before - 10);
+    assert.equal((await one("select release_ref_id from public.gateway_wallet_reservations where reservation_id = '3d_hold:missing'")).release_ref_id, 'stale_orphan_3d_reaper');
+  });
+
+  await check('the reaper releases stale response holds with nothing left to bill', async () => {
+    await db.exec(`
+      update public.wallets set reserved_nanos = reserved_nanos + ${30 * DOLLAR} where workspace_id = '${WS_RESP}';
+      insert into public.gateway_wallet_reservations (reservation_id, workspace_id, amount_nanos, status, hold_ref_id, created_at) values
+        ('response_hold:orphan', '${WS_RESP}', ${10 * DOLLAR}, 'reserved', 'orphan', now() - interval '4 days'),
+        ('response_hold:pending', '${WS_RESP}', ${10 * DOLLAR}, 'reserved', 'pending', now() - interval '4 days'),
+        ('response_hold:young', '${WS_RESP}', ${10 * DOLLAR}, 'reserved', 'young', now() - interval '1 day');
+      insert into public.gateway_async_operations (workspace_id, kind, internal_id, status, meta, billed_at) values
+        ('${WS_RESP}', 'response', 'pending', 'queued', '{"reservationId": "response_hold:pending"}', null);`);
+    await asService(() => one(`select public.gateway_wallet_release_stale_orphan_batch_reservations(1800, 100) as n`));
+    const states = Object.fromEntries((await rows(`select reservation_id, status, release_ref_id from public.gateway_wallet_reservations
+      where workspace_id = $1 and reservation_id in ('response_hold:orphan', 'response_hold:pending', 'response_hold:young')`, [WS_RESP]))
+      .map((row) => [row.reservation_id, `${row.status}:${row.release_ref_id ?? ''}`]));
+    assert.deepEqual(states, {
+      'response_hold:orphan': 'released:stale_orphan_response_reaper',
+      'response_hold:pending': 'reserved:',
+      'response_hold:young': 'reserved:',
+    });
   });
 
   if (failures.length) throw new Error(`${failures.length} check(s) failed: ${failures.join('; ')}`);

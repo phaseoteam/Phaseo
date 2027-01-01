@@ -8,6 +8,12 @@ import {
 } from "./batch-model-aliases";
 
 describe("batch-model-aliases", () => {
+	it.each(["opus", "sonnet"])("round trips Claude %s 5.6 for dispatch and pricing", family => {
+		const model = "anthropic/claude-" + family + "-5.6";
+		const native = toProviderNativeBatchModelId("anthropic", model);
+		expect(native).toBe("claude-" + family + "-5-6");
+		expect(resolveBatchPricingModelCandidates("anthropic", native)).toContain(model);
+	});
 	it("maps public Anthropic batch models to native dated slugs", () => {
 		expect(toProviderNativeBatchModelId("anthropic", "anthropic/claude-haiku-4.5"))
 			.toBe("claude-haiku-4-5-20251001");
@@ -64,6 +70,12 @@ describe("batch-model-aliases", () => {
 			.toBe("gpt-6.1-terra");
 		expect(normalizeOpenAIProBatchModel("openai/gpt-6.1-terra"))
 			.toEqual({ model: "gpt-6.1-terra", proMode: false });
+		for (const base of ["gpt-6-sol", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra"]) {
+			expect(normalizeOpenAIProBatchModel(`openai/${base}-pro`)).toEqual({ model: base, proMode: true });
+			expect(toProviderNativeBatchModelId("openai", `openai/${base}-pro`)).toBe(base);
+		}
+		expect(normalizeOpenAIProBatchModel("openai/gpt-6.2-sol"))
+			.toEqual({ model: "gpt-6.2-sol", proMode: false });
 	});
 
 	it("maps the current SpaceXAI catalog namespace to the native xAI model", () => {

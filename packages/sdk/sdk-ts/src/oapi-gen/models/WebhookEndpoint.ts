@@ -24,6 +24,10 @@ export interface WebhookEndpoint {
     | "batch.failed"
     | "batch.cancelled"
     | "batch.expired"
+    | "response.status_changed"
+    | "response.completed"
+    | "response.failed"
+    | "response.cancelled"
   )[];
   hasSecret: boolean;
   id: string;

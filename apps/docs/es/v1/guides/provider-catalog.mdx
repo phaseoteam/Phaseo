@@ -131,7 +131,15 @@ También puedes editar los límites en **Configuración del proveedor → Tus mo
 
 ## Actualiza y verifica
 
-El sondeo y los webhooks firmados de cambios de catálogo aceptan las tres versiones mediante el mismo flujo de incorporación y actualización. En la configuración del proveedor, selecciona un nivel antes de editar su ID upstream, su disponibilidad o sus precios. Añadir otro nivel cambia el catálogo guardado a V1.1.
+El sondeo y los webhooks firmados de cambios de catálogo aceptan las tres versiones mediante el mismo flujo de incorporación y actualización. En la configuración del proveedor, selecciona un nivel antes de editar su ID upstream, su disponibilidad o sus precios. Los catálogos por niveles usan V1.1 o V1.2. El editor conserva las políticas V1.2 existentes.
+
+Selecciona **Validar borrador** antes de guardar. Para comprobarlo con un webhook firmado, envía el siguiente cuerpo con el borrador en `catalog` (máximo 64 KiB). 200 confirma la validación y 422 muestra los errores. Ninguno guarda el borrador ni activa el tráfico.
+
+```json
+{"event_id":"draft-1","action":"validate","catalog":{"data":[]}}
+```
+
+Si puedes publicar, revisa el cambio global en el simulador. En **Programar precios**, indica la hora local de inicio y, si quieres, la de restauración. Solo puede haber un cambio pendiente por proveedor. Otras ediciones o la pérdida de acceso pueden impedir la restauración. Comprueba después los precios vigentes.
 
 El catálogo no añade un adaptador de inferencia ni credenciales. Un proveedor y las capacidades que anuncia deben estar integrados antes de que se habilite el enrutamiento. Los precios de Batch no hacen que Batch esté disponible en los endpoints de chat síncronos.
 

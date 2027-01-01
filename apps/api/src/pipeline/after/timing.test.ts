@@ -238,6 +238,7 @@ describe("routing steps", () => {
 				attempt_1_prompt_cache_key: 1.26,
 				attempt_1_executor_to_dispatch: 15,
 				attempt_1_request_build: 0.7,
+				attempt_1_user_profile: 4.2,
 				// A later attempt, the upstream call itself and the executor total: never stored.
 				attempt_2_breaker: 9,
 				attempt_1_upstream_headers: 800,
@@ -261,6 +262,7 @@ describe("routing steps", () => {
 			attempt_prompt_cache_key: 1.3,
 			attempt_executor_to_dispatch: 15,
 			attempt_request_build: 0.7,
+			attempt_user_profile: 4.2,
 		});
 	});
 
@@ -369,5 +371,19 @@ describe("recordProviderRound", () => {
 			usage: { outputTokens: 1_000, reasoningTokens: 900 },
 		});
 		expect(resolveOutputSpeedWindow(ctx)).toEqual({ durationMs: 11_000, outputTokens: 1_000, reasoningTokens: null, arrivals: null });
+	});
+});
+
+it("keeps post-dispatch milestones separate from the frozen routing snapshot", () => {
+	const ctx = buildContext();
+	Object.assign(ctx.meta, {
+		routingTiming: { auth_lookup: 4, context_workspace_version: 5 },
+		contextMissReason: "model", spendPath: "lease", upstreamHeadersMs: 18,
+		firstStreamWriteMs: 42, lastStreamWriteMs: 65, chargeFinishedMs: 91,
+	});
+	expect(buildResponseTimeline(ctx)).toMatchObject({
+		context_miss_reason: "model", spend_path: "lease",
+		steps: { auth_lookup: 4, context_workspace_version: 5 },
+		milestones: { upstream_headers_ms: 18, first_write_ms: 42, latest_write_ms: 65, charge_finished_ms: 91 },
 	});
 });

@@ -273,6 +273,20 @@ begin
     limit 1
   ) route on true;
 
+  -- A delayed submission or replay must not replace final usage with queued zeros.
+  -- The fact upsert above holds the same row lock as finalization.
+  if p_event->>'endpoint' = 'responses' then
+    perform public.upsert_gateway_request_into_workspace_usage_rollup(
+      request.id, request.created_at, request.workspace_id
+    )
+    from public.v2_request_facts fact
+    join public.gateway_requests request on request.id = fact.gateway_request_id
+      and request.created_at = fact.gateway_request_created_at and request.workspace_id = fact.workspace_id
+    where fact.request_event_id = v_request_event_id and request.endpoint = 'responses'
+      and request.usage @> '{"background_response":true}'::jsonb and request.usage ? 'background_status';
+    if found then return v_request_event_id; end if;
+  end if;
+
   delete from public.v2_request_usage usage
   where usage.request_event_id = v_request_event_id;
 

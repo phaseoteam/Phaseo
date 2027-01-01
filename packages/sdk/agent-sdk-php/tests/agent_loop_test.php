@@ -135,10 +135,9 @@ assert_true(in_array("run.resumed", array_column($events, "type"), true), "expec
 
 echo "php agent sdk advanced tests ok" . PHP_EOL;
 
-$turn = 0; $executed = []; $parityEvents = [];
-$parityClient = new class($turn) implements ModelClient {
+$executed = []; $parityEvents = [];
+$parityClient = new class implements ModelClient {
     public int $turn = 0;
-    public function __construct(int $turn) { $this->turn = $turn; }
     public function generate(ModelRequest $request): ModelResponse {
         if ($this->turn++ === 0) return new ModelResponse(new Message("assistant", "", [
             new ToolCall("auto","progress",["value"=>2]), new ToolCall("gate","gated",[]),

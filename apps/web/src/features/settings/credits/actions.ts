@@ -6,7 +6,7 @@ import {
 	normalizePromoCodeInput,
 	resolveRedeemMessage,
 } from "@/lib/credits/promoCodes";
-import { fetchAccountWebApi, fetchPublicWebApi } from "@/lib/web-api/client";
+import { fetchAccountWebApi, fetchPublicWebApi, WebApiError } from "@/lib/web-api/client";
 import { getServerAccountContext } from "@/lib/fetchers/internal/serverAccountContext";
 import {
 	requireAuthenticatedUser,
@@ -16,7 +16,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import { getStripe } from "@/lib/stripe";
 import { requireActiveTeamStripeCustomer } from "@/lib/server/activeTeamStripe";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE, WORKSPACE_RESTRICTED_REDEEM_MESSAGE } from "@/lib/server/workspaceRestriction";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
+import { assessPurchase } from "@/lib/server/purchaseRisk/assess";
+import type { ClientRiskSignals } from "@/lib/server/purchaseRisk/requestContext";
+import { getCurrentRequest } from "@/lib/start/request-context";
 
 type PurchaseLocationPreview = {
 	countryCode: string;
@@ -308,12 +312,24 @@ export const testNotificationConfiguration = createServerFn({ method: "POST" })
 
 type ChargeSavedPaymentArgs = {
     amount_pence: number;
+    /** Ignored: a purchase from the dialog is always a manual top-up (the server sets the label). */
     event_type?: string;
     paymentMethodId?: string | null;
 	payment_method_id?: string | null;
 	workspace_id?: string | null;
 	country_code: string;
+	/**
+	 * One id per purchase attempt from the dialog. It becomes the Stripe idempotency key, so a
+	 * double click or a retried request returns the same payment instead of charging twice.
+	 */
+	purchase_attempt_id?: string | null;
+	/** The browser's time zone, device id and so on, for the purchase risk score. */
+	risk_signals?: ClientRiskSignals | null;
+	/** Set when retrying after "Confirm it's you": the assessment that asked for it. */
+	risk_assessment_id?: string | null;
 };
+
+const PURCHASE_ATTEMPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function resolveInternalBaseUrl(): string {
 	const envUrl =
@@ -336,17 +352,45 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 		const workspaceId = args.workspace_id ?? (await resolveWorkspaceIdFromActiveCookie());
 		await requireWorkspaceMembership(supabase, user.id, workspaceId, ["owner", "admin"]);
 		if (!isValidTopUpAmountPence(args.amount_pence)) throw new Error("Invalid top-up amount");
-		const { customerId } = await requireActiveTeamStripeCustomer({
-			workspaceId,
-			roles: ["owner", "admin"],
-		});
+		let customerId: string;
+		try {
+			({ customerId } = await requireActiveTeamStripeCustomer({
+				workspaceId,
+				roles: ["owner", "admin"],
+				// Restricted mode: refused before the wallet read and any Stripe call.
+				refuseRestricted: true,
+			}));
+		} catch (error) {
+			if (error instanceof Error && error.message === "workspace_restricted") {
+				return { ok: false, status: 403, data: { error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } };
+			}
+			throw error;
+		}
 		const paymentMethodId = args.paymentMethodId ?? args.payment_method_id ?? null;
+		let cardCreatedAt: Date | null = null;
 		if (paymentMethodId) {
 			const paymentMethod = await getStripe().paymentMethods.retrieve(paymentMethodId);
+			cardCreatedAt = typeof paymentMethod.created === "number" ? new Date(paymentMethod.created * 1000) : null;
 			const boundCustomerId = typeof paymentMethod.customer === "string"
 				? paymentMethod.customer
 				: paymentMethod.customer?.id;
 			if (boundCustomerId !== customerId) throw new Error("Payment method does not belong to this workspace");
+		}
+		const purchaseAttemptId = typeof args.purchase_attempt_id === "string" && PURCHASE_ATTEMPT_ID.test(args.purchase_attempt_id)
+			? args.purchase_attempt_id.toLowerCase()
+			: null;
+		if (!purchaseAttemptId) throw new Error("Missing purchase attempt id");
+		// Same limit as Checkout: 10 purchase attempts a minute per workspace and user.
+		const rateLimit = await createAdminClient().rpc("consume_checkout_rate_limit", {
+			p_workspace_id: workspaceId,
+			p_user_id: user.id,
+			p_limit: 10,
+		});
+		if (rateLimit.error) {
+			return { ok: false, status: 503, data: { error: "Purchases are temporarily unavailable" } };
+		}
+		if (rateLimit.data !== true) {
+			return { ok: false, status: 429, data: { error: "Too many purchase attempts. Please wait a minute." } };
 		}
 		const countryCode = normaliseCountryCode(args.country_code);
 		if (!countryCode) throw new Error("Country is required before purchasing credits");
@@ -355,6 +399,21 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 			.update({ declared_country_code: countryCode, country_declared_at: new Date().toISOString() })
 			.eq("user_id", user.id);
 		if (countryError) throw new Error("Could not confirm purchase location");
+
+		// Does this look like the account's owner? If not, "Confirm it's you" first.
+		const risk = await assessPurchase({
+			supabase,
+			userId: user.id,
+			workspaceId,
+			flow: "saved_card",
+			amountCents: args.amount_pence,
+			purchaseCountry: countryCode,
+			request: getCurrentRequest() ?? null,
+			clientSignals: args.risk_signals,
+			cardCreatedAt,
+			assessmentId: args.risk_assessment_id,
+		});
+		if (risk.ok === false) return { ok: false, status: risk.status, data: risk.body };
 
 		const token = process.env.INTERNAL_PAYMENTS_TOKEN ?? process.env.INTERNAL_API_TOKEN;
 		if (!token) throw new Error("Internal payments token not configured");
@@ -368,7 +427,8 @@ export const ChargeSavedPayment = createServerFn({ method: "POST" })
 			body: JSON.stringify({
 				amount_pence: args.amount_pence,
 				currency: TOP_UP_CURRENCY,
-				event_type: args.event_type,
+				event_type: "top_up",
+				purchase_attempt_id: purchaseAttemptId,
 				payment_method_id: paymentMethodId,
 				customerId,
 				country_code: countryCode,
@@ -438,7 +498,11 @@ export const redeemCreditCodeAction = createServerFn({ method: "POST" })
 		let row: RedeemCreditCodeRow | null = null;
 		try {
 			row = (await fetchAccountWebApi<{ result: RedeemCreditCodeRow | null }>("/api/account/credits/redeem", context.accessToken, { method: "POST", body: JSON.stringify({ code: normalizedCode, workspaceId }) })).result;
-		} catch {
+		} catch (error) {
+			// Restricted mode: say why, rather than the generic failure (the card shows its translated copy).
+			if (error instanceof WebApiError && error.status === 403 && (error.code === "workspace_restricted" || error.detail === "workspace_restricted")) {
+				return { ok: false as const, status: "workspace_restricted", message: WORKSPACE_RESTRICTED_REDEEM_MESSAGE };
+			}
 			return { ok: false as const, status: "error", message: "We could not redeem that credit code right now." };
 		}
 		const status = String(row?.status ?? "error").toLowerCase();

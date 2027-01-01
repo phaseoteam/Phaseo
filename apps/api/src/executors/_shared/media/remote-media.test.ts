@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchPublicMedia } from "@core/public-media-fetch";
-import { fetchRemoteMediaInline } from "./remote-media";
+import { encodeBase64, fetchRemoteMediaInline } from "./remote-media";
 
 vi.mock("@core/public-media-fetch", () => ({ fetchPublicMedia: vi.fn() }));
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 beforeEach(() => vi.resetAllMocks());
+
+it("encodes only the selected media bytes with standard alphabet and padding", () => {
+	const bytes = new Uint8Array([0, 251, 255, 255, 251, 0]);
+	expect(encodeBase64(bytes.subarray(1, 5))).toBe("+///+w==");
+	expect(encodeBase64(bytes.buffer.slice(1, 3))).toBe("+/8=");
+	expect(encodeBase64(bytes.subarray(0, 0))).toBe("");
+});
 
 describe("fetchRemoteMediaInline", () => {
 	it("downloads a text document once", async () => {

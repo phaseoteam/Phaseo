@@ -196,16 +196,6 @@ export function problemLocation(message: string): { dimension: number | null; va
 	return { dimension: match ? Number(match[1]) : null, value: match?.[2] != null ? Number(match[2]) : null };
 }
 
-/** US-format dollars; sub-cent amounts keep enough digits to be non-zero. */
-export function formatUsd(value: number): string {
-	const small = value > 0 && value < 0.01;
-	return new Intl.NumberFormat("en-US", {
-		style: "currency",
-		currency: "USD",
-		minimumFractionDigits: 2,
-		maximumFractionDigits: small ? 6 : 2,
-	}).format(value);
-}
 
 /** The Logs page filtered to one label value. */
 export function logsHrefForLabel(key: string, value: string): string {

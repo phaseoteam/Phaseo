@@ -76,6 +76,7 @@ vi.mock("@core/customer-rate-limits", () => ({
 }));
 
 vi.mock("@core/rate-limit-policies", () => ({
+	prepareRateLimitPlan: vi.fn(),
 	guardRateLimitPolicies: (...args: any[]) => policyGuardMock(...args),
 	chargeRateLimitPolicyTokens: (...args: any[]) => policyTokenChargeMock(...args),
 }));
@@ -168,6 +169,17 @@ describe("doRequestWithIR pricing behavior in testing mode", () => {
 		expect((result as Response).status).toBe(400);
 		expect(rankProvidersMock).not.toHaveBeenCalled();
 		expect(resolveProviderExecutorMock).not.toHaveBeenCalled();
+	});
+
+	it("rejects extraction documents before dispatch when the route lacks document capability", async () => {
+		guardCandidatesMock.mockResolvedValue({ ok: true, value: [{ providerId: "cloudflare", inputModalities: ["text", "image"], capabilityParams: { images: true } }] });
+		const result = await doRequestWithIR(createCtx({ endpoint: "extractions", capability: "extraction.extract" }), {
+			model: "cloudflare/clairic", sourceText: "", fields: { x: { type: "text" } }, documents: [{ contentType: "application/pdf", base64: "JVBERi0xLjQK" }],
+		}, createTiming());
+		expect(result).toBeInstanceOf(Response);
+		expect((result as Response).status).toBe(400);
+		expect(await (result as Response).json()).toMatchObject({ error: "unsupported_parameter", message: "No extraction route supports document input." });
+		expect(rankProvidersMock).not.toHaveBeenCalled();
 	});
 
 	it("returns a customer free quota denial before dispatch or provider fallback", async () => {
@@ -756,6 +768,21 @@ describe("doRequestWithIR pricing behavior in testing mode", () => {
 		} as any, createTiming());
 		expect(result).toBeInstanceOf(Response);
 		expect((result as Response).status).toBe(400);
+		expect(rankProvidersMock).not.toHaveBeenCalled();
+		expect(resolveProviderExecutorMock).not.toHaveBeenCalled();
+	});
+
+	it("rejects locate questions with a clear message when no route declares locate", async () => {
+		guardCandidatesMock.mockResolvedValue({ ok: true, value: [{ providerId: "perplexity", inputModalities: ["text", "image"], capabilityParams: {} }] });
+		const result = await doRequestWithIR(createCtx({ endpoint: "decisions", capability: "decisions.make", model: "perplexity/pplx-decider-v1.2" }), {
+			model: "perplexity/pplx-decider-v1.2", state: "Mail help@brewco.example", questions: { email: { type: "locate", instructions: "email address" } },
+		} as any, createTiming());
+		expect(result).toBeInstanceOf(Response);
+		expect((result as Response).status).toBe(400);
+		expect(await (result as Response).json()).toMatchObject({
+			error: "unsupported_parameter",
+			message: expect.stringContaining("No route for this model supports locate questions."),
+		});
 		expect(rankProvidersMock).not.toHaveBeenCalled();
 		expect(resolveProviderExecutorMock).not.toHaveBeenCalled();
 	});

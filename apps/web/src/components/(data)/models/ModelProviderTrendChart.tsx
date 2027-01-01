@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import {
@@ -573,9 +574,11 @@ export default function ModelProviderTrendChart({
 					<p className={detailed ? "text-lg font-medium leading-none text-foreground" : "text-sm font-medium leading-none text-foreground"}>{title}</p>
 					<ModelMetricInfo label={metricInfoLabel ?? metricConfig.label} description={metricDescription ?? metricConfig.description} />
 				</div>
-				<div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-border px-4 text-center text-xs text-muted-foreground">
-					{emptyMessage ?? t("metricNotRecorded")}
-				</div>
+				<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+					<EmptyHeader>
+						<EmptyDescription>{emptyMessage ?? t("metricNotRecorded")}</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			</div>
 		);
 	}
@@ -609,6 +612,7 @@ export default function ModelProviderTrendChart({
 				>
 				<ResponsiveContainer width="100%" height="100%" initialDimension={chartExportSize}>
 					<LineChart
+						title={title}
 						data={chartData}
 						margin={detailed
 							? { top: 8, right: 18, left: 24, bottom: 28 }
@@ -753,9 +757,11 @@ export default function ModelProviderTrendChart({
 				</ResponsiveContainer>
 				</div>
 			) : (
-				<div className="flex h-[148px] items-center justify-center rounded-md border border-dashed border-border px-4 text-center text-xs text-muted-foreground">
-					{t("noMetricSamples", { metric: title } as never)}
-				</div>
+				<Empty size="compact" className="h-[148px] rounded-md border border-dashed border-border/80">
+					<EmptyHeader>
+						<EmptyDescription>{t("noMetricSamples", { metric: title } as never)}</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			)}
 			{exportSize ? (
 				<div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-sm text-foreground">
@@ -868,6 +874,8 @@ export default function ModelProviderTrendChart({
 								opacity: isDimmed ? 0.35 : 1,
 								transform: isActive ? "translateX(2px)" : "translateX(0)",
 							}}
+							// Focusable so keyboard users can highlight this provider's line in the chart, as hovering does; the row's text already carries its values.
+							// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
 							tabIndex={0}
 							onMouseEnter={() => setHoveredSeriesKey(provider.seriesKey)}
 							onMouseLeave={() => setHoveredSeriesKey(null)}

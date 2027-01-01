@@ -1,4 +1,5 @@
 import type { IRChatRequest, IRReasoning } from "@core/ir";
+import { normalizeGoogleModelSlug } from "../../google/shared/model";
 import { modelSupportsGoogleThinkingLevels } from "../../google/shared/thinking";
 
 type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -26,7 +27,8 @@ function normalizeGoogleAIStudioReasoning(
 	if (!reasoning) return undefined;
 	const normalized: IRReasoning = { ...reasoning };
 	const maxTokens = typeof maxReasoningTokens === "number" ? maxReasoningTokens : undefined;
-	const supportsThinkingLevel = modelSupportsGoogleThinkingLevels(model ?? "");
+	const modelName = normalizeGoogleModelSlug(model ?? "");
+	const supportsThinkingLevel = modelSupportsGoogleThinkingLevels(modelName);
 
 	if (normalized.enabled === false || normalized.effort === "none") {
 		normalized.enabled = false;
@@ -37,7 +39,15 @@ function normalizeGoogleAIStudioReasoning(
 
 	if (supportsThinkingLevel) {
 		if (normalized.effort) {
-			delete normalized.maxTokens;
+			if (
+				(modelName === "gemini-helium" || modelName === "gemini-4-helium") &&
+				normalized.maxTokens !== undefined
+			) {
+				// Keep an explicit token cap instead of silently losing it when effort and budget conflict.
+				delete normalized.effort;
+			} else {
+				delete normalized.maxTokens;
+			}
 		}
 		return normalized;
 	}

@@ -18,6 +18,44 @@ describe("normalizeProviderModelPricing", () => {
 		});
 	});
 
+	it("normalizes the per-token prices in Pareto Inference and NEAR AI model lists", () => {
+		// Shapes from their public /v1/models responses.
+		expect(
+			normalizeProviderModelPricing("pareto-inference", {
+				id: "deepseek/deepseek-v4.1-flash",
+				pricing: { prompt: "0.00000021", completion: "0.00000084", input_cache_read: "0.0000000042" },
+			}),
+		).toEqual({
+			currency: "USD",
+			unit: "per_1m_tokens",
+			meters: { cached_read_text_tokens: 0.0042, input_text_tokens: 0.21, output_text_tokens: 0.84 },
+		});
+		expect(
+			normalizeProviderModelPricing("nearai", {
+				id: "z-ai/glm-5.3",
+				pricing: { input: 1, output: 3.2, prompt: "0.000001", completion: "0.0000032" },
+			})?.meters,
+		).toMatchObject({ input_text_tokens: 1, output_text_tokens: 3.2 });
+	});
+
+	it("reads Meganova prices as USD per 1M tokens", () => {
+		// Shape from https://api.meganova.ai/v1/models on 2026-12-01.
+		expect(
+			normalizeProviderModelPricing("meganova", {
+				id: "gemini/gemini-4-carbon",
+				pricing: {
+					image: "0.00",
+					prompt: "4.0000",
+					request: "0.00",
+					completion: "20.0000",
+					web_search: "0.00",
+					input_cache_read: "0.2000",
+					internal_reasoning: "0.00",
+				},
+			})?.meters,
+		).toMatchObject({ cached_read_text_tokens: 0.2, input_text_tokens: 4, output_text_tokens: 20 });
+	});
+
 	it("normalizes nested USD prices from Venice", () => {
 		expect(
 			normalizeProviderModelPricing("venice", {

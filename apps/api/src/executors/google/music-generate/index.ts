@@ -8,7 +8,7 @@ import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import { getBindings } from "@/runtime/env";
 import { resolveProviderKey } from "@providers/keys";
 import { googleUsageMetadataToIRUsage } from "@providers/google-ai-studio/usage";
-import { resolveGoogleModelCandidates } from "../shared/model";
+import { normalizeGoogleModelSlug, resolveGoogleModelCandidates } from "../shared/model";
 import { irPartsToGeminiParts } from "../shared/media";
 import type { ProviderExecutor } from "../../types";
 
@@ -131,6 +131,28 @@ function toTextPart(value: unknown): Extract<IRContentPart, { type: "text" }> | 
 	return { type: "text", text };
 }
 
+function toAudioPart(value: unknown): Extract<IRContentPart, { type: "audio" }> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const audio = value as Record<string, unknown>;
+	const formatValue = nonEmptyString(audio.format)?.toLowerCase();
+	const format = formatValue && ["wav", "mp3", "flac", "m4a", "ogg"].includes(formatValue)
+		? formatValue as Extract<IRContentPart, { type: "audio" }>["format"]
+		: "wav";
+	const url = nonEmptyString(audio.url);
+	if (url) return { type: "audio", source: "url", data: url, format };
+	const data = nonEmptyString(audio.data);
+	if (!data) return null;
+	const dataUrl = /^data:(audio\/[\w.+-]+);base64,(.+)$/i.exec(data);
+	if (dataUrl) {
+		const mimeFormat = dataUrl[1].toLowerCase().split("/")[1]?.replace("mpeg", "mp3");
+		const inferredFormat = mimeFormat && ["wav", "mp3", "flac", "mp4", "ogg"].includes(mimeFormat)
+			? (mimeFormat === "mp4" ? "m4a" : mimeFormat) as Extract<IRContentPart, { type: "audio" }>["format"]
+			: format;
+		return { type: "audio", source: "data", data: dataUrl[2] || "", format: inferredFormat };
+	}
+	return { type: "audio", source: "data", data, format };
+}
+
 function extractRawInputParts(rawRequest: Record<string, any>): IRContentPart[] {
 	const parts: IRContentPart[] = [];
 	const input = rawRequest.input;
@@ -143,6 +165,12 @@ function extractRawInputParts(rawRequest: Record<string, any>): IRContentPart[] 
 		const part = toImagePart(value, mimeHint);
 		if (part) parts.push(part);
 	};
+	const pushAudio = (value: unknown) => {
+		const part = toAudioPart(value);
+		if (part) parts.push(part);
+	};
+
+	pushAudio(rawRequest.input_audio);
 
 	if (typeof input === "string") {
 		pushText(input);
@@ -209,13 +237,21 @@ function resolveResponseModalities(rawRequest: Record<string, any>): string[] {
 async function buildRequestBody(
 	ir: IRMusicGenerateRequest,
 	upstreamTiming?: ExecutorExecuteArgs["upstreamTiming"],
+	guideDuration = false,
 ): Promise<Record<string, any> | null> {
 	const rawRequest =
 		ir.rawRequest && typeof ir.rawRequest === "object" && !Array.isArray(ir.rawRequest)
 			? (ir.rawRequest as Record<string, any>)
 			: {};
+	if (ir.inputAudio && !rawRequest.input_audio) rawRequest.input_audio = ir.inputAudio;
 	const parts: IRContentPart[] = [];
-	const promptPart = toTextPart(ir.prompt ?? rawRequest.prompt);
+	const hasAudioReference = rawRequest.input_audio != null;
+	const promptText = nonEmptyString(ir.prompt ?? rawRequest.prompt) ??
+		(guideDuration && hasAudioReference ? "Arrange the provided instrumental as a full song." : undefined);
+	const guidedPrompt = guideDuration && promptText && typeof ir.duration === "number" && ir.duration > 0
+		? `${promptText}\nTarget a song duration of approximately ${ir.duration} seconds.`
+		: promptText;
+	const promptPart = toTextPart(guidedPrompt);
 	if (promptPart) parts.push(promptPart);
 	parts.push(...extractRawInputParts(rawRequest));
 
@@ -249,6 +285,9 @@ async function buildRequestBody(
 				? { ...rawRequest.generationConfig }
 				: {};
 	generationConfig.responseModalities = resolveResponseModalities(rawRequest);
+	if (guideDuration && ir.format === "wav") {
+		generationConfig.responseFormat = { audio: { mimeType: "AUDIO_WAV" } };
+	}
 
 	return {
 		contents: [{ role: "user", parts: geminiParts }],
@@ -303,6 +342,7 @@ function parseGoogleMusicResponse(
 		provider,
 		status: "completed",
 		audioBase64: audioPart.data,
+		audioMimeType: audioPart.mimeType,
 		result: text ? { ...json, text } : json,
 		usage: googleUsageMetadataToIRUsage(json?.usageMetadata),
 		rawResponse: json,
@@ -349,7 +389,8 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const requestedModel = args.providerModelSlug || ir.model || "lyria-3-pro-preview";
 	const modelCandidates = resolveGoogleModelCandidates(requestedModel);
 	const models = modelCandidates.length > 0 ? modelCandidates : [requestedModel];
-	const bodyObject = await buildRequestBody(ir, args.upstreamTiming);
+	const isLyria4 = normalizeGoogleModelSlug(requestedModel) === "lyria-4";
+	const bodyObject = await buildRequestBody(ir, args.upstreamTiming, isLyria4);
 	if (!bodyObject) {
 		return {
 			kind: "completed",

@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { createStore } from "@/lib/store";
+import { DesktopRequestError, type DesktopClient } from "./client";
 
 /**
  * Each computer thread's unsent message, kept while the app runs, so another screen (Review) can add to the composer's
@@ -17,6 +18,18 @@ export function setChatDraft(desktopId: string, chatId: string, next: string | (
     const { [key]: _dropped, ...rest } = all;
     return value ? { ...rest, [key]: value } : rest;
   });
+}
+
+export async function sendChatDraft(client: DesktopClient, desktopId: string, chatId: string, draft: string, steer: boolean) {
+  setChatDraft(desktopId, chatId, "");
+  try {
+    await client.request("send", { chatId, text: draft.trim(), ...(steer ? { steer: true } : {}) });
+  } catch (problem) {
+    if (!(problem instanceof DesktopRequestError && problem.code === "held")) {
+      setChatDraft(desktopId, chatId, (current) => current || draft);
+    }
+    throw problem;
+  }
 }
 
 export function useChatDraft(desktopId: string, chatId: string) {

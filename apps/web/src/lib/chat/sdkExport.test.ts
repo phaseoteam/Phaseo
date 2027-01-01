@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { agentSdkSupportReason, convertTextProtocol, protocolSwitchSupportReason, sdkCode, sdkRequestFromChat } from "./sdkExport";
+import { agentSdkSupportReason, convertTextProtocol, protocolSwitchSupportReason, sdkCode, sdkExportStore, sdkRequestFromChat } from "./sdkExport";
 
 test("exports the submitted body and selected endpoint without proxy credentials", () => {
   const request = sdkRequestFromChat("/api/chat/audio", { method: "POST", headers: { Authorization: "secret" }, body: JSON.stringify({
@@ -243,6 +243,27 @@ test.each([
   expect(sdkCode({ endpoint: "/responses", body: { model: "phaseo/free", input: "Hello" } }, sample)).toContain(marker);
 });
 
+test("Rust SDK samples name the current crate version", () => {
+  const request = { endpoint: "/responses", body: { model: "phaseo/free", input: "Hello" } };
+  expect(sdkCode(request, "sdk-rust")).toContain('phaseo = "0.2"');
+  expect(sdkCode(request, "agent-rust")).toContain('phaseo = "0.2", phaseo-agent = "0.2"');
+  expect(sdkCode(request, "agent-rust")).not.toContain("serde_json");
+});
+
+test("Rust agent gateway-tools sample lists serde_json and flags the unreleased API", () => {
+  const request = {
+    endpoint: "/responses",
+    body: {
+      model: "phaseo/free",
+      input: "What time is it?",
+      tools: [{ type: "gateway:datetime", parameters: { timezones: ["UTC", "Europe/London"] } }],
+    },
+  };
+  const code = sdkCode(request, "agent-rust");
+  expect(code).toContain('// Cargo.toml: phaseo = "0.2", phaseo-agent = "0.2", serde_json = "1"');
+  expect(code).toContain("// Unreleased: gateway tools need a phaseo-agent build from main; published 0.2.0 does not include them yet.");
+});
+
 test("uses captured base URLs in Go and the C# response payload property", () => {
   const request = { endpoint: "/responses", baseUrl: "http://localhost:8787/v1", body: { model: "phaseo/free", input: "Hello" } };
   const go = sdkCode(request, "sdk-go");
@@ -339,4 +360,10 @@ test("does not silently convert tool-bearing or multimodal protocol requests", (
     .toThrow("cannot safely convert tool_choice");
   expect(() => convertTextProtocol({ endpoint: "/responses", body: { input: [{ role: "user", content: [{ type: "input_image", image_url: "example" }] }] } }, "messages"))
     .toThrow("requires text-only messages");
+});
+
+test("a simulated request clears the last live SDK export", () => {
+  sdkExportStore.set({ endpoint: "/responses", body: { model: "lab/atlas" } });
+  sdkExportStore.set({ endpoint: "/responses", body: { model: "lab/atlas", provider: { only: ["fake-provider"] } } });
+  expect(sdkExportStore.get()).toBeNull();
 });

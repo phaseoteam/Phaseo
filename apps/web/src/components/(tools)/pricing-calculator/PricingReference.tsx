@@ -1,3 +1,4 @@
+import { formatUsdCost, formatUsdExact } from "@phaseo/app-kit/format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -12,7 +13,6 @@ import {
 import {
 	calculateCost,
 	calculateUnits,
-	fmtUSD,
 	formatMeterName,
 	formatPricingTimeWindow,
 	formatQuantity,
@@ -74,7 +74,7 @@ function formatUnitPrice(
 	const unitLabel = derivedUnit !== "unknown" ? derivedUnit : meter.unit;
 	const { pricePerUnit, pricePerUnitRaw } = resolvePricingMeterPrice(meter, pricingTimeUtc);
 	if (unitLabel.toLowerCase().includes("token")) {
-		return `${fmtUSD((pricePerUnit / (meter.unit_size || 1)) * 1_000_000)} ${perMillionTokens}`;
+		return `${formatUsdExact((pricePerUnit / (meter.unit_size || 1)) * 1_000_000) ?? "—"} ${perMillionTokens}`;
 	}
 	return formatUnitPriceMessage({
 		price: pricePerUnitRaw,
@@ -261,7 +261,7 @@ export function PricingReference({
 																	<span className="block text-[10px] font-medium text-muted-foreground">{tier.label}</span>
 																	<span className="block text-[10px] text-muted-foreground">{tier.detail}</span>
 																</span>
-																<span className="font-semibold tabular-nums">{fmtUSD(row.value(rate))}</span>
+																<span className="font-semibold tabular-nums">{formatUsdExact(Number(row.value(rate).toFixed(6))) ?? "—"}</span>
 															</div>
 														))}
 													</div>
@@ -325,7 +325,7 @@ export function PricingReference({
 																{TOKEN_VOLUME_PRESETS.map((quantity) => (
 																	<div key={quantity} className="min-w-0">
 																	<p className="text-[10px] text-muted-foreground">{formatQuantity(quantity, t("unlimited"))}</p>
-																		<p className="truncate text-xs font-semibold tabular-nums">{fmtUSD(calculateCost(quantity, meter, pricingTimeUtc))}</p>
+																		<p className="truncate text-xs font-semibold tabular-nums">{formatUsdCost(calculateCost(quantity, meter, pricingTimeUtc)) ?? "—"}</p>
 																	</div>
 																))}
 															</div>
@@ -344,7 +344,7 @@ export function PricingReference({
 													</div>
 												) : (
 													<>
-														<p className="mt-1 text-xs text-muted-foreground">{t("costsValue", { quantity: formatQuantity(example, t("unlimited")), price: fmtUSD(calculateCost(example, meter, pricingTimeUtc)) })}</p>
+														<p className="mt-1 text-xs text-muted-foreground">{t("costsValue", { quantity: formatQuantity(example, t("unlimited")), price: formatUsdCost(calculateCost(example, meter, pricingTimeUtc)) ?? "—" })}</p>
 														<p className="mt-1 text-xs text-muted-foreground">{t("buysValue", { budget: new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(10), units: formatQuantity(calculateUnits(10, meter, pricingTimeUtc), t("unlimited")) })}</p>
 													</>
 												)}

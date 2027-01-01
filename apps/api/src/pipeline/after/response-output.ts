@@ -86,7 +86,7 @@ export function irReportsNonTextOutput(ir: unknown): boolean {
 	return choices.some((choice: any) => {
 		if (countBillableToolCalls(choice?.message?.toolCalls) > 0) return true;
 		return (Array.isArray(choice?.message?.content) ? choice.message.content : []).some((part: any) =>
-			part?.type === "image" || part?.type === "audio" || part?.type === "video" ||
+			part?.type === "image" || part?.type === "audio" || part?.type === "video" || part?.type === "responses_item" ||
 			(part?.type === "reasoning_text" && nonEmptyText(part.text)));
 	});
 }

@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 import * as z from "zod";
 import type { PriceCard } from "../pricing";
 import type { PriceRule, PricingDimensionKey, PricingTimestampBasis, PricingTimeWindow } from "../pricing/types";
@@ -326,7 +322,7 @@ const providerSchema = z
             .nullable()
             .optional(),
         data_policy_tier: z
-            .enum(["unknown", "private", "logs", "trains"])
+            .enum(["unknown", "private", "safety", "logs", "trains"])
             .nullable()
             .optional(),
         data_policy_confidence: z
@@ -452,6 +448,8 @@ const presetConfigSchema = z
             requiredDataRegion: z.string().nullable().optional(),
             require_zero_data_retention: z.boolean().nullable().optional(),
             requireZeroDataRetention: z.boolean().nullable().optional(),
+            require_trusted_execution: z.boolean().nullable().optional(),
+            requireTrustedExecution: z.boolean().nullable().optional(),
             max_price: z.object({
                 prompt: z.union([z.number(), z.string()]).nullable().optional(),
                 completion: z.union([z.number(), z.string()]).nullable().optional(),
@@ -520,6 +518,10 @@ const presetConfigSchema = z
                         provider.requireZeroDataRetention ??
                         provider.require_zero_data_retention ??
                         null,
+                    // Only when set, so presets without it keep their shape.
+                    ...((provider.requireTrustedExecution ?? provider.require_trusted_execution) != null
+                        ? { requireTrustedExecution: provider.requireTrustedExecution ?? provider.require_trusted_execution }
+                        : {}),
                     maxPrice,
                     preferredMinThroughput:
                         provider.preferredMinThroughput ??

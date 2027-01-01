@@ -8,7 +8,7 @@ icon: "phone"
 Create a session from your server, connect your client to the Phaseo relay over a WebSocket, and stream microphone audio to a provider's realtime model. The relay forwards the provider's own events unchanged, meters the call as it runs, and adds three events of its own: `session.warning` while the call runs, `session.end` to hang up, and `session.ended` with the final bill.
 
 <Note>
-Realtime voice is in beta and access is gated per workspace.
+Realtime voice is in [Beta](/v1/developers/feature-maturity) and is turned on per workspace on request.
 </Note>
 
 ```mermaid
@@ -64,9 +64,15 @@ Keep streaming microphone audio for the whole call, including silence. Google cl
 
 Google also replaces each connection after about 10 minutes. The relay moves the call to a new connection with Google's session resumption, keeps your socket open and sends `{"type": "relay.provider_reconnected", "reconnects": 1}` when the switch is done. Audio you send during the switch (usually under a second) is held and passed on. The resumed connection reprocesses the conversation so far, and Google bills that again as input tokens on the next turn, so a long call costs a little more per turn after each switch. All of it is included in `usage` and the bill. The relay only warns with `provider_closing` if it can't resume, and the call then ends when Google closes the connection.
 
+### Gemini thinking levels and voices
+
+`google/gemini-4-live` answers fastest by default. Set `thinking_level` to `low`, `medium` or `high` to let it reason in the background while it keeps talking, or `minimal` for the fast default. `google/gemini-3.8-live-extended-thinking` takes `low` (its default), `medium` or `high`. Other models reject `thinking_level`. Thinking tokens are billed as text output.
+
+`voice` takes any of Google's 2,000+ preset voices, by name (`Kore`) or id (`en-gb-advisor-1`). List them with Google's `GET /v1beta/voices?type=prebuilt`. For Live Translate, omitting `voice` preserves the speaker's voice. For other Google Live models, Phaseo sends `Puck`.
+
 ### GPT Live sessions
 
-GPT Live (`openai/gpt-live-1`) handles the voice and hands reasoning to a Responses backend model. Create it with `POST /v1/live/sessions`:
+GPT Live (`openai/gpt-live-1`, `openai/gpt-live-1.1`, `openai/gpt-live-1.2`) handles the voice and hands reasoning to a Responses backend model. Phaseo supports voice only. Omit camera and screen tracks from WebRTC offers, including inactive video transceivers. Create a session with `POST /v1/live/sessions`:
 
 ```bash
 curl https://api.phaseo.app/v1/live/sessions \
@@ -101,6 +107,56 @@ Then run the tool, send the result and ask for the follow-up reply. If a call fa
 The relay accepts a `function_call_output` only for a call the backend made, once per call and up to 64 KB, and `response.create` only after at least one output. Anything else gets `{"type": "relay.client_event_rejected", "reason": "..."}` and the call continues. Phaseo never runs function tools itself.
 
 A GPT Live call is billed per second of voice ($0.05 per minute, from GPT Live's own `usage.seconds`) plus the backend model's tokens for every response, including the replies after tool results. GPT Live expires a session that receives no audio for about 30 seconds, which ends the call with `provider_idle_timeout`. Keep streaming microphone audio, silence included.
+
+### GPT Live over WebRTC with standby
+
+In a browser, GPT Live can also run over WebRTC. The browser's audio goes straight to OpenAI instead of through the relay, which removes a hop, and the call can wait in standby, which costs less than active time. WebRTC is turned on per workspace on request; until then the create request fails with `live_webrtc_feature_flag_disabled`.
+
+Create a peer connection with the microphone and a data channel named `oai-events`, and send its SDP offer to your server. Your server creates the session with `transport`, and returns the SDP answer to the browser:
+
+```bash
+curl https://api.phaseo.app/v1/live/sessions \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-live-1.1",
+    "provider": "openai",
+    "transport": { "type": "webrtc", "sdp": "<SDP offer from the browser>" },
+    "wake_policy": { "type": "speech" },
+    "idle_timeout_s": 30
+  }'
+```
+
+The response has the session `id` and `transport.sdp`, OpenAI's SDP answer. There is no `client_secret` or relay URL. Apply the answer in the browser:
+
+```js
+await pc.setRemoteDescription({ type: "answer", sdp: session.transport.sdp });
+```
+
+The TypeScript SDK's `connectLiveWebRTC({ createSession })` does the browser side for you: it adds the microphone, creates the data channel, sends the offer through your `createSession` function and applies the answer.
+
+Standby needs `wake_policy`. The session waits for speech before it starts inference, and with `idle_timeout_s` (5 to 60 seconds) it goes back to standby after that long without speech. The data channel then sends `session.paused`. Keep the microphone track running during standby. Time in standby is billed at $0.02 per minute and active time at $0.05 per minute, both per second, from OpenAI's own split of the call into active and paused seconds. Without `wake_policy`, the whole call is billed as active time.
+
+Each WebRTC session is billed for at least 15 seconds ($0.0125 at the active rate). The 15 seconds aren't an extra fee: they count toward the call's own time, and time beyond them is billed per second as above. A session whose browser never connects is still billed 15 seconds, and ends on its own after about 30 seconds. Create the session when the user is ready to speak, and keep reconnects rare: each new session costs at least these 15 seconds.
+
+The data channel carries OpenAI's events, such as transcripts and `session.paused`. The browser can send `session.close`, `session.input_audio.mute` and `session.input_audio.unmute` on it; OpenAI refuses other client events, so the browser can't change the session's model, backend or tools. Phaseo's own events can't use OpenAI's data channel, so read them from `GET /v1/live/sessions/{id}`: it returns the session's status, `standby`, its `session.warning` events in `warnings`, and `ended`, the same `session.ended` event as on the relay once the call is over. To end a call whose data channel never opened, call `POST /v1/live/sessions/{id}/close`.
+
+Phaseo follows the call on OpenAI's server-side connection and ends it there when the key is revoked, a policy blocks it, the funds run out or it reaches 25 minutes.
+
+Function tools work over WebRTC too, with the same `backend_settings.tools`. The backend's `function_call` arrives on the data channel, but the browser can't answer it there. Pass the call to your server, run the same checks as above, and send the result from your server:
+
+```bash
+curl https://api.phaseo.app/v1/live/sessions/$SESSION_ID/function_call_output \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "call_id": "call_63hZ...", "output": "{\"utc\":\"2026-10-22T09:42:48Z\"}" }'
+```
+
+Phaseo passes the output to the call on its server-side connection and then asks the backend for its reply. When the backend makes several calls at once, set `"create_response": false` on every output but the last. The same limits as on the relay apply: an output is accepted only for a call the backend made, once per call and up to 64 KB. A `409` with `live_sideband_reattaching` means Phaseo is reconnecting to the call; retry after a second. Web search works on both transports.
+
+<Note>
+With WebRTC, the end user's audio and IP address reach OpenAI directly, not through Phaseo.
+</Note>
 
 ### ElevenLabs Realtime sessions
 

@@ -1,3 +1,6 @@
+import { hasInfrastructure, ProviderInfrastructure } from "./ProviderInfrastructure";
+import ProviderTrust, { trustSections } from "./ProviderTrust";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent, EmptyMedia } from "@/components/ui/empty";
 import type { UseSuspenseQueryOptions } from "@tanstack/react-query";
 import { ReactNode } from "react";
 import { useSuspenseQueries } from "@tanstack/react-query";
@@ -42,23 +45,22 @@ export default function APIProviderDetailShell({
 		: ((headerQueries[0]?.data as APIProviderHeader | null | undefined) ?? null);
 	const locale = useLocale();
 	const t = useTranslations("Catalogue.providers");
+	const sections = useTranslations("Catalogue.models.detail.sections");
 
 	if (!header) {
 		notFound();
 		return (
-			<main className="flex min-h-screen flex-col">
+			<div className="flex min-h-screen flex-col">
 				<div className="container mx-auto px-4 py-8">
-					<div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center md:p-8">
-						<div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-							<span className="text-xl">🏢</span>
-						</div>
-						<p className="text-base font-medium">
-							{t("missingTitle")}
-						</p>
-						<p className="mt-1 text-sm text-muted-foreground">
-							{t("missingDescription")}
-						</p>
-						<div className="mt-3">
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<span className="text-xl">🏢</span>
+							</EmptyMedia>
+							<EmptyTitle>{t("missingTitle")}</EmptyTitle>
+							<EmptyDescription>{t("missingDescription")}</EmptyDescription>
+						</EmptyHeader>
+						<EmptyContent>
 							<a
 								href="https://github.com/phaseoteam/Phaseo"
 								target="_blank"
@@ -81,16 +83,23 @@ export default function APIProviderDetailShell({
 									className="hidden dark:inline"
 								/>
 							</a>
-						</div>
-					</div>
+						</EmptyContent>
+					</Empty>
 				</div>
-			</main>
+			</div>
 		);
 	}
+	const { hasLinks, hasTrust } = trustSections(header);
+	const items = [
+		...tocItems,
+		...(hasInfrastructure(header) ? [{ id: "infrastructure", label: t("infrastructure") }] : []),
+		...(hasLinks ? [{ id: "links", label: sections("links") }] : []),
+		...(hasTrust ? [{ id: "security", label: t("trust") }] : []),
+	];
 	const location = formatLocation(header.country_code, header.subdivision_code, locale);
 
 	return (
-		<main className="flex flex-col">
+		<div className="flex flex-col">
 			<EntityStickyHeader kind="provider" id={apiProviderId} name={header.api_provider_name} observeId="provider-detail-primary-header" baseHref={`/api-providers/${apiProviderId}`} navigation={[]} />
 			<div className="container mx-auto px-4 py-6 md:py-8">
 				<WorkspacePolicyNotice kind="provider" id={apiProviderId} />
@@ -120,8 +129,11 @@ export default function APIProviderDetailShell({
 							<h1 className="truncate text-3xl font-bold tracking-tight">
 								{header.api_provider_name}
 							</h1>
+							{header.coming_soon && (
+								<span className="mt-1.5 inline-flex rounded-md border px-2 py-1 text-xs">{t("comingSoon")}</span>
+							)}
 							{location ? header.country_code ? (
-								<Link href={`/countries/${header.country_code.toLowerCase()}`} className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4">
+								<Link href={`/countries/${header.country_code.toLowerCase()}`} className="mt-1.5 flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline hover:underline-offset-4">
 									<MapPin className="size-3.5" />
 									{location}
 								</Link>
@@ -138,8 +150,17 @@ export default function APIProviderDetailShell({
 						<APIProviderEditButton apiProviderId={apiProviderId} />
 					</div>
 				</div>
-				<div className="mt-6 min-h-full">{tocItems.length ? <div className="flex flex-col gap-6 lg:flex-row lg:items-start"><ModelPageToc items={tocItems} className="lg:h-full lg:w-40 lg:shrink-0 xl:w-44" /><div className="min-w-0 flex-1">{children}</div></div> : children}</div>
+				<div className="flex flex-col gap-6 lg:flex-row lg:items-start xl:gap-8">
+					{items.length > 0 && (
+						<ModelPageToc items={items} className="lg:w-36 lg:shrink-0 xl:w-44" />
+					)}
+					<div className="min-w-0 flex-1">
+						{children}
+						<ProviderInfrastructure provider={header} />
+						<ProviderTrust header={header} />
+					</div>
+				</div>
 			</div>
-		</main>
+		</div>
 	);
 }

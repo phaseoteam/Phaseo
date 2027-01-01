@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getModelDetailsHref } from "@/lib/models/modelHref";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface ModelIdentifierControlProps {
 	defaultIdentifier: string;
@@ -84,21 +85,6 @@ export default function ModelIdentifierControl({
 		};
 	}, []);
 
-	const fallbackCopyText = (value: string) => {
-		const textarea = document.createElement("textarea");
-		textarea.value = value;
-		textarea.setAttribute("readonly", "");
-		textarea.style.position = "fixed";
-		textarea.style.opacity = "0";
-		textarea.style.pointerEvents = "none";
-		document.body.appendChild(textarea);
-		textarea.focus();
-		textarea.select();
-		const succeeded = document.execCommand("copy");
-		document.body.removeChild(textarea);
-		return succeeded;
-	};
-
 	const markCopied = (description: string) => {
 		setCopied(true);
 		if (copyResetTimerRef.current !== null) {
@@ -114,25 +100,13 @@ export default function ModelIdentifierControl({
 	};
 
 	const copyIdentifier = async (value: string) => {
-		try {
-			if (navigator.clipboard?.writeText) {
-				await navigator.clipboard.writeText(value);
-			} else if (!fallbackCopyText(value)) {
-				throw new Error("clipboard unavailable");
-			}
+		if (await writeClipboardText(value)) {
 			markCopied(value);
-		} catch {
-			try {
-				if (!fallbackCopyText(value)) {
-					throw new Error("fallback copy failed");
-				}
-				markCopied(value);
-			} catch {
-				setCopied(false);
-				toast.error(t("copyFailed"), {
-					description: t("copyFailedDescription"),
-				});
-			}
+		} else {
+			setCopied(false);
+			toast.error(t("copyFailed"), {
+				description: t("copyFailedDescription"),
+			});
 		}
 	};
 
@@ -203,15 +177,15 @@ export default function ModelIdentifierControl({
 				<DropdownMenu>
 					<DropdownMenuTrigger render={<button
 						type="button"
-						className="group inline-flex max-w-full items-center gap-1 px-0 py-0 text-left text-xs font-medium text-zinc-700 transition-colors hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-0 dark:text-zinc-300 dark:hover:text-zinc-50"
-						aria-label={t("modelIdentifiers")} />
+						className="group inline-flex max-w-full items-center gap-1 px-0 py-0 text-left text-xs font-medium text-zinc-700 transition-colors hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-0 dark:text-zinc-300 dark:hover:text-zinc-50" />
 					}>
 						<span className="min-w-0 select-none truncate font-mono">{displayedIdentifier}</span>
 						{isDisplayingAlias ? (
-							<span className="shrink-0 rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+							<span className="shrink-0 rounded-[4px] bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
 								{t("aliasIdentifier")}
 							</span>
 						) : null}
+						<span className="sr-only">, {t("modelIdentifiers")}</span>
 						<span className="ml-0.5 shrink-0 text-zinc-500 transition-all duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 dark:text-zinc-400">
 							{copied ? <Check className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
 						</span>

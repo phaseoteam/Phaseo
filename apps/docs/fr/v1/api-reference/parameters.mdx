@@ -96,6 +96,27 @@ Renvoie la sortie via Server-Sent Events au fur et à mesure de sa génération,
 
 Utilisez-le pour les interfaces de chat et les réponses longues. Laissez-le désactivé si vous voulez une réponse JSON unique, plus simple à réessayer et à analyser. Les appels d’outils et la sortie structurée peuvent être diffusés différemment selon le fournisseur. Consultez [Streaming](../guides/streaming.mdx).
 
+## Images et vidéos avec Kimi
+
+Pour Kimi, utilisez `provider=moonshotai` et `purpose=image` ou `purpose=video`. Envoyez une URI de données en base64 ou un fichier à `POST /v1/files?provider=moonshotai` avec les champs multipart `file` et `purpose` (20 Mio au total). Réutilisez l’ID dans le même espace de travail avec les mêmes identifiants. Kimi refuse les URL d’images publiques. Exemple de `content` avec Chat Completions
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+Supprimez le fichier avec `DELETE /v1/files/{id}`
+
+## Signatures de requêtes Kimi
+
+Pour Chat Completions, Responses et Messages, envoyez un nouvel UUID dans `X-Msh-Request-Nonce` pour contourner le cache de réponses. Lisez les en-têtes HTTP `Msh-Request-Timestamp` et `Msh-Request-Signature`, même en streaming. Avec les outils gérés, la signature concerne la première requête.
+
+[Vérifiez la signature auprès de Kimi](https://platform.kimi.ai/docs/api/signatures-verify)
+
+Utilisez une clé Kimi, le nonce, l’horodatage, la signature et le modèle d’origine (`kimi-k3.2-flash`). La signature confirme l’acceptation et son heure, sans garantir le contenu ni la fin de la réponse.
+
 ## Échantillonnage
 
 <span id="temperature"></span>
@@ -387,6 +408,7 @@ Restreint les fournisseurs qui peuvent servir la requête et la façon dont ils 
 | `required_execution_region` | `string` | Exécuter uniquement dans cette région. |
 | `required_data_region` | `string` | Traiter les données uniquement dans cette région. |
 | `require_zero_data_retention` | `boolean` | Uniquement les fournisseurs qui respectent la conservation zéro des données. |
+| `require_trusted_execution` | `boolean` | Uniquement les routes de fournisseur qui s’exécutent dans un environnement d’exécution de confiance (TEE). |
 | `max_price` | `object` | Plafonds de coût `prompt`, `completion`, `image`, `audio` ou `request`. |
 | `quantizations` | `string[]` | Uniquement les offres dont la quantification au catalogue correspond à l’une de ces valeurs. |
 

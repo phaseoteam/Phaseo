@@ -15,7 +15,7 @@ import {
 	Music2,
 	Radio,
 	ScanText,
-	Sparkles,
+	Binary,
 	Subtitles,
 	Video,
 } from "lucide-react";
@@ -48,7 +48,7 @@ const ICONS: Record<ChatRoomId, ComponentType<{ className?: string }>> = {
 	music: Music2,
 	realtime: Radio,
 	moderation: BadgeCheck,
-	embeddings: Sparkles,
+	embeddings: Binary,
 	ocr: ScanText,
 	rerank: ArrowUpDown,
 	decisions: Scale,

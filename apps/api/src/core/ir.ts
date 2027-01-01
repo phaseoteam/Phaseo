@@ -9,6 +9,8 @@
 // 3. Support multimodal content (text, images, audio, video)
 // 4. Support reasoning/thinking (MiniMax-style interleaved thinking)
 
+import type { BackgroundOptions } from "./background-windows";
+
 // ============================================================================
 // CONTENT PRIMITIVES
 // ============================================================================
@@ -38,6 +40,9 @@ export type IRContentPart =
 		encryptedContent?: string; // OpenAI, Azure or xAI `encrypted_content`
 		reasoningId?: string; // Upstream reasoning item id (OpenAI `rs_...`)
 		beforeToolCallId?: string; // Generated after an earlier tool call, immediately before this one
+		// A Gemini signature that came on the text part just before this one (a final
+		// answer carries it there); it goes back on that text part, not as a thought.
+		signsText?: boolean;
 	}
 	| {
 		type: "image";
@@ -63,11 +68,20 @@ export type IRContentPart =
 		audioId?: string;
 		expiresAt?: number;
 		transcript?: string;
+		// Preserve Responses-specific audio fields when routing back to OpenAI.
+		responsesBlock?: Record<string, any>;
 	}
 	| {
 		type: "video";
 		source: "url";
 		url: string;
+	}
+	| {
+		// OpenAI Responses audio and video references have provider-specific
+		// fields that cannot be represented by the generic media parts.
+		type: "responses_media";
+		modality: "audio" | "video";
+		block: Record<string, any>;
 	}
 	| {
 		// A document or other file input: an OpenAI Chat `file` part or a
@@ -204,6 +218,8 @@ export type IRMessage =
 		toolCalls?: IRToolCall[]; // Optional tool calls
 		name?: string;
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
+		responsesOutput?: Record<string, any>[];
+		responsesOutputOrigin?: { provider: string; model: string };
 		// OpenAI Chat: an earlier audio response, sent back by id (`audio: { id }`).
 		audio?: { id: string };
 		// The effort a Claude turn ran at, from the sealed entry the client sent back.
@@ -234,6 +250,8 @@ export type IRToolChoice =
  * Reasoning configuration (for o1-style and MiniMax-style reasoning)
  */
 export type IRReasoning = {
+	/** OpenAI's persistent reasoning deadline, supported on GPT-6.3 Astra. */
+	persistentDeadline?: "24h";
 	effort?: "none" | "instant" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 	mode?: "standard" | "pro";
 	summary?: "auto" | "concise" | "detailed";
@@ -356,6 +374,8 @@ export type IRChatRequest = {
 		version?: string;
 	};
 	background?: boolean;
+	/** OpenAI Responses `background_options` (completion window, continuation ID). */
+	backgroundOptions?: BackgroundOptions;
 	serviceTier?: string;
 	geo?: IRGeoPreferences;
 	promptCacheKey?: string;
@@ -373,7 +393,11 @@ export type IRChatRequest = {
 		type: "compaction";
 		compact_threshold?: number;
 	}>;
-	/** Anthropic Messages `context_management` ({ edits: [...] }), sent unchanged to Anthropic. */
+	anthropicMcpServers?: Array<{ type: "url"; name: string; url: string; authorization_token?: string }>;
+	anthropicTaskBudget?: { type: "tokens"; total: number; remaining?: number };
+	anthropicBlockBinding?: { prefix_mismatch_behavior: "error" | "drop_block" };
+	anthropicThinkingDisplay?: "omitted" | "summarized" | "titles";
+	/** Anthropic Messages context edits, sent unchanged to Anthropic. */
 	anthropicContextManagement?: Record<string, any>;
 	anthropicCacheControl?: IRCacheControl & {
 		scope?: "all_text" | "last_user_message" | "agent" | "conversation" | "none" | string;
@@ -563,6 +587,7 @@ export type IRExtractionRequest = {
   sourceText: string;
   fields: Record<string, import("./extraction").ExtractionField>;
   images?: Array<{ contentType: "image/png" | "image/jpeg" | "image/webp"; base64: string }>;
+  documents?: Array<{ contentType: "application/pdf"; base64: string }>;
   referenceDate?: string;
   rawRequest?: unknown;
 };
@@ -574,7 +599,10 @@ export type IRExtractionResponse = {
 };
 
 export type IRDecisionQuestion = {
-	type: "noul" | "choice" | "score" | "box";
+	// text, number, date, spans and boxes (and choice with `multiple`) are typed
+	// answers only some routes serve; see decisionQuestionFeatures.
+	// ranking is answered on every route as a choice question (see rankingQuestionAsChoice).
+	type: "noul" | "choice" | "score" | "box" | "locate" | "text" | "number" | "date" | "spans" | "boxes" | "ranking";
 	instructions: string | Record<string, any> | any[];
 	criteria?: Record<string, string | null> | string[] | { true?: string; false?: string };
 	[key: string]: any;
@@ -587,6 +615,9 @@ export type IRDecisionsRequest = {
 	questions: Record<string, IRDecisionQuestion>;
 	images?: Array<string | { content_type: "image/png" | "image/jpeg" | "image/webp"; base64: string }>;
 	audio?: Array<Extract<IRContentPart, { type: "audio" }>>;
+	// Audio from the state/map format's `audio` field, which older gateways ignored:
+	// when no route hears audio the request is sent without it rather than refused.
+	optionalAudio?: boolean;
 	videos?: string[];
 	// Canonical ordered questions and multimodal evidence are retained losslessly
 	// while System One providers consume the normalized state/question map.
@@ -704,6 +735,8 @@ export type IRAudioTranscriptionRequest = {
 	diarize?: boolean;
 	enableDiarization?: boolean;
 	outputContent?: string;
+	/** Cohere Transcribe 2: `verbatim` (default) or `clean` (https://docs.cohere.com/v2/docs/transcribe). */
+	transcriptMode?: "verbatim" | "clean";
 	sessionId?: string;
 	contextBias?: string[];
 	include?: string[];
@@ -915,6 +948,7 @@ export type IRMusicGenerateRequest = {
 	prompt?: string;
 	duration?: number;
 	format?: "mp3" | "wav" | "ogg" | "aac";
+	inputAudio?: { data?: string; url?: string; format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" };
 	vendor?: Record<string, any>;
 	rawRequest?: any;
 };
@@ -927,6 +961,7 @@ export type IRMusicGenerateResponse = {
 	status?: string;
 	audioUrl?: string;
 	audioBase64?: string;
+	audioMimeType?: string;
 	output?: Array<{
 		index?: number;
 		id?: string | null;
@@ -974,6 +1009,8 @@ export type IRChoice = {
 		toolCalls?: IRToolCall[];
 		refusal?: string; // Refusal to answer (content filter)
 		phase?: "commentary" | "final_answer" | null; // OpenAI Responses assistant phase
+		responsesOutput?: Record<string, any>[];
+		responsesOutputOrigin?: { provider: string; model: string };
 		// The effort this Claude turn ran at; Chat and Responses clients get it as a sealed reasoning entry.
 		effortRecord?: IREffortRecord;
 	};
@@ -984,7 +1021,7 @@ export type IRChoice = {
 	// "content_filter", or "stop" for OpenAI-style refusal text). Messages clients get
 	// it as stop_reason; Chat and Responses clients get the closest documented value.
 	// See core/finish-reason.ts.
-	finishDetail?: "stop_sequence" | "pause_turn" | "refusal";
+	finishDetail?: "model_context_window_exceeded" | "schema_enforcement_failed" | "stop_sequence" | "pause_turn" | "refusal" | "reasoning_deadline_exceeded";
 
 	// Which stop sequence triggered (if finishReason is "stop")
 	// Useful for debugging and understanding model behavior
@@ -1057,7 +1094,19 @@ export type IRUsage = {
  * Complete chat response in IR format
  * Can be encoded to any protocol
  */
+/** Non-terminal states of a background Responses request (OpenAI `background: true`). */
+export type IRAsyncResponseStatus = "queued" | "in_progress";
+
+export function readAsyncResponseStatus(json: unknown): IRAsyncResponseStatus | undefined {
+	if (!json || typeof json !== "object") return undefined;
+	const record = json as Record<string, unknown>;
+	if (record.background !== true) return undefined;
+	return record.status === "queued" || record.status === "in_progress" ? record.status : undefined;
+}
+
 export type IRChatResponse = {
+	anthropicInputTransformations?: Record<string, unknown>[];
+	anthropicStopDetails?: Record<string, unknown>;
 	// Identifiers
 	id: string; // Gateway request ID
 	nativeId?: string; // Provider's response ID
@@ -1074,6 +1123,12 @@ export type IRChatResponse = {
 	// Service metadata
 	serviceTier?: string; // e.g., "default", "priority"
 	systemFingerprint?: string; // Provider fingerprint
+	/**
+	 * Set when the provider accepted a background (async) Responses request and has not finished
+	 * it yet. The response has no output or usage: it is a handle the client polls with
+	 * GET /v1/responses/{id}, never an empty completed answer.
+	 */
+	asyncStatus?: IRAsyncResponseStatus;
 	// Search-native provider metadata. Kept separate from generated content so
 	// Chat clients can receive the native fields while Responses clients can
 	// also consume citation annotations on text parts.

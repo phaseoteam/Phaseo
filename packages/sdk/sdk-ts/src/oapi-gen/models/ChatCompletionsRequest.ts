@@ -71,9 +71,12 @@ export interface ChatCompletionsRequest {
               type: "text";
             }
           | {
-              image_url: {
-                url?: string;
-              };
+              image_url:
+                | string
+                | {
+                    detail?: "auto" | "low" | "high" | "original";
+                    url: string;
+                  };
               type: "image_url";
             }
           | {
@@ -85,8 +88,12 @@ export interface ChatCompletionsRequest {
               type: "input_audio";
             }
           | {
-              type: "input_video";
-              video_url: string;
+              type: "input_video" | "video_url";
+              video_url:
+                | string
+                | {
+                    url: string;
+                  };
             }
           | {
               cache_control?: {
@@ -162,12 +169,14 @@ export interface ChatCompletionsRequest {
           | "firecrawl"
           | "parallel"
           | "perplexity"
-          | "tinyfish";
+          | "tinyfish"
+          | "deepseek";
         exclude_domains?: string[];
         id: "web";
         include_domains?: string[];
         max_results?: number;
         max_uses?: number;
+        mode?: string;
         search_context_size?: "low" | "medium" | "high";
       }
     | {
@@ -175,7 +184,13 @@ export interface ChatCompletionsRequest {
         blocked_domains?: string[];
         enabled?: boolean;
         engine?:
-          "auto" | "native" | "direct" | "exa" | "firecrawl" | "parallel";
+          | "auto"
+          | "native"
+          | "direct"
+          | "exa"
+          | "firecrawl"
+          | "parallel"
+          | "deepseek";
         id: "web-fetch";
         max_content_tokens?: number;
         max_uses?: number;
@@ -246,6 +261,7 @@ export interface ChatCompletionsRequest {
             };
         quantizations?: string[] | null;
         require_parameters?: boolean | null;
+        require_trusted_execution?: boolean | null;
         require_zero_data_retention?: boolean | null;
         required_data_region?: string | null;
         required_execution_region?: string | null;
@@ -254,6 +270,7 @@ export interface ChatCompletionsRequest {
           | {
               [key: string]: unknown;
             };
+        tee?: boolean | null;
         zdr?: boolean | null;
       };
   provider_options?: {
@@ -286,6 +303,9 @@ export interface ChatCompletionsRequest {
         [key: string]: unknown;
       };
       prompt_cache_retention?: string;
+    };
+    scaledown?: {
+      rate?: "auto" | number;
     };
     xai?: {
       conversation_id?: string;
@@ -387,11 +407,13 @@ export interface ChatCompletionsRequest {
           | "firecrawl"
           | "parallel"
           | "perplexity"
-          | "tinyfish";
+          | "tinyfish"
+          | "deepseek";
         include_highlights?: boolean;
         include_text?: boolean;
         language?: string;
         max_results?: number;
+        mode?: string;
         page?: number;
         parameters?: {
           engine?:
@@ -401,11 +423,13 @@ export interface ChatCompletionsRequest {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           include_highlights?: boolean;
           include_text?: boolean;
           language?: string;
           max_results?: number;
+          mode?: string;
           page?: number;
         };
         type: "phaseo:web_search" | "gateway:web_search";

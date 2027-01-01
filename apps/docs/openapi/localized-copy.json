@@ -50,9 +50,43 @@
 					"zh-Hans": "动态路由的不可变版本。",
 					"ar": "إصدار ثابت للمسار الديناميكي."
 				}
+			},
+			"MoonshotNonce": {
+				"description": {
+					"es": "Envía un UUID nuevo para solicitar una firma a la API directa de Moonshot.",
+					"fr": "Envoyez un nouvel UUID pour demander une signature à l’API directe de Moonshot.",
+					"de": "Sende eine neue UUID, um eine Signatur direkt von Moonshot anzufordern.",
+					"pt-BR": "Envie um novo UUID para solicitar uma assinatura diretamente à Moonshot.",
+					"hi": "Moonshot से सीधे हस्ताक्षर माँगने के लिए नया UUID भेजें।",
+					"ja": "Moonshot の直接ルートで署名を要求するには、新しい UUID を送信します。",
+					"zh-Hans": "发送新的 UUID，向月之暗面直连 API 请求签名。",
+					"ar": "أرسل UUID جديدًا لطلب توقيع من مسار Moonshot المباشر."
+				}
 			}
 		},
 		"schemas": {
+			"ProviderOptions": {
+				"/properties/scaledown/description": {
+					"es": "Opciones de ScaleDown Compress. El último mensaje del usuario es la pregunta y los anteriores son el contexto. No admite límites de tokens de salida; usa Chat Completions o Responses sin límite.",
+					"fr": "Options de ScaleDown Compress. Le dernier message utilisateur est la question et les précédents constituent le contexte. Les limites de tokens de sortie ne sont pas prises en charge ; utilisez Chat Completions ou Responses sans limite.",
+					"de": "Optionen für ScaleDown Compress. Die letzte Nutzernachricht ist die Frage, frühere Nachrichten bilden den Kontext. Ausgabetokenlimits werden nicht unterstützt; verwenden Sie Chat Completions oder Responses ohne Limit.",
+					"pt-BR": "Opções do ScaleDown Compress. A última mensagem do usuário é a pergunta e as anteriores são o contexto. Limites de tokens de saída não são aceitos; use Chat Completions ou Responses sem limite.",
+					"hi": "ScaleDown Compress के विकल्प। अंतिम उपयोगकर्ता संदेश प्रश्न है और पिछले संदेश संदर्भ हैं। आउटपुट टोकन सीमा समर्थित नहीं है; बिना सीमा के Chat Completions या Responses का उपयोग करें।",
+					"ja": "ScaleDown Compress のオプションです。最後のユーザーメッセージが質問、それ以前のメッセージがコンテキストです。出力トークンの上限には対応していないため、上限を指定せず Chat Completions または Responses を使用してください。",
+					"zh-Hans": "ScaleDown Compress 选项。最后一条用户消息是问题，之前的消息是上下文。不支持输出 token 限制；请使用不设限制的 Chat Completions 或 Responses。",
+					"ar": "خيارات ScaleDown Compress. رسالة المستخدم الأخيرة هي السؤال والرسائل السابقة هي السياق. لا تُدعم حدود رموز الإخراج؛ استخدم Chat Completions أو Responses دون حد."
+				},
+				"/properties/scaledown/properties/rate/description": {
+					"es": "Tasa de compresión: auto (predeterminado) o fracción estrictamente entre 0 y 1 de tokens que se eliminarán.",
+					"fr": "Taux de compression : auto (par défaut), ou fraction strictement comprise entre 0 et 1 des tokens à supprimer.",
+					"de": "Kompressionsrate: auto (Standard) oder der Anteil der zu entfernenden Tokens, strikt zwischen 0 und 1.",
+					"pt-BR": "Taxa de compressão: auto (padrão) ou fração estritamente entre 0 e 1 dos tokens a remover.",
+					"hi": "संपीड़न दर: auto (डिफ़ॉल्ट), या हटाए जाने वाले टोकन का 0 और 1 के बीच का अनुपात, दोनों सीमाओं को छोड़कर।",
+					"ja": "圧縮率: auto（既定）または削除するトークンの割合を 0 より大きく 1 より小さい数値で指定します。",
+					"zh-Hans": "压缩率：auto（默认），或要移除的 token 比例，严格介于 0 和 1 之间。",
+					"ar": "معدل الضغط: auto (الافتراضي)، أو نسبة الرموز المطلوب إزالتها بين 0 و1 حصريًا."
+				}
+			},
 			"DecisionInputAudio": {
 				"/description": {
 					"es": "Extensión de Phaseo para modelos de decisiones con audio, como Clef Omni. Proporciona exactamente uno: datos base64 con formato o una URL HTTPS pública o de datos de audio. Los modelos de decisiones de OpenAI no admiten esta extensión.",
@@ -171,6 +205,58 @@
 					"ar": "عناصر تحكم تصحيح أخطاء البوابة. لا تُمرر هذه العلامات إلى المزوّد مطلقًا."
 				}
 			},
+			"MusicGenerateRequest": {
+				"/description": {
+					"es": "Genera música con modelos de proveedor compatibles. Google Lyria 4 acepta instrucciones de texto y referencias de audio instrumental opcionales, y devuelve MP3 de forma predeterminada o WAV cuando format es wav. Usa el texto de la instrucción para orientar la duración. La edición en varias rondas y por pistas no está disponible.",
+					"fr": "Générez de la musique avec les modèles fournisseurs pris en charge. Google Lyria 4 accepte des invites textuelles et des références audio instrumentales facultatives, et renvoie du MP3 par défaut ou du WAV lorsque format vaut wav. Guidez la durée avec le texte de l’invite. La retouche en plusieurs tours et l’édition des pistes séparées ne sont pas exposées.",
+					"de": "Erzeugen Sie Musik mit unterstützten Anbietermodellen. Google Lyria 4 akzeptiert Textprompts und optionale instrumentale Audioreferenzen und gibt standardmäßig MP3 oder bei format=wav WAV aus. Steuern Sie die Songlänge über den Prompttext. Mehrstufige Bearbeitung und Stem-Bearbeitung werden nicht angeboten.",
+					"pt-BR": "Gere música com os modelos de provedor compatíveis. O Google Lyria 4 aceita prompts de texto e referências opcionais de áudio instrumental, e retorna MP3 por padrão ou WAV quando format é wav. Use o texto do prompt para orientar a duração. Edição em várias etapas e edição de stems não estão disponíveis.",
+					"hi": "समर्थित प्रदाता मॉडल से संगीत बनाएं। Google Lyria 4 टेक्स्ट प्रॉम्प्ट और वैकल्पिक वाद्य ऑडियो संदर्भ स्वीकार करता है और डिफ़ॉल्ट रूप से MP3 देता है; format को wav करने पर WAV देता है। अवधि तय करने के लिए प्रॉम्प्ट में निर्देश दें। कई चरणों में संपादन और stem संपादन उपलब्ध नहीं हैं।",
+					"ja": "対応するプロバイダーモデルで音楽を生成します。Google Lyria 4 はテキストプロンプトと任意のインストゥルメンタル音声参照を受け付け、既定では MP3、format が wav の場合は WAV を返します。曲の長さはプロンプトで指定してください。複数ターンの編集とステム編集には対応していません。",
+					"zh-Hans": "使用受支持的提供商模型生成音乐。Google Lyria 4 接受文本提示和可选的器乐音频参考，默认返回 MP3；format 为 wav 时返回 WAV。请在提示中指定歌曲时长。目前不支持多轮编辑和分轨编辑。",
+					"ar": "أنشئ الموسيقى باستخدام نماذج المزوّدين المدعومة. يقبل Google Lyria 4 المطالبات النصية ومراجع الصوت الآلي الاختيارية، ويعيد MP3 افتراضيًا أو WAV عند ضبط format على wav. حدّد مدة الأغنية في نص المطالبة. لا تتوفر تعديلات متعددة الجولات أو تعديلات المسارات المنفردة."
+				},
+				"/properties/format/description": {
+					"es": "Google Lyria 4 admite mp3 (predeterminado) y wav. Otros modelos pueden admitir un subconjunto distinto.",
+					"fr": "Google Lyria 4 prend en charge mp3 (par défaut) et wav. D’autres modèles peuvent prendre en charge un sous-ensemble différent.",
+					"de": "Google Lyria 4 unterstützt mp3 (Standard) und wav. Andere Modelle unterstützen möglicherweise eine andere Teilmenge.",
+					"pt-BR": "O Google Lyria 4 oferece suporte a mp3 (padrão) e wav. Outros modelos podem oferecer suporte a um subconjunto diferente.",
+					"hi": "Google Lyria 4 mp3 (डिफ़ॉल्ट) और wav का समर्थन करता है। अन्य मॉडल अलग-अलग प्रारूपों का समर्थन कर सकते हैं।",
+					"ja": "Google Lyria 4 は mp3（既定）と wav に対応しています。他のモデルでは対応形式が異なる場合があります。",
+					"zh-Hans": "Google Lyria 4 支持 mp3（默认）和 wav。其他模型支持的格式可能不同。",
+					"ar": "يدعم Google Lyria 4 تنسيقي mp3 (الافتراضي) وwav. قد تدعم النماذج الأخرى مجموعة مختلفة من التنسيقات."
+				},
+				"/properties/input_audio/description": {
+					"es": "Referencia opcional de audio instrumental para google/lyria-4. Proporciona datos en base64 (o una URL de datos de audio) o una URL de acceso público. Otros proveedores no aceptan este campo.",
+					"fr": "Référence audio instrumentale facultative pour google/lyria-4. Fournissez des données en base64 (ou une URL de données audio) ou une URL accessible publiquement. Les autres fournisseurs n’acceptent pas ce champ.",
+					"de": "Optionale instrumentale Audioreferenz für google/lyria-4. Geben Sie Base64-Daten (oder eine Audio-Daten-URL) oder eine öffentlich erreichbare URL an. Andere Anbieter akzeptieren dieses Feld nicht.",
+					"pt-BR": "Referência opcional de áudio instrumental para google/lyria-4. Forneça dados em base64 (ou uma URL de dados de áudio) ou uma URL acessível publicamente. Outros provedores não aceitam este campo.",
+					"hi": "google/lyria-4 के लिए वैकल्पिक वाद्य ऑडियो संदर्भ। base64 डेटा (या ऑडियो डेटा URL) या सार्वजनिक रूप से उपलब्ध URL दें। अन्य प्रदाता इस फ़ील्ड को स्वीकार नहीं करते।",
+					"ja": "google/lyria-4 用の任意のインストゥルメンタル音声参照です。Base64 データ（または音声データ URL）か、公開アクセス可能な URL を指定します。他のプロバイダーはこのフィールドに対応していません。",
+					"zh-Hans": "google/lyria-4 的可选器乐音频参考。请提供 base64 数据（或音频数据 URL）或可公开访问的 URL。其他提供商不接受此字段。",
+					"ar": "مرجع صوت آلي اختياري لـ google/lyria-4. قدّم بيانات base64 (أو عنوان URL لبيانات صوتية) أو عنوان URL متاحًا للعامة. لا يقبل المزوّدون الآخرون هذا الحقل."
+				},
+				"/properties/input_audio/properties/data/description": {
+					"es": "Audio codificado en base64 o una URL de datos de audio/* codificada en base64.",
+					"fr": "Audio encodé en base64 ou URL de données audio/* encodée en base64.",
+					"de": "Base64-kodiertes Audio oder eine Base64-kodierte audio/*-Daten-URL.",
+					"pt-BR": "Áudio codificado em base64 ou uma URL de dados audio/* codificada em base64.",
+					"hi": "base64-एन्कोड किया गया ऑडियो या audio/* की base64 डेटा URL।",
+					"ja": "Base64 エンコードされた音声、または audio/* の Base64 データ URL です。",
+					"zh-Hans": "base64 编码的音频或 audio/* base64 数据 URL。",
+					"ar": "صوت بترميز base64 أو عنوان URL لبيانات audio/* بترميز base64."
+				},
+				"/properties/input_audio/properties/url/description": {
+					"es": "URL de una referencia de audio instrumental.",
+					"fr": "URL d’une référence audio instrumentale.",
+					"de": "URL einer instrumentalen Audioreferenz.",
+					"pt-BR": "URL de uma referência de áudio instrumental.",
+					"hi": "वाद्य ऑडियो संदर्भ का URL।",
+					"ja": "インストゥルメンタル音声参照の URL です。",
+					"zh-Hans": "器乐音频参考的 URL。",
+					"ar": "عنوان URL لمرجع صوت آلي."
+				}
+			},
 			"MusicGenerateResponse": {
 				"/properties/id/description": {
 					"es": "ID de solicitud estable de Phaseo, que se utiliza con GET /music/generate/{music_id}.",
@@ -201,6 +287,16 @@
 					"ja": "Phaseo によって正規化されたプロバイダー結果のメタデータです。",
 					"zh-Hans": "由 Phaseo 标准化的提供商结果元数据。",
 					"ar": "بيانات وصفية لنتيجة المزوّد بعد توحيدها بواسطة Phaseo."
+				},
+				"/properties/audio_mime_type/description": {
+					"es": "Tipo MIME del audio generado, cuando lo proporciona el proveedor.",
+					"fr": "Type MIME de l’audio généré, lorsqu’il est fourni par le fournisseur.",
+					"de": "MIME-Typ der generierten Audiodatei, sofern der Anbieter ihn bereitstellt.",
+					"pt-BR": "Tipo MIME do áudio gerado, quando fornecido pelo provedor.",
+					"hi": "जनरेट किए गए ऑडियो का MIME प्रकार, यदि प्रदाता इसे देता है।",
+					"ja": "プロバイダーから提供される場合の、生成音声の MIME タイプです。",
+					"zh-Hans": "提供商返回时，表示生成音频的 MIME 类型。",
+					"ar": "نوع MIME للصوت المُنشأ عند توفيره من المزوّد."
 				}
 			},
 			"DecisionProviderOptions": {
@@ -286,10 +382,200 @@
 					"zh-Hans": "降级路由（`deranked`）仅作为最后手段，在所有其他健康的提供商之后才会被路由。不再返回 `deranked_lvl1`、`deranked_lvl2` 和 `deranked_lvl3`。",
 					"ar": "لا يُوجَّه المسار المخفّض الأولوية (`deranked`) إلا كملاذ أخير، بعد جميع المزوّدين السليمين الآخرين. لم تعد القيم `deranked_lvl1` و`deranked_lvl2` و`deranked_lvl3` تُعاد."
 				}
+			},
+			"DecisionInputFile": {
+				"/description": {
+					"es": "Entrada PDF para las rutas Decisions de Google AI Studio. Proporciona exactamente una opción: file_data como URL de datos base64 application/pdf o file_url como URL HTTPS pública. Los datos PDF integrados tienen un límite de 50 MiB por solicitud. No se admiten IDs de archivos cargados.",
+					"fr": "Entrée PDF pour les routes Decisions de Google AI Studio. Fournissez exactement une option : file_data sous forme d’URL de données base64 application/pdf ou file_url sous forme d’URL HTTPS publique. Les données PDF intégrées sont limitées à 50 Mio par requête. Les identifiants de fichiers téléversés ne sont pas pris en charge.",
+					"de": "PDF-Eingabe für Google-AI-Studio-Decisions-Routen. Geben Sie genau eine Option an: file_data als Base64-application/pdf-Daten-URL oder file_url als öffentliche HTTPS-URL. Eingebettete PDF-Daten sind auf 50 MiB pro Anfrage begrenzt. IDs hochgeladener Dateien werden nicht unterstützt.",
+					"pt-BR": "Entrada de PDF para rotas Decisions do Google AI Studio. Forneça exatamente uma opção: file_data como URL de dados base64 application/pdf ou file_url como URL HTTPS pública. Os dados de PDF incorporados têm limite de 50 MiB por solicitação. IDs de arquivos enviados não são aceitos.",
+					"hi": "Google AI Studio Decisions रूट के लिए PDF इनपुट। इनमें से केवल एक विकल्प दें: file_data के रूप में base64 application/pdf डेटा URL, या file_url के रूप में सार्वजनिक HTTPS URL। इनलाइन PDF डेटा की सीमा प्रति अनुरोध 50 MiB है। अपलोड की गई फ़ाइलों के ID समर्थित नहीं हैं।",
+					"ja": "Google AI Studio Decisions ルート用の PDF 入力です。file_data（base64 application/pdf データ URL）または file_url（公開 HTTPS URL）のどちらか一方を指定してください。インライン PDF データはリクエストごとに 50 MiB までです。アップロード済みファイル ID には対応していません。",
+					"zh-Hans": "用于 Google AI Studio Decisions 路由的 PDF 输入。请且仅提供以下一项：作为 base64 application/pdf 数据 URL 的 file_data，或作为公开 HTTPS URL 的 file_url。每个请求的内联 PDF 数据上限为 50 MiB。不支持已上传文件的 ID。",
+					"ar": "إدخال PDF لمسارات Google AI Studio Decisions. قدّم خيارًا واحدًا فقط: file_data كرابط بيانات base64 من نوع application/pdf، أو file_url كرابط HTTPS عام. الحد الأقصى لبيانات PDF المضمنة هو 50 MiB لكل طلب. معرّفات الملفات المرفوعة غير مدعومة."
+				}
+			},
+			"ThreeDView": {
+				"/properties/url/description": {
+					"es": "URL HTTPS pública o URL de datos PNG o JPEG en base64.",
+					"fr": "URL HTTPS publique ou URL de données PNG ou JPEG en base64.",
+					"de": "Öffentliche HTTPS-URL oder Base64-Daten-URL für PNG oder JPEG.",
+					"pt-BR": "URL HTTPS pública ou URL de dados PNG ou JPEG em base64.",
+					"ja": "公開 HTTPS URL または PNG・JPEG の base64 データ URL。",
+					"zh-Hans": "公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。",
+					"hi": "सार्वजनिक HTTPS URL या PNG या JPEG का base64 डेटा URL।",
+					"ar": "رابط HTTPS عام أو رابط بيانات PNG أو JPEG بترميز base64."
+				}
+			},
+			"ThreeDGenerationRequest": {
+				"/description": {
+					"es": "Usa solo prompt o image_url. Las vistas adicionales requieren image_url.",
+					"fr": "Utilisez soit prompt soit image_url. Les vues supplémentaires exigent image_url.",
+					"de": "Verwende entweder prompt oder image_url. Weitere Ansichten erfordern image_url.",
+					"pt-BR": "Use apenas prompt ou image_url. Vistas extras exigem image_url.",
+					"ja": "prompt と image_url のどちらか一方を指定します。追加の視点には image_url が必要です。",
+					"zh-Hans": "prompt 和 image_url 必须二选一。添加其他视角时必须提供 image_url。",
+					"hi": "केवल prompt या image_url दें। अतिरिक्त दृश्यों के लिए image_url ज़रूरी है।",
+					"ar": "استخدم إما prompt أو image_url فقط. تتطلب الزوايا الإضافية image_url."
+				},
+				"/properties/image_url/description": {
+					"es": "URL HTTPS pública o URL de datos PNG o JPEG en base64. Hasta 4 MiB por imagen.",
+					"fr": "URL HTTPS publique ou URL de données PNG ou JPEG en base64. 4 Mio par image maximum.",
+					"de": "Öffentliche HTTPS-URL oder Base64-Daten-URL für PNG oder JPEG. Maximal 4 MiB pro Bild.",
+					"pt-BR": "URL HTTPS pública ou URL de dados PNG ou JPEG em base64. Até 4 MiB por imagem.",
+					"ja": "公開 HTTPS URL または PNG・JPEG の base64 データ URL。 画像ごとに最大 4 MiB。",
+					"zh-Hans": "公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。 每张图片最多 4 MiB。",
+					"hi": "सार्वजनिक HTTPS URL या PNG या JPEG का base64 डेटा URL। प्रति चित्र अधिकतम 4 MiB।",
+					"ar": "رابط HTTPS عام أو رابط بيانات PNG أو JPEG بترميز base64. حتى 4 MiB لكل صورة."
+				},
+				"/properties/images/description": {
+					"es": "Usa cada vista una sola vez.",
+					"fr": "Chaque vue est utilisable une seule fois.",
+					"de": "Jede Ansicht nur einmal verwenden.",
+					"pt-BR": "Use cada vista apenas uma vez.",
+					"ja": "各視点は一度だけ指定できます。",
+					"zh-Hans": "每个视角最多使用一次。",
+					"hi": "हर दृश्य का उपयोग केवल एक बार करें।",
+					"ar": "استخدم كل زاوية مرة واحدة فقط."
+				}
+			},
+			"ThreeDJob": {
+				"/properties/expires_at/description": {
+					"es": "Caducidad en UTC, si se conoce.",
+					"fr": "Expiration en UTC, si connue.",
+					"de": "Ablaufzeit in UTC, falls bekannt.",
+					"pt-BR": "Expiração em UTC, se conhecida.",
+					"ja": "判明している場合の有効期限（UTC）。",
+					"zh-Hans": "资产到期时间（UTC，如已知）。",
+					"hi": "ज्ञात होने पर समाप्ति समय UTC में।",
+					"ar": "وقت انتهاء الصلاحية بتوقيت UTC إن عُرف."
+				}
+			},
+			"ThreeDContent": {
+				"/properties/url/description": {
+					"es": "Enlace temporal. Descarga sin enviar tu clave de Phaseo.",
+					"fr": "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.",
+					"de": "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter.",
+					"pt-BR": "Link temporário. Baixe sem enviar sua chave da Phaseo.",
+					"ja": "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。",
+					"zh-Hans": "链接短期有效。下载时请勿发送 Phaseo 密钥。",
+					"hi": "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।",
+					"ar": "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+				}
+			},
+			"CreditsResponse": {
+				"/properties/credits/properties/thirty_day_usage/description": {
+					"es": "Variación neta con signo del saldo en nanodólares, incluidas las recargas y los reembolsos.",
+					"fr": "Variation nette signée du solde en nanodollars, recharges et remboursements inclus.",
+					"de": "Saldoänderung mit Vorzeichen in Nanodollar, einschließlich Aufladungen und Erstattungen.",
+					"pt-BR": "Variação líquida com sinal do saldo em nanodólares, incluindo recargas e reembolsos.",
+					"hi": "वॉलेट के बैलेंस में चिह्न सहित शुद्ध बदलाव, नैनोडॉलर में। इसमें टॉप-अप और रिफ़ंड शामिल हैं।",
+					"ja": "チャージと返金を含むウォレット残高の純増減額（符号付き、ナノ米ドル単位）。",
+					"zh-Hans": "钱包余额的净变动额（带正负号，单位为纳美元），包括充值和退款。",
+					"ar": "صافي التغيّر في رصيد المحفظة بإشارته بوحدة النانو دولار، بما في ذلك عمليات الشحن واسترداد الأموال."
+				},
+				"/properties/credits/properties/thirty_day_spend_nanos/description": {
+					"es": "Créditos cobrados en los últimos 30 días en nanodólares estadounidenses, sin recargas ni reembolsos. El valor es null si no está disponible.",
+					"fr": "Crédits débités au cours des 30 derniers jours en nanodollars américains, hors recharges et remboursements. Valeur null si indisponible.",
+					"de": "In den letzten 30 Tagen abgebuchtes Guthaben in Nano-US-Dollar, ohne Aufladungen und Erstattungen. Bei fehlenden Daten ist der Wert null.",
+					"pt-BR": "Créditos cobrados nos últimos 30 dias em nanodólares americanos, sem recargas nem reembolsos. O valor é null se indisponível.",
+					"hi": "पिछले 30 दिनों में काटे गए क्रेडिट, नैनो अमेरिकी डॉलर में। टॉप-अप और रिफ़ंड शामिल नहीं हैं। डेटा उपलब्ध न होने पर मान null है।",
+					"ja": "過去30日間に引き落とされたクレジット額（ナノ米ドル単位）。チャージと返金は含みません。取得できない場合は null です。",
+					"zh-Hans": "过去 30 天内扣除的额度（单位为纳美元），不计充值和退款。数据不可用时为 null。",
+					"ar": "الرصيد المخصوم خلال آخر 30 يومًا بوحدة النانو دولار أمريكي، باستثناء عمليات الشحن واسترداد الأموال. تكون القيمة null عند تعذّر الحصول على البيانات."
+				}
+			}
+		},
+		"headers": {
+			"MoonshotSignature": {
+				"description": {
+					"es": "Firma de aceptación de Kimi cuando la ruta directa de Moonshot recibe un nonce.",
+					"fr": "Signature d’acceptation de Kimi lorsque la route directe de Moonshot reçoit un nonce.",
+					"de": "Signatur der Annahme durch Kimi, wenn die direkte Moonshot-Route eine Nonce erhält.",
+					"pt-BR": "Assinatura de aceitação da Kimi quando a rota direta da Moonshot recebe um nonce.",
+					"hi": "सीधे Moonshot रूट को नॉन्स मिलने पर Kimi का स्वीकृति हस्ताक्षर।",
+					"ja": "Moonshot の直接ルートがノンスを受け取った際の Kimi の受理署名。",
+					"zh-Hans": "月之暗面直连路由收到随机数后，由 Kimi 返回的受理签名。",
+					"ar": "توقيع قبول Kimi عند تلقّي مسار Moonshot المباشر قيمة nonce."
+				}
+			},
+			"MoonshotTimestamp": {
+				"description": {
+					"es": "Hora de aceptación de Kimi en milisegundos desde la época Unix.",
+					"fr": "Heure d’acceptation par Kimi en millisecondes depuis l’époque Unix.",
+					"de": "Zeitpunkt der Annahme durch Kimi in Millisekunden seit der Unix-Epoche.",
+					"pt-BR": "Momento da aceitação pela Kimi em milissegundos desde a época Unix.",
+					"hi": "Kimi की स्वीकृति का समय, Unix युग से मिलीसेकंड में।",
+					"ja": "Kimi が受理した時刻（Unix エポックからのミリ秒）。",
+					"zh-Hans": "Kimi 受理请求时的 Unix 时间戳（毫秒）。",
+					"ar": "وقت قبول Kimi بالمللي ثانية منذ بداية توقيت Unix."
+				}
 			}
 		}
 	},
+	"POST /files": {
+		"description": {
+			"es": "Sube un archivo para procesamiento por lotes; indica model para seleccionar el proveedor. Por defecto se usa OpenAI. Para audio o video de OpenAI usa purpose user_data. El límite del espacio de trabajo es 20 MiB, incluido el contenido multipart. Para Kimi, usa provider=moonshotai y purpose=image o purpose=video.",
+			"fr": "Envoie un fichier pour le traitement par lots ; indiquez model pour choisir le fournisseur. OpenAI est utilisé par défaut. Pour l’audio ou la vidéo OpenAI, utilisez purpose user_data. La limite de l’espace de travail est de 20 Mio, enveloppe multipart comprise. Pour Kimi, utilisez provider=moonshotai et purpose=image ou purpose=video.",
+			"de": "Lädt eine Datei für die Stapelverarbeitung hoch; model bestimmt den Anbieter. Standardmäßig wird OpenAI verwendet. Für OpenAI-Audio oder -Video purpose user_data verwenden. Das Arbeitsbereichslimit beträgt 20 MiB einschließlich Multipart-Hülle. Für Kimi verwende provider=moonshotai und purpose=image oder purpose=video.",
+			"pt-BR": "Envia um arquivo para processamento em lote; informe model para selecionar o provedor. O padrão é OpenAI. Para áudio ou vídeo da OpenAI, use purpose user_data. O limite do espaço de trabalho é 20 MiB, incluindo o conteúdo multipart. Para a Kimi, use provider=moonshotai e purpose=image ou purpose=video.",
+			"hi": "बैच प्रोसेसिंग के लिए फ़ाइल अपलोड करें; प्रदाता चुनने के लिए model दें। डिफ़ॉल्ट OpenAI है। OpenAI ऑडियो या वीडियो के लिए purpose user_data दें। मल्टीपार्ट डेटा सहित कार्यक्षेत्र सीमा 20 MiB है। Kimi के लिए provider=moonshotai और purpose=image या purpose=video चुनें।",
+			"ja": "バッチ処理用ファイルをアップロードします。model でプロバイダーを指定し、model と provider の両方を省略した場合は OpenAI を使います。OpenAI の音声または動画には purpose user_data を指定します。ワークスペースの上限は multipart を含めて 20 MiB です。 Kimi では provider=moonshotai と purpose=image または purpose=video を指定します。",
+			"zh-Hans": "上传用于批处理的文件；使用 model 指定提供商，默认使用 OpenAI。对于 OpenAI 音频或视频，请使用 purpose user_data。工作区上传限制为 20 MiB，包括 multipart 封装。 使用 Kimi 时，指定 provider=moonshotai 和 purpose=image 或 purpose=video。",
+			"ar": "ارفع ملفًا للمعالجة الدفعية وحدد model لاختيار المزوّد. الافتراضي هو OpenAI. لصوت OpenAI أو الفيديو استخدم purpose user_data. حد مساحة العمل هو 20 MiB بما في ذلك غلاف multipart. لاستخدام Kimi، حدّد provider=moonshotai وpurpose=image أو purpose=video."
+		}
+	},
 	"_strings": {
+		"Runs the request in the background: the reply returns at once with status queued and the response ID used to retrieve or cancel it. Requires stream to be false or unset. Not available to workspaces that require zero data retention. Credit holds are estimates, not spending caps; actual usage is settled when the job finishes and can exceed the hold, for example when video is read repeatedly.": {
+			"es": "Ejecuta la solicitud en segundo plano y devuelve de inmediato el estado queued y el ID para consultarla o cancelarla. Requiere stream false o sin establecer y no está disponible con retención cero. La reserva de crédito es una estimación, no un límite: el uso real se cobra al finalizar y puede superarla, por ejemplo si se vuelve a leer un video.",
+			"fr": "Exécute la requête en arrière-plan et renvoie immédiatement le statut queued et l’identifiant de consultation ou d’annulation. Nécessite stream false ou non défini et exclut la rétention zéro. La réserve de crédit est une estimation, pas un plafond : l’utilisation réelle est facturée à la fin et peut la dépasser, par exemple en cas de lectures vidéo répétées.",
+			"de": "Führt die Anfrage im Hintergrund aus und gibt sofort den Status queued und die ID zum Abrufen oder Abbrechen zurück. stream muss false oder nicht gesetzt sein; Zero Data Retention wird nicht unterstützt. Die Kreditreservierung ist eine Schätzung und keine Ausgabenobergrenze. Die tatsächliche Nutzung wird nach Abschluss berechnet und kann die Reservierung überschreiten, etwa bei wiederholten Videozugriffen.",
+			"pt-BR": "Executa a solicitação em segundo plano e retorna imediatamente o status queued e o ID para consulta ou cancelamento. Exige stream false ou ausente e não está disponível com retenção zero. A reserva de crédito é uma estimativa, não um limite: o uso real é cobrado ao final e pode excedê-la, por exemplo em leituras repetidas de vídeo.",
+			"hi": "अनुरोध पृष्ठभूमि में चलता है और तुरंत queued स्थिति तथा प्राप्त करने या रद्द करने के लिए ID लौटाता है। stream false या अनुपस्थित होना चाहिए और शून्य डेटा प्रतिधारण वाले कार्यक्षेत्र समर्थित नहीं हैं। क्रेडिट होल्ड अनुमान है, खर्च की सीमा नहीं; काम पूरा होने पर वास्तविक उपयोग का शुल्क लगता है और बार-बार वीडियो पढ़ने पर वह होल्ड से अधिक हो सकता है।",
+			"ja": "リクエストをバックグラウンドで実行し、queued 状態と取得・キャンセル用 ID を直ちに返します。stream は false または未指定にし、ゼロデータ保持を必須とするワークスペースでは使用できません。クレジットの保留額は見積もりであり上限ではありません。完了時に実使用量を精算するため、動画の繰り返し読み取りなどで保留額を超える場合があります。",
+			"zh-Hans": "在后台运行请求，立即返回 queued 状态和用于查询或取消的响应 ID。stream 必须为 false 或未设置，要求零数据保留的工作区不可用。信用额度预留是估算值而非支出上限；任务完成时按实际用量结算，例如反复读取视频时可能超过预留额。",
+			"ar": "يشغّل الطلب في الخلفية ويعيد فورًا الحالة queued ومعرّف الاستجابة للاسترجاع أو الإلغاء. يجب أن يكون stream بقيمة false أو غير محدد، ولا يتاح مع الاحتفاظ الصفري بالبيانات. حجز الرصيد تقديري وليس حدًا للإنفاق؛ تُسوّى التكلفة الفعلية عند انتهاء المهمة وقد تتجاوز الحجز، مثلًا عند تكرار قراءة الفيديو."
+		},
+		"Responses API input item. GPT-6.3 Astra accepts input_audio with a file_id or audio_url data URL, and input_video_reference with execution server and file_id or execution client and video_id. A video reference requires a video_read tool with matching execution.": {
+			"es": "Elemento de entrada de Responses. GPT-6.3 Astra acepta input_audio con file_id o URL de datos audio_url, e input_video_reference con execution server y file_id o execution client y video_id. Una referencia de video requiere una herramienta video_read con el mismo execution.",
+			"fr": "Élément d’entrée Responses. GPT-6.3 Astra accepte input_audio avec file_id ou une URL de données audio_url, et input_video_reference avec execution server et file_id ou execution client et video_id. Une référence vidéo exige un outil video_read avec le même execution.",
+			"de": "Responses-Eingabeelement. GPT-6.3 Astra akzeptiert input_audio mit file_id oder audio_url-Daten-URL sowie input_video_reference mit execution server und file_id oder execution client und video_id. Eine Videoreferenz benötigt ein video_read-Werkzeug mit passendem execution.",
+			"pt-BR": "Item de entrada do Responses. GPT-6.3 Astra aceita input_audio com file_id ou URL de dados audio_url e input_video_reference com execution server e file_id ou execution client e video_id. Uma referência de vídeo exige uma ferramenta video_read com o mesmo execution.",
+			"hi": "Responses इनपुट आइटम। GPT-6.3 Astra में input_audio के लिए file_id या audio_url डेटा URL और input_video_reference के लिए execution server और file_id या execution client और video_id दें। वीडियो संदर्भ के लिए उसी execution वाला video_read टूल आवश्यक है।",
+			"ja": "Responses の入力項目。GPT-6.3 Astra は file_id または audio_url データ URL を持つ input_audio と、execution server と file_id または execution client と video_id を持つ input_video_reference を受け付けます。動画参照には同じ execution の video_read ツールが必要です。",
+			"zh-Hans": "Responses 输入项。GPT-6.3 Astra 接受带有 file_id 或 audio_url 数据 URL 的 input_audio，以及带有 execution server 和 file_id 或 execution client 和 video_id 的 input_video_reference。视频引用需要 execution 相匹配的 video_read 工具。",
+			"ar": "عنصر إدخال Responses. يقبل GPT-6.3 Astra ‏input_audio مع file_id أو عنوان بيانات audio_url، وinput_video_reference مع execution server وfile_id أو execution client وvideo_id. يتطلب مرجع الفيديو أداة video_read بقيمة execution مطابقة."
+		},
+		"On a reasoning item, the provider format of signature or encrypted_content. For raw PCM audio, specifies its type and sample rate.": {
+			"es": "En un elemento de razonamiento, formato del proveedor de signature o encrypted_content. Para audio PCM sin procesar, especifica el tipo y la frecuencia de muestreo.",
+			"fr": "Pour un élément de raisonnement, format du fournisseur de signature ou encrypted_content. Pour l’audio PCM brut, indique le type et la fréquence d’échantillonnage.",
+			"de": "Bei einem Reasoning-Element das Anbieterformat von signature oder encrypted_content. Für rohes PCM-Audio werden Typ und Abtastrate angegeben.",
+			"pt-BR": "Em um item de raciocínio, formato do provedor de signature ou encrypted_content. Para áudio PCM bruto, especifica o tipo e a taxa de amostragem.",
+			"hi": "रीज़निंग आइटम में signature या encrypted_content का प्रदाता फ़ॉर्मेट। रॉ PCM ऑडियो के लिए प्रकार और सैंपल दर निर्दिष्ट करता है।",
+			"ja": "推論項目では signature または encrypted_content のプロバイダー形式です。生の PCM 音声では種類とサンプルレートを指定します。",
+			"zh-Hans": "对于推理项，表示 signature 或 encrypted_content 的提供商格式。对于原始 PCM 音频，指定其类型和采样率。",
+			"ar": "في عنصر الاستدلال، تنسيق المزوّد لـ signature أو encrypted_content. للصوت PCM الخام، يحدد النوع ومعدل أخذ العينات."
+		},
+		"Persistent reasoning for GPT-6.3 Astra. Requires the clock tool and cannot be combined with reasoning effort or truncation.": {
+			"es": "Razonamiento persistente para GPT-6.3 Astra. Requiere la herramienta clock y no admite reasoning effort ni truncation.",
+			"fr": "Raisonnement persistant pour GPT-6.3 Astra. Nécessite l’outil clock et ne peut pas être associé à reasoning effort ou truncation.",
+			"de": "Persistentes Reasoning für GPT-6.3 Astra. Erfordert das clock-Werkzeug und kann nicht mit reasoning effort oder truncation kombiniert werden.",
+			"pt-BR": "Raciocínio persistente para GPT-6.3 Astra. Exige a ferramenta clock e não pode ser combinado com reasoning effort ou truncation.",
+			"hi": "GPT-6.3 Astra के लिए लगातार रीज़निंग। इसके लिए clock टूल आवश्यक है और इसे reasoning effort या truncation के साथ नहीं जोड़ा जा सकता।",
+			"ja": "GPT-6.3 Astra の永続的な推論。clock ツールが必要で、reasoning effort や truncation とは併用できません。",
+			"zh-Hans": "GPT-6.3 Astra 的持久推理。需要 clock 工具，不能与 reasoning effort 或 truncation 同时使用。",
+			"ar": "استدلال مستمر لـ GPT-6.3 Astra. يتطلب أداة clock ولا يمكن دمجه مع reasoning effort أو truncation."
+		},
+		"Cohere Transcribe models only. verbatim keeps the speech as spoken; clean removes filler words and false starts, and needs Cohere Transcribe 2.": {
+			"es": "Solo para los modelos Cohere Transcribe. verbatim conserva el habla tal como se dijo; clean elimina las muletillas y los arranques en falso, y requiere Cohere Transcribe 2.",
+			"fr": "Modèles Cohere Transcribe uniquement. verbatim conserve la parole telle qu’elle a été prononcée ; clean supprime les mots de remplissage et les faux départs, et nécessite Cohere Transcribe 2.",
+			"de": "Nur für Cohere-Transcribe-Modelle. verbatim behält die Sprache wie gesprochen bei; clean entfernt Füllwörter und Fehlstarts und erfordert Cohere Transcribe 2.",
+			"pt-BR": "Somente para os modelos Cohere Transcribe. verbatim mantém a fala como foi dita; clean remove palavras de preenchimento e falsos começos, e exige o Cohere Transcribe 2.",
+			"hi": "सिर्फ़ Cohere Transcribe मॉडल के लिए। verbatim बोली को जैसा बोला गया वैसा ही रखता है; clean भराव वाले शब्द और अधूरी शुरुआतें हटाता है, और इसके लिए Cohere Transcribe 2 चाहिए।",
+			"ja": "Cohere Transcribe モデル専用です。verbatim は発話をそのまま残し、clean はフィラーや言い直しを取り除きます。clean には Cohere Transcribe 2 が必要です。",
+			"zh-Hans": "仅适用于 Cohere Transcribe 模型。verbatim 按原样保留语音内容；clean 会去除填充词和说错重来的部分，且需要 Cohere Transcribe 2。",
+			"ar": "لنماذج Cohere Transcribe فقط. يحتفظ verbatim بالكلام كما قيل؛ ويزيل clean كلمات الحشو والبدايات الخاطئة، ويتطلب Cohere Transcribe 2."
+		},
 		"Output compression. Vertex Veo takes optimized or lossless and rejects a number; other providers that support it take an integer.": {
 			"es": "Compresión de la salida. Vertex Veo acepta optimized o lossless y rechaza un número; los demás proveedores que la admiten aceptan un entero.",
 			"fr": "Compression de la sortie. Vertex Veo accepte optimized ou lossless et refuse un nombre ; les autres fournisseurs qui la prennent en charge acceptent un entier.",
@@ -389,16 +675,6 @@
 			"ja": "OpenAI 形式を推奨します。従来形式も対応します。回答はリクエスト形式に従います。混在させないでください。",
 			"zh-Hans": "推荐 OpenAI 格式。原有格式仍受支持。回答遵循请求格式，请勿混用。",
 			"ar": "يوصى بتنسيق OpenAI. يظل التنسيق القديم مدعومًا. تتبع الإجابة الطلب؛ لا تخلط التنسيقات."
-		},
-		"Text evidence or user messages containing text and inline images. Audio and video are Phaseo extensions for supporting models; OpenAI Decisions routes do not support these extensions.": {
-			"es": "Texto o mensajes con imágenes integradas. Audio y vídeo son extensiones de Phaseo para modelos compatibles; las rutas de decisiones OpenAI no las admiten.",
-			"fr": "Texte ou messages avec images intégrées. Audio et vidéo sont des extensions Phaseo pour les modèles compatibles ; les routes de décisions OpenAI ne les prennent pas en charge.",
-			"de": "Text oder Nachrichten mit eingebetteten Bildern. Audio und Video sind Phaseo-Erweiterungen für unterstützende Modelle; OpenAI-Entscheidungsrouten unterstützen diese nicht.",
-			"pt-BR": "Texto ou mensagens com imagens incorporadas. Áudio e vídeo são extensões do Phaseo para modelos compatíveis; as rotas de decisões OpenAI não as aceitam.",
-			"hi": "टेक्स्ट या इनलाइन चित्र वाले संदेश। ऑडियो और वीडियो समर्थित मॉडल के लिए Phaseo विस्तार हैं; OpenAI निर्णय रूट ये विस्तार समर्थित नहीं करते।",
-			"ja": "テキストまたはインライン画像付きメッセージ。音声と動画は対応モデル向けの Phaseo 拡張であり、OpenAI の判断ルートでは利用できません。",
-			"zh-Hans": "文本或带内联图片的消息。音频和视频是面向兼容模型的 Phaseo 扩展；OpenAI 决策路由不支持这些扩展。",
-			"ar": "نص أو رسائل مع صور مضمنة. الصوت والفيديو امتدادان من Phaseo للنماذج المتوافقة؛ لا تدعمهما مسارات قرارات OpenAI."
 		},
 		"Opaque end-user identifier. Supported on OpenAI routes only.": {
 			"es": "Identificador opaco del usuario. Solo rutas OpenAI.",
@@ -3820,15 +4096,15 @@
 			"zh-Hans": "更新工作区通知设置",
 			"ar": "تحديث إعدادات إشعارات مساحة العمل"
 		},
-		"Updates one or more durable notification-policy sections. Enabling auto top-up requires an existing saved payment method identifier; payment collection remains an interactive account flow.": {
-			"es": "Actualiza una o varias secciones persistentes de la política de notificaciones. Para habilitar la recarga automática, se necesita el identificador de un método de pago guardado; el cobro sigue siendo un flujo interactivo de la cuenta.",
-			"fr": "Met à jour une ou plusieurs sections durables de la politique de notification. L’activation de la recharge automatique nécessite l’identifiant d’un moyen de paiement déjà enregistré ; le paiement reste un parcours interactif du compte.",
-			"de": "Aktualisiert einen oder mehrere dauerhafte Abschnitte der Benachrichtigungsrichtlinie. Für automatische Aufladung ist die Kennung einer gespeicherten Zahlungsmethode erforderlich; die Zahlung bleibt ein interaktiver Kontovorgang.",
-			"pt-BR": "Atualiza uma ou mais seções permanentes da política de notificação. Para habilitar a recarga automática, é necessário o identificador de uma forma de pagamento salva; a cobrança continua sendo um fluxo interativo da conta.",
-			"hi": "एक या अधिक स्थायी सूचना-नीति अनुभाग अपडेट करता है। ऑटो टॉप-अप सक्षम करने के लिए पहले से सहेजी गई भुगतान विधि का पहचानकर्ता आवश्यक है; भुगतान संग्रह खाता-आधारित इंटरैक्टिव प्रक्रिया ही रहता है।",
-			"ja": "通知ポリシーの永続的なセクションを 1 つ以上更新します。自動チャージを有効にするには、保存済みの支払い方法 ID が必要です。支払いの実行は引き続きアカウント上の対話型フローで行います。",
-			"zh-Hans": "更新一个或多个持久通知策略部分。启用自动充值需要已保存支付方式的标识符；收款仍通过账户交互流程完成。",
-			"ar": "يحدّث قسمًا واحدًا أو أكثر من سياسة الإشعارات الدائمة. يتطلب تفعيل الشحن التلقائي معرّف وسيلة دفع محفوظة مسبقًا؛ ويظل تحصيل الدفع ضمن مسار تفاعلي للحساب."
+		"Updates one or more durable notification-policy sections. Auto top-up can only be turned off here, which needs `settings:write`. Turning it on, or changing its amount, threshold or payment method, needs a code from the person's authenticator app, so it is done in Settings, Credits: the API returns `403` with `confirmation_required`. The two-factor bypass fields (`mfa_bypass_acknowledged` and `mfa_bypass_phrase`) are rejected. Payment collection remains an interactive account flow.": {
+			"es": "Actualiza una o más secciones persistentes de la política de notificaciones. Aquí la recarga automática solo puede desactivarse, lo que requiere `settings:write`. Activarla, o cambiar su importe, umbral o método de pago, requiere un código de la app de autenticación de la persona, por lo que se hace en Configuración, Créditos: la API devuelve `403` con `confirmation_required`. Los campos para omitir la autenticación en dos pasos (`mfa_bypass_acknowledged` y `mfa_bypass_phrase`) se rechazan. El cobro sigue siendo un flujo interactivo de la cuenta.",
+			"fr": "Met à jour une ou plusieurs sections persistantes de la politique de notification. Ici, la recharge automatique peut seulement être désactivée, ce qui nécessite `settings:write`. L’activer, ou modifier son montant, son seuil ou son moyen de paiement, nécessite un code de l’application d’authentification de la personne ; cela se fait donc dans Paramètres, Crédits : l’API renvoie `403` avec `confirmation_required`. Les champs de contournement de l’authentification à deux facteurs (`mfa_bypass_acknowledged` et `mfa_bypass_phrase`) sont refusés. L’encaissement reste un parcours interactif du compte.",
+			"de": "Aktualisiert einen oder mehrere dauerhafte Abschnitte der Benachrichtigungsrichtlinie. Die automatische Aufladung kann hier nur ausgeschaltet werden; dafür genügt `settings:write`. Sie einzuschalten oder ihren Betrag, Schwellenwert oder ihre Zahlungsmethode zu ändern, erfordert einen Code aus der Authenticator-App der Person und geschieht deshalb in den Einstellungen unter Guthaben: Die API antwortet mit `403` und `confirmation_required`. Die Felder zur Umgehung der Zwei-Faktor-Authentifizierung (`mfa_bypass_acknowledged` und `mfa_bypass_phrase`) werden abgelehnt. Die Zahlungserfassung bleibt ein interaktiver Kontovorgang.",
+			"pt-BR": "Atualiza uma ou mais seções persistentes da política de notificações. Aqui a recarga automática só pode ser desativada, o que exige `settings:write`. Ativá-la, ou alterar o valor, o limite ou a forma de pagamento, exige um código do app autenticador da pessoa, por isso é feito em Configurações, Créditos: a API retorna `403` com `confirmation_required`. Os campos de dispensa da autenticação de dois fatores (`mfa_bypass_acknowledged` e `mfa_bypass_phrase`) são recusados. A cobrança continua sendo um fluxo interativo da conta.",
+			"hi": "सूचना नीति के एक या अधिक स्थायी अनुभागों को अपडेट करता है। यहाँ ऑटो टॉप-अप केवल बंद किया जा सकता है, जिसके लिए `settings:write` चाहिए। इसे चालू करने, या इसकी राशि, सीमा या भुगतान विधि बदलने के लिए व्यक्ति के ऑथेंटिकेटर ऐप का कोड चाहिए, इसलिए यह सेटिंग्स, क्रेडिट में किया जाता है: API `confirmation_required` के साथ `403` लौटाता है। दो-चरणीय प्रमाणीकरण की छूट वाले फ़ील्ड (`mfa_bypass_acknowledged` और `mfa_bypass_phrase`) अस्वीकार किए जाते हैं। भुगतान लेना एक इंटरैक्टिव खाता प्रक्रिया बना रहता है।",
+			"ja": "通知ポリシーの永続的なセクションを1つ以上更新します。ここでは自動チャージを無効にすることしかできず、それには `settings:write` が必要です。有効にする、または金額・しきい値・支払い方法を変更するには本人の認証アプリのコードが必要なため、設定の「クレジット」で行います。API は `403` と `confirmation_required` を返します。二要素認証を回避するフィールド（`mfa_bypass_acknowledged` と `mfa_bypass_phrase`）は拒否されます。支払いの回収は引き続き対話型のアカウント操作です。",
+			"zh-Hans": "更新一个或多个持久化的通知策略部分。此处只能关闭自动充值，这需要 `settings:write`。开启自动充值，或更改其金额、阈值或付款方式，需要本人身份验证器应用中的验证码，因此须在“设置 - 额度”中完成：API 会返回 `403` 和 `confirmation_required`。跳过双重身份验证的字段（`mfa_bypass_acknowledged` 和 `mfa_bypass_phrase`）会被拒绝。付款收取仍是交互式账户流程。",
+			"ar": "يحدّث قسمًا واحدًا أو أكثر من أقسام سياسة الإشعارات الدائمة. لا يمكن هنا إلا إيقاف الشحن التلقائي، ويتطلب ذلك `settings:write`. يتطلب تشغيله، أو تغيير مبلغه أو حدّه أو طريقة الدفع، رمزًا من تطبيق المصادقة لدى الشخص، لذا يتم ذلك في الإعدادات، الأرصدة: تُرجع API الرمز `403` مع `confirmation_required`. تُرفض حقول تجاوز المصادقة الثنائية (`mfa_bypass_acknowledged` و`mfa_bypass_phrase`). يظل تحصيل الدفع مسار حساب تفاعليًا."
 		},
 		"Notification settings updated": {
 			"es": "Configuración de notificaciones actualizada",
@@ -8130,6 +8406,16 @@
 			"hi": "गेटवे डिबग नियंत्रण। ये फ़्लैग कभी भी प्रदाता को फ़ॉरवर्ड नहीं किए जाते।",
 			"ar": "عناصر تحكم تصحيح أخطاء البوابة. لا تُمرر هذه العلامات إلى المزوّد مطلقًا."
 		},
+		"Embedded images for vision-capable decision models. Limits vary by model. Clef 2 accepts up to 32 PNG, JPEG, or WebP images, with 16 MiB decoded total and a 25 MiB serialized upstream request body. Clef and Clef Flash accept up to four images, 4 MiB and 16 megapixels per image, 8 MiB decoded total, and a 13 MiB serialized upstream request body. Clef Omni accepts up to four images, 4 MiB per image and 8 MiB decoded total, and a 37 MiB serialized upstream request body. Remote URLs are unsupported.": {
+			"es": "Imágenes integradas para modelos de decisión con visión. Los límites varían según el modelo. Clef 2 acepta hasta 32 imágenes PNG, JPEG o WebP, con 16 MiB decodificados en total y un cuerpo serializado al proveedor de 25 MiB. Clef y Clef Flash aceptan hasta cuatro imágenes, de 4 MiB y 16 megapíxeles cada una, 8 MiB decodificados en total y un cuerpo serializado al proveedor de 13 MiB. Clef Omni acepta hasta cuatro imágenes, 4 MiB por imagen, 8 MiB decodificados en total y un cuerpo serializado al proveedor de 37 MiB. No se admiten URL remotas.",
+			"fr": "Images intégrées pour les modèles de décision avec vision. Les limites varient selon le modèle. Clef 2 accepte jusqu’à 32 images PNG, JPEG ou WebP, avec 16 MiB décodés au total et un corps sérialisé au fournisseur de 25 MiB. Clef et Clef Flash acceptent jusqu’à quatre images de 4 MiB et 16 mégapixels chacune, 8 MiB décodés au total et un corps sérialisé au fournisseur de 13 MiB. Clef Omni accepte jusqu’à quatre images, 4 MiB par image, 8 MiB décodés au total et un corps sérialisé au fournisseur de 37 MiB. Les URL distantes ne sont pas prises en charge.",
+			"de": "Eingebettete Bilder für Entscheidungsmodelle mit Bildverarbeitung. Die Grenzen hängen vom Modell ab. Clef 2 akzeptiert bis zu 32 PNG-, JPEG- oder WebP-Bilder, insgesamt 16 MiB dekodiert und einen serialisierten Anfragekörper an den Anbieter von 25 MiB. Clef und Clef Flash akzeptieren bis zu vier Bilder mit je 4 MiB und 16 Megapixeln, insgesamt 8 MiB dekodiert und einen serialisierten Anfragekörper an den Anbieter von 13 MiB. Clef Omni akzeptiert bis zu vier Bilder, 4 MiB pro Bild, insgesamt 8 MiB dekodiert und einen serialisierten Anfragekörper an den Anbieter von 37 MiB. Remote-URLs werden nicht unterstützt.",
+			"pt-BR": "Imagens incorporadas para modelos de decisão com visão. Os limites variam por modelo. Clef 2 aceita até 32 imagens PNG, JPEG ou WebP, com 16 MiB decodificados no total e corpo serializado ao provedor de 25 MiB. Clef e Clef Flash aceitam até quatro imagens de 4 MiB e 16 megapixels cada, 8 MiB decodificados no total e corpo serializado ao provedor de 13 MiB. Clef Omni aceita até quatro imagens, 4 MiB por imagem, 8 MiB decodificados no total e corpo serializado ao provedor de 37 MiB. URLs remotas não são suportadas.",
+			"hi": "विजन समर्थित निर्णय मॉडल के लिए एम्बेड किए गए चित्र। सीमाएँ मॉडल के अनुसार बदलती हैं। Clef 2 अधिकतम 32 PNG, JPEG या WebP चित्र, कुल 16 MiB डिकोड डेटा और प्रदाता को 25 MiB सीरियलाइज़्ड अनुरोध बॉडी स्वीकार करता है। Clef और Clef Flash अधिकतम चार चित्र, प्रत्येक 4 MiB और 16 मेगापिक्सल, कुल 8 MiB डिकोड डेटा और प्रदाता को 13 MiB सीरियलाइज़्ड अनुरोध बॉडी स्वीकार करते हैं। Clef Omni अधिकतम चार चित्र, प्रति चित्र 4 MiB, कुल 8 MiB डिकोड डेटा और प्रदाता को 37 MiB सीरियलाइज़्ड अनुरोध बॉडी स्वीकार करता है। रिमोट URL समर्थित नहीं हैं।",
+			"ja": "画像対応の判断モデルに埋め込む画像です。制限はモデルによって異なります。Clef 2 は PNG、JPEG、WebP 画像を最大32枚、デコード後の合計16 MiB、プロバイダーへのシリアライズ済みリクエスト本文25 MiBまで受け付けます。Clef と Clef Flash は最大4枚、各4 MiBかつ1,600万画素、デコード後の合計8 MiB、プロバイダーへのシリアライズ済み本文13 MiBまでです。Clef Omni は最大4枚、各4 MiB、デコード後の合計8 MiB、プロバイダーへのシリアライズ済み本文37 MiBまでです。リモート URL はサポートされません。",
+			"zh-Hans": "用于视觉决策模型的嵌入图像。限制因模型而异。Clef 2 最多接受 32 张 PNG、JPEG 或 WebP 图像，解码后总计最多 16 MiB，发送给提供商的序列化请求体最多 25 MiB。Clef 和 Clef Flash 最多接受四张图像，每张最多 4 MiB 和 1,600 万像素，解码后总计最多 8 MiB，发送给提供商的序列化请求体最多 13 MiB。Clef Omni 最多接受四张图像，每张最多 4 MiB，解码后总计最多 8 MiB，发送给提供商的序列化请求体最多 37 MiB。不支持远程 URL。",
+			"ar": "صور مضمنة لنماذج القرار التي تدعم الرؤية. تختلف الحدود حسب النموذج. يقبل Clef 2 حتى 32 صورة PNG أو JPEG أو WebP، بإجمالي 16 MiB بعد فك الترميز وجسم طلب متسلسل إلى المزوّد بحجم 25 MiB. يقبل Clef وClef Flash حتى أربع صور، بحد 4 MiB و16 ميغابكسل لكل صورة، و8 MiB إجمالاً بعد فك الترميز وجسم طلب متسلسل إلى المزوّد بحجم 13 MiB. يقبل Clef Omni حتى أربع صور، و4 MiB لكل صورة، و8 MiB إجمالاً بعد فك الترميز وجسم طلب متسلسل إلى المزوّد بحجم 37 MiB. لا تُدعم روابط URL البعيدة."
+		},
 		"Embedded images for vision-capable decision models. Clef accepts PNG, JPEG, or WebP; remote URLs are unsupported. Maximum 4 MiB and 16 megapixels per image, 8 MiB decoded total, and 13 MiB per request body.": {
 			"es": "Imágenes integradas para modelos de decisión con capacidad visual. Clef acepta PNG, JPEG o WebP; no se admiten URL remotas. Máximo de 4 MiB y 16 megapíxeles por imagen, 8 MiB de datos decodificados en total y 13 MiB por cuerpo de solicitud.",
 			"fr": "Images intégrées pour les modèles de décision prenant en charge la vision. Clef accepte PNG, JPEG ou WebP ; les URL distantes ne sont pas prises en charge. Maximum de 4 MiB et 16 mégapixels par image, 8 MiB de données décodées au total et 13 MiB par corps de requête.",
@@ -9979,16 +10265,6 @@
 			"ja": "GPT Live セッションを作成",
 			"zh-Hans": "创建 GPT Live 会话",
 			"ar": "إنشاء جلسة GPT Live"
-		},
-		"Creates a metered GPT Live voice session, which delegates reasoning to a Responses backend model, and returns relay connection details. Function tools run on your client: the relay forwards each `function_call` and accepts its `function_call_output` followed by `response.create`.": {
-			"es": "Crea una sesión de voz de GPT Live con medición de uso, que delega el razonamiento en un modelo de backend de Responses, y devuelve los datos de conexión del relé. Las herramientas de función se ejecutan en tu cliente: el relé reenvía cada `function_call` y acepta su `function_call_output` seguido de `response.create`.",
-			"fr": "Crée une session vocale GPT Live avec comptabilisation de l’usage, qui délègue le raisonnement à un modèle backend Responses, et renvoie les informations de connexion du relais. Les outils de fonction s’exécutent sur votre client : le relais transmet chaque `function_call` et accepte son `function_call_output` suivi de `response.create`.",
-			"de": "Erstellt eine GPT-Live-Sprachsitzung mit Nutzungsabrechnung, die das Schlussfolgern an ein Responses-Backend-Modell delegiert, und gibt die Verbindungsdaten des Relays zurück. Funktionstools laufen auf Ihrem Client: Das Relay leitet jeden `function_call` weiter und nimmt dessen `function_call_output` gefolgt von `response.create` an.",
-			"pt-BR": "Cria uma sessão de voz do GPT Live com medição de uso, que delega o raciocínio a um modelo de backend do Responses, e retorna os dados de conexão do relay. As ferramentas de função são executadas no seu cliente: o relay encaminha cada `function_call` e aceita o `function_call_output` correspondente seguido de `response.create`.",
-			"hi": "उपयोग मापन के साथ GPT Live वॉइस सत्र बनाता है, जो तर्क का काम Responses बैकएंड मॉडल को सौंपता है, और रिले कनेक्शन विवरण लौटाता है। फ़ंक्शन टूल आपके क्लाइंट पर चलते हैं: रिले हर `function_call` आगे भेजता है और उसका `function_call_output` और उसके बाद `response.create` स्वीकार करता है।",
-			"ja": "使用量を計測する GPT Live 音声セッションを作成し、中継接続の詳細を返します。推論は Responses のバックエンドモデルに委任されます。関数ツールはクライアント側で実行されます。中継は各 `function_call` を転送し、その `function_call_output` と続く `response.create` を受け付けます。",
-			"zh-Hans": "创建计量的 GPT Live 语音会话，将推理委托给 Responses 后端模型，并返回中继连接信息。函数工具在你的客户端运行：中继转发每个 `function_call`，并接受其 `function_call_output`，随后接受 `response.create`。",
-			"ar": "ينشئ جلسة صوتية من GPT Live مع احتساب الاستخدام، تفوّض الاستدلال إلى نموذج خلفي من Responses، ويعرض تفاصيل اتصال الترحيل. تعمل أدوات الدوال على عميلك: يمرّر الترحيل كل `function_call` ويقبل `function_call_output` الخاص به متبوعًا بـ `response.create`."
 		},
 		"Client-executed function tools, with unique names.": {
 			"es": "Herramientas de función que ejecuta el cliente, con nombres únicos.",
@@ -12349,6 +12625,996 @@
 			"ja": "ルールにより一部のプロバイダーが除かれた掲載モデルの数。",
 			"zh-Hans": "有多少列出的模型因规则失去了部分提供商。",
 			"ar": "عدد النماذج المدرجة التي فقدت بعض مزوّديها بسبب القواعد."
+		},
+		"Finds the parts of the input that match a description and returns them as verbatim spans. Requires string input with no images, audio or video, and a route that supports locate, such as Perplexity Decider V1.3.": {
+			"es": "Encuentra las partes de la entrada que coinciden con una descripción y las devuelve como fragmentos literales. Requiere una entrada de tipo cadena sin imágenes, audio ni vídeo, y una ruta que admita locate, como Perplexity Decider V1.3.",
+			"fr": "Trouve les parties de l’entrée qui correspondent à une description et les renvoie sous forme d’extraits littéraux. Nécessite une entrée de type chaîne sans images, audio ni vidéo, et une route qui prend en charge locate, comme Perplexity Decider V1.3.",
+			"de": "Findet die Teile der Eingabe, die zu einer Beschreibung passen, und gibt sie als wörtliche Abschnitte zurück. Erfordert eine String-Eingabe ohne Bilder, Audio oder Video und eine Route, die locate unterstützt, etwa Perplexity Decider V1.3.",
+			"pt-BR": "Encontra as partes da entrada que correspondem a uma descrição e as retorna como trechos literais. Exige entrada em string sem imagens, áudio ou vídeo, e uma rota compatível com locate, como Perplexity Decider V1.3.",
+			"hi": "इनपुट के वे हिस्से ढूँढता है जो किसी विवरण से मेल खाते हैं और उन्हें शब्दशः अंशों के रूप में लौटाता है। इसके लिए बिना इमेज, ऑडियो या वीडियो वाला स्ट्रिंग इनपुट और locate सपोर्ट करने वाला रूट चाहिए, जैसे Perplexity Decider V1.3।",
+			"ja": "説明に一致する入力の部分を見つけ、原文どおりのスパンとして返します。画像・音声・動画を含まない文字列の入力と、Perplexity Decider V1.3 など locate に対応したルートが必要です。",
+			"zh-Hans": "查找输入中与描述匹配的部分，并以原文片段的形式返回。需要不含图像、音频或视频的字符串输入，以及支持 locate 的路由，例如 Perplexity Decider V1.3。",
+			"ar": "يعثر على أجزاء المُدخل التي تطابق وصفًا ويُعيدها كمقاطع حرفية. يتطلب مُدخلًا نصيًا من نوع string بلا صور أو صوت أو فيديو، ومسارًا يدعم locate، مثل Perplexity Decider V1.3."
+		},
+		"What to find, as a short label such as \"email address\" or an instruction such as \"Extract the city where the job is located.\"": {
+			"es": "Qué buscar, como una etiqueta breve, por ejemplo \"email address\", o una instrucción, por ejemplo \"Extract the city where the job is located.\"",
+			"fr": "Ce qu’il faut trouver, sous forme d’étiquette courte comme \"email address\" ou d’instruction comme \"Extract the city where the job is located.\"",
+			"de": "Was gefunden werden soll, als kurzes Label wie \"email address\" oder als Anweisung wie \"Extract the city where the job is located.\"",
+			"pt-BR": "O que encontrar, como um rótulo curto, por exemplo \"email address\", ou uma instrução, por exemplo \"Extract the city where the job is located.\"",
+			"hi": "क्या ढूँढना है, किसी छोटे लेबल के रूप में जैसे \"email address\" या किसी निर्देश के रूप में जैसे \"Extract the city where the job is located.\"",
+			"ja": "検索する対象。\"email address\" のような短いラベル、または \"Extract the city where the job is located.\" のような指示で指定します。",
+			"zh-Hans": "要查找的内容，可以是简短标签（如 \"email address\"），也可以是指令（如 \"Extract the city where the job is located.\"）。",
+			"ar": "ما يجب العثور عليه، كتسمية قصيرة مثل \"email address\" أو كتعليمة مثل \"Extract the city where the job is located.\""
+		},
+		"Finds the parts of state that match a description and returns them as verbatim spans. Requires a string state with no images, and a route that supports locate, such as Perplexity Decider V1.3. No criteria.": {
+			"es": "Encuentra las partes de state que coinciden con una descripción y las devuelve como fragmentos literales. Requiere un state de tipo cadena sin imágenes y una ruta que admita locate, como Perplexity Decider V1.3. Sin criteria.",
+			"fr": "Trouve les parties de state qui correspondent à une description et les renvoie sous forme d’extraits littéraux. Nécessite un state de type chaîne sans images et une route qui prend en charge locate, comme Perplexity Decider V1.3. Pas de criteria.",
+			"de": "Findet die Teile von state, die zu einer Beschreibung passen, und gibt sie als wörtliche Abschnitte zurück. Erfordert einen String-state ohne Bilder und eine Route, die locate unterstützt, etwa Perplexity Decider V1.3. Keine criteria.",
+			"pt-BR": "Encontra as partes de state que correspondem a uma descrição e as retorna como trechos literais. Exige um state em string sem imagens e uma rota compatível com locate, como Perplexity Decider V1.3. Sem criteria.",
+			"hi": "state के वे हिस्से ढूँढता है जो किसी विवरण से मेल खाते हैं और उन्हें शब्दशः अंशों के रूप में लौटाता है। इसके लिए बिना इमेज वाला स्ट्रिंग state और locate सपोर्ट करने वाला रूट चाहिए, जैसे Perplexity Decider V1.3। criteria नहीं।",
+			"ja": "説明に一致する state の部分を見つけ、原文どおりのスパンとして返します。画像を含まない文字列の state と、Perplexity Decider V1.3 など locate に対応したルートが必要です。criteria は使いません。",
+			"zh-Hans": "查找 state 中与描述匹配的部分，并以原文片段的形式返回。需要不含图像的字符串 state，以及支持 locate 的路由，例如 Perplexity Decider V1.3。不使用 criteria。",
+			"ar": "يعثر على أجزاء state التي تطابق وصفًا ويُعيدها كمقاطع حرفية. يتطلب state نصيًا من نوع string بلا صور، ومسارًا يدعم locate، مثل Perplexity Decider V1.3. بدون criteria."
+		},
+		"The matching parts of the input. Empty when nothing matches.": {
+			"es": "Las partes de la entrada que coinciden. Vacío cuando nada coincide.",
+			"fr": "Les parties de l’entrée qui correspondent. Vide quand rien ne correspond.",
+			"de": "Die passenden Teile der Eingabe. Leer, wenn nichts passt.",
+			"pt-BR": "As partes da entrada que correspondem. Vazio quando nada corresponde.",
+			"hi": "इनपुट के मेल खाने वाले हिस्से। कुछ भी मेल न खाए तो खाली।",
+			"ja": "入力のうち一致した部分。一致がない場合は空です。",
+			"zh-Hans": "输入中匹配的部分。没有匹配时为空。",
+			"ar": "أجزاء المُدخل المطابقة. تكون فارغة إذا لم يطابق شيء."
+		},
+		"Offset of the first character of the span, counted in Unicode code points from the start of the input.": {
+			"es": "Posición del primer carácter del fragmento, contada en puntos de código Unicode desde el inicio de la entrada.",
+			"fr": "Position du premier caractère de l’extrait, comptée en points de code Unicode depuis le début de l’entrée.",
+			"de": "Position des ersten Zeichens des Abschnitts, gezählt in Unicode-Codepunkten ab dem Anfang der Eingabe.",
+			"pt-BR": "Posição do primeiro caractere do trecho, contada em pontos de código Unicode desde o início da entrada.",
+			"hi": "अंश के पहले अक्षर का ऑफ़सेट, इनपुट की शुरुआत से Unicode कोड पॉइंट में गिना गया।",
+			"ja": "スパンの最初の文字の位置。入力の先頭から Unicode コードポイント単位で数えます。",
+			"zh-Hans": "片段第一个字符的偏移量，从输入开头按 Unicode 码位计数。",
+			"ar": "موضع أول حرف في المقطع، محسوبًا بنقاط ترميز Unicode من بداية المُدخل."
+		},
+		"Offset just after the last character of the span (exclusive).": {
+			"es": "Posición justo después del último carácter del fragmento (exclusiva).",
+			"fr": "Position juste après le dernier caractère de l’extrait (exclusive).",
+			"de": "Position direkt nach dem letzten Zeichen des Abschnitts (exklusiv).",
+			"pt-BR": "Posição logo após o último caractere do trecho (exclusiva).",
+			"hi": "अंश के आखिरी अक्षर के ठीक बाद का ऑफ़सेट (exclusive)।",
+			"ja": "スパンの最後の文字の直後の位置（この位置は含みません）。",
+			"zh-Hans": "片段最后一个字符之后的偏移量（不含该位置）。",
+			"ar": "الموضع الذي يلي آخر حرف في المقطع مباشرة (غير شامل)."
+		},
+		"The span, copied verbatim from the input.": {
+			"es": "El fragmento, copiado literalmente de la entrada.",
+			"fr": "L’extrait, copié tel quel depuis l’entrée.",
+			"de": "Der Abschnitt, wörtlich aus der Eingabe kopiert.",
+			"pt-BR": "O trecho, copiado literalmente da entrada.",
+			"hi": "अंश, इनपुट से शब्दशः कॉपी किया गया।",
+			"ja": "入力から原文どおりにコピーしたスパン。",
+			"zh-Hans": "从输入中原样复制的片段。",
+			"ar": "المقطع، منسوخًا حرفيًا من المُدخل."
+		},
+		"How certain the model is that the span matches. Higher is more certain.": {
+			"es": "Qué tan seguro está el modelo de que el fragmento coincide. Un valor más alto indica más certeza.",
+			"fr": "Degré de certitude du modèle que l’extrait correspond. Plus la valeur est élevée, plus il est certain.",
+			"de": "Wie sicher das Modell ist, dass der Abschnitt passt. Höher bedeutet sicherer.",
+			"pt-BR": "Quão certo o modelo está de que o trecho corresponde. Quanto maior, mais certeza.",
+			"hi": "मॉडल को कितना भरोसा है कि अंश मेल खाता है। ज़्यादा मान का मतलब ज़्यादा भरोसा।",
+			"ja": "スパンが一致しているというモデルの確信度。値が大きいほど確信が高くなります。",
+			"zh-Hans": "模型对该片段匹配的确信程度。数值越高越确定。",
+			"ar": "مدى يقين النموذج بأن المقطع مطابق. القيمة الأعلى تعني يقينًا أكبر."
+		},
+		"Reads a text value from the state and returns it with its span, or null when it is not found. Typed-answer routes only, such as Liquid d1.2.": {
+			"es": "Lee un valor de texto del estado y lo devuelve con su fragmento, o null si no se encuentra. Solo en rutas con respuestas tipadas, como Liquid d1.2.",
+			"fr": "Lit une valeur texte dans l’état et la renvoie avec son extrait, ou null si elle est introuvable. Uniquement sur les routes à réponses typées, comme Liquid d1.2.",
+			"de": "Liest einen Textwert aus dem Zustand und gibt ihn mit seiner Fundstelle zurück, oder null, wenn er nicht gefunden wird. Nur auf Routen mit typisierten Antworten, etwa Liquid d1.2.",
+			"pt-BR": "Lê um valor de texto do estado e o retorna com seu trecho, ou null quando não é encontrado. Somente em rotas com respostas tipadas, como o Liquid d1.2.",
+			"hi": "state से एक टेक्स्ट मान पढ़ता है और उसे उसके span के साथ लौटाता है, या न मिलने पर null। केवल टाइप किए गए उत्तर वाले रूट पर, जैसे Liquid d1.2।",
+			"ja": "state からテキスト値を読み取り、その位置（span）とともに返します。見つからない場合は null です。Liquid d1.2 など、型付き回答に対応したルートのみ。",
+			"zh-Hans": "从 state 中读取一个文本值，并连同其片段位置一起返回；未找到时为 null。仅限支持类型化答案的路由，例如 Liquid d1.2。",
+			"ar": "يقرأ قيمة نصية من الحالة ويعيدها مع موضعها، أو null عندما لا يُعثر عليها. في المسارات ذات الإجابات المصنّفة فقط، مثل Liquid d1.2."
+		},
+		"Reads a date from the state and returns it in ISO 8601 with its span, or null when it is not found. Typed-answer routes only, such as Liquid d1.2.": {
+			"es": "Lee una fecha del estado y la devuelve en ISO 8601 con su fragmento, o null si no se encuentra. Solo en rutas con respuestas tipadas, como Liquid d1.2.",
+			"fr": "Lit une date dans l’état et la renvoie au format ISO 8601 avec son extrait, ou null si elle est introuvable. Uniquement sur les routes à réponses typées, comme Liquid d1.2.",
+			"de": "Liest ein Datum aus dem Zustand und gibt es in ISO 8601 mit seiner Fundstelle zurück, oder null, wenn es nicht gefunden wird. Nur auf Routen mit typisierten Antworten, etwa Liquid d1.2.",
+			"pt-BR": "Lê uma data do estado e a retorna em ISO 8601 com seu trecho, ou null quando não é encontrada. Somente em rotas com respostas tipadas, como o Liquid d1.2.",
+			"hi": "state से एक तारीख पढ़ता है और उसे उसके span के साथ ISO 8601 में लौटाता है, या न मिलने पर null। केवल टाइप किए गए उत्तर वाले रूट पर, जैसे Liquid d1.2।",
+			"ja": "state から日付を読み取り、その位置（span）とともに ISO 8601 形式で返します。見つからない場合は null です。Liquid d1.2 など、型付き回答に対応したルートのみ。",
+			"zh-Hans": "从 state 中读取一个日期，并以 ISO 8601 格式连同其片段位置一起返回；未找到时为 null。仅限支持类型化答案的路由，例如 Liquid d1.2。",
+			"ar": "يقرأ تاريخًا من الحالة ويعيده بتنسيق ISO 8601 مع موضعه، أو null عندما لا يُعثر عليه. في المسارات ذات الإجابات المصنّفة فقط، مثل Liquid d1.2."
+		},
+		"Reads a number from the state with its unit and span, or null when it is not found. With range, returns an estimate (the median) and its p10 to p90 interval instead. Typed-answer routes only, such as Liquid d1.2.": {
+			"es": "Lee un número del estado con su unidad y su fragmento, o null si no se encuentra. Con range, devuelve en su lugar una estimación (la mediana) y su intervalo de p10 a p90. Solo en rutas con respuestas tipadas, como Liquid d1.2.",
+			"fr": "Lit un nombre dans l’état avec son unité et son extrait, ou null s’il est introuvable. Avec range, renvoie à la place une estimation (la médiane) et son intervalle de p10 à p90. Uniquement sur les routes à réponses typées, comme Liquid d1.2.",
+			"de": "Liest eine Zahl mit Einheit und Fundstelle aus dem Zustand, oder null, wenn sie nicht gefunden wird. Mit range wird stattdessen eine Schätzung (der Median) mit ihrem Intervall von p10 bis p90 zurückgegeben. Nur auf Routen mit typisierten Antworten, etwa Liquid d1.2.",
+			"pt-BR": "Lê um número do estado com sua unidade e seu trecho, ou null quando não é encontrado. Com range, retorna em vez disso uma estimativa (a mediana) e seu intervalo de p10 a p90. Somente em rotas com respostas tipadas, como o Liquid d1.2.",
+			"hi": "state से इकाई और span के साथ एक संख्या पढ़ता है, या न मिलने पर null। range देने पर इसके बजाय एक अनुमान (माध्यिका) और उसका p10 से p90 अंतराल लौटाता है। केवल टाइप किए गए उत्तर वाले रूट पर, जैसे Liquid d1.2।",
+			"ja": "state から数値を単位と位置（span）とともに読み取ります。見つからない場合は null です。range を指定すると、代わりに推定値（中央値）と p10〜p90 の区間を返します。Liquid d1.2 など、型付き回答に対応したルートのみ。",
+			"zh-Hans": "从 state 中读取一个数字及其单位和片段位置；未找到时为 null。指定 range 时，改为返回估计值（中位数）及其 p10 到 p90 区间。仅限支持类型化答案的路由，例如 Liquid d1.2。",
+			"ar": "يقرأ رقمًا من الحالة مع وحدته وموضعه، أو null عندما لا يُعثر عليه. مع range، يعيد بدلًا من ذلك تقديرًا (الوسيط) ونطاقه من p10 إلى p90. في المسارات ذات الإجابات المصنّفة فقط، مثل Liquid d1.2."
+		},
+		"Unit the value is read or estimated in.": {
+			"es": "Unidad en la que se lee o estima el valor.",
+			"fr": "Unité dans laquelle la valeur est lue ou estimée.",
+			"de": "Einheit, in der der Wert gelesen oder geschätzt wird.",
+			"pt-BR": "Unidade em que o valor é lido ou estimado.",
+			"hi": "वह इकाई जिसमें मान पढ़ा या अनुमानित किया जाता है।",
+			"ja": "値を読み取る、または推定する際の単位。",
+			"zh-Hans": "读取或估计该值时使用的单位。",
+			"ar": "الوحدة التي تُقرأ بها القيمة أو تُقدَّر."
+		},
+		"Lowest and highest value of the estimate, low first.": {
+			"es": "Valor más bajo y más alto de la estimación, primero el más bajo.",
+			"fr": "Valeurs la plus basse et la plus haute de l’estimation, la plus basse d’abord.",
+			"de": "Niedrigster und höchster Wert der Schätzung, der niedrigste zuerst.",
+			"pt-BR": "Menor e maior valor da estimativa, o menor primeiro.",
+			"hi": "अनुमान का न्यूनतम और अधिकतम मान, पहले न्यूनतम।",
+			"ja": "推定の最小値と最大値（最小値が先）。",
+			"zh-Hans": "估计的最低值和最高值，最低值在前。",
+			"ar": "أدنى قيمة وأعلى قيمة للتقدير، الأدنى أولًا."
+		},
+		"Spacing of the estimated values. It must divide high minus low, and needs range.": {
+			"es": "Separación entre los valores estimados. Debe dividir el máximo menos el mínimo y requiere range.",
+			"fr": "Écart entre les valeurs estimées. Il doit diviser la valeur haute moins la valeur basse et nécessite range.",
+			"de": "Abstand der geschätzten Werte. Er muss die Differenz aus höchstem und niedrigstem Wert teilen und erfordert range.",
+			"pt-BR": "Espaçamento entre os valores estimados. Deve dividir o maior menos o menor e exige range.",
+			"hi": "अनुमानित मानों के बीच का अंतर। यह अधिकतम घटा न्यूनतम को विभाजित करना चाहिए, और इसके लिए range आवश्यक है।",
+			"ja": "推定値の間隔。最大値と最小値の差を割り切れる値で、range が必要です。",
+			"zh-Hans": "估计值之间的间隔。它必须能整除最高值减最低值，并且需要 range。",
+			"ar": "المسافة بين القيم المقدّرة. يجب أن تقسم الفرق بين الأعلى والأدنى، وتتطلب range."
+		},
+		"Finds every passage of a kind in the state, such as each piece of personal data, with its position. Typed-answer routes only, such as Liquid d1.2.": {
+			"es": "Encuentra cada pasaje de un tipo en el estado, como cada dato personal, con su posición. Solo en rutas con respuestas tipadas, como Liquid d1.2.",
+			"fr": "Trouve chaque passage d’un type donné dans l’état, comme chaque donnée personnelle, avec sa position. Uniquement sur les routes à réponses typées, comme Liquid d1.2.",
+			"de": "Findet jede Passage einer Art im Zustand, etwa jede personenbezogene Angabe, mit ihrer Position. Nur auf Routen mit typisierten Antworten, etwa Liquid d1.2.",
+			"pt-BR": "Encontra cada trecho de um tipo no estado, como cada dado pessoal, com sua posição. Somente em rotas com respostas tipadas, como o Liquid d1.2.",
+			"hi": "state में किसी प्रकार का हर अंश, जैसे हर व्यक्तिगत डेटा, उसकी स्थिति के साथ खोजता है। केवल टाइप किए गए उत्तर वाले रूट पर, जैसे Liquid d1.2।",
+			"ja": "state 内で、個人データなど特定の種類の箇所をすべて見つけ、その位置とともに返します。Liquid d1.2 など、型付き回答に対応したルートのみ。",
+			"zh-Hans": "在 state 中查找某一类型的每个片段（例如每项个人数据）及其位置。仅限支持类型化答案的路由，例如 Liquid d1.2。",
+			"ar": "يعثر على كل مقطع من نوع معيّن في الحالة، مثل كل معلومة شخصية، مع موضعه. في المسارات ذات الإجابات المصنّفة فقط، مثل Liquid d1.2."
+		},
+		"Returns a box around every instance of an object in the one image, with the count. Typed-answer routes only, such as Liquid d1.2.": {
+			"es": "Devuelve un recuadro alrededor de cada instancia de un objeto en la única imagen, junto con el recuento. Solo en rutas con respuestas tipadas, como Liquid d1.2.",
+			"fr": "Renvoie un cadre autour de chaque occurrence d’un objet dans l’unique image, avec leur nombre. Uniquement sur les routes à réponses typées, comme Liquid d1.2.",
+			"de": "Gibt einen Rahmen um jede Instanz eines Objekts im einzigen Bild zurück, zusammen mit der Anzahl. Nur auf Routen mit typisierten Antworten, etwa Liquid d1.2.",
+			"pt-BR": "Retorna uma caixa ao redor de cada instância de um objeto na única imagem, com a contagem. Somente em rotas com respostas tipadas, como o Liquid d1.2.",
+			"hi": "एकमात्र छवि में किसी वस्तु के हर उदाहरण के चारों ओर एक बॉक्स, गिनती के साथ लौटाता है। केवल टाइप किए गए उत्तर वाले रूट पर, जैसे Liquid d1.2।",
+			"ja": "1 枚の画像内にある対象物のすべてのインスタンスを囲むボックスを、個数とともに返します。Liquid d1.2 など、型付き回答に対応したルートのみ。",
+			"zh-Hans": "返回唯一一张图片中某物体每个实例的边框及其数量。仅限支持类型化答案的路由，例如 Liquid d1.2。",
+			"ar": "يعيد مربعًا حول كل نسخة من كائن في الصورة الوحيدة، مع العدد. في المسارات ذات الإجابات المصنّفة فقط، مثل Liquid d1.2."
+		},
+		"Most instances to return, from 1 to 16.": {
+			"es": "Número máximo de instancias que se devuelven, de 1 a 16.",
+			"fr": "Nombre maximal d’occurrences renvoyées, de 1 à 16.",
+			"de": "Höchstzahl zurückgegebener Instanzen, von 1 bis 16.",
+			"pt-BR": "Número máximo de instâncias retornadas, de 1 a 16.",
+			"hi": "लौटाए जाने वाले अधिकतम उदाहरण, 1 से 16 तक।",
+			"ja": "返すインスタンスの最大数（1〜16）。",
+			"zh-Hans": "最多返回的实例数，取值 1 到 16。",
+			"ar": "أقصى عدد من النسخ المُعادة، من 1 إلى 16."
+		},
+		"Audio clips as base64 data URLs in WAV, MP3, FLAC, M4A or OGG, for routes whose model hears audio, such as Liquid d1.2. Remote URLs are unsupported. When no route for the model hears audio, the clips are ignored.": {
+			"es": "Clips de audio como URL de datos en base64 en WAV, MP3, FLAC, M4A u OGG, para rutas cuyo modelo procesa audio, como Liquid d1.2. No se admiten URL remotas. Si ninguna ruta del modelo procesa audio, los clips se ignoran.",
+			"fr": "Extraits audio sous forme d’URL de données base64 en WAV, MP3, FLAC, M4A ou OGG, pour les routes dont le modèle traite l’audio, comme Liquid d1.2. Les URL distantes ne sont pas prises en charge. Si aucune route du modèle ne traite l’audio, les extraits sont ignorés.",
+			"de": "Audioclips als Base64-Daten-URLs in WAV, MP3, FLAC, M4A oder OGG, für Routen, deren Modell Audio verarbeitet, etwa Liquid d1.2. Remote-URLs werden nicht unterstützt. Verarbeitet keine Route des Modells Audio, werden die Clips ignoriert.",
+			"pt-BR": "Clipes de áudio como URLs de dados em base64 em WAV, MP3, FLAC, M4A ou OGG, para rotas cujo modelo processa áudio, como o Liquid d1.2. URLs remotas não são compatíveis. Quando nenhuma rota do modelo processa áudio, os clipes são ignorados.",
+			"hi": "base64 डेटा URL के रूप में WAV, MP3, FLAC, M4A या OGG ऑडियो क्लिप, उन रूट के लिए जिनका मॉडल ऑडियो सुनता है, जैसे Liquid d1.2। रिमोट URL समर्थित नहीं हैं। जब मॉडल का कोई भी रूट ऑडियो नहीं सुनता, तो क्लिप अनदेखी कर दी जाती हैं।",
+			"ja": "WAV、MP3、FLAC、M4A、OGG 形式の base64 データ URL による音声クリップ。Liquid d1.2 など、音声を扱えるモデルのルート向けです。リモート URL には対応していません。モデルのどのルートも音声を扱えない場合、クリップは無視されます。",
+			"zh-Hans": "以 base64 数据 URL 提供的 WAV、MP3、FLAC、M4A 或 OGG 音频片段，适用于模型能处理音频的路由，例如 Liquid d1.2。不支持远程 URL。如果该模型没有任何路由能处理音频，这些片段会被忽略。",
+			"ar": "مقاطع صوتية بصيغة عناوين URL لبيانات base64 بتنسيق WAV أو MP3 أو FLAC أو M4A أو OGG، للمسارات التي يعالج نموذجها الصوت، مثل Liquid d1.2. لا تُدعم عناوين URL البعيدة. إذا لم يكن أي مسار للنموذج يعالج الصوت، تُتجاهل المقاطع."
+		},
+		"Returns every option that applies, each with its own probability, instead of one choice. Routes that support it, such as Liquid d1.2, are preferred; other routes answer with one choice.": {
+			"es": "Devuelve todas las opciones aplicables, cada una con su propia probabilidad, en lugar de una sola. Se prefieren las rutas que lo admiten, como Liquid d1.2; las demás rutas responden con una sola opción.",
+			"fr": "Renvoie toutes les options applicables, chacune avec sa propre probabilité, au lieu d’un seul choix. Les routes qui le prennent en charge, comme Liquid d1.2, sont privilégiées ; les autres routes répondent par un seul choix.",
+			"de": "Gibt jede zutreffende Option mit ihrer eigenen Wahrscheinlichkeit zurück statt einer einzigen Auswahl. Routen, die das unterstützen, etwa Liquid d1.2, werden bevorzugt; andere Routen antworten mit einer einzigen Auswahl.",
+			"pt-BR": "Retorna todas as opções aplicáveis, cada uma com sua própria probabilidade, em vez de uma única escolha. Rotas compatíveis, como o Liquid d1.2, têm preferência; as demais respondem com uma única escolha.",
+			"hi": "एक विकल्प के बजाय हर लागू विकल्प, प्रत्येक की अपनी संभावना के साथ, लौटाता है। इसे समर्थित करने वाले रूट, जैसे Liquid d1.2, को प्राथमिकता दी जाती है; अन्य रूट एक विकल्प के साथ उत्तर देते हैं।",
+			"ja": "1 つの選択肢ではなく、該当するすべての選択肢をそれぞれの確率とともに返します。Liquid d1.2 など対応するルートが優先され、その他のルートは 1 つの選択肢で回答します。",
+			"zh-Hans": "返回所有适用的选项，每个选项附带各自的概率，而不是单个选择。优先使用支持此功能的路由（例如 Liquid d1.2）；其他路由只返回一个选择。",
+			"ar": "يعيد كل خيار ينطبق، ولكلٍّ احتماله الخاص، بدلًا من اختيار واحد. تُفضَّل المسارات التي تدعم ذلك، مثل Liquid d1.2؛ وتجيب المسارات الأخرى باختيار واحد."
+		},
+		"How the engine searches. Exa: lite, auto (default), deep-lite, deep, agent-minimal or agent-low. Parallel: turbo, fast, basic, advanced (default), task-lite or task-base. Perplexity: standard (default) or fast. Other engines take no mode. Set on the tool only.": {
+			"es": "Cómo busca el motor. Exa: lite, auto (predeterminado), deep-lite, deep, agent-minimal o agent-low. Parallel: turbo, fast, basic, advanced (predeterminado), task-lite o task-base. Perplexity: standard (predeterminado) o fast. Los demás motores no tienen modos. Se define solo en la herramienta.",
+			"fr": "Façon dont le moteur cherche. Exa : lite, auto (par défaut), deep-lite, deep, agent-minimal ou agent-low. Parallel : turbo, fast, basic, advanced (par défaut), task-lite ou task-base. Perplexity : standard (par défaut) ou fast. Les autres moteurs n’ont pas de mode. À définir sur l’outil uniquement.",
+			"de": "Wie die Engine sucht. Exa: lite, auto (Standard), deep-lite, deep, agent-minimal oder agent-low. Parallel: turbo, fast, basic, advanced (Standard), task-lite oder task-base. Perplexity: standard (Standard) oder fast. Andere Engines haben keinen Modus. Nur im Tool festlegbar.",
+			"pt-BR": "Como o mecanismo pesquisa. Exa: lite, auto (padrão), deep-lite, deep, agent-minimal ou agent-low. Parallel: turbo, fast, basic, advanced (padrão), task-lite ou task-base. Perplexity: standard (padrão) ou fast. Os outros mecanismos não têm modos. Definido só na ferramenta.",
+			"hi": "इंजन कैसे खोजता है। Exa: lite, auto (डिफ़ॉल्ट), deep-lite, deep, agent-minimal या agent-low। Parallel: turbo, fast, basic, advanced (डिफ़ॉल्ट), task-lite या task-base। Perplexity: standard (डिफ़ॉल्ट) या fast। बाकी इंजनों में कोई मोड नहीं है। केवल टूल पर सेट किया जाता है।",
+			"ja": "エンジンの検索方法。Exa: lite、auto (既定)、deep-lite、deep、agent-minimal、agent-low。Parallel: turbo、fast、basic、advanced (既定)、task-lite、task-base。Perplexity: standard (既定)、fast。その他のエンジンにはモードはありません。ツールでのみ設定できます。",
+			"zh-Hans": "引擎的搜索方式。Exa：lite、auto（默认）、deep-lite、deep、agent-minimal 或 agent-low。Parallel：turbo、fast、basic、advanced（默认）、task-lite 或 task-base。Perplexity：standard（默认）或 fast。其他引擎没有模式。只能在工具上设置。",
+			"ar": "طريقة بحث المحرك. Exa: ‏lite أو auto (الافتراضي) أو deep-lite أو deep أو agent-minimal أو agent-low. ‏Parallel: ‏turbo أو fast أو basic أو advanced (الافتراضي) أو task-lite أو task-base. ‏Perplexity: ‏standard (الافتراضي) أو fast. لا تملك المحركات الأخرى أوضاعًا. يُعيَّن في الأداة فقط."
+		},
+		"Provider-reported output tokens for decoded field values. Output tokens are not billed.": {
+			"es": "Tokens de salida de los valores de campo decodificados, según el proveedor. Los tokens de salida no se facturan.",
+			"fr": "Tokens de sortie des valeurs de champ décodées, indiqués par le fournisseur. Les tokens de sortie ne sont pas facturés.",
+			"de": "Vom Anbieter gemeldete Ausgabetokens für dekodierte Feldwerte. Ausgabetokens werden nicht berechnet.",
+			"pt-BR": "Tokens de saída dos valores de campo decodificados, informados pelo provedor. Tokens de saída não são cobrados.",
+			"hi": "डिकोड किए गए फ़ील्ड मानों के आउटपुट टोकन, जैसा प्रदाता ने बताया है। आउटपुट टोकन का शुल्क नहीं लिया जाता।",
+			"ja": "プロバイダーが報告する、デコードされたフィールド値の出力トークン数。出力トークンは課金されません。",
+			"zh-Hans": "提供商报告的已解码字段值的输出令牌数。输出令牌不计费。",
+			"ar": "رموز الإخراج لقيم الحقول المفكوكة، كما أبلغ عنها المزوّد. لا تُحتسب رموز الإخراج في الفاتورة."
+		},
+		"Source text. May be empty when images or documents are supplied.": {
+			"es": "Texto de origen. Puede estar vacío si se proporcionan imágenes o documentos.",
+			"fr": "Texte source. Peut être vide si des images ou des documents sont fournis.",
+			"de": "Quelltext. Darf leer sein, wenn Bilder oder Dokumente übergeben werden.",
+			"pt-BR": "Texto de origem. Pode ficar vazio quando imagens ou documentos são fornecidos.",
+			"hi": "स्रोत टेक्स्ट। इमेज या दस्तावेज़ दिए जाने पर खाली हो सकता है।",
+			"ja": "入力元のテキスト。画像またはドキュメントを指定する場合は空にできます。",
+			"zh-Hans": "源文本。提供图像或文档时可以为空。",
+			"ar": "النص المصدر. يمكن أن يكون فارغاً عند توفير صور أو مستندات."
+		},
+		"Embedded PDF documents; 4 MiB each. Images and rendered PDF pages together may not exceed 4, and images and documents share the 8 MiB decoded limit.": {
+			"es": "Documentos PDF integrados; 4 MiB por documento. Las imágenes y las páginas PDF renderizadas no pueden superar 4 en total, y las imágenes y los documentos comparten el límite de 8 MiB una vez decodificados.",
+			"fr": "Documents PDF intégrés ; 4 MiB par document. Les images et les pages PDF rendues ne peuvent pas dépasser 4 au total, et les images et documents partagent la limite de 8 MiB après décodage.",
+			"de": "Eingebettete PDF-Dokumente; 4 MiB pro Dokument. Bilder und gerenderte PDF-Seiten dürfen zusammen höchstens 4 sein, und Bilder und Dokumente teilen sich das Limit von 8 MiB nach dem Dekodieren.",
+			"pt-BR": "Documentos PDF incorporados; 4 MiB por documento. Imagens e páginas de PDF renderizadas não podem passar de 4 no total, e imagens e documentos compartilham o limite de 8 MiB após a decodificação.",
+			"hi": "एम्बेड किए गए PDF दस्तावेज़; प्रति दस्तावेज़ 4 MiB। इमेज और रेंडर किए गए PDF पेज मिलाकर 4 से अधिक नहीं हो सकते, और इमेज व दस्तावेज़ डिकोड करने के बाद 8 MiB की सीमा साझा करते हैं।",
+			"ja": "埋め込みのPDFドキュメント。1件あたり4 MiBまで。画像とレンダリングされたPDFページは合わせて4つまでで、画像とドキュメントはデコード後の8 MiBの上限を共有します。",
+			"zh-Hans": "嵌入式 PDF 文档；每个最多 4 MiB。图像和渲染后的 PDF 页面合计不得超过 4 个，图像和文档共享解码后 8 MiB 的上限。",
+			"ar": "مستندات PDF مضمّنة؛ 4 MiB لكل مستند. لا يمكن أن يتجاوز مجموع الصور وصفحات PDF المعروضة 4، وتتشارك الصور والمستندات حد 8 MiB بعد فك الترميز."
+		},
+		"Base64-encoded PDF bytes, without a data URL prefix.": {
+			"es": "Bytes de PDF codificados en Base64, sin prefijo de URL de datos.",
+			"fr": "Octets PDF encodés en Base64, sans préfixe d’URL de données.",
+			"de": "Base64-kodierte PDF-Daten ohne Daten-URL-Präfix.",
+			"pt-BR": "Bytes do PDF codificados em Base64, sem prefixo de URL de dados.",
+			"hi": "Base64 में एन्कोड किए गए PDF बाइट, डेटा URL प्रीफ़िक्स के बिना।",
+			"ja": "データURLの接頭辞を付けない、Base64エンコードされたPDFバイト列。",
+			"zh-Hans": "Base64 编码的 PDF 字节，不带数据 URL 前缀。",
+			"ar": "بايتات PDF بترميز Base64، دون بادئة رابط بيانات."
+		},
+		"Creates a metered GPT Live voice session, which delegates reasoning to a Responses backend model. With the default WebSocket transport it returns relay connection details, and function tools run on your client: the relay forwards each `function_call` and accepts its `function_call_output` followed by `response.create`. With the WebRTC transport, send your peer connection's SDP offer and apply the SDP answer that comes back; audio then goes directly to OpenAI, and standby is available. Function tool results then go to `POST /v1/live/sessions/{session_id}/function_call_output`.": {
+			"es": "Crea una sesión de voz de GPT Live con medición de uso, que delega el razonamiento en un modelo de backend de Responses. Con el transporte WebSocket predeterminado, devuelve los datos de conexión del relé, y las herramientas de función se ejecutan en tu cliente: el relé reenvía cada `function_call` y acepta su `function_call_output` seguido de `response.create`. Con el transporte WebRTC, envía la oferta SDP de tu conexión entre pares y aplica la respuesta SDP que recibes; el audio va entonces directamente a OpenAI y el modo de espera está disponible. Los resultados de las herramientas de función se envían entonces a `POST /v1/live/sessions/{session_id}/function_call_output`.",
+			"fr": "Crée une session vocale GPT Live avec comptabilisation de l’usage, qui délègue le raisonnement à un modèle backend Responses. Avec le transport WebSocket par défaut, elle renvoie les informations de connexion du relais, et les outils de fonction s’exécutent sur votre client : le relais transmet chaque `function_call` et accepte son `function_call_output` suivi de `response.create`. Avec le transport WebRTC, envoyez l’offre SDP de votre connexion pair à pair et appliquez la réponse SDP renvoyée ; l’audio passe alors directement par OpenAI et la mise en veille est disponible. Les résultats des outils de fonction sont alors envoyés à `POST /v1/live/sessions/{session_id}/function_call_output`.",
+			"de": "Erstellt eine abgerechnete GPT-Live-Sprachsitzung, die das Schlussfolgern an ein Responses-Backend-Modell delegiert. Mit dem standardmäßigen WebSocket-Transport gibt sie die Relay-Verbindungsdaten zurück, und Funktionstools laufen auf Ihrem Client: Das Relay leitet jeden `function_call` weiter und nimmt dessen `function_call_output` gefolgt von `response.create` an. Mit dem WebRTC-Transport senden Sie das SDP-Angebot Ihrer Peer-Verbindung und wenden die zurückgegebene SDP-Antwort an; das Audio geht dann direkt an OpenAI, und der Bereitschaftsmodus ist verfügbar. Ergebnisse von Funktionstools gehen dann an `POST /v1/live/sessions/{session_id}/function_call_output`.",
+			"pt-BR": "Cria uma sessão de voz do GPT Live com medição de uso, que delega o raciocínio a um modelo de backend do Responses. Com o transporte WebSocket padrão, retorna os dados de conexão do relay, e as ferramentas de função são executadas no seu cliente: o relay encaminha cada `function_call` e aceita o `function_call_output` correspondente seguido de `response.create`. Com o transporte WebRTC, envie a oferta SDP da sua conexão ponto a ponto e aplique a resposta SDP retornada; o áudio passa a ir diretamente para a OpenAI, e o modo de espera fica disponível. Os resultados das ferramentas de função são então enviados para `POST /v1/live/sessions/{session_id}/function_call_output`.",
+			"hi": "मापे गए उपयोग वाला GPT Live वॉइस सत्र बनाता है, जो तर्क का काम Responses बैकएंड मॉडल को सौंपता है। डिफ़ॉल्ट WebSocket ट्रांसपोर्ट के साथ यह रिले कनेक्शन विवरण लौटाता है, और फ़ंक्शन टूल आपके क्लाइंट पर चलते हैं: रिले हर `function_call` आगे भेजता है और उसका `function_call_output` और फिर `response.create` स्वीकार करता है। WebRTC ट्रांसपोर्ट के साथ, अपने पीयर कनेक्शन का SDP ऑफ़र भेजें और लौटा SDP उत्तर लागू करें; तब ऑडियो सीधे OpenAI को जाता है, और स्टैंडबाय उपलब्ध होता है। तब फ़ंक्शन टूल के परिणाम `POST /v1/live/sessions/{session_id}/function_call_output` पर भेजे जाते हैं।",
+			"ja": "使用量が計測される GPT Live 音声セッションを作成し、推論を Responses バックエンドモデルに委任します。既定の WebSocket トランスポートではリレー接続情報を返し、関数ツールはクライアントで実行されます。リレーは各 `function_call` を転送し、その `function_call_output` と続く `response.create` を受け付けます。WebRTC トランスポートでは、ピア接続の SDP オファーを送信し、返された SDP アンサーを適用します。音声は OpenAI に直接送られ、スタンバイを利用できます。その場合、関数ツールの結果は `POST /v1/live/sessions/{session_id}/function_call_output` に送信します。",
+			"zh-Hans": "创建按用量计费的 GPT Live 语音会话，并将推理委托给 Responses 后端模型。使用默认的 WebSocket 传输时，返回中继连接信息，函数工具在你的客户端运行：中继会转发每个 `function_call`，并接受其 `function_call_output`，随后是 `response.create`。使用 WebRTC 传输时，发送对等连接的 SDP 提议并应用返回的 SDP 应答；音频随后直接发送到 OpenAI，并可使用待机。此时函数工具的结果发送到 `POST /v1/live/sessions/{session_id}/function_call_output`。",
+			"ar": "ينشئ جلسة صوتية من GPT Live مع قياس الاستخدام، تفوّض الاستدلال إلى نموذج خلفي من Responses. مع نقل WebSocket الافتراضي تُرجع بيانات الاتصال بالمرحّل، وتعمل أدوات الدوال على عميلك: يمرّر المرحّل كل `function_call` ويقبل `function_call_output` الخاص به متبوعًا بـ `response.create`. مع نقل WebRTC، أرسل عرض SDP من اتصال النظير وطبّق إجابة SDP المُرجعة؛ يذهب الصوت حينها مباشرة إلى OpenAI ويتوفر وضع الاستعداد. تُرسل نتائج أدوات الدوال حينها إلى `POST /v1/live/sessions/{session_id}/function_call_output`."
+		},
+		"How the client connects. `websocket` (the default) uses the Phaseo relay. `webrtc` takes your peer connection's SDP offer, at most 64 KB, and returns the SDP answer.": {
+			"es": "Cómo se conecta el cliente. `websocket` (el predeterminado) usa el relé de Phaseo. `webrtc` recibe la oferta SDP de tu conexión entre pares, de 64 KB como máximo, y devuelve la respuesta SDP.",
+			"fr": "Mode de connexion du client. `websocket` (par défaut) utilise le relais Phaseo. `webrtc` reçoit l’offre SDP de votre connexion pair à pair, de 64 Ko au maximum, et renvoie la réponse SDP.",
+			"de": "Wie sich der Client verbindet. `websocket` (Standard) nutzt das Phaseo-Relay. `webrtc` nimmt das SDP-Angebot Ihrer Peer-Verbindung (höchstens 64 KB) entgegen und gibt die SDP-Antwort zurück.",
+			"pt-BR": "Como o cliente se conecta. `websocket` (o padrão) usa o relay da Phaseo. `webrtc` recebe a oferta SDP da sua conexão ponto a ponto, com no máximo 64 KB, e retorna a resposta SDP.",
+			"hi": "क्लाइंट कैसे कनेक्ट होता है। `websocket` (डिफ़ॉल्ट) Phaseo रिले का उपयोग करता है। `webrtc` आपके पीयर कनेक्शन का SDP ऑफ़र (अधिकतम 64 KB) लेता है और SDP उत्तर लौटाता है।",
+			"ja": "クライアントの接続方法です。`websocket`（既定）は Phaseo のリレーを使います。`webrtc` はピア接続の SDP オファー（最大 64 KB）を受け取り、SDP アンサーを返します。",
+			"zh-Hans": "客户端的连接方式。`websocket`（默认）使用 Phaseo 中继。`webrtc` 接收对等连接的 SDP 提议（最多 64 KB），并返回 SDP 应答。",
+			"ar": "طريقة اتصال العميل. يستخدم `websocket` (الافتراضي) مرحّل Phaseo. يأخذ `webrtc` عرض SDP من اتصال النظير، بحد أقصى 64 كيلوبايت، ويُرجع إجابة SDP."
+		},
+		"The SDP offer from `RTCPeerConnection`, after ICE gathering.": {
+			"es": "La oferta SDP de `RTCPeerConnection`, una vez terminada la recopilación de ICE.",
+			"fr": "L’offre SDP de `RTCPeerConnection`, une fois la collecte ICE terminée.",
+			"de": "Das SDP-Angebot von `RTCPeerConnection` nach dem ICE-Gathering.",
+			"pt-BR": "A oferta SDP do `RTCPeerConnection`, depois da coleta de ICE.",
+			"hi": "ICE एकत्रण के बाद `RTCPeerConnection` से मिला SDP ऑफ़र।",
+			"ja": "ICE 収集後の `RTCPeerConnection` の SDP オファーです。",
+			"zh-Hans": "ICE 收集完成后来自 `RTCPeerConnection` 的 SDP 提议。",
+			"ar": "عرض SDP من `RTCPeerConnection` بعد اكتمال جمع ICE."
+		},
+		"WebRTC only. Waits for speech before inference starts and bills the waiting time at the lower standby rate.": {
+			"es": "Solo WebRTC. Espera a que se hable antes de iniciar la inferencia y factura el tiempo de espera a la tarifa reducida de espera.",
+			"fr": "WebRTC uniquement. Attend la parole avant de lancer l’inférence et facture le temps d’attente au tarif réduit de veille.",
+			"de": "Nur WebRTC. Wartet auf Sprache, bevor die Inferenz startet, und rechnet die Wartezeit zum niedrigeren Bereitschaftstarif ab.",
+			"pt-BR": "Somente WebRTC. Espera alguém falar antes de iniciar a inferência e cobra o tempo de espera pela tarifa menor de espera.",
+			"hi": "केवल WebRTC। इन्फ़रेंस शुरू होने से पहले बोलने की प्रतीक्षा करता है और प्रतीक्षा के समय का बिल कम स्टैंडबाय दर पर बनाता है।",
+			"ja": "WebRTC のみ。推論の開始前に発話を待ち、待機時間は安いスタンバイ料金で課金されます。",
+			"zh-Hans": "仅限 WebRTC。在推理开始前等待语音，等待时间按较低的待机费率计费。",
+			"ar": "لـ WebRTC فقط. ينتظر الكلام قبل بدء الاستدلال ويحتسب وقت الانتظار بسعر الاستعداد الأقل."
+		},
+		"How much evidence of speech wakes the session, from 0 to 1. The default is 0.5.": {
+			"es": "Cuánta evidencia de voz despierta la sesión, de 0 a 1. El valor predeterminado es 0,5.",
+			"fr": "Le niveau de preuve de parole qui réveille la session, de 0 à 1. La valeur par défaut est 0,5.",
+			"de": "Wie viel Sprachevidenz die Sitzung aufweckt, von 0 bis 1. Der Standardwert ist 0,5.",
+			"pt-BR": "Quanta evidência de fala desperta a sessão, de 0 a 1. O padrão é 0,5.",
+			"hi": "सत्र को जगाने के लिए बोलने का कितना प्रमाण चाहिए, 0 से 1 तक। डिफ़ॉल्ट 0.5 है।",
+			"ja": "セッションを起こすのに必要な発話の確からしさで、0 から 1 の値です。既定値は 0.5 です。",
+			"zh-Hans": "唤醒会话所需的语音证据强度，取值 0 到 1。默认值为 0.5。",
+			"ar": "مقدار دليل الكلام الذي يوقظ الجلسة، من 0 إلى 1. القيمة الافتراضية 0.5."
+		},
+		"WebRTC only. Returns to standby after this many seconds without speech. Needs `wake_policy`.": {
+			"es": "Solo WebRTC. Vuelve al modo de espera tras estos segundos sin voz. Necesita `wake_policy`.",
+			"fr": "WebRTC uniquement. Repasse en veille après ce nombre de secondes sans parole. Nécessite `wake_policy`.",
+			"de": "Nur WebRTC. Kehrt nach so vielen Sekunden ohne Sprache in die Bereitschaft zurück. Erfordert `wake_policy`.",
+			"pt-BR": "Somente WebRTC. Volta ao modo de espera depois desse número de segundos sem fala. Exige `wake_policy`.",
+			"hi": "केवल WebRTC। इतने सेकंड तक कोई बोल न आने पर स्टैंडबाय में लौटता है। इसके लिए `wake_policy` ज़रूरी है।",
+			"ja": "WebRTC のみ。発話がないままこの秒数が過ぎるとスタンバイに戻ります。`wake_policy` が必要です。",
+			"zh-Hans": "仅限 WebRTC。无语音达到该秒数后返回待机。需要 `wake_policy`。",
+			"ar": "لـ WebRTC فقط. يعود إلى وضع الاستعداد بعد هذا العدد من الثواني دون كلام. يتطلب `wake_policy`."
+		},
+		"WebRTC sessions only: the SDP answer to apply with `setRemoteDescription`.": {
+			"es": "Solo en sesiones WebRTC: la respuesta SDP que debes aplicar con `setRemoteDescription`.",
+			"fr": "Sessions WebRTC uniquement : la réponse SDP à appliquer avec `setRemoteDescription`.",
+			"de": "Nur bei WebRTC-Sitzungen: die SDP-Antwort, die Sie mit `setRemoteDescription` anwenden.",
+			"pt-BR": "Somente em sessões WebRTC: a resposta SDP a aplicar com `setRemoteDescription`.",
+			"hi": "केवल WebRTC सत्रों में: `setRemoteDescription` से लागू करने वाला SDP उत्तर।",
+			"ja": "WebRTC セッションのみ：`setRemoteDescription` で適用する SDP アンサーです。",
+			"zh-Hans": "仅限 WebRTC 会话：使用 `setRemoteDescription` 应用的 SDP 应答。",
+			"ar": "لجلسات WebRTC فقط: إجابة SDP التي تطبّقها باستخدام `setRemoteDescription`."
+		},
+		"Get GPT Live session": {
+			"es": "Obtener sesión de GPT Live",
+			"fr": "Obtenir une session GPT Live",
+			"de": "GPT-Live-Sitzung abrufen",
+			"pt-BR": "Obter sessão do GPT Live",
+			"hi": "GPT Live सत्र प्राप्त करें",
+			"ja": "GPT Live セッションを取得",
+			"zh-Hans": "获取 GPT Live 会话",
+			"ar": "الحصول على جلسة GPT Live"
+		},
+		"Returns a GPT Live session's status, standby state and Phaseo warnings, and the `session.ended` event with the bill once the session has ended. WebRTC clients read Phaseo's events here, because they can't use OpenAI's data channel.": {
+			"es": "Devuelve el estado de una sesión de GPT Live, si está en espera y las advertencias de Phaseo, y el evento `session.ended` con la factura cuando la sesión termina. Los clientes WebRTC leen aquí los eventos de Phaseo, porque no pueden usar el canal de datos de OpenAI.",
+			"fr": "Renvoie l’état d’une session GPT Live, son état de veille et les avertissements de Phaseo, puis l’événement `session.ended` avec la facture une fois la session terminée. Les clients WebRTC lisent ici les événements de Phaseo, car ils ne peuvent pas utiliser le canal de données d’OpenAI.",
+			"de": "Gibt den Status einer GPT-Live-Sitzung, ihren Bereitschaftszustand und die Warnungen von Phaseo zurück sowie nach dem Ende der Sitzung das Ereignis `session.ended` mit der Abrechnung. WebRTC-Clients lesen die Phaseo-Ereignisse hier, weil sie den Datenkanal von OpenAI nicht nutzen können.",
+			"pt-BR": "Retorna o status de uma sessão do GPT Live, o estado de espera e os avisos da Phaseo, e o evento `session.ended` com a cobrança quando a sessão termina. Clientes WebRTC leem os eventos da Phaseo aqui, porque não podem usar o canal de dados da OpenAI.",
+			"hi": "GPT Live सत्र की स्थिति, स्टैंडबाय स्थिति और Phaseo की चेतावनियाँ लौटाता है, और सत्र समाप्त होने पर बिल के साथ `session.ended` इवेंट। WebRTC क्लाइंट Phaseo के इवेंट यहाँ पढ़ते हैं, क्योंकि वे OpenAI के डेटा चैनल का उपयोग नहीं कर सकते।",
+			"ja": "GPT Live セッションの状態、スタンバイ状態、Phaseo の警告を返し、セッション終了後は請求額を含む `session.ended` イベントを返します。WebRTC クライアントは OpenAI のデータチャネルを使えないため、Phaseo のイベントをここで読み取ります。",
+			"zh-Hans": "返回 GPT Live 会话的状态、待机状态和 Phaseo 警告，并在会话结束后返回带账单的 `session.ended` 事件。WebRTC 客户端无法使用 OpenAI 的数据通道，因此在这里读取 Phaseo 的事件。",
+			"ar": "يُرجع حالة جلسة GPT Live وحالة الاستعداد وتحذيرات Phaseo، وحدث `session.ended` مع الفاتورة بعد انتهاء الجلسة. يقرأ عملاء WebRTC أحداث Phaseo هنا، لأنهم لا يستطيعون استخدام قناة بيانات OpenAI."
+		},
+		"GPT Live session": {
+			"es": "Sesión de GPT Live",
+			"fr": "Session GPT Live",
+			"de": "GPT-Live-Sitzung",
+			"pt-BR": "Sessão do GPT Live",
+			"hi": "GPT Live सत्र",
+			"ja": "GPT Live セッション",
+			"zh-Hans": "GPT Live 会话",
+			"ar": "جلسة GPT Live"
+		},
+		"True while a WebRTC session is in standby. Null when it isn't known or the session has ended.": {
+			"es": "Verdadero mientras una sesión WebRTC está en espera. Nulo cuando no se sabe o la sesión ha terminado.",
+			"fr": "Vrai lorsqu’une session WebRTC est en veille. Nul lorsque l’état est inconnu ou que la session est terminée.",
+			"de": "True, solange eine WebRTC-Sitzung in Bereitschaft ist. Null, wenn es nicht bekannt ist oder die Sitzung beendet ist.",
+			"pt-BR": "Verdadeiro enquanto uma sessão WebRTC está em espera. Nulo quando não se sabe ou a sessão terminou.",
+			"hi": "जब WebRTC सत्र स्टैंडबाय में हो तब true। जानकारी न होने पर या सत्र समाप्त होने पर null।",
+			"ja": "WebRTC セッションがスタンバイ中の間は true です。不明な場合やセッション終了後は null です。",
+			"zh-Hans": "WebRTC 会话处于待机时为 true。未知或会话已结束时为 null。",
+			"ar": "صحيح أثناء وجود جلسة WebRTC في وضع الاستعداد. فارغ عندما يكون غير معروف أو بعد انتهاء الجلسة."
+		},
+		"The `session.warning` events sent during the session.": {
+			"es": "Los eventos `session.warning` enviados durante la sesión.",
+			"fr": "Les événements `session.warning` envoyés pendant la session.",
+			"de": "Die während der Sitzung gesendeten `session.warning`-Ereignisse.",
+			"pt-BR": "Os eventos `session.warning` enviados durante a sessão.",
+			"hi": "सत्र के दौरान भेजे गए `session.warning` इवेंट।",
+			"ja": "セッション中に送信された `session.warning` イベントです。",
+			"zh-Hans": "会话期间发送的 `session.warning` 事件。",
+			"ar": "أحداث `session.warning` المُرسلة أثناء الجلسة."
+		},
+		"The `session.ended` event once the session has ended, otherwise null.": {
+			"es": "El evento `session.ended` cuando la sesión ha terminado; si no, nulo.",
+			"fr": "L’événement `session.ended` une fois la session terminée, sinon nul.",
+			"de": "Das Ereignis `session.ended` nach dem Ende der Sitzung, sonst null.",
+			"pt-BR": "O evento `session.ended` quando a sessão termina; caso contrário, nulo.",
+			"hi": "सत्र समाप्त होने पर `session.ended` इवेंट, अन्यथा null।",
+			"ja": "セッション終了後は `session.ended` イベント、それ以外は null です。",
+			"zh-Hans": "会话结束后为 `session.ended` 事件，否则为 null。",
+			"ar": "حدث `session.ended` بعد انتهاء الجلسة، وإلا فهو فارغ."
+		},
+		"Send GPT Live function result": {
+			"es": "Enviar resultado de función de GPT Live",
+			"fr": "Envoyer un résultat de fonction GPT Live",
+			"de": "GPT-Live-Funktionsergebnis senden",
+			"pt-BR": "Enviar resultado de função do GPT Live",
+			"hi": "GPT Live फ़ंक्शन परिणाम भेजें",
+			"ja": "GPT Live の関数結果を送信",
+			"zh-Hans": "发送 GPT Live 函数结果",
+			"ar": "إرسال نتيجة دالة GPT Live"
+		},
+		"Returns a function tool's result for a WebRTC session. The browser's data channel can't send tool events, so your server sends each output here and Phaseo passes it to the call. Phaseo accepts an output only for a call the backend made, once per call. By default it then asks the backend for its reply; set `create_response` to false on every output but the last when the backend made several calls at once.": {
+			"es": "Devuelve el resultado de una herramienta de función para una sesión WebRTC. El canal de datos del navegador no puede enviar eventos de herramientas, así que tu servidor envía cada salida aquí y Phaseo la pasa a la llamada. Phaseo solo acepta una salida para una llamada que hizo el backend, una vez por llamada. De forma predeterminada, después pide la respuesta al backend; establece `create_response` en false en todas las salidas menos la última cuando el backend hizo varias llamadas a la vez.",
+			"fr": "Renvoie le résultat d’un outil de fonction pour une session WebRTC. Le canal de données du navigateur ne peut pas envoyer d’événements d’outil : votre serveur envoie donc chaque sortie ici et Phaseo la transmet à l’appel. Phaseo n’accepte une sortie que pour un appel effectué par le backend, une fois par appel. Par défaut, il demande ensuite sa réponse au backend ; définissez `create_response` sur false pour chaque sortie sauf la dernière lorsque le backend a effectué plusieurs appels à la fois.",
+			"de": "Gibt das Ergebnis eines Funktions-Tools für eine WebRTC-Sitzung zurück. Der Datenkanal des Browsers kann keine Tool-Events senden, daher sendet dein Server jeden Output hierher, und Phaseo übergibt ihn an den Anruf. Phaseo akzeptiert einen Output nur für einen Aufruf, den das Backend gemacht hat, einmal pro Aufruf. Standardmäßig fordert es danach die Antwort des Backends an; setze `create_response` bei jedem Output außer dem letzten auf false, wenn das Backend mehrere Aufrufe gleichzeitig gemacht hat.",
+			"pt-BR": "Retorna o resultado de uma ferramenta de função para uma sessão WebRTC. O canal de dados do navegador não consegue enviar eventos de ferramenta, então seu servidor envia cada saída aqui e a Phaseo a repassa para a chamada. A Phaseo só aceita uma saída para uma chamada feita pelo backend, uma vez por chamada. Por padrão, ela depois pede a resposta ao backend; defina `create_response` como false em todas as saídas, menos na última, quando o backend fizer várias chamadas ao mesmo tempo.",
+			"hi": "WebRTC सत्र के लिए किसी फ़ंक्शन टूल का परिणाम लौटाता है। ब्राउज़र का डेटा चैनल टूल इवेंट नहीं भेज सकता, इसलिए आपका सर्वर हर आउटपुट यहाँ भेजता है और Phaseo उसे कॉल तक पहुँचाता है। Phaseo आउटपुट सिर्फ़ उसी कॉल के लिए स्वीकार करता है जो बैकएंड ने की हो, हर कॉल के लिए एक बार। डिफ़ॉल्ट रूप से वह इसके बाद बैकएंड से उसका जवाब माँगता है; जब बैकएंड ने एक साथ कई कॉल की हों, तो आखिरी आउटपुट को छोड़कर हर आउटपुट पर `create_response` को false सेट करें।",
+			"ja": "WebRTC セッションの関数ツールの結果を返します。ブラウザのデータチャネルではツールイベントを送れないため、サーバーが各出力をここに送り、Phaseo がそれを通話に渡します。Phaseo が出力を受け付けるのは、バックエンドが行った呼び出しに対してだけで、呼び出しごとに 1 回です。デフォルトでは、その後バックエンドに応答を求めます。バックエンドが一度に複数の呼び出しを行った場合は、最後以外のすべての出力で `create_response` を false に設定してください。",
+			"zh-Hans": "为 WebRTC 会话返回函数工具的结果。浏览器的数据通道无法发送工具事件，因此由你的服务器把每个输出发送到这里，再由 Phaseo 传给通话。Phaseo 只接受针对后端发起的调用的输出，每个调用一次。默认情况下，它随后会请求后端回复；当后端同时发起多个调用时，请在除最后一个之外的每个输出上将 `create_response` 设为 false。",
+			"ar": "يعيد نتيجة أداة دالة لجلسة WebRTC. لا تستطيع قناة البيانات في المتصفح إرسال أحداث الأدوات، لذا يرسل الخادم الخاص بك كل مخرج إلى هنا ويمرّره Phaseo إلى المكالمة. لا يقبل Phaseo مخرجًا إلا لاستدعاء أجراه النموذج الخلفي، مرة واحدة لكل استدعاء. افتراضيًا، يطلب بعد ذلك من النموذج الخلفي رده؛ اضبط `create_response` على false في كل مخرج ما عدا الأخير عندما يجري النموذج الخلفي عدة استدعاءات في وقت واحد."
+		},
+		"The `call_id` of the backend's `function_call` item.": {
+			"es": "El `call_id` del elemento `function_call` del backend.",
+			"fr": "Le `call_id` de l’élément `function_call` du backend.",
+			"de": "Die `call_id` des `function_call`-Elements des Backends.",
+			"pt-BR": "O `call_id` do item `function_call` do backend.",
+			"hi": "बैकएंड के `function_call` आइटम का `call_id`।",
+			"ja": "バックエンドの `function_call` アイテムの `call_id`。",
+			"zh-Hans": "后端 `function_call` 项的 `call_id`。",
+			"ar": "قيمة `call_id` لعنصر `function_call` من النموذج الخلفي."
+		},
+		"The function's result, at most 64 KB.": {
+			"es": "El resultado de la función, como máximo 64 KB.",
+			"fr": "Le résultat de la fonction, 64 Ko au maximum.",
+			"de": "Das Ergebnis der Funktion, höchstens 64 KB.",
+			"pt-BR": "O resultado da função, com no máximo 64 KB.",
+			"hi": "फ़ंक्शन का परिणाम, अधिकतम 64 KB।",
+			"ja": "関数の結果。最大 64 KB。",
+			"zh-Hans": "函数的结果，最大 64 KB。",
+			"ar": "نتيجة الدالة، بحد أقصى 64 KB."
+		},
+		"Ask the backend for its reply after this output. Set it to false while more outputs for the same turn are coming.": {
+			"es": "Pide la respuesta al backend después de esta salida. Establécelo en false mientras falten más salidas para el mismo turno.",
+			"fr": "Demande sa réponse au backend après cette sortie. Définissez-le sur false tant que d’autres sorties pour le même tour sont à venir.",
+			"de": "Fordert nach diesem Output die Antwort des Backends an. Setze es auf false, solange weitere Outputs für denselben Turn folgen.",
+			"pt-BR": "Pede a resposta ao backend depois desta saída. Defina como false enquanto houver mais saídas a caminho para o mesmo turno.",
+			"hi": "इस आउटपुट के बाद बैकएंड से उसका जवाब माँगें। जब तक उसी टर्न के और आउटपुट आने बाकी हों, इसे false सेट करें।",
+			"ja": "この出力の後にバックエンドに応答を求めます。同じターンの出力がまだ続く間は false に設定してください。",
+			"zh-Hans": "在此输出之后请求后端回复。如果同一轮次还有更多输出要发送，请将其设为 false。",
+			"ar": "يطلب من النموذج الخلفي رده بعد هذا المخرج. اضبطه على false ما دامت مخرجات أخرى للدور نفسه قادمة."
+		},
+		"Output sent to the call": {
+			"es": "Salida enviada a la llamada",
+			"fr": "Sortie envoyée à l’appel",
+			"de": "Output an den Anruf gesendet",
+			"pt-BR": "Saída enviada para a chamada",
+			"hi": "आउटपुट कॉल को भेजा गया",
+			"ja": "出力を通話に送信しました",
+			"zh-Hans": "输出已发送到通话",
+			"ar": "أُرسل المخرج إلى المكالمة"
+		},
+		"No such session, or the backend made no call with this `call_id`": {
+			"es": "No existe la sesión, o el backend no hizo ninguna llamada con este `call_id`",
+			"fr": "Session introuvable, ou le backend n’a effectué aucun appel avec ce `call_id`",
+			"de": "Keine solche Sitzung, oder das Backend hat keinen Aufruf mit dieser `call_id` gemacht",
+			"pt-BR": "A sessão não existe, ou o backend não fez nenhuma chamada com este `call_id`",
+			"hi": "ऐसा कोई सत्र नहीं है, या बैकएंड ने इस `call_id` के साथ कोई कॉल नहीं की",
+			"ja": "セッションが存在しないか、バックエンドがこの `call_id` の呼び出しを行っていません",
+			"zh-Hans": "会话不存在，或后端没有发起过此 `call_id` 的调用",
+			"ar": "لا توجد جلسة كهذه، أو لم يُجرِ النموذج الخلفي أي استدعاء بقيمة `call_id` هذه"
+		},
+		"The call already has an output, the session has ended, or Phaseo is reconnecting to the call and the request can be retried": {
+			"es": "La llamada ya tiene una salida, la sesión terminó, o Phaseo se está reconectando a la llamada y la solicitud se puede reintentar",
+			"fr": "L’appel a déjà une sortie, la session est terminée, ou Phaseo se reconnecte à l’appel et la requête peut être réessayée",
+			"de": "Der Aufruf hat bereits einen Output, die Sitzung ist beendet, oder Phaseo verbindet sich gerade wieder mit dem Anruf und die Anfrage kann wiederholt werden",
+			"pt-BR": "A chamada já tem uma saída, a sessão foi encerrada, ou a Phaseo está se reconectando à chamada e a solicitação pode ser repetida",
+			"hi": "कॉल का आउटपुट पहले ही आ चुका है, सत्र समाप्त हो गया है, या Phaseo कॉल से दोबारा कनेक्ट हो रहा है और अनुरोध फिर से भेजा जा सकता है",
+			"ja": "呼び出しにはすでに出力があるか、セッションが終了しているか、Phaseo が通話に再接続中のためリクエストを再試行できます",
+			"zh-Hans": "该调用已有输出、会话已结束，或 Phaseo 正在重新连接到通话，可以重试该请求",
+			"ar": "للاستدعاء مخرج بالفعل، أو انتهت الجلسة، أو أن Phaseo يعيد الاتصال بالمكالمة ويمكن إعادة محاولة الطلب"
+		},
+		"End GPT Live WebRTC session": {
+			"es": "Finalizar sesión WebRTC de GPT Live",
+			"fr": "Terminer une session WebRTC GPT Live",
+			"de": "GPT-Live-WebRTC-Sitzung beenden",
+			"pt-BR": "Encerrar sessão WebRTC do GPT Live",
+			"hi": "GPT Live WebRTC सत्र समाप्त करें",
+			"ja": "GPT Live の WebRTC セッションを終了",
+			"zh-Hans": "结束 GPT Live WebRTC 会话",
+			"ar": "إنهاء جلسة WebRTC من GPT Live"
+		},
+		"Ends a WebRTC session through Phaseo, for clients whose data channel isn't open. The final bill follows on `GET /v1/live/sessions/{session_id}`.": {
+			"es": "Finaliza una sesión WebRTC a través de Phaseo, para clientes cuyo canal de datos no está abierto. La factura final se obtiene con `GET /v1/live/sessions/{session_id}`.",
+			"fr": "Termine une session WebRTC via Phaseo, pour les clients dont le canal de données n’est pas ouvert. La facture finale est ensuite disponible avec `GET /v1/live/sessions/{session_id}`.",
+			"de": "Beendet eine WebRTC-Sitzung über Phaseo, für Clients, deren Datenkanal nicht geöffnet ist. Die endgültige Abrechnung folgt über `GET /v1/live/sessions/{session_id}`.",
+			"pt-BR": "Encerra uma sessão WebRTC pela Phaseo, para clientes cujo canal de dados não está aberto. A cobrança final fica disponível em `GET /v1/live/sessions/{session_id}`.",
+			"hi": "उन क्लाइंट के लिए Phaseo के माध्यम से WebRTC सत्र समाप्त करता है जिनका डेटा चैनल खुला नहीं है। अंतिम बिल `GET /v1/live/sessions/{session_id}` पर मिलता है।",
+			"ja": "データチャネルが開いていないクライアント向けに、Phaseo 経由で WebRTC セッションを終了します。最終的な請求額は `GET /v1/live/sessions/{session_id}` で確認できます。",
+			"zh-Hans": "为数据通道未打开的客户端通过 Phaseo 结束 WebRTC 会话。最终账单可通过 `GET /v1/live/sessions/{session_id}` 获取。",
+			"ar": "ينهي جلسة WebRTC عبر Phaseo، للعملاء الذين لم تُفتح قناة البيانات لديهم. تتوفر الفاتورة النهائية لاحقًا عبر `GET /v1/live/sessions/{session_id}`."
+		},
+		"GPT Live session ending": {
+			"es": "La sesión de GPT Live está finalizando",
+			"fr": "La session GPT Live se termine",
+			"de": "GPT-Live-Sitzung wird beendet",
+			"pt-BR": "A sessão do GPT Live está sendo encerrada",
+			"hi": "GPT Live सत्र समाप्त हो रहा है",
+			"ja": "GPT Live セッションを終了しています",
+			"zh-Hans": "GPT Live 会话正在结束",
+			"ar": "جلسة GPT Live قيد الإنهاء"
+		},
+		"Orders the options, best first, or returns only the best top_k. Models whose routes return a probability for each choice option answer it; others return 400. The answer lists the ranked option keys and the probability that each option is the best one.": {
+			"es": "Ordena las opciones de la mejor a la peor, o devuelve solo las top_k mejores. La responden los modelos cuyas rutas devuelven una probabilidad para cada opción de elección; los demás devuelven 400. La respuesta enumera las claves de las opciones ordenadas y la probabilidad de que cada opción sea la mejor.",
+			"fr": "Classe les options de la meilleure à la moins bonne, ou ne renvoie que les top_k meilleures. Les modèles dont les routes renvoient une probabilité pour chaque option de choix y répondent ; les autres renvoient 400. La réponse liste les clés des options classées et la probabilité que chaque option soit la meilleure.",
+			"de": "Ordnet die Optionen, die beste zuerst, oder gibt nur die besten top_k zurück. Modelle, deren Routen für jede Auswahloption eine Wahrscheinlichkeit liefern, beantworten sie; andere geben 400 zurück. Die Antwort listet die Schlüssel der geordneten Optionen und die Wahrscheinlichkeit, dass jede Option die beste ist.",
+			"pt-BR": "Ordena as opções da melhor para a pior, ou retorna apenas as top_k melhores. Respondem a ela os modelos cujas rotas retornam uma probabilidade para cada opção de escolha; os demais retornam 400. A resposta lista as chaves das opções ordenadas e a probabilidade de cada opção ser a melhor.",
+			"hi": "विकल्पों को सबसे अच्छे से शुरू करके क्रम में लगाता है, या केवल सबसे अच्छे top_k लौटाता है। जिन मॉडलों के रूट हर choice विकल्प के लिए संभावना लौटाते हैं, वे इसका उत्तर देते हैं; बाकी 400 लौटाते हैं। उत्तर में क्रमबद्ध विकल्पों की कुंजियाँ और हर विकल्प के सबसे अच्छा होने की संभावना होती है।",
+			"ja": "選択肢を良い順に並べるか、上位 top_k 件だけを返します。各選択肢の確率を返すルートを持つモデルが回答し、それ以外は 400 を返します。回答には、並べ替えた選択肢のキーと、各選択肢が最良である確率が含まれます。",
+			"zh-Hans": "按从好到差的顺序排列选项，或只返回最好的 top_k 个。路由会为每个选项返回概率的模型能回答它；其他模型返回 400。回答列出排序后的选项键，以及每个选项是最佳选项的概率。",
+			"ar": "يرتب الخيارات من الأفضل إلى الأسوأ، أو يُعيد أفضل top_k منها فقط. تجيب عنه النماذج التي تُعيد مساراتها احتمالًا لكل خيار؛ وتُعيد النماذج الأخرى 400. تسرد الإجابة مفاتيح الخيارات المرتبة واحتمال أن يكون كل خيار هو الأفضل."
+		},
+		"Returns only the best top_k options. At most the number of criteria.": {
+			"es": "Devuelve solo las top_k mejores opciones. Como máximo, el número de criterios.",
+			"fr": "Ne renvoie que les top_k meilleures options. Au plus le nombre de critères.",
+			"de": "Gibt nur die besten top_k Optionen zurück. Höchstens die Anzahl der Kriterien.",
+			"pt-BR": "Retorna apenas as top_k melhores opções. No máximo o número de critérios.",
+			"hi": "केवल सबसे अच्छे top_k विकल्प लौटाता है। अधिकतम मानदंडों की संख्या जितने।",
+			"ja": "上位 top_k 件の選択肢だけを返します。最大で criteria の数までです。",
+			"zh-Hans": "只返回最好的 top_k 个选项。最多为条件的数量。",
+			"ar": "يُعيد أفضل top_k خيارات فقط. بحد أقصى عدد المعايير."
+		},
+		"Google thinking models only. `google/gemini-4-live` accepts `minimal` (its fast default), `low`, `medium` and `high`; `google/gemini-3.8-live-extended-thinking` accepts `low`, `medium` and `high`.": {
+			"es": "Solo modelos de Google con razonamiento. `google/gemini-4-live` acepta `minimal` (su modo rápido predeterminado), `low`, `medium` y `high`; `google/gemini-3.8-live-extended-thinking` acepta `low`, `medium` y `high`.",
+			"fr": "Modèles Google avec raisonnement uniquement. `google/gemini-4-live` accepte `minimal` (son mode rapide par défaut), `low`, `medium` et `high` ; `google/gemini-3.8-live-extended-thinking` accepte `low`, `medium` et `high`.",
+			"de": "Nur Google-Modelle mit Denkstufen. `google/gemini-4-live` akzeptiert `minimal` (der schnelle Standard), `low`, `medium` und `high`; `google/gemini-3.8-live-extended-thinking` akzeptiert `low`, `medium` und `high`.",
+			"pt-BR": "Somente modelos do Google com raciocínio. `google/gemini-4-live` aceita `minimal` (seu modo rápido padrão), `low`, `medium` e `high`; `google/gemini-3.8-live-extended-thinking` aceita `low`, `medium` e `high`.",
+			"hi": "केवल Google के थिंकिंग मॉडल। `google/gemini-4-live` `minimal` (इसका तेज़ डिफ़ॉल्ट), `low`, `medium` और `high` स्वीकार करता है; `google/gemini-3.8-live-extended-thinking` `low`, `medium` और `high` स्वीकार करता है।",
+			"ja": "Google の思考モデルのみ。`google/gemini-4-live` は `minimal`（高速な既定値）、`low`、`medium`、`high` を受け付けます。`google/gemini-3.8-live-extended-thinking` は `low`、`medium`、`high` を受け付けます。",
+			"zh-Hans": "仅限 Google 思考模型。`google/gemini-4-live` 接受 `minimal`（其快速默认值）、`low`、`medium` 和 `high`；`google/gemini-3.8-live-extended-thinking` 接受 `low`、`medium` 和 `high`。",
+			"ar": "نماذج Google ذات التفكير فقط. يقبل `google/gemini-4-live` القيم `minimal` (الوضع السريع الافتراضي) و`low` و`medium` و`high`، ويقبل `google/gemini-3.8-live-extended-thinking` القيم `low` و`medium` و`high`."
+		},
+		"Required for Live Translate models such as `google/gemini-4-live-translate`, and rejected for other models.": {
+			"es": "Obligatorio para los modelos Live Translate como `google/gemini-4-live-translate` y rechazado para otros modelos.",
+			"fr": "Obligatoire pour les modèles Live Translate comme `google/gemini-4-live-translate`, et refusé pour les autres modèles.",
+			"de": "Erforderlich für Live-Translate-Modelle wie `google/gemini-4-live-translate` und für andere Modelle abgelehnt.",
+			"pt-BR": "Obrigatório para modelos Live Translate, como `google/gemini-4-live-translate`, e rejeitado para outros modelos.",
+			"hi": "`google/gemini-4-live-translate` जैसे Live Translate मॉडल के लिए ज़रूरी, और अन्य मॉडल के लिए अस्वीकार किया जाता है।",
+			"ja": "`google/gemini-4-live-translate` などの Live Translate モデルでは必須で、その他のモデルでは拒否されます。",
+			"zh-Hans": "`google/gemini-4-live-translate` 等 Live Translate 模型必填，其他模型会拒绝。",
+			"ar": "مطلوب لنماذج Live Translate مثل `google/gemini-4-live-translate`، ومرفوض للنماذج الأخرى."
+		},
+		"BCP-47 code of the language to speak, for example `es` or `pt-BR`.": {
+			"es": "Código BCP-47 del idioma en el que hablar, por ejemplo `es` o `pt-BR`.",
+			"fr": "Code BCP-47 de la langue à parler, par exemple `es` ou `pt-BR`.",
+			"de": "BCP-47-Code der zu sprechenden Sprache, zum Beispiel `es` oder `pt-BR`.",
+			"pt-BR": "Código BCP-47 do idioma a ser falado, por exemplo `es` ou `pt-BR`.",
+			"hi": "बोली जाने वाली भाषा का BCP-47 कोड, जैसे `es` या `pt-BR`।",
+			"ja": "話す言語の BCP-47 コード（例: `es`、`pt-BR`）。",
+			"zh-Hans": "要说的语言的 BCP-47 代码，例如 `es` 或 `pt-BR`。",
+			"ar": "رمز BCP-47 للغة التي يتم التحدث بها، مثل `es` أو `pt-BR`."
+		},
+		"Also speak input that is already in the target language.": {
+			"es": "Decir también lo que ya está en el idioma de destino.",
+			"fr": "Prononcer aussi les propos déjà dans la langue cible.",
+			"de": "Auch Eingaben sprechen, die bereits in der Zielsprache sind.",
+			"pt-BR": "Falar também o que já está no idioma de destino.",
+			"hi": "जो इनपुट पहले से लक्ष्य भाषा में है, उसे भी बोलें।",
+			"ja": "すでに翻訳先の言語の入力も読み上げます。",
+			"zh-Hans": "同时播报已是目标语言的输入。",
+			"ar": "نطق المدخلات التي بلغة الهدف أصلًا أيضًا."
+		},
+		"List embedding models": {
+			"es": "Listar modelos de embeddings",
+			"fr": "Lister les modèles d’embeddings",
+			"de": "Embedding-Modelle auflisten",
+			"pt-BR": "Listar modelos de embeddings",
+			"ja": "埋め込みモデルを一覧表示",
+			"zh-Hans": "列出嵌入模型",
+			"hi": "एम्बेडिंग मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج التضمين"
+		},
+		"List rerank models": {
+			"es": "Listar modelos de reordenación",
+			"fr": "Lister les modèles de reclassement",
+			"de": "Rerank-Modelle auflisten",
+			"pt-BR": "Listar modelos de reranqueamento",
+			"ja": "リランクモデルを一覧表示",
+			"zh-Hans": "列出重排序模型",
+			"hi": "रीरैंक मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج إعادة الترتيب"
+		},
+		"List speech models": {
+			"es": "Listar modelos de voz",
+			"fr": "Lister les modèles de synthèse vocale",
+			"de": "Sprachausgabe-Modelle auflisten",
+			"pt-BR": "Listar modelos de fala",
+			"ja": "音声合成モデルを一覧表示",
+			"zh-Hans": "列出语音合成模型",
+			"hi": "स्पीच मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج تحويل النص إلى كلام"
+		},
+		"List transcription models": {
+			"es": "Listar modelos de transcripción",
+			"fr": "Lister les modèles de transcription",
+			"de": "Transkriptionsmodelle auflisten",
+			"pt-BR": "Listar modelos de transcrição",
+			"ja": "文字起こしモデルを一覧表示",
+			"zh-Hans": "列出转录模型",
+			"hi": "ट्रांसक्रिप्शन मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج النسخ"
+		},
+		"Get a transcription model": {
+			"es": "Obtener un modelo de transcripción",
+			"fr": "Obtenir un modèle de transcription",
+			"de": "Transkriptionsmodell abrufen",
+			"pt-BR": "Obter um modelo de transcrição",
+			"ja": "文字起こしモデルを取得",
+			"zh-Hans": "获取转录模型",
+			"hi": "एक ट्रांसक्रिप्शन मॉडल प्राप्त करें",
+			"ar": "جلب نموذج نسخ"
+		},
+		"List image models": {
+			"es": "Listar modelos de imagen",
+			"fr": "Lister les modèles d’image",
+			"de": "Bildmodelle auflisten",
+			"pt-BR": "Listar modelos de imagem",
+			"ja": "画像モデルを一覧表示",
+			"zh-Hans": "列出图像模型",
+			"hi": "इमेज मॉडल सूचीबद्ध करें",
+			"ar": "عرض نماذج الصور"
+		},
+		"Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.": {
+			"es": "Devuelve los modelos que se pueden usar en esta API, con los precios, límites, parámetros admitidos y modalidades de entrada y salida de cada proveedor. Los ids de modelo son ids de modelo de Phaseo.",
+			"fr": "Renvoie les modèles utilisables sur cette API, avec la tarification, les limites, les paramètres pris en charge et les modalités d’entrée et de sortie de chaque fournisseur. Les ids de modèle sont des ids de modèle Phaseo.",
+			"de": "Gibt die Modelle zurück, die mit dieser API nutzbar sind, mit Preisen, Limits, unterstützten Parametern sowie Ein- und Ausgabemodalitäten je Anbieter. Modell-IDs sind Phaseo-Modell-IDs.",
+			"pt-BR": "Retorna os modelos utilizáveis nesta API, com os preços, limites, parâmetros suportados e modalidades de entrada e saída de cada provedor. Os ids de modelo são ids de modelo da Phaseo.",
+			"ja": "このAPIで使用できるモデルを、プロバイダーごとの料金、制限、対応パラメーター、入力・出力モダリティとともに返します。モデルIDはPhaseoのモデルIDです。",
+			"zh-Hans": "返回可用于此API的模型，包括每个提供商的价格、限制、支持的参数以及输入和输出模态。模型ID为Phaseo模型ID。",
+			"hi": "इस API पर उपयोग किए जा सकने वाले मॉडल लौटाता है, हर प्रदाता की कीमत, सीमाओं, समर्थित पैरामीटर और इनपुट व आउटपुट मोडैलिटी के साथ। मॉडल id, Phaseo मॉडल id हैं।",
+			"ar": "يرجع النماذج القابلة للاستخدام على واجهة API هذه، مع أسعار كل مزوّد وحدوده والمعلمات المدعومة وأنماط الإدخال والإخراج. معرّفات النماذج هي معرّفات نماذج Phaseo."
+		},
+		"Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.": {
+			"es": "Filtro opcional de parámetros admitidos. Repita el parámetro o pase una lista separada por comas. Solo se devuelven los proveedores que admiten al menos uno de los parámetros indicados.",
+			"fr": "Filtre facultatif des paramètres pris en charge. Répétez le paramètre ou passez une liste séparée par des virgules. Seuls les fournisseurs qui prennent en charge au moins un des paramètres indiqués sont renvoyés.",
+			"de": "Optionaler Filter unterstützter Parameter. Parameter wiederholen oder kommagetrennte Liste übergeben. Es werden nur Anbieter zurückgegeben, die mindestens einen der angegebenen Parameter unterstützen.",
+			"pt-BR": "Filtro opcional de parâmetros suportados. Repita o parâmetro ou passe uma lista separada por vírgulas. Apenas os provedores que suportam pelo menos um dos parâmetros indicados são retornados.",
+			"ja": "対応パラメーターの任意フィルター。パラメーターを繰り返すか、カンマ区切りのリストを指定します。指定したパラメーターのうち少なくとも1つに対応するプロバイダーのみを返します。",
+			"zh-Hans": "可选的支持参数筛选。重复该参数或传入逗号分隔的列表。只返回至少支持其中一个参数的提供商。",
+			"hi": "वैकल्पिक समर्थित-पैरामीटर फ़िल्टर। पैरामीटर दोहराएँ या कॉमा से अलग की गई सूची दें। केवल वे प्रदाता लौटाए जाते हैं जो सूचीबद्ध पैरामीटर में से कम से कम एक का समर्थन करते हैं।",
+			"ar": "مرشح اختياري للمعلمات المدعومة. كرّر المعلمة أو مرّر قائمة مفصولة بفواصل. لا يُرجَع إلا المزوّدون الذين يدعمون معلمة واحدة على الأقل من المعلمات المذكورة."
+		},
+		"Model list": {
+			"es": "Lista de modelos",
+			"fr": "Liste des modèles",
+			"de": "Modellliste",
+			"pt-BR": "Lista de modelos",
+			"ja": "モデル一覧",
+			"zh-Hans": "模型列表",
+			"hi": "मॉडल सूची",
+			"ar": "قائمة النماذج"
+		},
+		"Model": {
+			"es": "Modelo",
+			"fr": "Modèle",
+			"de": "Modell",
+			"pt-BR": "Modelo",
+			"ja": "モデル",
+			"zh-Hans": "模型",
+			"hi": "मॉडल",
+			"ar": "النموذج"
+		},
+		"Returns one model as this API serves it. An alias resolves to its Phaseo model id.": {
+			"es": "Devuelve un modelo tal como lo sirve esta API. Un alias se resuelve en su id de modelo de Phaseo.",
+			"fr": "Renvoie un modèle tel que cette API le sert. Un alias est résolu vers son id de modèle Phaseo.",
+			"de": "Gibt ein Modell so zurück, wie diese API es bereitstellt. Ein Alias wird zu seiner Phaseo-Modell-ID aufgelöst.",
+			"pt-BR": "Retorna um modelo como esta API o serve. Um alias é resolvido para o seu id de modelo da Phaseo.",
+			"ja": "このAPIが提供する形で1つのモデルを返します。エイリアスはPhaseoのモデルIDに解決されます。",
+			"zh-Hans": "按此API提供的方式返回一个模型。别名会解析为其Phaseo模型ID。",
+			"hi": "एक मॉडल वैसे लौटाता है जैसे यह API उसे प्रदान करता है। उपनाम उसके Phaseo मॉडल id में बदल जाता है।",
+			"ar": "يرجع نموذجًا واحدًا كما تقدّمه واجهة API هذه. يُحَلّ الاسم البديل إلى معرّف نموذج Phaseo الخاص به."
+		},
+		"The model does not exist or does not serve this API.": {
+			"es": "El modelo no existe o no está disponible en esta API.",
+			"fr": "Le modèle n’existe pas ou n’est pas servi par cette API.",
+			"de": "Das Modell existiert nicht oder wird von dieser API nicht bereitgestellt.",
+			"pt-BR": "O modelo não existe ou não é servido por esta API.",
+			"ja": "モデルが存在しないか、このAPIでは提供されていません。",
+			"zh-Hans": "该模型不存在，或此API不提供该模型。",
+			"hi": "मॉडल मौजूद नहीं है या यह API उसे प्रदान नहीं करता।",
+			"ar": "النموذج غير موجود أو لا تقدّمه واجهة API هذه."
+		},
+		"Public paths this model serves on this API.": {
+			"es": "Rutas públicas en las que este modelo está disponible en esta API.",
+			"fr": "Chemins publics sur lesquels ce modèle est servi dans cette API.",
+			"de": "Öffentliche Pfade, unter denen dieses Modell in dieser API bereitsteht.",
+			"pt-BR": "Caminhos públicos em que este modelo é servido nesta API.",
+			"ja": "このAPIでこのモデルを提供する公開パス。",
+			"zh-Hans": "此API中提供该模型的公开路径。",
+			"hi": "इस API पर यह मॉडल जिन सार्वजनिक पाथ पर उपलब्ध है।",
+			"ar": "المسارات العامة التي يُقدَّم عليها هذا النموذج في واجهة API هذه."
+		},
+		"This provider's price per meter on this API.": {
+			"es": "Precio de este proveedor por medidor en esta API.",
+			"fr": "Prix de ce fournisseur par compteur sur cette API.",
+			"de": "Preis dieses Anbieters je Messgröße in dieser API.",
+			"pt-BR": "Preço deste provedor por medidor nesta API.",
+			"ja": "このAPIにおけるこのプロバイダーのメーターごとの料金。",
+			"zh-Hans": "此提供商在此API上每个计量项的价格。",
+			"hi": "इस API पर इस प्रदाता की प्रति मीटर कीमत।",
+			"ar": "سعر هذا المزوّد لكل عدّاد على واجهة API هذه."
+		},
+		"The lowest price per meter across the listed providers.": {
+			"es": "El precio más bajo por medidor entre los proveedores indicados.",
+			"fr": "Le prix le plus bas par compteur parmi les fournisseurs listés.",
+			"de": "Der niedrigste Preis je Messgröße unter den aufgeführten Anbietern.",
+			"pt-BR": "O menor preço por medidor entre os provedores listados.",
+			"ja": "一覧のプロバイダーにおけるメーターごとの最低料金。",
+			"zh-Hans": "所列提供商中每个计量项的最低价格。",
+			"hi": "सूचीबद्ध प्रदाताओं में प्रति मीटर सबसे कम कीमत।",
+			"ar": "أدنى سعر لكل عدّاد بين المزوّدين المدرجين."
+		},
+		"Restrict routing to provider routes that run requests in a hardware-attested trusted execution environment. Returns 403 trusted_execution_unavailable when the model has none.": {
+			"es": "Restringir el enrutamiento a las rutas de proveedor que ejecutan las solicitudes en un entorno de ejecución de confianza con atestación por hardware. Devuelve 403 trusted_execution_unavailable cuando el modelo no tiene ninguna.",
+			"fr": "Limiter le routage aux routes de fournisseur qui exécutent les requêtes dans un environnement d'exécution de confiance attesté par le matériel. Renvoie 403 trusted_execution_unavailable lorsque le modèle n'en a aucune.",
+			"de": "Das Routing auf Anbieterrouten beschränken, die Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeiten. Gibt 403 trusted_execution_unavailable zurück, wenn das Modell keine solche Route hat.",
+			"pt-BR": "Restringir o roteamento às rotas de provedor que executam as solicitações em um ambiente de execução confiável com atestação por hardware. Retorna 403 trusted_execution_unavailable quando o modelo não tem nenhuma.",
+			"ja": "ハードウェアで証明された信頼できる実行環境でリクエストを実行するプロバイダールートにルーティングを限定します。該当するルートがモデルにない場合は 403 trusted_execution_unavailable を返します。",
+			"zh-Hans": "将路由限制为在经硬件证明的可信执行环境中运行请求的提供商路由。如果模型没有此类路由，则返回 403 trusted_execution_unavailable。",
+			"hi": "रूटिंग को उन प्रदाता रूट तक सीमित करें जो अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाते हैं। मॉडल के पास ऐसा कोई रूट न होने पर 403 trusted_execution_unavailable लौटाता है।",
+			"ar": "قصر التوجيه على مسارات المزوّدين التي تشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. يُرجع 403 trusted_execution_unavailable عندما لا يملك النموذج أيًّا منها."
+		},
+		"Whether this route runs requests in a hardware-attested trusted execution environment, so it can serve requests that set provider.require_trusted_execution.": {
+			"es": "Indica si esta ruta ejecuta las solicitudes en un entorno de ejecución de confianza con atestación por hardware, de modo que puede atender solicitudes que establecen provider.require_trusted_execution.",
+			"fr": "Indique si cette route exécute les requêtes dans un environnement d'exécution de confiance attesté par le matériel, et peut donc servir les requêtes qui définissent provider.require_trusted_execution.",
+			"de": "Ob diese Route Anfragen in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung verarbeitet und damit Anfragen mit provider.require_trusted_execution bedienen kann.",
+			"pt-BR": "Indica se esta rota executa as solicitações em um ambiente de execução confiável com atestação por hardware, podendo atender solicitações que definem provider.require_trusted_execution.",
+			"ja": "このルートがハードウェアで証明された信頼できる実行環境でリクエストを実行するかどうか。true の場合、provider.require_trusted_execution を指定したリクエストを処理できます。",
+			"zh-Hans": "此路由是否在经硬件证明的可信执行环境中运行请求，从而可以处理设置了 provider.require_trusted_execution 的请求。",
+			"hi": "क्या यह रूट अनुरोधों को हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलाता है, ताकि यह provider.require_trusted_execution सेट करने वाले अनुरोधों को संभाल सके।",
+			"ar": "ما إذا كان هذا المسار يشغّل الطلبات داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد، بحيث يمكنه خدمة الطلبات التي تضبط provider.require_trusted_execution."
+		},
+		"Route matching requests only to provider routes that run in a hardware-attested trusted execution environment. Requests cannot turn it off.": {
+			"es": "Enrutar las solicitudes coincidentes solo a rutas de proveedor que se ejecutan en un entorno de ejecución de confianza con atestación por hardware. Las solicitudes no pueden desactivarlo.",
+			"fr": "Acheminer les requêtes correspondantes uniquement vers des routes de fournisseur qui s'exécutent dans un environnement d'exécution de confiance attesté par le matériel. Les requêtes ne peuvent pas le désactiver.",
+			"de": "Passende Anfragen nur an Anbieterrouten leiten, die in einer hardwarebeglaubigten vertrauenswürdigen Ausführungsumgebung laufen. Anfragen können das nicht abschalten.",
+			"pt-BR": "Encaminhar as solicitações correspondentes apenas para rotas de provedor executadas em um ambiente de execução confiável com atestação por hardware. As solicitações não podem desativar isso.",
+			"ja": "一致したリクエストを、ハードウェアで証明された信頼できる実行環境で動作するプロバイダールートにのみルーティングします。リクエスト側でオフにすることはできません。",
+			"zh-Hans": "仅将匹配的请求路由到在经硬件证明的可信执行环境中运行的提供商路由。请求无法将其关闭。",
+			"hi": "मेल खाने वाले अनुरोधों को केवल उन प्रदाता रूट पर भेजें जो हार्डवेयर-सत्यापित विश्वसनीय निष्पादन परिवेश में चलते हैं। अनुरोध इसे बंद नहीं कर सकते।",
+			"ar": "توجيه الطلبات المطابقة فقط إلى مسارات المزوّدين التي تعمل داخل بيئة تنفيذ موثوقة مُصدَّق عليها بالعتاد. لا يمكن للطلبات إيقاف ذلك."
+		},
+		"Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does.": {
+			"es": "Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí.",
+			"fr": "Indique si les routes dont le fournisseur conserve les prompts uniquement pour des contrôles d’abus et de sécurité, pendant une durée indiquée, sans jamais s’en servir pour l’entraînement (niveau de politique de données `safety`) peuvent être utilisées. Valeur par défaut : true. Désactiver la journalisation des prompts n’exclut pas ces routes ; ce paramètre, si.",
+			"de": "Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon.",
+			"pt-BR": "Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim.",
+			"hi": "क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है।",
+			"ja": "不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。",
+			"zh-Hans": "是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。",
+			"ar": "ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها."
+		},
+		"With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only.": {
+			"es": "Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero.",
+			"fr": "Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro.",
+			"de": "Ob bei Zero Data Retention, die der Workspace oder eine Guardrail verlangt, auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist. Eine Anfrage, die selbst `provider.require_zero_data_retention` setzt, erhält weiterhin nur Routen mit Zero Data Retention.",
+			"pt-BR": "Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero.",
+			"hi": "जब वर्कस्पेस या कोई गार्डरेल शून्य डेटा संग्रह माँगता है, तो क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता। जो अनुरोध स्वयं `provider.require_zero_data_retention` सेट करता है, उसे अब भी केवल शून्य डेटा संग्रह वाले रूट मिलते हैं।",
+			"ja": "ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。",
+			"zh-Hans": "当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。",
+			"ar": "عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط."
+		},
+		"Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does. Apps that sign in with Phaseo can only set this to false.": {
+			"es": "Indica si se pueden usar rutas cuyo proveedor conserva los prompts solo para controles de abuso y seguridad, durante un plazo indicado, y nunca entrena con ellos (nivel de política de datos `safety`). El valor predeterminado es true. Desactivar el registro de prompts no excluye estas rutas; este ajuste sí. Las apps que inician sesión con Phaseo solo pueden establecerlo en false.",
+			"fr": "Indique si les routes dont le fournisseur conserve les prompts uniquement pour des contrôles d’abus et de sécurité, pendant une durée indiquée, sans jamais s’en servir pour l’entraînement (niveau de politique de données `safety`) peuvent être utilisées. Valeur par défaut : true. Désactiver la journalisation des prompts n’exclut pas ces routes ; ce paramètre, si. Les applications qui se connectent avec Phaseo ne peuvent le définir que sur false.",
+			"de": "Ob Routen verwendet werden dürfen, deren Anbieter Prompts nur für Missbrauchs- und Sicherheitsprüfungen für eine angegebene Zeit speichert und nie damit trainiert (Datenrichtlinienstufe `safety`). Standardwert: true. Das Deaktivieren der Prompt-Protokollierung schließt diese Routen nicht aus; diese Einstellung schon. Apps, die sich mit Phaseo anmelden, können dies nur auf false setzen.",
+			"pt-BR": "Indica se rotas cujo provedor guarda os prompts apenas para verificações de abuso e segurança, por um prazo informado, e nunca treina com eles (nível de política de dados `safety`) podem ser usadas. O padrão é true. Desativar o registro de prompts não exclui essas rotas; esta configuração, sim. Apps que entram com o Phaseo só podem definir isso como false.",
+			"hi": "क्या ऐसे रूट इस्तेमाल किए जा सकते हैं जिनका प्रदाता प्रॉम्प्ट केवल दुरुपयोग और सुरक्षा जाँच के लिए तय समय तक रखता है और उन पर कभी प्रशिक्षण नहीं करता (डेटा नीति स्तर `safety`)। डिफ़ॉल्ट true है। प्रॉम्प्ट लॉगिंग बंद करने से ये रूट बाहर नहीं होते; यह सेटिंग करती है। Phaseo से साइन इन करने वाले ऐप इसे केवल false पर सेट कर सकते हैं।",
+			"ja": "不正利用と安全性のチェックのためだけに定められた期間プロンプトを保持し、学習には使わないプロバイダー（データポリシー階層 `safety`）のルートを使用できるかどうか。既定値は true です。プロンプトのログ記録をオフにしてもこれらのルートは除外されず、この設定で除外されます。 Phaseo でサインインするアプリは false にしか設定できません。",
+			"zh-Hans": "是否可以使用其提供商仅为滥用和安全检查在规定时间内保留提示、且从不用其训练的路由（数据政策级别 `safety`）。默认值为 true。关闭提示日志记录不会排除这些路由，此设置才会。 通过 Phaseo 登录的应用只能将其设为 false。",
+			"ar": "ما إذا كان يمكن استخدام المسارات التي يحتفظ مزودها بالمطالبات فقط لفحوصات إساءة الاستخدام والسلامة لمدة محددة ولا يدرّب عليها أبدًا (مستوى سياسة البيانات `safety`). القيمة الافتراضية true. إيقاف تسجيل المطالبات لا يستبعد هذه المسارات؛ هذا الإعداد هو ما يستبعدها. التطبيقات التي تسجّل الدخول عبر Phaseo يمكنها ضبطه على false فقط."
+		},
+		"With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only. Apps that sign in with Phaseo can only set this to false.": {
+			"es": "Cuando el espacio de trabajo o un guardrail exigen retención de datos cero, indica si también se pueden usar rutas con una política de datos `safety` confirmada. El valor predeterminado es false. No tiene efecto mientras no se permita la retención por seguridad. Una solicitud que establece `provider.require_zero_data_retention` sigue recibiendo solo rutas con retención de datos cero. Las apps que inician sesión con Phaseo solo pueden establecerlo en false.",
+			"fr": "Lorsque l’espace de travail ou un garde-fou exige la conservation zéro, indique si les routes ayant une politique de données `safety` confirmée peuvent aussi être utilisées. Valeur par défaut : false. Sans effet tant que la conservation de sécurité n’est pas autorisée. Une requête qui définit elle-même `provider.require_zero_data_retention` ne reçoit toujours que des routes à conservation zéro. Les applications qui se connectent avec Phaseo ne peuvent le définir que sur false.",
+			"de": "Ob bei Zero Data Retention, die der Workspace oder eine Guardrail verlangt, auch Routen mit bestätigter Datenrichtlinie `safety` verwendet werden dürfen. Standardwert: false. Ohne Wirkung, solange Sicherheitsaufbewahrung nicht erlaubt ist. Eine Anfrage, die selbst `provider.require_zero_data_retention` setzt, erhält weiterhin nur Routen mit Zero Data Retention. Apps, die sich mit Phaseo anmelden, können dies nur auf false setzen.",
+			"pt-BR": "Quando o workspace ou um guardrail exige retenção zero, indica se rotas com política de dados `safety` confirmada também podem ser usadas. O padrão é false. Não tem efeito enquanto a retenção para segurança não for permitida. Uma solicitação que define `provider.require_zero_data_retention` continua recebendo apenas rotas com retenção zero. Apps que entram com o Phaseo só podem definir isso como false.",
+			"hi": "जब वर्कस्पेस या कोई गार्डरेल शून्य डेटा संग्रह माँगता है, तो क्या पुष्टि की गई `safety` डेटा नीति वाले रूट भी इस्तेमाल किए जा सकते हैं। डिफ़ॉल्ट false है। जब तक सुरक्षा हेतु संग्रह की अनुमति नहीं है, इसका कोई प्रभाव नहीं होता। जो अनुरोध स्वयं `provider.require_zero_data_retention` सेट करता है, उसे अब भी केवल शून्य डेटा संग्रह वाले रूट मिलते हैं। Phaseo से साइन इन करने वाले ऐप इसे केवल false पर सेट कर सकते हैं।",
+			"ja": "ワークスペースまたはガードレールがゼロデータ保持を必須にしているとき、確認済みの `safety` データポリシーを持つルートも使用できるかどうか。既定値は false です。安全目的の保持が許可されていない間は効果がありません。リクエスト自体が `provider.require_zero_data_retention` を指定した場合は、引き続きゼロデータ保持のルートのみが使われます。 Phaseo でサインインするアプリは false にしか設定できません。",
+			"zh-Hans": "当工作区或护栏要求零数据留存时，是否也可以使用数据政策为已确认 `safety` 的路由。默认值为 false。在不允许仅安全留存时不起作用。请求本身设置了 `provider.require_zero_data_retention` 时，仍只会使用零数据留存路由。 通过 Phaseo 登录的应用只能将其设为 false。",
+			"ar": "عندما تشترط مساحة العمل أو ضابط حماية عدم الاحتفاظ بالبيانات، ما إذا كان يمكن أيضًا استخدام المسارات ذات سياسة البيانات `safety` المؤكدة. القيمة الافتراضية false. لا تأثير له ما دام الاحتفاظ لأغراض السلامة غير مسموح. الطلب الذي يضبط `provider.require_zero_data_retention` بنفسه يحصل دائمًا على مسارات عدم الاحتفاظ بالبيانات فقط. التطبيقات التي تسجّل الدخول عبر Phaseo يمكنها ضبطه على false فقط."
+		},
+		"Retrieve background response": {
+			"es": "Obtener una respuesta en segundo plano",
+			"fr": "Récupérer une réponse en arrière-plan",
+			"de": "Hintergrundantwort abrufen",
+			"pt-BR": "Obter uma resposta em segundo plano",
+			"hi": "बैकग्राउंड जवाब प्राप्त करें",
+			"ja": "バックグラウンド応答を取得",
+			"zh-Hans": "获取后台响应",
+			"ar": "جلب استجابة في الخلفية"
+		},
+		"Returns a response created with `background: true`, with its current status. While it is queued or in progress, output is empty and usage is null; once finished it has the same shape as a synchronous response. Only background responses created in the caller's workspace can be retrieved.": {
+			"es": "Devuelve una respuesta creada con `background: true`, con su estado actual. Mientras está en cola o en curso, output está vacío y usage es null; al terminar tiene la misma forma que una respuesta síncrona. Solo se pueden obtener las respuestas en segundo plano creadas en el espacio de trabajo de quien llama.",
+			"fr": "Renvoie une réponse créée avec `background: true`, avec son statut actuel. Tant qu’elle est en file d’attente ou en cours, output est vide et usage vaut null ; une fois terminée, elle a la même forme qu’une réponse synchrone. Seules les réponses en arrière-plan créées dans l’espace de travail de l’appelant peuvent être récupérées.",
+			"de": "Gibt eine mit `background: true` erstellte Antwort mit ihrem aktuellen Status zurück. Solange sie wartet oder läuft, ist output leer und usage null; danach hat sie dieselbe Form wie eine synchrone Antwort. Abrufbar sind nur Hintergrundantworten, die im Workspace des Aufrufers erstellt wurden.",
+			"pt-BR": "Retorna uma resposta criada com `background: true`, com seu status atual. Enquanto está na fila ou em andamento, output fica vazio e usage é null; depois de concluída, tem o mesmo formato de uma resposta síncrona. Só é possível obter respostas em segundo plano criadas no espaço de trabalho de quem faz a chamada.",
+			"hi": "`background: true` से बनाया गया जवाब उसकी मौजूदा स्थिति के साथ लौटाता है। कतार में या प्रगति पर रहने तक output खाली रहता है और usage null होता है; पूरा होने के बाद इसका स्वरूप सिंक्रोनस जवाब जैसा ही होता है। केवल कॉल करने वाले के वर्कस्पेस में बने बैकग्राउंड जवाब ही प्राप्त किए जा सकते हैं।",
+			"ja": "`background: true` で作成した応答を、現在のステータスとともに返します。キュー待ちまたは処理中の間は output が空で usage は null です。完了後は同期応答と同じ形になります。取得できるのは、呼び出し元のワークスペースで作成したバックグラウンド応答だけです。",
+			"zh-Hans": "返回使用 `background: true` 创建的响应及其当前状态。排队或处理中时，output 为空，usage 为 null；完成后与同步响应的结构相同。只能获取在调用方工作区中创建的后台响应。",
+			"ar": "يعيد استجابة أُنشئت باستخدام `background: true` مع حالتها الحالية. أثناء انتظارها في الطابور أو تنفيذها يكون output فارغًا وتكون قيمة usage هي null؛ وبعد انتهائها يكون لها شكل الاستجابة المتزامنة نفسه. لا يمكن جلب إلا الاستجابات في الخلفية التي أُنشئت في مساحة عمل الجهة المستدعية."
+		},
+		"The Phaseo response ID returned when the background response was created.": {
+			"es": "El ID de respuesta de Phaseo devuelto al crear la respuesta en segundo plano.",
+			"fr": "L’ID de réponse Phaseo renvoyé lors de la création de la réponse en arrière-plan.",
+			"de": "Die Phaseo-Antwort-ID, die beim Erstellen der Hintergrundantwort zurückgegeben wurde.",
+			"pt-BR": "O ID de resposta da Phaseo retornado quando a resposta em segundo plano foi criada.",
+			"hi": "बैकग्राउंड जवाब बनाते समय लौटाई गई Phaseo जवाब ID।",
+			"ja": "バックグラウンド応答の作成時に返された Phaseo の応答 ID。",
+			"zh-Hans": "创建后台响应时返回的 Phaseo 响应 ID。",
+			"ar": "معرّف استجابة Phaseo الذي أُعيد عند إنشاء الاستجابة في الخلفية."
+		},
+		"Background response": {
+			"es": "Respuesta en segundo plano",
+			"fr": "Réponse en arrière-plan",
+			"de": "Hintergrundantwort",
+			"pt-BR": "Resposta em segundo plano",
+			"hi": "बैकग्राउंड जवाब",
+			"ja": "バックグラウンド応答",
+			"zh-Hans": "后台响应",
+			"ar": "استجابة في الخلفية"
+		},
+		"No background response with this ID in your workspace": {
+			"es": "No hay ninguna respuesta en segundo plano con este ID en tu espacio de trabajo",
+			"fr": "Aucune réponse en arrière-plan avec cet ID dans votre espace de travail",
+			"de": "Keine Hintergrundantwort mit dieser ID in deinem Workspace",
+			"pt-BR": "Nenhuma resposta em segundo plano com este ID no seu espaço de trabalho",
+			"hi": "आपके वर्कस्पेस में इस ID वाला कोई बैकग्राउंड जवाब नहीं है",
+			"ja": "このワークスペースに、この ID のバックグラウンド応答はありません",
+			"zh-Hans": "你的工作区中没有此 ID 的后台响应",
+			"ar": "لا توجد استجابة في الخلفية بهذا المعرّف في مساحة عملك"
+		},
+		"The provider could not be reached; the job is unaffected": {
+			"es": "No se pudo contactar con el proveedor; el trabajo no se ve afectado",
+			"fr": "Le fournisseur est injoignable ; la tâche n’est pas affectée",
+			"de": "Der Anbieter war nicht erreichbar; der Job ist davon nicht betroffen",
+			"pt-BR": "Não foi possível contatar o provedor; o job não é afetado",
+			"hi": "प्रोवाइडर तक नहीं पहुँचा जा सका; जॉब पर कोई असर नहीं पड़ा",
+			"ja": "プロバイダーに接続できませんでした。ジョブには影響しません",
+			"zh-Hans": "无法连接提供商；任务不受影响",
+			"ar": "تعذّر الوصول إلى المزوّد؛ لم تتأثر المهمة"
+		},
+		"Cancel background response": {
+			"es": "Cancelar una respuesta en segundo plano",
+			"fr": "Annuler une réponse en arrière-plan",
+			"de": "Hintergrundantwort abbrechen",
+			"pt-BR": "Cancelar uma resposta em segundo plano",
+			"hi": "बैकग्राउंड जवाब रद्द करें",
+			"ja": "バックグラウンド応答をキャンセル",
+			"zh-Hans": "取消后台响应",
+			"ar": "إلغاء استجابة في الخلفية"
+		},
+		"Cancels a response created with `background: true` and returns it with its current status. A job that has already finished is returned unchanged. Usage before the job stopped is charged.": {
+			"es": "Cancela una respuesta creada con `background: true` y la devuelve con su estado actual. Un trabajo que ya terminó se devuelve sin cambios. Se cobra el uso anterior a la detención del trabajo.",
+			"fr": "Annule une réponse créée avec `background: true` et la renvoie avec son statut actuel. Une tâche déjà terminée est renvoyée inchangée. L’utilisation antérieure à l’arrêt de la tâche est facturée.",
+			"de": "Bricht eine mit `background: true` erstellte Antwort ab und gibt sie mit ihrem aktuellen Status zurück. Ein bereits beendeter Job wird unverändert zurückgegeben. Die Nutzung bis zum Abbruch wird berechnet.",
+			"pt-BR": "Cancela uma resposta criada com `background: true` e a retorna com seu status atual. Um job que já terminou é retornado sem alterações. O uso anterior à interrupção do job é cobrado.",
+			"hi": "`background: true` से बनाए गए जवाब को रद्द करता है और उसे उसकी मौजूदा स्थिति के साथ लौटाता है। पहले ही पूरा हो चुका जॉब बिना बदलाव के लौटाया जाता है। जॉब रुकने से पहले हुए उपयोग का शुल्क लिया जाता है।",
+			"ja": "`background: true` で作成した応答をキャンセルし、現在のステータスとともに返します。すでに終了したジョブは変更されずに返されます。ジョブが停止するまでの使用量は課金されます。",
+			"zh-Hans": "取消使用 `background: true` 创建的响应，并返回其当前状态。已经结束的任务按原样返回。任务停止前产生的用量会计费。",
+			"ar": "يلغي استجابة أُنشئت باستخدام `background: true` ويعيدها مع حالتها الحالية. تُعاد المهمة التي انتهت بالفعل دون تغيير. يُحتسب الاستخدام الذي سبق توقف المهمة."
+		},
+		"Runs the request in the background: the reply returns at once with status queued and the response ID used to retrieve or cancel it. Requires stream to be false or unset. Not available to workspaces that require zero data retention.": {
+			"es": "Ejecuta la solicitud en segundo plano: la respuesta llega de inmediato con el estado queued y el ID de respuesta que sirve para obtenerla o cancelarla. Requiere que stream sea false o no esté definido. No está disponible para espacios de trabajo que exigen cero retención de datos.",
+			"fr": "Exécute la requête en arrière-plan : la réponse revient immédiatement avec le statut queued et l’ID de réponse qui permet de la récupérer ou de l’annuler. stream doit valoir false ou ne pas être défini. Indisponible pour les espaces de travail qui exigent une conservation zéro des données.",
+			"de": "Führt die Anfrage im Hintergrund aus: Die Antwort kommt sofort mit dem Status queued und der Antwort-ID zurück, mit der du sie abrufen oder abbrechen kannst. stream muss false oder nicht gesetzt sein. Nicht verfügbar für Workspaces, die Zero Data Retention verlangen.",
+			"pt-BR": "Executa a solicitação em segundo plano: a resposta volta na hora com o status queued e o ID de resposta usado para obtê-la ou cancelá-la. Exige stream como false ou não definido. Indisponível para espaços de trabalho que exigem retenção zero de dados.",
+			"hi": "अनुरोध को बैकग्राउंड में चलाता है: जवाब तुरंत queued स्थिति और उस जवाब ID के साथ लौटता है जिससे उसे प्राप्त या रद्द किया जाता है। stream का false होना या सेट न होना ज़रूरी है। ज़ीरो डेटा रिटेंशन माँगने वाले वर्कस्पेस के लिए उपलब्ध नहीं है।",
+			"ja": "リクエストをバックグラウンドで実行します。応答はすぐに、ステータス queued と、取得やキャンセルに使う応答 ID を含めて返ります。stream は false にするか未設定にする必要があります。データ保持ゼロを必須とするワークスペースでは使えません。",
+			"zh-Hans": "在后台运行请求：回复立即返回，状态为 queued，并附带用于获取或取消它的响应 ID。stream 必须为 false 或不设置。要求零数据保留的工作区不可用。",
+			"ar": "يشغّل الطلب في الخلفية: يعود الرد فورًا بالحالة queued ومعرّف الاستجابة المستخدم لجلبها أو إلغائها. يتطلب أن تكون قيمة stream هي false أو غير محددة. غير متاح لمساحات العمل التي تشترط عدم الاحتفاظ بالبيانات."
+		},
+		"Options for a background request on OpenAI. Setting any of them routes the request only to OpenAI.": {
+			"es": "Opciones para una solicitud en segundo plano en OpenAI. Si defines cualquiera de ellas, la solicitud se enruta solo a OpenAI.",
+			"fr": "Options d’une requête en arrière-plan sur OpenAI. Définir l’une d’elles achemine la requête uniquement vers OpenAI.",
+			"de": "Optionen für eine Hintergrundanfrage bei OpenAI. Sobald eine davon gesetzt ist, wird die Anfrage nur an OpenAI geroutet.",
+			"pt-BR": "Opções para uma solicitação em segundo plano na OpenAI. Definir qualquer uma delas roteia a solicitação somente para a OpenAI.",
+			"hi": "OpenAI पर बैकग्राउंड अनुरोध के विकल्प। इनमें से कोई भी सेट करने पर अनुरोध केवल OpenAI को रूट होता है।",
+			"ja": "OpenAI でのバックグラウンドリクエストのオプション。いずれかを設定すると、リクエストは OpenAI にのみルーティングされます。",
+			"zh-Hans": "OpenAI 后台请求的选项。设置其中任意一项后，请求只会路由到 OpenAI。",
+			"ar": "خيارات طلب في الخلفية على OpenAI. يؤدي تعيين أي منها إلى توجيه الطلب إلى OpenAI فقط."
+		},
+		"How soon OpenAI aims to finish the job. soonest (the default) is billed at Standard prices; 2h is billed 30% and 8h 40% below Standard, on openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h require stream false and service_tier flex, unset, auto, default or standard; background true is implied.": {
+			"es": "En cuánto tiempo pretende OpenAI terminar el trabajo. soonest (el valor predeterminado) se cobra a precios Standard; 2h se cobra un 30 % y 8h un 40 % por debajo de Standard, solo en openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra y openai/gpt-6-luna. 2h y 8h requieren stream false y service_tier flex, sin definir, auto, default o standard; background true se aplica implícitamente.",
+			"fr": "Délai dans lequel OpenAI vise à terminer la tâche. soonest (la valeur par défaut) est facturé au prix Standard ; 2h est facturé 30 % et 8h 40 % sous le prix Standard, uniquement sur openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra et openai/gpt-6-luna. 2h et 8h exigent stream false et un service_tier flex, non défini, auto, default ou standard ; background true est implicite.",
+			"de": "Wie schnell OpenAI den Job abschließen will. soonest (Standardwert) wird zu Standard-Preisen berechnet; 2h kostet 30 % und 8h 40 % weniger als Standard, nur bei openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra und openai/gpt-6-luna. 2h und 8h erfordern stream false und service_tier flex, nicht gesetzt, auto, default oder standard; background true wird automatisch angenommen.",
+			"pt-BR": "Em quanto tempo a OpenAI pretende concluir o job. soonest (o padrão) é cobrado a preços Standard; 2h é cobrado 30% e 8h 40% abaixo do Standard, somente em openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra e openai/gpt-6-luna. 2h e 8h exigem stream false e service_tier flex, não definido, auto, default ou standard; background true fica implícito.",
+			"hi": "OpenAI जॉब को कितनी जल्दी पूरा करने का लक्ष्य रखता है। soonest (डिफ़ॉल्ट) पर Standard कीमतें लगती हैं; 2h पर Standard से 30% और 8h पर 40% कम शुल्क लगता है, केवल openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol, openai/gpt-6.1-terra और openai/gpt-6-luna पर। 2h और 8h के लिए stream false, और service_tier का flex, सेट न होना, या auto, default या standard होना ज़रूरी है; background true अपने-आप माना जाता है।",
+			"ja": "OpenAI がジョブを完了する目標時間。soonest（デフォルト）は Standard 料金で課金されます。2h は Standard より 30%、8h は 40% 安く課金され、対象は openai/gpt-6.3-astra、openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra、openai/gpt-6-luna のみです。2h と 8h には stream false、および service_tier が flex、未設定、auto、default、standard のいずれかであることが必要です。background true は暗黙に適用されます。",
+			"zh-Hans": "OpenAI 计划在多长时间内完成任务。soonest（默认）按 Standard 价格计费；2h 比 Standard 低 30%，8h 低 40%，仅适用于 openai/gpt-6.3-astra、openai/gpt-6.2-astra、openai/gpt-6.2-sol、openai/gpt-6.1-terra 和 openai/gpt-6-luna。2h 和 8h 要求 stream 为 false，且 service_tier 为 flex、未设置，或为 auto、default、standard；background 默认视为 true。",
+			"ar": "المدة التي تسعى OpenAI لإنهاء المهمة خلالها. تُحتسب soonest (القيمة الافتراضية) بأسعار Standard؛ وتُحتسب 2h بسعر أقل من Standard بنسبة 30% و8h بنسبة 40%، على openai/gpt-6.3-astra وopenai/gpt-6.2-astra وopenai/gpt-6.2-sol وopenai/gpt-6.1-terra وopenai/gpt-6-luna فقط. تتطلب 2h و8h أن تكون stream هي false، وأن تكون service_tier هي flex أو غير محددة أو auto أو default أو standard؛ وتُعدّ background هي true ضمنًا."
+		},
+		"Identifies a run of related background requests. Reuse it, with the same model and completion window, on follow-up requests for higher queue priority.": {
+			"es": "Identifica una serie de solicitudes en segundo plano relacionadas. Reutilízalo, con el mismo modelo y la misma ventana de finalización, en las solicitudes de seguimiento para obtener mayor prioridad en la cola.",
+			"fr": "Identifie une suite de requêtes en arrière-plan liées. Réutilisez-le, avec le même modèle et la même fenêtre de réalisation, dans les requêtes suivantes pour obtenir une priorité plus élevée dans la file d’attente.",
+			"de": "Kennzeichnet eine Folge zusammengehöriger Hintergrundanfragen. Verwende sie bei Folgeanfragen mit demselben Modell und demselben Abschlussfenster erneut, um in der Warteschlange höher priorisiert zu werden.",
+			"pt-BR": "Identifica uma sequência de solicitações em segundo plano relacionadas. Reutilize-o, com o mesmo modelo e a mesma janela de conclusão, nas solicitações seguintes para ter maior prioridade na fila.",
+			"hi": "संबंधित बैकग्राउंड अनुरोधों की एक शृंखला की पहचान करता है। कतार में ऊँची प्राथमिकता के लिए फ़ॉलो-अप अनुरोधों में इसे उसी मॉडल और उसी कंप्लीशन विंडो के साथ दोबारा इस्तेमाल करें।",
+			"ja": "関連する一連のバックグラウンドリクエストを識別します。後続のリクエストで同じモデルと同じ完了ウィンドウとともに再利用すると、キューでの優先度が上がります。",
+			"zh-Hans": "标识一组相关的后台请求。在后续请求中以相同的模型和完成窗口重复使用它，可获得更高的队列优先级。",
+			"ar": "يعرّف سلسلة من الطلبات المترابطة في الخلفية. أعد استخدامه في طلبات المتابعة، مع النموذج نفسه ونافذة الإكمال نفسها، للحصول على أولوية أعلى في الطابور."
+		},
+		"The Phaseo response ID. For a background response, use it to retrieve or cancel the response.": {
+			"es": "El ID de respuesta de Phaseo. En una respuesta en segundo plano, úsalo para obtenerla o cancelarla.",
+			"fr": "L’ID de réponse Phaseo. Pour une réponse en arrière-plan, utilisez-le pour la récupérer ou l’annuler.",
+			"de": "Die Phaseo-Antwort-ID. Bei einer Hintergrundantwort rufst du sie damit ab oder brichst sie ab.",
+			"pt-BR": "O ID de resposta da Phaseo. Em uma resposta em segundo plano, use-o para obtê-la ou cancelá-la.",
+			"hi": "Phaseo जवाब ID। बैकग्राउंड जवाब में, इसका इस्तेमाल जवाब को प्राप्त या रद्द करने के लिए करें।",
+			"ja": "Phaseo の応答 ID。バックグラウンド応答では、応答の取得やキャンセルに使います。",
+			"zh-Hans": "Phaseo 响应 ID。对于后台响应，用它来获取或取消该响应。",
+			"ar": "معرّف استجابة Phaseo. في الاستجابة في الخلفية، استخدمه لجلب الاستجابة أو إلغائها."
+		},
+		"The provider's own ID for this response.": {
+			"es": "El ID propio del proveedor para esta respuesta.",
+			"fr": "L’ID propre au fournisseur pour cette réponse.",
+			"de": "Die eigene ID des Anbieters für diese Antwort.",
+			"pt-BR": "O ID próprio do provedor para esta resposta.",
+			"hi": "इस जवाब के लिए प्रोवाइडर की अपनी ID।",
+			"ja": "この応答に対するプロバイダー独自の ID。",
+			"zh-Hans": "提供商为此响应分配的 ID。",
+			"ar": "المعرّف الخاص بالمزوّد لهذه الاستجابة."
+		},
+		"True for a response created with background true.": {
+			"es": "true para una respuesta creada con background true.",
+			"fr": "true pour une réponse créée avec background true.",
+			"de": "true bei einer Antwort, die mit background true erstellt wurde.",
+			"pt-BR": "true para uma resposta criada com background true.",
+			"hi": "background true से बनाए गए जवाब के लिए true।",
+			"ja": "background true で作成した応答では true。",
+			"zh-Hans": "使用 background true 创建的响应为 true。",
+			"ar": "تكون true للاستجابة التي أُنشئت باستخدام background true."
+		},
+		"Response status. queued and in_progress apply only to background responses; while a background response has one of them, output is empty and usage is null. cancelled means a background response was cancelled.": {
+			"es": "Estado de la respuesta. queued e in_progress solo se aplican a respuestas en segundo plano; mientras una respuesta en segundo plano tiene uno de ellos, output está vacío y usage es null. cancelled indica que se canceló una respuesta en segundo plano.",
+			"fr": "Statut de la réponse. queued et in_progress ne concernent que les réponses en arrière-plan ; tant qu’une réponse en arrière-plan a l’un de ces statuts, output est vide et usage vaut null. cancelled signifie qu’une réponse en arrière-plan a été annulée.",
+			"de": "Status der Antwort. queued und in_progress gibt es nur bei Hintergrundantworten; solange eine Hintergrundantwort einen davon hat, ist output leer und usage null. cancelled bedeutet, dass eine Hintergrundantwort abgebrochen wurde.",
+			"pt-BR": "Status da resposta. queued e in_progress se aplicam apenas a respostas em segundo plano; enquanto uma resposta em segundo plano tem um deles, output fica vazio e usage é null. cancelled indica que uma resposta em segundo plano foi cancelada.",
+			"hi": "जवाब की स्थिति। queued और in_progress केवल बैकग्राउंड जवाबों पर लागू होते हैं; जब तक किसी बैकग्राउंड जवाब की स्थिति इनमें से कोई हो, output खाली रहता है और usage null होता है। cancelled का अर्थ है कि बैकग्राउंड जवाब रद्द किया गया।",
+			"ja": "応答のステータス。queued と in_progress はバックグラウンド応答にのみ使われ、そのいずれかの間は output が空で usage は null です。cancelled はバックグラウンド応答がキャンセルされたことを示します。",
+			"zh-Hans": "响应状态。queued 和 in_progress 仅适用于后台响应；后台响应处于其中任一状态时，output 为空，usage 为 null。cancelled 表示后台响应已被取消。",
+			"ar": "حالة الاستجابة. تنطبق queued وin_progress على الاستجابات في الخلفية فقط؛ وما دامت الاستجابة في الخلفية في إحداهما يكون output فارغًا وتكون قيمة usage هي null. تعني cancelled أن استجابة في الخلفية أُلغيت."
+		},
+		"Webhook notifications for a background response. Requires background true and stream false or unset; otherwise the request returns 400 validation_error.": {
+			"es": "Notificaciones por webhook para una respuesta en segundo plano. Requiere background true y stream en false o sin definir; si no, la solicitud devuelve 400 validation_error.",
+			"fr": "Notifications webhook pour une réponse en arrière-plan. Exige background true et un stream à false ou non défini ; sinon, la requête renvoie 400 validation_error.",
+			"de": "Webhook-Benachrichtigungen für eine Hintergrundantwort. Erfordert background true und stream false oder nicht gesetzt; sonst gibt die Anfrage 400 validation_error zurück.",
+			"pt-BR": "Notificações por webhook para uma resposta em segundo plano. Exige background true e stream false ou não definido; caso contrário, a solicitação retorna 400 validation_error.",
+			"hi": "बैकग्राउंड जवाब के लिए वेबहुक सूचनाएँ। background true और stream का false या सेट न होना ज़रूरी है; नहीं तो अनुरोध 400 validation_error लौटाता है।",
+			"ja": "バックグラウンド応答の Webhook 通知。background true と、false または未設定の stream が必要です。満たさない場合、リクエストは 400 validation_error を返します。",
+			"zh-Hans": "后台响应的 Webhook 通知。要求 background 为 true，且 stream 为 false 或不设置；否则请求返回 400 validation_error。",
+			"ar": "إشعارات Webhook لاستجابة في الخلفية. يتطلب أن تكون background هي true وأن تكون stream هي false أو غير محددة؛ وإلا يعيد الطلب 400 validation_error."
+		},
+		"An active webhook endpoint in your workspace. An unknown or inactive endpoint returns 400 validation_error with reason response_webhook_endpoint_not_found_or_inactive.": {
+			"es": "Un endpoint de webhook activo de tu espacio de trabajo. Un endpoint desconocido o inactivo devuelve 400 validation_error con el motivo response_webhook_endpoint_not_found_or_inactive.",
+			"fr": "Un endpoint webhook actif de votre espace de travail. Un endpoint inconnu ou inactif renvoie 400 validation_error avec le motif response_webhook_endpoint_not_found_or_inactive.",
+			"de": "Ein aktiver Webhook-Endpunkt in deinem Workspace. Ein unbekannter oder inaktiver Endpunkt gibt 400 validation_error mit dem Grund response_webhook_endpoint_not_found_or_inactive zurück.",
+			"pt-BR": "Um endpoint de webhook ativo do seu espaço de trabalho. Um endpoint desconhecido ou inativo retorna 400 validation_error com o motivo response_webhook_endpoint_not_found_or_inactive.",
+			"hi": "आपके वर्कस्पेस का एक सक्रिय वेबहुक एंडपॉइंट। अज्ञात या निष्क्रिय एंडपॉइंट response_webhook_endpoint_not_found_or_inactive कारण के साथ 400 validation_error लौटाता है।",
+			"ja": "ワークスペース内の有効な Webhook エンドポイント。不明または無効なエンドポイントでは、理由 response_webhook_endpoint_not_found_or_inactive 付きの 400 validation_error が返ります。",
+			"zh-Hans": "你工作区中处于启用状态的 Webhook 端点。未知或未启用的端点会返回 400 validation_error，原因为 response_webhook_endpoint_not_found_or_inactive。",
+			"ar": "نقطة نهاية Webhook نشطة في مساحة عملك. تعيد نقطة النهاية غير المعروفة أو غير النشطة 400 validation_error مع السبب response_webhook_endpoint_not_found_or_inactive."
+		},
+		"Events to send: response.status_changed, response.completed (also sent for incomplete responses), response.failed and response.cancelled. Generic job.* events and bare phases such as completed are also accepted. When omitted, the endpoint's subscribed events are used; new endpoints are not subscribed to response.* events, so list them here or add them to the endpoint.": {
+			"es": "Eventos que se envían: response.status_changed, response.completed (también para respuestas incompletas), response.failed y response.cancelled. También se aceptan eventos genéricos job.* y fases sin prefijo como completed. Si se omite, se usan los eventos a los que está suscrito el endpoint; los endpoints nuevos no están suscritos a los eventos response.*, así que indícalos aquí o añádelos al endpoint.",
+			"fr": "Événements à envoyer : response.status_changed, response.completed (aussi envoyé pour les réponses incomplètes), response.failed et response.cancelled. Les événements génériques job.* et les phases sans préfixe comme completed sont aussi acceptés. S’il est omis, les événements auxquels l’endpoint est abonné sont utilisés ; les nouveaux endpoints ne sont pas abonnés aux événements response.*, listez-les donc ici ou ajoutez-les à l’endpoint.",
+			"de": "Zu sendende Ereignisse: response.status_changed, response.completed (auch für unvollständige Antworten), response.failed und response.cancelled. Generische job.*-Ereignisse und Phasen ohne Präfix wie completed werden ebenfalls akzeptiert. Fehlt das Feld, gelten die Ereignisse, die der Endpunkt abonniert hat; neue Endpunkte haben keine response.*-Ereignisse abonniert, gib sie also hier an oder füge sie dem Endpunkt hinzu.",
+			"pt-BR": "Eventos a enviar: response.status_changed, response.completed (também enviado para respostas incompletas), response.failed e response.cancelled. Eventos genéricos job.* e fases sem prefixo como completed também são aceitos. Se omitido, são usados os eventos que o endpoint assina; endpoints novos não assinam eventos response.*, então liste-os aqui ou adicione-os ao endpoint.",
+			"hi": "भेजे जाने वाले इवेंट: response.status_changed, response.completed (अधूरे जवाबों के लिए भी भेजा जाता है), response.failed और response.cancelled। सामान्य job.* इवेंट और completed जैसे बिना प्रीफ़िक्स वाले चरण भी स्वीकार होते हैं। छोड़ देने पर एंडपॉइंट के सब्सक्राइब किए गए इवेंट इस्तेमाल होते हैं; नए एंडपॉइंट response.* इवेंट के लिए सब्सक्राइब नहीं होते, इसलिए उन्हें यहाँ सूचीबद्ध करें या एंडपॉइंट में जोड़ें।",
+			"ja": "送信するイベント: response.status_changed、response.completed（incomplete の応答でも送信）、response.failed、response.cancelled。汎用の job.* イベントや、completed のような接頭辞なしのフェーズも指定できます。省略すると、エンドポイントが購読しているイベントが使われます。新しいエンドポイントは response.* イベントを購読していないため、ここで指定するか、エンドポイントに追加してください。",
+			"zh-Hans": "要发送的事件：response.status_changed、response.completed（不完整的响应也会发送）、response.failed 和 response.cancelled。也接受通用的 job.* 事件和 completed 这样不带前缀的阶段。省略时使用端点已订阅的事件；新端点默认不订阅 response.* 事件，因此请在此列出，或将其添加到端点。",
+			"ar": "الأحداث المطلوب إرسالها: response.status_changed وresponse.completed (يُرسل أيضًا للاستجابات غير المكتملة) وresponse.failed وresponse.cancelled. تُقبل أيضًا أحداث job.* العامة والمراحل دون بادئة مثل completed. عند حذفه تُستخدم الأحداث التي تشترك فيها نقطة النهاية؛ ولا تشترك نقاط النهاية الجديدة في أحداث response.*، لذا اذكرها هنا أو أضفها إلى نقطة النهاية."
+		},
+		"Text evidence or user messages containing text, images, audio, video, or PDF files. PDF input is supported by Google AI Studio Decisions routes; use input_file with an inline application/pdf data URL or a public HTTPS URL. OpenAI Decisions routes do not support PDF input.": {
+			"es": "Texto o mensajes de usuario con texto, imágenes, audio, vídeo o archivos PDF. La entrada PDF es compatible con las rutas Decisions de Google AI Studio; usa input_file con una URL de datos application/pdf integrada o una URL HTTPS pública. Las rutas Decisions de OpenAI no admiten archivos PDF.",
+			"fr": "Texte ou messages utilisateur contenant du texte, des images, de l’audio, de la vidéo ou des fichiers PDF. Les routes Decisions de Google AI Studio prennent en charge les PDF ; utilisez input_file avec une URL de données application/pdf intégrée ou une URL HTTPS publique. Les routes Decisions d’OpenAI ne prennent pas en charge les PDF.",
+			"de": "Text oder Nutzernachrichten mit Text, Bildern, Audio, Video oder PDF-Dateien. PDF-Eingaben werden von Google-AI-Studio-Decisions-Routen unterstützt; verwenden Sie input_file mit einer eingebetteten application/pdf-Daten-URL oder einer öffentlichen HTTPS-URL. OpenAI-Decisions-Routen unterstützen keine PDFs.",
+			"pt-BR": "Texto ou mensagens do usuário com texto, imagens, áudio, vídeo ou arquivos PDF. A entrada de PDF é compatível com rotas Decisions do Google AI Studio; use input_file com uma URL de dados application/pdf incorporada ou uma URL HTTPS pública. As rotas Decisions da OpenAI não aceitam entrada de PDF.",
+			"hi": "टेक्स्ट, इमेज, ऑडियो, वीडियो या PDF फ़ाइलों वाला टेक्स्ट या उपयोगकर्ता संदेश। Google AI Studio Decisions रूट PDF इनपुट का समर्थन करते हैं; application/pdf डेटा URL या सार्वजनिक HTTPS URL के साथ input_file का उपयोग करें। OpenAI Decisions रूट PDF इनपुट का समर्थन नहीं करते।",
+			"ja": "テキスト、画像、音声、動画、PDF ファイルを含むテキストまたはユーザーメッセージです。Google AI Studio Decisions ルートは PDF 入力に対応しています。application/pdf のデータ URL または公開 HTTPS URL とともに input_file を使用してください。OpenAI Decisions ルートは PDF 入力に対応していません。",
+			"zh-Hans": "包含文本、图像、音频、视频或 PDF 文件的文本或用户消息。Google AI Studio Decisions 路由支持 PDF 输入；请使用 input_file，并提供内联 application/pdf 数据 URL 或公开 HTTPS URL。OpenAI Decisions 路由不支持 PDF 输入。",
+			"ar": "نص أو رسائل مستخدم تتضمن نصًا أو صورًا أو صوتًا أو فيديو أو ملفات PDF. تدعم مسارات Google AI Studio Decisions إدخال PDF؛ استخدم input_file مع رابط بيانات application/pdf مضمن أو رابط HTTPS عام. لا تدعم مسارات OpenAI Decisions إدخال PDF."
+		},
+		"Legacy JSON schema format. Prefer output_config.format.": {
+			"es": "Formato de esquema JSON anterior. Usa output_config.format.",
+			"fr": "Ancien format de schéma JSON. Privilégiez output_config.format.",
+			"de": "Älteres JSON-Schemaformat. Verwenden Sie bevorzugt output_config.format.",
+			"pt-BR": "Formato legado de esquema JSON. Prefira output_config.format.",
+			"hi": "पुराना JSON स्कीमा फ़ॉर्मैट। output_config.format का उपयोग करें।",
+			"ja": "従来の JSON スキーマ形式です。output_config.format を推奨します。",
+			"zh-Hans": "旧版 JSON 架构格式。建议使用 output_config.format。",
+			"ar": "تنسيق مخطط JSON القديم. يُفضّل استخدام output_config.format."
+		},
+		"Reasoning effort and JSON schema for the response.": {
+			"es": "Nivel de razonamiento y esquema JSON de la respuesta.",
+			"fr": "Effort de raisonnement et schéma JSON de la réponse.",
+			"de": "Denkaufwand und JSON-Schema der Antwort.",
+			"pt-BR": "Esforço de raciocínio e esquema JSON da resposta.",
+			"hi": "उत्तर के लिए तर्क का स्तर और JSON स्कीमा।",
+			"ja": "応答の推論レベルと JSON スキーマ。",
+			"zh-Hans": "响应的推理强度和 JSON 架构。",
+			"ar": "مستوى الاستدلال ومخطط JSON للاستجابة."
+		},
+		"HTTPS MCP servers for direct Claude Opus 5.6 and Sonnet 5.6 requests.": {
+			"es": "Servidores MCP HTTPS para solicitudes directas a Claude Opus 5.6 y Sonnet 5.6.",
+			"fr": "Serveurs MCP HTTPS pour les requêtes directes à Claude Opus 5.6 et Sonnet 5.6.",
+			"de": "HTTPS-MCP-Server für direkte Anfragen an Claude Opus 5.6 und Sonnet 5.6.",
+			"pt-BR": "Servidores MCP HTTPS para solicitações diretas ao Claude Opus 5.6 e Sonnet 5.6.",
+			"hi": "Claude Opus 5.6 और Sonnet 5.6 के सीधे अनुरोधों के लिए HTTPS MCP सर्वर।",
+			"ja": "Claude Opus 5.6 と Sonnet 5.6 への直接リクエストで使用する、HTTPS MCP サーバー。",
+			"zh-Hans": "直接请求 Claude Opus 5.6 和 Sonnet 5.6 时使用的 HTTPS MCP 服务器。",
+			"ar": "خوادم MCP عبر HTTPS للطلبات المباشرة إلى Claude Opus 5.6 وSonnet 5.6."
 		}
 	},
 	"GET /apps": {
@@ -14271,6 +15537,148 @@
 			"ja": "新しい呼び出しには OpenAI 互換形式を使います。input はテキストまたはインラインの input_image を含むユーザーメッセージ、questions は predicate、choice、score 質問の順序付き配列です。回答は同じ順序と任意の名前を保持します。真偽値の選択肢は真偽値のままです。外部画像の HTTPS URL は Base Labs のモデル（Elephant-1、Mammoth-1、Joey-1）でのみ使用でき、Amazon S3、Google Cloud Storage、Azure Blob Storage 上にある必要があります。Luna は最大128枚のインライン画像に対応し、他のプロバイダーには独自の制限があります。明示的な画像詳細と safety_identifier は OpenAI ルートが必要です。従来の state、名前付き質問マップ、noul、criteria 形式も使用でき、回答マップを返します。Together Tev は確率なしのラベルを返すため従来形式が必要です。従来の例も有効です。",
 			"zh-Hans": "新调用请使用兼容 OpenAI 的格式：input 包含文本或带有内联 input_image 的用户消息，questions 是按顺序排列的 predicate、choice 或 score 问题数组。回答保持相同顺序及可选名称。布尔选项仍为布尔值。托管图片的 HTTPS URL 仅适用于 Base Labs 模型（Elephant-1、Mammoth-1 和 Joey-1），且必须位于 Amazon S3、Google Cloud Storage 或 Azure Blob Storage；Luna 支持最多128张内联图片，其他提供商有各自的限制。显式图片细节和 safety_identifier 需要 OpenAI 路由。原有的 state、命名问题映射、noul 和 criteria 格式仍受支持，并返回回答映射。Together Tev 返回不含概率的标签，因此需要原有格式。原有示例仍然有效。",
 			"ar": "استخدم التنسيق المتوافق مع OpenAI للمكالمات الجديدة: يحتوي input على نص أو رسائل مستخدم تتضمن أجزاء input_image مضمنة، وquestions مصفوفة مرتبة من أسئلة predicate أو choice أو score. تحافظ الإجابات على الترتيب والأسماء الاختيارية، وتبقى قيم الخيارات المنطقية منطقية. تعمل روابط HTTPS للصور المستضافة مع نماذج Base Labs فقط (Elephant-1 وMammoth-1 وJoey-1)، ويجب أن تكون على Amazon S3 أو Google Cloud Storage أو Azure Blob Storage؛ يدعم Luna حتى 128 صورة مضمنة وللمزودين الآخرين حدودهم الخاصة. تتطلب تفاصيل الصور الصريحة وsafety_identifier مسار OpenAI. يظل التنسيق القديم باستخدام state وخرائط الأسئلة المسماة وnoul وcriteria مدعومًا ويعيد خريطة إجابات. يتطلب Together Tev هذا التنسيق لأنه يعيد تسميات دون احتمالات. تظل الأمثلة القديمة صالحة."
+		}
+	},
+	"POST /3d": {
+		"summary": {
+			"es": "Generar un objeto 3D",
+			"fr": "Générer un objet 3D",
+			"de": "3D-Objekt erstellen",
+			"pt-BR": "Gerar um objeto 3D",
+			"ja": "3D アセットを生成",
+			"zh-Hans": "生成 3D 资产",
+			"hi": "3D ऑब्जेक्ट बनाएँ",
+			"ar": "إنشاء مجسم ثلاثي الأبعاد"
+		},
+		"description": {
+			"es": "Envía un texto o una imagen de referencia. Consulta la tarea hasta que termine y solicita el enlace de descarga.",
+			"fr": "Envoyez une consigne ou une image de référence. Suivez la tâche puis demandez le lien de téléchargement.",
+			"de": "Sende einen Prompt oder ein Referenzbild. Prüfe den Auftrag bis zum Abschluss und fordere den Downloadlink an.",
+			"pt-BR": "Envie um prompt ou imagem de referência. Acompanhe a tarefa até a conclusão e solicite o link de download.",
+			"ja": "プロンプトまたは参照画像を送信し、完了まで状態を確認してからダウンロードリンクを取得します。",
+			"zh-Hans": "提交提示词或参考图。轮询任务直至完成，再请求下载链接。",
+			"hi": "प्रॉम्प्ट या संदर्भ चित्र भेजें। जॉब पूरी होने तक स्थिति जाँचें और फिर डाउनलोड लिंक माँगें।",
+			"ar": "أرسل وصفًا أو صورة مرجعية. تابع حالة المهمة حتى تكتمل ثم اطلب رابط التنزيل."
+		},
+		"responses": {
+			"202": {
+				"es": "Generación aceptada",
+				"fr": "Génération acceptée",
+				"de": "Generierung angenommen",
+				"pt-BR": "Geração aceita",
+				"ja": "生成を受け付けました",
+				"zh-Hans": "已接受生成请求",
+				"hi": "अनुरोध स्वीकार हुआ",
+				"ar": "تم قبول طلب التوليد"
+			}
+		}
+	},
+	"GET /3d/{job_id}": {
+		"summary": {
+			"es": "Consultar una tarea 3D",
+			"fr": "Consulter une tâche 3D",
+			"de": "3D-Auftrag abrufen",
+			"pt-BR": "Consultar uma tarefa 3D",
+			"ja": "3D ジョブを取得",
+			"zh-Hans": "查询 3D 任务",
+			"hi": "3D जॉब देखें",
+			"ar": "عرض مهمة ثلاثية الأبعاد"
+		},
+		"description": {
+			"es": "Consulta cada 5–10 segundos hasta obtener completed, failed o expired.",
+			"fr": "Interrogez toutes les 5 à 10 secondes jusqu’à completed, failed ou expired.",
+			"de": "Frage alle 5–10 Sekunden ab, bis completed, failed oder expired erreicht ist.",
+			"pt-BR": "Consulte a cada 5 a 10 segundos até obter completed, failed ou expired.",
+			"ja": "completed、failed、expired のいずれかになるまで 5～10 秒ごとに確認します。",
+			"zh-Hans": "每隔 5 至 10 秒查询一次，直到状态为 completed、failed 或 expired。",
+			"hi": "completed, failed या expired मिलने तक हर 5–10 सेकंड में जाँचें।",
+			"ar": "تحقق كل 5 إلى 10 ثوانٍ حتى تظهر completed أو failed أو expired."
+		},
+		"responses": {
+			"200": {
+				"es": "Estado actual de la tarea",
+				"fr": "État actuel de la tâche",
+				"de": "Aktueller Auftragsstatus",
+				"pt-BR": "Status atual da tarefa",
+				"ja": "現在のジョブ状態",
+				"zh-Hans": "当前任务状态",
+				"hi": "जॉब की वर्तमान स्थिति",
+				"ar": "حالة المهمة الحالية"
+			},
+			"404": {
+				"es": "Tarea no disponible en este espacio de trabajo",
+				"fr": "Tâche indisponible dans cet espace de travail",
+				"de": "Auftrag in diesem Arbeitsbereich nicht verfügbar",
+				"pt-BR": "Tarefa indisponível neste espaço de trabalho",
+				"ja": "このワークスペースでは利用できません",
+				"zh-Hans": "此工作区无法访问该任务",
+				"hi": "इस कार्यक्षेत्र में जॉब उपलब्ध नहीं है",
+				"ar": "المهمة غير متاحة في مساحة العمل هذه"
+			}
+		}
+	},
+	"GET /3d/{job_id}/content": {
+		"summary": {
+			"es": "Obtener un enlace firmado de descarga GLB",
+			"fr": "Obtenir un lien signé de téléchargement GLB",
+			"de": "Signierten GLB-Downloadlink abrufen",
+			"pt-BR": "Obter um link assinado para baixar o GLB",
+			"ja": "署名付き GLB ダウンロードリンクを取得",
+			"zh-Hans": "获取带签名的 GLB 下载链接",
+			"hi": "हस्ताक्षरित GLB डाउनलोड लिंक पाएँ",
+			"ar": "الحصول على رابط موقّع لتنزيل GLB"
+		},
+		"description": {
+			"es": "Enlace temporal. Descarga sin enviar tu clave de Phaseo.",
+			"fr": "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.",
+			"de": "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter.",
+			"pt-BR": "Link temporário. Baixe sem enviar sua chave da Phaseo.",
+			"ja": "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。",
+			"zh-Hans": "链接短期有效。下载时请勿发送 Phaseo 密钥。",
+			"hi": "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।",
+			"ar": "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+		},
+		"responses": {
+			"200": {
+				"es": "Enlace temporal. Descarga sin enviar tu clave de Phaseo.",
+				"fr": "Lien temporaire. Téléchargez sans envoyer votre clé Phaseo.",
+				"de": "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter.",
+				"pt-BR": "Link temporário. Baixe sem enviar sua chave da Phaseo.",
+				"ja": "短時間有効なリンクです。Phaseo キーを送信せずにダウンロードしてください。",
+				"zh-Hans": "链接短期有效。下载时请勿发送 Phaseo 密钥。",
+				"hi": "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।",
+				"ar": "رابط قصير الصلاحية. نزّل الملف دون إرسال مفتاح Phaseo."
+			},
+			"404": {
+				"es": "Tarea no disponible en este espacio de trabajo",
+				"fr": "Tâche indisponible dans cet espace de travail",
+				"de": "Auftrag in diesem Arbeitsbereich nicht verfügbar",
+				"pt-BR": "Tarefa indisponível neste espaço de trabalho",
+				"ja": "このワークスペースでは利用できません",
+				"zh-Hans": "此工作区无法访问该任务",
+				"hi": "इस कार्यक्षेत्र में जॉब उपलब्ध नहीं है",
+				"ar": "المهمة غير متاحة في مساحة العمل هذه"
+			},
+			"409": {
+				"es": "El objeto aún no está listo",
+				"fr": "Objet en préparation",
+				"de": "Objekt noch nicht bereit",
+				"pt-BR": "Objeto ainda não disponível",
+				"ja": "アセットの準備中です",
+				"zh-Hans": "资产尚未就绪",
+				"hi": "ऑब्जेक्ट अभी तैयार नहीं है",
+				"ar": "المجسم غير جاهز بعد"
+			},
+			"410": {
+				"es": "El objeto ha caducado",
+				"fr": "Objet expiré",
+				"de": "Objekt abgelaufen",
+				"pt-BR": "Objeto expirado",
+				"ja": "アセットの期限が切れました",
+				"zh-Hans": "资产已过期",
+				"hi": "ऑब्जेक्ट की अवधि समाप्त हो गई है",
+				"ar": "انتهت صلاحية المجسم"
+			}
 		}
 	}
 }

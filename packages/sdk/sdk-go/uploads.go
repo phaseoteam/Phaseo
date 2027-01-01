@@ -68,7 +68,7 @@ func (c *Phaseo) UploadFile(ctx context.Context, params UploadFileParams) (map[s
 	}
 	summary := map[string]any{"file": "[File]", "purpose": params.Purpose, "model": params.Model, "provider": params.Provider}
 	return withLifecycleAndTelemetry(c, ctx, "files.upload", summary, false, func() (map[string]interface{}, error) {
-		response, err := c.raw.WithContext(ctx).RequestWithOptions("POST", "/batches/files", query, body, nil)
+		response, err := c.raw.RequestWithOptions("POST", "/batches/files", query, body, &gen.RequestOptions{Context: ctx})
 		if err != nil {
 			return nil, err
 		}

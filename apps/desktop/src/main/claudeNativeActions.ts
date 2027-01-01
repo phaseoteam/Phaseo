@@ -1,4 +1,4 @@
-import { query, type Query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { resolveNativeCommand } from "./nativeProcess";
 import { nativeAccountEnvironment } from "./nativeAccountEnvironment";
 import type { Account, AccountStatus } from "../shared/workspace";
@@ -30,7 +30,9 @@ export async function confirmClaudeNativeAction(execution: Pick<Query, "supporte
  if (!catalog.actions.some(entry => entry.kind === action.kind && entry.id === action.id && entry.name === action.name)) throw new Error("This Claude action is no longer available.");
 }
 async function claudeDiscovery<T>(cwd: string, signal: AbortSignal, account: Account | undefined, read: (execution: Query) => Promise<T>): Promise<T> {
- signal.throwIfAborted(); const command = await resolveNativeCommand("claude"); signal.throwIfAborted(); const controller = new AbortController();
+ signal.throwIfAborted(); const command = await resolveNativeCommand("claude"); signal.throwIfAborted();
+ const { query } = await import("@anthropic-ai/claude-agent-sdk");
+ signal.throwIfAborted(); const controller = new AbortController();
  const abort = () => controller.abort(); signal.addEventListener("abort", abort, { once: true }); let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
  // eslint-disable-next-line require-yield -- Discovery holds input open without submitting a user message.
  async function* prompt(): AsyncGenerator<SDKUserMessage> { await gate; }

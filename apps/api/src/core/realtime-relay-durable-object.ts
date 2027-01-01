@@ -2,8 +2,10 @@
 // Why: Billing-sensitive realtime sessions must survive client disconnects long enough to drain final provider usage.
 // How: A Durable Object owns one provider WebSocket per session and settles the wallet from provider usage.
 
+import { museAudio, museHandshake, museServerEvent } from "./meta-realtime";
 import { configureRuntime } from "@/runtime/env";
 import type { GatewayBindings } from "@/runtime/env.types";
+import { isGoogleLiveThinkingLevel, isGoogleLiveTranslateModel, normalizeGoogleLiveTranslation } from "./google-live-models";
 import {
 	REALTIME_DURATION_WARNING_SECONDS,
 	REALTIME_GRACEFUL_STOP_THRESHOLD,
@@ -55,7 +57,7 @@ import {
 } from "./elevenlabs-realtime";
 import {
 	MISTRAL_REALTIME_INPUT_SAMPLE_RATE,
-	MISTRAL_REALTIME_PROVIDER,
+	isMistralRealtimeProvider,
 	MISTRAL_REALTIME_SETUP_TIMEOUT_MS,
 	applyMistralTranscriptionUsage,
 	mistralRealtimeUrl,
@@ -77,7 +79,18 @@ import {
 	mergeElevenLabsScribeSessionUpdate,
 	type ElevenLabsScribeSettings,
 } from "./elevenlabs-scribe-realtime";
-import { isLiveModel, liveConfig, liveStartEvent, ingestLiveUsage, assertLiveFinalUsage, priceLiveUsage, liveUsageMeters, type LiveUsage } from "./live-sessions";
+import { isLiveModel, liveConfig, liveStartEvent, ingestLiveUsage, assertLiveFinalUsage, priceLiveUsage, liveUsageMeters, LIVE_MAX_FUNCTION_OUTPUT_BYTES, type LiveUsage } from "./live-sessions";
+import {
+	LIVE_SESSIONS_URL,
+	isLiveSidebandAudioEvent,
+	liveHangupUrl,
+	liveSdpOfferError,
+	liveSidebandUrl,
+	liveWebRTCCloseReason,
+	liveWebRTCCreateBody,
+	parseLiveWebRTCCreateResponse,
+	type LiveStandbyOptions,
+} from "./live-webrtc";
 import {
 	buildSessionEndedEvent,
 	buildSessionWarningEvent,
@@ -120,8 +133,6 @@ const GOOGLE_RESUME_MAX_ATTEMPTS = 2;
 // Client audio held while the relay switches connections (~0.3 s recorded).
 // Anything beyond this is dropped, never billed.
 const GOOGLE_RESUME_AUDIO_BUFFER_MS = 5_000;
-// A GPT Live function result returned by the client (fits the 96 KB message cap).
-const LIVE_MAX_FUNCTION_OUTPUT_BYTES = 64 * 1024;
 // Server VAD keeps this much audio before detected speech in the committed buffer.
 const OPENAI_VAD_PREFIX_PADDING_MS = 300;
 // After this many failed settlement attempts the session moves to billing
@@ -236,6 +247,48 @@ const STORAGE_SETTLEMENT_ATTEMPTS = "settlement_attempts";
 const STORAGE_CLAIMED_AT = "claimed_at_ms";
 const STORAGE_DEADLINE = "deadline_ms";
 const STORAGE_PROVIDER_COST_SINCE = "provider_cost_since_ms";
+// GPT Live over WebRTC: the transport, OpenAI's session id (never sent to the client), sideband
+// event ids already ingested, warnings for GET /v1/live/sessions/{id}, standby state and the
+// deadline for final usage after a close.
+const STORAGE_LIVE_TRANSPORT = "live_transport";
+const STORAGE_LIVE_SESSION_ID = "live_session_id";
+const STORAGE_LIVE_EVENT_IDS = "live_event_ids";
+const STORAGE_LIVE_WARNINGS = "live_warnings";
+const STORAGE_LIVE_STANDBY = "live_standby";
+const STORAGE_LIVE_DRAIN_DEADLINE = "live_drain_deadline_ms";
+// The last time the sideband was known attached (its replay covers only the 3 s before an attach),
+// and a REST hangup that OpenAI has not confirmed yet, retried from the alarm.
+const STORAGE_LIVE_SIDEBAND_SEEN = "live_sideband_seen_ms";
+const STORAGE_LIVE_HANGUP = "live_hangup";
+// WebRTC function tools: the calls already answered and the outputs waiting for a response.create.
+// A WebRTC call outlives an evicted instance, so a call can't be answered twice across one.
+const STORAGE_LIVE_TOOL_ANSWERS = "live_tool_answers";
+// A function_call_output can reach Phaseo (from the app, which saw the call on the data channel)
+// a moment before the sideband delivers the same call; wait this long for it before refusing.
+export const LIVE_TOOL_CALL_WAIT_MS = 3_000;
+const LIVE_TOOL_CALL_POLL_MS = 100;
+// The browser's media goes straight to OpenAI, so a phaseo-realtime deploy only cuts the
+// sideband. The heartbeat wakes a fresh instance soon enough to reattach inside the sideband's
+// 3 s replay, and checks the duration cap, policy and holds on quiet calls.
+export const LIVE_WEBRTC_HEARTBEAT_MS = 2_000;
+export const LIVE_SIDEBAND_RETRY_MS = [0, 250, 500, 1_000, 2_000, 4_000, 4_000, 4_000] as const;
+// Past this the call is hung up: nothing can bill it any more without its usage.
+export const LIVE_SIDEBAND_REATTACH_BUDGET_MS = 15_000;
+// session.close normally ends a call in under a second; then the REST hangup is sent too.
+export const LIVE_WEBRTC_HANGUP_AFTER_MS = 5_000;
+const LIVE_WEBRTC_CREATE_TIMEOUT_MS = 15_000;
+// OpenAI replays the 3 s before an attach; a longer gap (less a margin for clocks and network)
+// may have lost events.
+export const LIVE_SIDEBAND_REPLAY_SAFE_MS = 2_500;
+const LIVE_SIDEBAND_SEEN_PERSIST_MS = 500;
+// An unconfirmed hangup is retried with backoff until OpenAI confirms it, or until the session is
+// well past OpenAI's own duration cap (it has ended by then whatever happened here).
+export const LIVE_HANGUP_RETRY_MS = [5_000, 15_000, 30_000, 60_000, 120_000, 300_000] as const;
+const LIVE_HANGUP_GIVE_UP_AFTER_DEADLINE_MS = 10 * 60_000;
+const LIVE_HANGUP_TIMEOUT_MS = 5_000;
+type LiveHangupState = { attempts: number; next_at_ms: number; last_status: string; billing_done?: boolean };
+const LIVE_MAX_SEEN_EVENT_IDS = 512;
+const LIVE_MAX_WARNINGS = 20;
 // ElevenLabs reports a conversation's charge after the call, usually within
 // seconds. Settlement waits for it this long (holds stay in place), retrying
 // every 30 s for the first 10 minutes and every 10 minutes after that. A
@@ -473,14 +526,39 @@ export function googleUsageToAggregate(current: RelayUsageAggregate, usage: Reco
 	return addTokenUsage(current, googleUsageSnapshot(usage));
 }
 
-async function connectWebSocket(url: string, init?: RequestInit): Promise<WebSocket> {
-	const response = await fetch(wsUrlToFetchUrl(url), {
+async function connectWebSocket(url: string, init?: RequestInit, timeoutMs?: number): Promise<WebSocket> {
+	// A bounded attempt aborts the upgrade and also stops waiting for it (a fetch that ignores
+	// the signal still can't hold the caller past its budget).
+	const controller = timeoutMs != null ? new AbortController() : null;
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	const request = fetch(wsUrlToFetchUrl(url), {
 		...(init ?? {}),
+		...(controller ? { signal: controller.signal } : {}),
 		headers: {
 			...(init?.headers ?? {}),
 			Upgrade: "websocket",
 		},
 	});
+	let response: Response;
+	try {
+		response = controller
+			? await Promise.race([request, new Promise<never>((_, reject) => {
+				timer = setTimeout(() => {
+					controller.abort();
+					reject(new Error(`realtime_relay_upstream_timeout_${timeoutMs}ms`));
+				}, Math.max(1, timeoutMs ?? 0));
+			})])
+			: await request;
+	} finally {
+		if (timer != null) clearTimeout(timer);
+	}
+	if (controller) {
+		// A late upgrade after the timeout is closed, not leaked.
+		void request.then((late) => {
+			if (!controller.signal.aborted) return;
+			try { (late as Response & { webSocket?: WebSocket }).webSocket?.close(1000, "realtime_relay_attach_timeout"); } catch { /* not open */ }
+		}, () => undefined);
+	}
 	const socket = (response as Response & { webSocket?: WebSocket }).webSocket;
 	if (response.status !== 101 || !socket) {
 		const body = await response.text().catch(() => "");
@@ -520,7 +598,7 @@ function relayTokenFromRequest(request: Request): { token: string; responseProto
 function inputSampleRate(provider: RealtimeProvider): number {
 	if (provider === "google-ai-studio") return GOOGLE_INPUT_SAMPLE_RATE;
 	if (provider === "spacex-ai") return XAI_INPUT_SAMPLE_RATE;
-	if (provider === MISTRAL_REALTIME_PROVIDER) return MISTRAL_REALTIME_INPUT_SAMPLE_RATE;
+	if (isMistralRealtimeProvider(provider)) return MISTRAL_REALTIME_INPUT_SAMPLE_RATE;
 	if (provider === ELEVENLABS_SCRIBE_REALTIME_PROVIDER) return ELEVENLABS_SCRIBE_INPUT_SAMPLE_RATE;
 	return OPENAI_INPUT_SAMPLE_RATE;
 }
@@ -540,7 +618,7 @@ export class RealtimeRelayDurableObject {
 	};
 	private responseInFlight = false;
 	private providerSetupComplete = false;
-	private mistralSetupWaiter: ((ready: boolean) => void) | null = null;
+	private sessionCreatedWaiter: ((ready: boolean) => void) | null = null;
 	private upstreamEvents: Promise<void> = Promise.resolve();
 	private providerEventSeen = false;
 	private providerCompletedResponseSeen = false;
@@ -632,8 +710,26 @@ export class RealtimeRelayDurableObject {
 	private scribeOutstandingCommits = 0;
 	private scribeFinishing = false;
 	private scribeDoneSent = false;
+	// GPT Live over WebRTC: the browser holds the media; this object holds the sideband.
+	private webrtc = false;
+	private liveSessionId: string | null = null;
+	private sidebandAttach: Promise<boolean> | null = null;
+	private liveSeenEventIds: string[] = [];
+	private liveWarnings: Record<string, unknown>[] = [];
+	private liveStandby: boolean | null = null;
+	private liveDrainDeadlineMs = 0;
+	private liveHangupDone = false;
+	// An unconfirmed REST hangup: retried from the alarm until OpenAI confirms it.
+	private liveHangup: LiveHangupState | null = null;
+	private liveFinalTimer: number | null = null;
+	// When the sideband was last known attached, and when that was last persisted.
+	private liveSidebandSeenMs = 0;
+	private liveSidebandSeenPersistedMs = 0;
 
 	private get isLive() { return isLiveModel(this.session?.model_id); }
+	private isGoogleTranslateSession(): boolean {
+		return isGoogleLiveTranslateModel(this.session?.provider_model_id ?? this.session?.model_id);
+	}
 	private get isScribe() { return !!this.session && providerFromSession(this.session) === ELEVENLABS_SCRIBE_REALTIME_PROVIDER; }
 	// Playground rules (idle timeout, hold and spend-limit closes) apply only to source "chat".
 	private get isPlayground() { return isPlaygroundRealtimeSession(this.session); }
@@ -652,6 +748,19 @@ export class RealtimeRelayDurableObject {
 				return new Response("forbidden", { status: 403 });
 			}
 			return this.reconcile(url.pathname.split("/").filter(Boolean).at(-1) ?? "");
+		}
+		const liveRoute = /^\/internal\/live-(webrtc|close|status|tool-output)(?:\/([^/]+))?$/.exec(url.pathname);
+		if (liveRoute) {
+			// Only the gateway Worker reaches these, with the same internal token as reconciliation.
+			if (request.headers.get("x-realtime-reconcile-token") !== await realtimeReconciliationToken()) {
+				return new Response("forbidden", { status: 403 });
+			}
+			const [, action, sessionId = ""] = liveRoute;
+			if (action === "webrtc" && request.method === "POST") return this.startLiveWebRTC(request);
+			if (action === "close" && request.method === "POST") return this.closeLiveWebRTC(sessionId);
+			if (action === "status" && request.method === "GET") return this.liveWebRTCStatus(sessionId);
+			if (action === "tool-output" && request.method === "POST") return this.liveWebRTCToolOutput(sessionId, request);
+			return new Response("not found", { status: 404 });
 		}
 		if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
 			return new Response("websocket required", { status: 426 });
@@ -749,12 +858,428 @@ export class RealtimeRelayDurableObject {
 		});
 	}
 
+	/**
+	 * GPT Live over WebRTC: claims the session, creates it at OpenAI with our key and the
+	 * caller's SDP offer, and returns OpenAI's SDP answer. The browser then sends media to
+	 * OpenAI directly, and this object follows the call on the sideband instead of relaying it.
+	 * A create that fails or never answers bills nothing and releases the hold.
+	 */
+	private async startLiveWebRTC(request: Request): Promise<Response> {
+		const fail = (status: number, code: string, message?: string) => Response.json({ error: code, ...(message ? { message } : {}) }, { status });
+		const body = await request.json().catch(() => null) as { session_id?: unknown; token?: unknown; sdp?: unknown; standby?: LiveStandbyOptions } | null;
+		const sessionId = typeof body?.session_id === "string" ? body.session_id : "";
+		const token = typeof body?.token === "string" ? body.token : "";
+		const sdp = typeof body?.sdp === "string" ? body.sdp : "";
+		if (!sessionId || !isRealtimeRelaySecret(token) || liveSdpOfferError(sdp)) return fail(400, "live_webrtc_request_invalid");
+		if (this.session || await this.state.storage.get<string>(STORAGE_SESSION_ID)) return fail(409, "realtime_relay_already_connected");
+		try {
+			this.session = await claimRealtimeSessionForRelay({ sessionId, token });
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
+			const status = /realtime_session_not_found|realtime_relay_forbidden/.test(message) ? 401
+				: /realtime_relay_already_connected|realtime_relay_claim_empty/.test(message) ? 409
+				: /realtime_session_expired/.test(message) ? 410 : 502;
+			return fail(status, status === 502 ? "realtime_session_claim_failed" : message.match(/realtime_[a-z_]+/)?.[0] ?? "realtime_session_claim_failed");
+		}
+		this.webrtc = true;
+		this.startClock();
+		await this.state.storage.put({
+			[STORAGE_SESSION_ID]: this.session.session_id,
+			[STORAGE_PROVIDER_STATE]: this.providerState,
+			[STORAGE_CLAIMED_AT]: this.claimedAtMs,
+			[STORAGE_DEADLINE]: this.deadlineMs,
+			[STORAGE_LIVE_TRANSPORT]: "webrtc",
+		});
+		const key = resolveOpenAIKey();
+		let createBody: ReturnType<typeof liveWebRTCCreateBody>;
+		try {
+			if (!this.isLive) throw new Error("live_model_not_supported");
+			if (!key) throw new Error("openai_key_missing");
+			const instructions = metadataRecord(this.session).instructions;
+			createBody = liveWebRTCCreateBody({ config: liveConfig(this.session.metadata), voice: this.session.voice ?? "marin",
+				instructions: typeof instructions === "string" ? instructions : undefined, model: this.session.model_id, standby: body?.standby, sdp });
+		} catch (error) {
+			console.error("live_webrtc_config_failed", { sessionId, error: error instanceof Error ? error.message : String(error) });
+			await this.settle("cancelled", "live_webrtc_config_failed");
+			return fail(502, "realtime_provider_not_configured");
+		}
+		// As on the WebSocket path, a start that may have reached OpenAI must keep the hold.
+		this.usage.live_started = true;
+		await this.checkpointUsage(true);
+		let response: Response | null = null;
+		let payload: unknown = null;
+		try {
+			response = await fetch(LIVE_SESSIONS_URL, {
+				method: "POST",
+				headers: { ...await openAIRealtimeHeaders(key, this.session) as Record<string, string>, "Content-Type": "application/json" },
+				body: JSON.stringify(createBody),
+				signal: AbortSignal.timeout(LIVE_WEBRTC_CREATE_TIMEOUT_MS),
+			});
+			payload = await response.json().catch(() => null);
+		} catch (error) {
+			console.error("live_webrtc_create_failed", { sessionId, error: error instanceof Error ? error.message : String(error) });
+		}
+		const created = response?.ok ? parseLiveWebRTCCreateResponse(payload) : null;
+		if (!created) {
+			const createdId = (payload as { session?: { id?: unknown } } | null)?.session?.id;
+			if (response?.ok && typeof createdId === "string" && /^[\w-]{1,128}$/.test(createdId)) {
+				// Created but unusable: end it at once; whatever it billed goes to review.
+				this.liveSessionId = createdId;
+				await this.hangupLive();
+				await this.markBillingUnresolved("live_webrtc_create_response_invalid");
+				return fail(502, "live_webrtc_create_failed");
+			}
+			// OpenAI created nothing (or never answered), so nothing is billed.
+			this.usage.live_started = false;
+			await this.checkpointUsage(true);
+			await this.settle("cancelled", "live_webrtc_create_failed");
+			const providerMessage = (payload as { error?: { message?: unknown } } | null)?.error?.message;
+			if (response && response.status >= 400 && response.status < 500 && response.status !== 401 && response.status !== 403) {
+				return fail(400, "live_webrtc_offer_rejected", typeof providerMessage === "string" ? providerMessage.slice(0, 300) : undefined);
+			}
+			return fail(502, "live_webrtc_create_failed");
+		}
+		this.liveSessionId = created.liveSessionId;
+		this.providerSetupComplete = true;
+		// The call starts now: the first attach must land inside the replay window too.
+		this.liveSidebandSeenMs = this.liveSidebandSeenPersistedMs = Date.now();
+		await this.state.storage.put({ [STORAGE_LIVE_SESSION_ID]: created.liveSessionId, [STORAGE_USAGE]: this.usage,
+			[STORAGE_LIVE_SIDEBAND_SEEN]: this.liveSidebandSeenMs });
+		try {
+			this.session = await markRealtimeSessionConnected({
+				auth: authForSession(this.session, `live_webrtc_started:${this.session.session_id}`), sessionId: this.session.session_id,
+				providerSessionId: created.liveSessionId, expiresAt: new Date(this.deadlineMs).toISOString(),
+			});
+		} catch (error) {
+			console.error("live_webrtc_persist_failed", { sessionId, error });
+			await this.hangupLive();
+			await this.markBillingUnresolved("live_webrtc_persist_failed");
+			return fail(502, "live_webrtc_create_failed");
+		}
+		await this.scheduleWebRTCAlarm();
+		// Attached in the background, inside the sideband's 3 s replay; the answer goes back now.
+		this.state.waitUntil(this.ensureSideband());
+		this.scheduleDurationWarnings();
+		this.schedulePolicyRecheck();
+		return Response.json({ sdp: created.sdp, session: this.session }, { status: 201 });
+	}
+
+	/** POST /v1/live/sessions/{id}/close for a WebRTC call: the same close as a client session.end. */
+	private async closeLiveWebRTC(sessionId: string): Promise<Response> {
+		const stored = await this.state.storage.get<string>(STORAGE_SESSION_ID);
+		if (!stored || stored !== sessionId || await this.liveBillingDone()) return Response.json({ error: "realtime_session_not_active" }, { status: 409 });
+		await this.restoreStateIfEvicted(sessionId);
+		if (!this.webrtc) return Response.json({ error: "live_webrtc_session_required" }, { status: 409 });
+		if (!this.settled && !this.settling && !this.end) {
+			this.end = { reason: "client_requested", initiatedBy: "client" };
+			this.queueUpstreamEvent(() => this.requestLiveClose("completed", "client_requested_end"));
+			await this.upstreamEvents;
+		}
+		return Response.json({ status: this.settled ? "ended" : "ending" }, { status: 202 });
+	}
+
+	/** Phaseo's own events for a WebRTC call, which cannot travel on OpenAI's data channel. */
+	private async liveWebRTCStatus(sessionId: string): Promise<Response> {
+		const stored = await this.state.storage.get<string>(STORAGE_SESSION_ID);
+		if (!stored || stored !== sessionId || await this.liveBillingDone()) return Response.json({ active: false });
+		await this.restoreStateIfEvicted(sessionId);
+		return Response.json({
+			active: !this.settled,
+			standby: this.liveStandby,
+			sideband: this.upstream?.readyState === WebSocket.OPEN ? "attached" : "reattaching",
+			warnings: this.liveWarnings,
+		});
+	}
+
+	/** One sideband attach (or reattach) in flight at a time; resolves true once attached. */
+	private ensureSideband(): Promise<boolean> {
+		if (this.upstream?.readyState === WebSocket.OPEN) return Promise.resolve(true);
+		this.sidebandAttach ??= this.reattachSideband().finally(() => { this.sidebandAttach = null; });
+		return this.sidebandAttach;
+	}
+
+	private async reattachSideband(): Promise<boolean> {
+		const startedAt = Date.now();
+		for (const delay of LIVE_SIDEBAND_RETRY_MS) {
+			if (this.settled || !this.liveSessionId) return false;
+			if (delay) await new Promise((resolve) => setTimeout(resolve, Math.min(delay, Math.max(0, LIVE_SIDEBAND_REATTACH_BUDGET_MS - (Date.now() - startedAt)))));
+			if (this.settled) return false;
+			// Each attempt gets only what is left of the budget, so a stalled upgrade still ends in a hangup.
+			const remaining = LIVE_SIDEBAND_REATTACH_BUDGET_MS - (Date.now() - startedAt);
+			if (remaining <= 0) break;
+			if (await this.attachSideband(remaining)) return true;
+			if (Date.now() - startedAt >= LIVE_SIDEBAND_REATTACH_BUDGET_MS) break;
+		}
+		if (!this.settled) this.queueUpstreamEvent(() => this.endLiveWithoutSideband("live_sideband_lost"));
+		return false;
+	}
+
+	private async attachSideband(timeoutMs = LIVE_SIDEBAND_REATTACH_BUDGET_MS): Promise<boolean> {
+		if (!this.session || !this.liveSessionId) return false;
+		const key = resolveOpenAIKey();
+		if (!key) return false;
+		let socket: WebSocket;
+		try {
+			socket = await connectWebSocket(liveSidebandUrl(this.liveSessionId), { headers: await openAIRealtimeHeaders(key, this.session) }, timeoutMs);
+		} catch (error) {
+			console.warn("live_sideband_attach_failed", { sessionId: this.session.session_id, error: error instanceof Error ? error.message : String(error) });
+			return false;
+		}
+		if (this.settled) {
+			try { socket.close(1000, "realtime_relay_settled"); } catch { /* already closed */ }
+			return false;
+		}
+		await this.noteSidebandAttached();
+		this.upstream = socket;
+		socket.addEventListener("message", (event) => {
+			this.queueUpstreamEvent(() => this.handleUpstreamMessage(event.data, socket));
+		});
+		const lost = () => this.queueUpstreamEvent(() => this.handleSidebandLost(socket));
+		socket.addEventListener("close", lost);
+		socket.addEventListener("error", lost);
+		// A close requested while the sideband was down goes out now.
+		if (this.liveClosing) this.sendUpstream({ type: "session.close" });
+		return true;
+	}
+
+	/** The sideband dropped (network or a relay deploy); the call itself goes on in the browser. */
+	private async handleSidebandLost(socket: WebSocket) {
+		if (socket !== this.upstream || this.settled) return;
+		this.upstream = null;
+		console.warn("live_sideband_lost", { sessionId: this.session?.session_id });
+		// The gap to the next attach counts from here.
+		await this.noteSidebandSeen(true);
+		this.state.waitUntil(this.ensureSideband());
+	}
+
+	/** Records that the sideband is (or just was) attached; persisted at most every 500 ms. */
+	private async noteSidebandSeen(force = false) {
+		if (!this.webrtc) return;
+		const now = Date.now();
+		this.liveSidebandSeenMs = now;
+		if (!force && now - this.liveSidebandSeenPersistedMs < LIVE_SIDEBAND_SEEN_PERSIST_MS) return;
+		this.liveSidebandSeenPersistedMs = now;
+		await this.state.storage.put(STORAGE_LIVE_SIDEBAND_SEEN, now);
+	}
+
+	/**
+	 * An attach replays only the 3 s before it. After a longer gap (a slow reattach or a relay
+	 * restart) events may be missing, a whole delegated response among them, so the bill goes
+	 * to review instead of settling from what was seen. Voice seconds come from session.closed
+	 * and are complete either way.
+	 */
+	private async noteSidebandAttached() {
+		const lastSeen = this.liveSidebandSeenMs || ((await this.state.storage.get<number>(STORAGE_LIVE_SIDEBAND_SEEN)) ?? 0);
+		const gapMs = lastSeen > 0 ? Date.now() - lastSeen : 0;
+		if (gapMs > LIVE_SIDEBAND_REPLAY_SAFE_MS && !this.usage.live_final) {
+			this.usage.live_sideband_gap_ms = Math.max(toNumber(this.usage.live_sideband_gap_ms), gapMs);
+			console.warn("live_sideband_continuity_gap", { sessionId: this.session?.session_id, gapMs });
+			await this.checkpointUsage(true);
+		}
+		await this.noteSidebandSeen(true);
+	}
+
+	/** The sideband can't be reattached: hang up so nothing runs unbilled, then settle or review. */
+	private async endLiveWithoutSideband(reason: string) {
+		if (this.settled || this.settling || this.upstream?.readyState === WebSocket.OPEN) return;
+		this.noteEnd(reason);
+		await this.hangupLive();
+		if (this.liveUsageComplete()) {
+			const pending = await this.state.storage.get<PendingSettlement>(STORAGE_PENDING_SETTLEMENT);
+			await this.settle(pending?.status ?? "completed", pending?.reason ?? reason);
+			return;
+		}
+		await this.markBillingUnresolved(reason);
+	}
+
+	/**
+	 * REST hangup: ends the OpenAI session without a socket. Safe to repeat. Only a 2xx, or a
+	 * 404/409/410 for a session that is already gone, confirms it; anything else (429, 5xx, a
+	 * timeout, a network error) leaves a retry in storage for the alarm, with backoff, so a
+	 * still-running billable call is never abandoned.
+	 */
+	private async hangupLive(): Promise<boolean> {
+		if (this.liveHangupDone) return true;
+		if (!this.liveSessionId) return false;
+		const key = resolveOpenAIKey();
+		let status = "openai_key_missing";
+		if (key) {
+			try {
+				const response = await fetch(liveHangupUrl(this.liveSessionId), {
+					method: "POST",
+					headers: this.session ? await openAIRealtimeHeaders(key, this.session) : { Authorization: `Bearer ${key}` },
+					signal: AbortSignal.timeout(LIVE_HANGUP_TIMEOUT_MS),
+				});
+				status = String(response.status);
+				this.liveHangupDone = response.ok || response.status === 404 || response.status === 409 || response.status === 410;
+				if (!response.ok) console.warn("live_webrtc_hangup_status", { sessionId: this.session?.session_id, status: response.status });
+			} catch (error) {
+				status = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "timeout" : "network_error";
+				console.error("live_webrtc_hangup_failed", { sessionId: this.session?.session_id, error: error instanceof Error ? error.message : String(error) });
+			}
+		}
+		if (this.liveHangupDone) {
+			if (this.liveHangup) {
+				this.liveHangup = null;
+				await this.state.storage.delete(STORAGE_LIVE_HANGUP);
+			}
+			return true;
+		}
+		const attempts = (this.liveHangup?.attempts ?? 0) + 1;
+		this.liveHangup = {
+			attempts,
+			next_at_ms: Date.now() + LIVE_HANGUP_RETRY_MS[Math.min(attempts - 1, LIVE_HANGUP_RETRY_MS.length - 1)],
+			last_status: status,
+			...(this.liveHangup?.billing_done ? { billing_done: true } : {}),
+		};
+		await this.state.storage.put(STORAGE_LIVE_HANGUP, this.liveHangup);
+		return false;
+	}
+
+	/** Whether billing is recorded and only an unconfirmed hangup is left here. */
+	private async liveBillingDone(): Promise<boolean> {
+		const hangup = this.liveHangup ?? (await this.state.storage.get<LiveHangupState>(STORAGE_LIVE_HANGUP)) ?? null;
+		return hangup?.billing_done === true;
+	}
+
+	/**
+	 * Clears this object once the bill is recorded (settled or under review). A WebRTC call whose
+	 * hangup OpenAI hasn't confirmed keeps just enough to retry it from the alarm.
+	 */
+	private async clearStorageAfterBilling() {
+		const hangup = this.webrtc && !this.liveHangupDone && !this.usage.live_final && this.liveSessionId && this.session
+			? this.liveHangup : null;
+		await this.state.storage.deleteAll();
+		if (!hangup) {
+			await this.state.storage.deleteAlarm();
+			return;
+		}
+		this.liveHangup = { ...hangup, billing_done: true };
+		await this.state.storage.put({
+			[STORAGE_SESSION_ID]: this.session!.session_id,
+			[STORAGE_LIVE_TRANSPORT]: "webrtc",
+			[STORAGE_LIVE_SESSION_ID]: this.liveSessionId!,
+			[STORAGE_DEADLINE]: this.deadlineMs,
+			[STORAGE_LIVE_HANGUP]: this.liveHangup,
+		});
+		await this.state.storage.setAlarm(Math.max(Date.now(), this.liveHangup.next_at_ms));
+	}
+
+	/** The alarm after billing: retry the hangup until OpenAI confirms it. */
+	private async retryLiveHangup(state: LiveHangupState) {
+		this.settled = true;
+		this.webrtc = true;
+		this.liveHangup = state;
+		this.liveSessionId ??= (await this.state.storage.get<string>(STORAGE_LIVE_SESSION_ID)) ?? null;
+		this.deadlineMs = (await this.state.storage.get<number>(STORAGE_DEADLINE)) ?? this.deadlineMs;
+		if (Date.now() < state.next_at_ms) {
+			await this.state.storage.setAlarm(state.next_at_ms);
+			return;
+		}
+		const done = await this.hangupLive();
+		const abandoned = !done && this.deadlineMs > 0 && Date.now() > this.deadlineMs + LIVE_HANGUP_GIVE_UP_AFTER_DEADLINE_MS;
+		if (done || abandoned) {
+			// Past OpenAI's own duration cap the session is over whatever the hangup says.
+			if (abandoned) console.error("live_webrtc_hangup_abandoned", { liveSessionId: this.liveSessionId, attempts: this.liveHangup?.attempts });
+			await this.state.storage.deleteAll();
+			await this.state.storage.deleteAlarm();
+			return;
+		}
+		await this.state.storage.setAlarm(this.liveHangup!.next_at_ms);
+	}
+
+	private liveUsageComplete(): boolean {
+		return this.usage.live_final === true && !this.usage.live_pending_responses?.length
+			&& !this.usage.live_tool_calls?.some((call) => !call.done);
+	}
+
+	/**
+	 * Next heartbeat: the duration cap, a final-usage deadline or a hangup retry if sooner. Once
+	 * the call is ending, the (passed) duration cap no longer counts, so alarms stay spaced.
+	 */
+	private async scheduleWebRTCAlarm() {
+		const now = Date.now();
+		const ending = this.liveClosing || this.settling || this.end != null;
+		const deadlines = [ending ? 0 : this.deadlineMs, this.liveDrainDeadlineMs, this.liveHangup?.next_at_ms ?? 0].filter((value) => value > 0);
+		await this.state.storage.setAlarm(Math.max(now, Math.min(now + LIVE_WEBRTC_HEARTBEAT_MS, ...deadlines)));
+	}
+
+	private async webrtcAlarm(sessionId: string) {
+		const hangup = this.liveHangup ?? (await this.state.storage.get<LiveHangupState>(STORAGE_LIVE_HANGUP)) ?? null;
+		if (hangup?.billing_done) {
+			await this.retryLiveHangup(hangup);
+			return;
+		}
+		await this.restoreStateIfEvicted(sessionId);
+		if (this.settled) return;
+		if (this.liveHangup && !this.liveHangupDone && Date.now() >= this.liveHangup.next_at_ms) await this.hangupLive();
+		if (this.upstream?.readyState === WebSocket.OPEN) await this.noteSidebandSeen();
+		const pending = this.pendingSettlement ?? (await this.state.storage.get<PendingSettlement>(STORAGE_PENDING_SETTLEMENT)) ?? null;
+		const now = Date.now();
+		if (pending?.phase === "settle") {
+			// A settlement retry: the call is already over.
+			await this.settle(pending.status, pending.reason);
+			return;
+		}
+		if (pending && this.liveDrainDeadlineMs > 0 && now >= this.liveDrainDeadlineMs) {
+			this.queueUpstreamEvent(async () => { await this.hangupLive(); await this.settle(pending.status, "live_final_usage_timeout"); });
+			await this.upstreamEvents;
+			return;
+		}
+		if (!pending && !this.liveClosing && !this.end) {
+			if (this.deadlineMs > 0 && now >= this.deadlineMs) {
+				await this.forceAuthoritativeUsage("expired", "realtime_max_duration");
+			} else {
+				this.warnDurationApproaching(now);
+				// A quiet call still gets its key, workspace, funds and holds rechecked.
+				if (now - this.lastUsagePersistAt >= RELAY_POLICY_RECHECK_INTERVAL_MS) {
+					await this.persistUsage().catch((error) => console.error("realtime_relay_policy_recheck_failed", error));
+				}
+			}
+		}
+		if (this.settled) return;
+		if (this.upstream?.readyState !== WebSocket.OPEN) this.state.waitUntil(this.ensureSideband());
+		await this.scheduleWebRTCAlarm();
+	}
+
+	/** max_duration_approaching from the heartbeat, so it survives a relay restart. */
+	private warnDurationApproaching(now: number) {
+		if (this.deadlineMs <= 0) return;
+		for (const seconds of REALTIME_DURATION_WARNING_SECONDS) {
+			const remaining = this.deadlineMs - now;
+			if (remaining > seconds * 1000 || remaining <= 0) continue;
+			this.warnOnce("max_duration_approaching", String(seconds),
+				"The call reaches the provider's maximum session length soon and will then end.",
+				{ seconds_remaining: Math.max(0, Math.round(remaining / 1000)), expires_at: new Date(this.deadlineMs).toISOString() });
+		}
+	}
+
+	/** session.warning goes to the client socket, and for WebRTC calls to the status endpoint. */
+	private emitWarning(event: ReturnType<typeof buildSessionWarningEvent>) {
+		this.sendClient(event);
+		if (!this.webrtc) return;
+		this.liveWarnings = [...this.liveWarnings, { ...event, at: new Date().toISOString() }].slice(-LIVE_MAX_WARNINGS);
+		this.state.waitUntil(this.state.storage.put(STORAGE_LIVE_WARNINGS, { warnings: this.liveWarnings, sent: [...this.warningsSent] }));
+	}
+
 	/** The provider's session cap starts when the relay claims the session. */
 	private startClock() {
 		if (!this.session) return;
 		this.claimedAtMs = Date.now();
 		this.deadlineMs = this.claimedAtMs
 			+ realtimeMaxDurationSeconds(providerFromSession(this.session), this.session.model_id) * 1000;
+	}
+
+	private async waitForSessionCreated(timeoutMs: number, failure: string, handshake?: unknown) {
+		const ready = new Promise<boolean>((resolve) => {
+			const timer = setTimeout(() => resolve(false), timeoutMs);
+			this.sessionCreatedWaiter = (ok) => { clearTimeout(timer); resolve(ok); };
+		});
+		this.attachUpstream();
+		if (handshake) this.sendUpstream(handshake);
+		const setUp = await ready;
+		this.sessionCreatedWaiter = null;
+		if (!setUp) throw new Error(failure);
 	}
 
 	private async connectProvider() {
@@ -771,7 +1296,7 @@ export class RealtimeRelayDurableObject {
 			const key = resolveOpenAIKey();
 			if (!key) throw new Error("openai_key_missing");
 			if (this.isLive) {
-				const start = liveStartEvent(liveConfig(this.session.metadata), voice ?? "marin", instructions);
+				const start = liveStartEvent(liveConfig(this.session.metadata), voice ?? "marin", instructions, this.session.model_id);
 				this.upstream = await connectWebSocket("wss://api.openai.com/v1/live/sessions",
 					{ headers: await openAIRealtimeHeaders(key, this.session) });
 				if (this.settled || this.clientGoneHandled) { this.closeUpstream("client_gone_before_live_start"); return; }
@@ -851,20 +1376,20 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 
-		if (provider === MISTRAL_REALTIME_PROVIDER) {
+		if (isMistralRealtimeProvider(provider)) {
 			// Header auth from the relay. Audio is only accepted after Mistral's
 			// session.created, so wait for it before the client hears relay.connected.
-			const key = resolveMistralRealtimeKey();
+			const key = resolveMistralRealtimeKey(provider);
 			if (!key) throw new Error("mistral_key_missing");
-			this.upstream = await connectWebSocket(mistralRealtimeUrl(model), { headers: { Authorization: `Bearer ${key}` } });
-			const ready = new Promise<boolean>((resolve) => {
-				const timer = setTimeout(() => resolve(false), MISTRAL_REALTIME_SETUP_TIMEOUT_MS);
-				this.mistralSetupWaiter = (ok) => { clearTimeout(timer); resolve(ok); };
-			});
-			this.attachUpstream();
-			const setUp = await ready;
-			this.mistralSetupWaiter = null;
-			if (!setUp && !this.providerSetupComplete) throw new Error("mistral_setup_timeout");
+			this.upstream = await connectWebSocket(mistralRealtimeUrl(model, provider), { headers: { Authorization: `Bearer ${key}` } });
+			await this.waitForSessionCreated(MISTRAL_REALTIME_SETUP_TIMEOUT_MS, "mistral_setup_timeout");
+			return;
+		}
+
+		if (provider === "meta") {
+			const handshake = museHandshake(this.env.MODEL_API_KEY?.trim() || this.env.META_MODEL_API_KEY, model, voice, instructions);
+			this.upstream = await connectWebSocket("wss://api.meta.ai/v1/voice/realtime", undefined, 10_000);
+			await this.waitForSessionCreated(10_000, "meta_realtime_setup_failed", handshake);
 			return;
 		}
 
@@ -913,10 +1438,8 @@ export class RealtimeRelayDurableObject {
 				model: this.session.provider_model_id ?? this.session.model_id.split("/").pop() ?? this.session.model_id,
 				voice: this.session.voice ?? undefined,
 				instructions: typeof metadata.instructions === "string" ? metadata.instructions : undefined,
-				thinkingLevel:
-					thinkingLevel === "low" || thinkingLevel === "medium" || thinkingLevel === "high"
-						? thinkingLevel
-						: null,
+				thinkingLevel: isGoogleLiveThinkingLevel(thinkingLevel) ? thinkingLevel : null,
+				translation: normalizeGoogleLiveTranslation(metadata.translation),
 				resumptionHandle: handle,
 			}),
 		}));
@@ -929,9 +1452,9 @@ export class RealtimeRelayDurableObject {
 			this.queueUpstreamEvent(() => this.handleUpstreamMessage(event.data, upstream));
 		});
 		upstream.addEventListener("close", (event) => {
-			// A Mistral or Scribe socket that closes during setup ends the wait at once.
+			// A provider socket that closes during setup ends the wait at once.
 			if (upstream === this.upstream) {
-				this.mistralSetupWaiter?.(false);
+				this.sessionCreatedWaiter?.(false);
 				this.scribeSetupWaiter?.(false);
 			}
 			this.queueUpstreamEvent(() => this.handleUpstreamClose(event, upstream));
@@ -1045,7 +1568,7 @@ export class RealtimeRelayDurableObject {
 			return;
 		}
 		const provider = this.session ? providerFromSession(this.session) : null;
-		if (provider === MISTRAL_REALTIME_PROVIDER && type === "session.update") {
+		if (isMistralRealtimeProvider(provider) && type === "session.update") {
 			// Transcription settings only; the audio format stays what the relay meters.
 			// Mistral fixes the settings at the first audio chunk and errors on later updates.
 			const update = sanitizeMistralSessionUpdate(message as unknown as Record<string, unknown>, this.session?.provider_model_id);
@@ -1157,8 +1680,12 @@ export class RealtimeRelayDurableObject {
 			this.sendGoogleAudio(message.audio, validated.durationMs);
 			return;
 		}
+		if (provider === "meta") {
+			this.sendUpstream(museAudio(message.audio));
+			return;
+		}
 		this.sendUpstream({
-			type: provider === MISTRAL_REALTIME_PROVIDER ? "input_audio.append" : "input_audio_buffer.append",
+			type: isMistralRealtimeProvider(provider) ? "input_audio.append" : "input_audio_buffer.append",
 			audio: message.audio,
 		});
 	}
@@ -1171,40 +1698,85 @@ export class RealtimeRelayDurableObject {
 	 * the backend's usage like any other response.
 	 */
 	private forwardLiveToolEvent(message: Record<string, unknown>) {
-		const reject = (reason: string) => this.sendClient({ type: "relay.client_event_rejected", event_type: message.type, reason });
+		const reason = this.applyLiveToolEvent(message);
+		if (reason) this.sendClient({ type: "relay.client_event_rejected", event_type: message.type, reason });
+	}
+
+	/**
+	 * Checks one tool event (a function_call_output or the response.create after it) and sends it
+	 * upstream: the relay's provider socket, or the sideband on a WebRTC call. Returns why it was
+	 * refused, or null once sent.
+	 */
+	private applyLiveToolEvent(message: Record<string, unknown>): string | null {
 		if (!this.acceptingAudio || !this.providerSetupComplete || this.liveClosing || this.end) {
-			reject("realtime_session_not_accepting_input");
-			return;
+			return "realtime_session_not_accepting_input";
 		}
 		const eventId = typeof message.event_id === "string" && /^[\w.:-]{1,64}$/.test(message.event_id) ? message.event_id : undefined;
 		if (message.type === "response.item.create") {
 			const item = message.item && typeof message.item === "object" ? message.item as Record<string, unknown> : {};
 			const callId = getStringField(item, "call_id");
 			if (item.type !== "function_call_output" || !callId || !this.usage.live_function_call_ids?.includes(callId)) {
-				reject("live_function_call_unknown");
-				return;
+				return "live_function_call_unknown";
 			}
-			if (this.liveAnsweredCalls.has(callId)) {
-				reject("live_function_call_already_answered");
-				return;
-			}
+			if (this.liveAnsweredCalls.has(callId)) return "live_function_call_already_answered";
 			const output = item.output;
 			if (typeof output !== "string" || new TextEncoder().encode(output).byteLength > LIVE_MAX_FUNCTION_OUTPUT_BYTES) {
-				reject("live_function_output_invalid");
-				return;
+				return "live_function_output_invalid";
 			}
 			this.liveAnsweredCalls.add(callId);
 			this.liveToolOutputsPending += 1;
 			this.sendUpstream({ type: "response.item.create", ...(eventId ? { event_id: eventId } : {}),
 				item: { type: "function_call_output", call_id: callId, output } });
-			return;
+			return null;
 		}
-		if (this.liveToolOutputsPending <= 0) {
-			reject("live_response_create_requires_tool_output");
-			return;
-		}
+		if (this.liveToolOutputsPending <= 0) return "live_response_create_requires_tool_output";
 		this.liveToolOutputsPending = 0;
 		this.sendUpstream({ type: "response.create", ...(eventId ? { event_id: eventId } : {}) });
+		return null;
+	}
+
+	/**
+	 * POST /v1/live/sessions/{id}/function_call_output for a WebRTC call. The browser's data channel
+	 * can't send tool events (only close and mute), so the app's server posts each output here and
+	 * this object sends it on the sideband, with the same checks as the WebSocket relay.
+	 */
+	private async liveWebRTCToolOutput(sessionId: string, request: Request): Promise<Response> {
+		const refuse = (status: number, error: string) => Response.json({ error }, { status });
+		const stored = await this.state.storage.get<string>(STORAGE_SESSION_ID);
+		if (!stored || stored !== sessionId || await this.liveBillingDone()) return refuse(409, "realtime_session_not_active");
+		await this.restoreStateIfEvicted(sessionId);
+		if (!this.webrtc) return refuse(409, "live_webrtc_session_required");
+		const body = await request.json().catch(() => null) as { call_id?: unknown; output?: unknown; create_response?: unknown } | null;
+		const callId = typeof body?.call_id === "string" ? body.call_id : "";
+		if (!callId || typeof body?.output !== "string" || (body.create_response !== undefined && typeof body.create_response !== "boolean")) {
+			return refuse(400, "live_function_output_invalid");
+		}
+		await this.restoreLiveToolAnswers();
+		// The app may have seen the call on the data channel before the sideband delivered it here.
+		// Sideband events update this.usage as they arrive, so the wait is bounded by time alone.
+		for (const waitUntil = Date.now() + LIVE_TOOL_CALL_WAIT_MS;
+			!this.usage.live_function_call_ids?.includes(callId) && Date.now() < waitUntil && !this.settled;) {
+			await new Promise((resolve) => setTimeout(resolve, LIVE_TOOL_CALL_POLL_MS));
+		}
+		// Checked right before sending: a send on a closed sideband is dropped, and the call must stay answerable.
+		if (this.upstream?.readyState !== WebSocket.OPEN) return refuse(503, "live_sideband_reattaching");
+		const reason = this.applyLiveToolEvent({ type: "response.item.create", item: { type: "function_call_output", call_id: callId, output: body.output } })
+			?? (body.create_response === false ? null : this.applyLiveToolEvent({ type: "response.create" }));
+		await this.state.storage.put(STORAGE_LIVE_TOOL_ANSWERS, { answered: [...this.liveAnsweredCalls], pending: this.liveToolOutputsPending });
+		if (!reason) return Response.json({ status: "accepted", response_requested: body.create_response !== false }, { status: 202 });
+		const status = reason === "live_function_call_unknown" ? 404
+			: reason === "live_function_output_invalid" ? 400 : 409;
+		return refuse(status, reason);
+	}
+
+	/** The answered calls survive an eviction on a WebRTC call; a fresh instance reloads them once. */
+	private liveToolAnswersLoad: Promise<void> | null = null;
+	private restoreLiveToolAnswers(): Promise<void> {
+		this.liveToolAnswersLoad ??= this.state.storage.get<{ answered: string[]; pending: number }>(STORAGE_LIVE_TOOL_ANSWERS).then((saved) => {
+			for (const callId of saved?.answered ?? []) this.liveAnsweredCalls.add(callId);
+			if (saved && this.liveToolOutputsPending === 0) this.liveToolOutputsPending = saved.pending;
+		});
+		return this.liveToolAnswersLoad;
 	}
 
 	/**
@@ -1528,7 +2100,7 @@ export class RealtimeRelayDurableObject {
 	private async handleMistralEvent(event: Record<string, unknown>, type: string, forward: () => void): Promise<boolean> {
 		if (type === "session.created") {
 			this.providerSetupComplete = true;
-			this.mistralSetupWaiter?.(true);
+			this.sessionCreatedWaiter?.(true);
 			return false;
 		}
 		if (type === "transcription.text.delta" || type === "transcription.segment") {
@@ -1564,17 +2136,44 @@ export class RealtimeRelayDurableObject {
 		if (provider === "google-ai-studio") {
 			return Boolean(event.usageMetadata || event.serverContent);
 		}
-		if (provider === MISTRAL_REALTIME_PROVIDER) return type === "transcription.done";
+		if (isMistralRealtimeProvider(provider)) return type === "transcription.done";
 		return OPENAI_BILLING_EVENT_TYPES.has(type);
 	}
 
 	private async handleUpstreamMessage(raw: unknown, socket?: WebSocket) {
-		const text = await parseMessageData(raw);
+		let text = await parseMessageData(raw);
 		if (!text) return;
+		if (this.session && providerFromSession(this.session) === "meta") {
+			if (socket && socket !== this.upstream) return;
+			const frame = museServerEvent(parseJson(text));
+			if (!this.providerSetupComplete) {
+				if (frame.type !== "session.created") {
+					this.sessionCreatedWaiter?.(false);
+					return;
+				}
+				this.usage.provider_connected_at_ms = Date.now();
+				await this.checkpointUsage(true);
+				this.providerSetupComplete = true;
+				this.sessionCreatedWaiter?.(true);
+			}
+			text = JSON.stringify(frame);
+		}
 		this.lastActivityAt = Date.now();
+		// Any sideband frame (reflected audio included) shows it is still attached.
+		if (this.webrtc && socket && socket === this.upstream) await this.noteSidebandSeen();
 		// Bounds the billed duration of an xAI session if this object is evicted.
 		if (this.upstream && this.usage.provider_connected_at_ms) this.usage.provider_last_seen_ms = this.lastActivityAt;
 		const event = parseJson(text);
+		if (this.webrtc && event) {
+			// The sideband reflects the call's audio (never needed here) and replays its last 3 s
+			// on every attach; replayed events keep their event_id and are ingested once.
+			if (isLiveSidebandAudioEvent(getStringField(event, "type"))) return;
+			const eventId = getStringField(event, "event_id");
+			if (eventId) {
+				if (this.liveSeenEventIds.includes(eventId)) return;
+				this.liveSeenEventIds = [...this.liveSeenEventIds, eventId].slice(-LIVE_MAX_SEEN_EVENT_IDS);
+			}
+		}
 		// A replaced or abandoned connection has nothing left to say: resumption only
 		// starts between turns, so its late frames are stale duplicates.
 		if (socket && socket !== this.upstream && socket !== this.resumeSocket) return;
@@ -1614,11 +2213,19 @@ export class RealtimeRelayDurableObject {
 		const provider = providerFromSession(this.session);
 		const type = getStringField(event, "type");
 		if (this.isLive) {
-			this.usage = { ...this.usage, ...ingestLiveUsage(this.usage, event) };
+			// ingestLiveUsage copies the current usage and deletes a split the latest event doesn't
+			// carry; merging it back over this.usage would resurrect the stale split.
+			this.usage = ingestLiveUsage(this.usage, event);
 			if (type === "session.closed") this.liveCloseReason = getStringField(event, "reason");
 			if (LIVE_BILLING_EVENT_TYPES.has(type)) await this.checkpointUsage(true);
 			forward();
-			if (type === "session.started") {
+			if (this.webrtc && (type === "session.paused" || type === "session.resumed")) {
+				this.liveStandby = type === "session.paused";
+				await this.state.storage.put(STORAGE_LIVE_STANDBY, this.liveStandby);
+			}
+			// A WebRTC session is marked connected when OpenAI creates it.
+			if (type === "session.started" && this.webrtc) this.providerSetupComplete = true;
+			else if (type === "session.started") {
 				this.providerSetupComplete = true;
 				this.session = await markRealtimeSessionConnected({
 					auth: authForSession(this.session, `live_started:${this.session.session_id}`), sessionId: this.session.session_id,
@@ -1627,7 +2234,17 @@ export class RealtimeRelayDurableObject {
 				});
 				if (this.liveClosing) this.sendUpstream({ type: "session.close" });
 			}
-			if (type === "error") { await this.requestLiveClose("failed", "live_provider_error"); return; }
+			if (type === "error") {
+				// On WebRTC the sideband also mirrors errors for events the browser sent on its data
+				// channel (recorded 2026-11-20: a bad session.update gave invalid_request_error). The
+				// browser's mistake must not end the call; OpenAI sends session.closed if it ends it.
+				if (this.webrtc) {
+					const error = getRecordField(event, "error") ?? {};
+					console.warn("live_webrtc_error_event", { sessionId: this.session.session_id, type: getStringField(error, "type"), code: getStringField(error, "code") });
+					return;
+				}
+				await this.requestLiveClose("failed", "live_provider_error"); return;
+			}
 			if (LIVE_BILLING_EVENT_TYPES.has(type)) {
 				if (type !== "response.event" || getRecordField(event, "event")?.response
 					|| getRecordField(event, "event")?.type === "response.output_item.done") {
@@ -1635,17 +2252,19 @@ export class RealtimeRelayDurableObject {
 					const priced = priceLiveUsage(this.usage, liveConfig(this.session.metadata));
 					this.sendClient({ type: "relay.live_usage", seconds: this.usage.live_seconds ?? 0,
 						voice_nanos: priced.live_voice_nanos, backend_nanos: priced.live_backend_nanos,
-						tool_nanos: priced.live_tool_nanos, usage: liveUsageMeters(this.usage),
+						tool_nanos: priced.live_tool_nanos, usage: liveUsageMeters(this.usage, liveConfig(this.session.metadata).voiceCard),
 						response_count: this.usage.live_responses?.length ?? 0,
 						pending_response_count: this.usage.live_pending_responses?.length ?? 0 });
 				}
 			}
-			if (this.usage.live_final && !this.usage.live_pending_responses?.length && !this.usage.live_tool_calls?.some((call) => !call.done)) {
+			if (this.liveUsageComplete()) {
 				const pending = await this.state.storage.get<PendingSettlement>(STORAGE_PENDING_SETTLEMENT);
 				// GPT Live expires a session that gets no audio for about 30 s
 				// (recorded 2026-10-22: session.closed reason "expired" at 30.5 s).
+				// On WebRTC the browser ends the call itself (data channel close or hangup).
 				await this.settle(pending?.status ?? "completed", pending?.reason
-					?? (this.liveCloseReason === "expired" ? "live_session_expired" : "live_session_closed"));
+					?? (this.webrtc ? liveWebRTCCloseReason(this.liveCloseReason)
+						: this.liveCloseReason === "expired" ? "live_session_expired" : "live_session_closed"));
 			}
 			return;
 		}
@@ -1655,7 +2274,7 @@ export class RealtimeRelayDurableObject {
 		}
 		if (type === "session.updated" || event.setupComplete) this.providerSetupComplete = true;
 		if (provider === ELEVENLABS_PROVIDER && await this.handleElevenLabsSetupEvent(event, type)) return;
-		if (provider === MISTRAL_REALTIME_PROVIDER && await this.handleMistralEvent(event, type, forward)) return;
+		if (isMistralRealtimeProvider(provider) && await this.handleMistralEvent(event, type, forward)) return;
 		if (event.error && !this.providerSetupComplete) {
 			forward();
 			await this.settle("failed", "provider_session_setup_failed");
@@ -1664,6 +2283,7 @@ export class RealtimeRelayDurableObject {
 		const flagsBefore = this.billingFlagsKey();
 		const providerStateBefore = provider === "google-ai-studio" ? JSON.stringify(this.providerState) : "";
 		let completedTurn: { usage: Record<string, unknown>; responseId: string | null } | null = null;
+		let translateUsageAdded = false;
 		let inputCleared = false;
 
 		if (provider === "openai") {
@@ -1788,6 +2408,10 @@ export class RealtimeRelayDurableObject {
 					this.warnGoogleClosing(secondsRemaining);
 				}
 			}
+			// Live Translate streams without turns: there is no turnComplete, and each
+			// usageMetadata is the usage of that stretch of audio (about one second),
+			// not a running total for a turn. It is billed as it arrives.
+			const translate = this.isGoogleTranslateSession();
 			const serverContent = getRecordField(event, "serverContent");
 			if (serverContent) {
 				const interactionStatus =
@@ -1797,7 +2421,7 @@ export class RealtimeRelayDurableObject {
 				const parts = modelTurn ? getArrayField<Record<string, unknown>>(modelTurn, "parts") : [];
 				for (const part of parts) {
 					const inlineData = getRecordField(part, "inlineData");
-					if (inlineData || getStringField(part, "text")) {
+					if ((inlineData || getStringField(part, "text")) && !translate) {
 						this.beginGoogleTurn();
 						this.markResponseInFlight();
 					}
@@ -1814,7 +2438,17 @@ export class RealtimeRelayDurableObject {
 				}
 			}
 			const usageMetadata = getRecordField(event, "usageMetadata");
-			if (usageMetadata) {
+			if (usageMetadata && translate) {
+				const delta = googleUsageSnapshot(usageMetadata);
+				this.usage = addTokenUsage(this.usage, delta);
+				// Translated speech was delivered and billed: the call has a successful response.
+				if (toNumber(delta.output_audio_tokens) + toNumber(delta.output_text_tokens) > 0) {
+					this.markProviderResponseCompleted();
+				}
+				// The audio this usage covers is now billed exactly, so nothing is left to estimate.
+				this.clearResponseState(true);
+				translateUsageAdded = true;
+			} else if (usageMetadata) {
 				this.beginGoogleTurn();
 				this.providerState.googleTurnUsage = mergeGoogleUsageSnapshot(
 					this.providerState.googleTurnUsage,
@@ -1828,13 +2462,19 @@ export class RealtimeRelayDurableObject {
 		// Journal before forwarding: a crash after the client saw this event
 		// must not lose the usage or in-flight state it implies.
 		const flagsChanged = flagsBefore !== this.billingFlagsKey();
-		await this.checkpointUsage(flagsChanged || completedTurn != null);
+		await this.checkpointUsage(flagsChanged || completedTurn != null || translateUsageAdded);
 		if (provider === "google-ai-studio" && providerStateBefore !== JSON.stringify(this.providerState)) {
 			await this.persistProviderState();
 		}
 		forward();
 
 		if (type === "response.output_audio.delta" && isDurationBilledRealtimeProvider(provider)) void this.maybePersistUsage();
+		if (translateUsageAdded) {
+			void this.maybePersistUsage();
+			// Translate sends no turnComplete, so a pending session.end or disconnect finishes
+			// here, once the usage for the audio sent so far has arrived.
+			await this.afterResponseComplete();
+		}
 		if (completedTurn) {
 			await this.persistUsage();
 			if (completedTurn.responseId !== "") {
@@ -2274,7 +2914,7 @@ export class RealtimeRelayDurableObject {
 			if (this.responseInFlight) this.sendUpstream({ type: "response.cancel" });
 		} else if (provider === "google-ai-studio") {
 			this.sendUpstream({ realtimeInput: { audioStreamEnd: true } });
-		} else if (provider === MISTRAL_REALTIME_PROVIDER) {
+		} else if (isMistralRealtimeProvider(provider)) {
 			this.sendUpstream({ type: "input_audio.flush" });
 			this.sendUpstream({ type: "input_audio.end" });
 		}
@@ -2305,7 +2945,9 @@ export class RealtimeRelayDurableObject {
 		const now = Date.now();
 		if (!force && now - this.lastUsageCheckpointAt < RELAY_USAGE_CHECKPOINT_INTERVAL_MS) return;
 		this.lastUsageCheckpointAt = now;
-		await this.state.storage.put(STORAGE_USAGE, this.usage);
+		// Sideband event ids go with the usage they produced, so a replay after a restart is skipped.
+		if (this.webrtc) await this.state.storage.put({ [STORAGE_USAGE]: this.usage, [STORAGE_LIVE_EVENT_IDS]: this.liveSeenEventIds });
+		else await this.state.storage.put(STORAGE_USAGE, this.usage);
 	}
 
 	private async persistProviderState() {
@@ -2354,6 +2996,8 @@ export class RealtimeRelayDurableObject {
 		this.session = updated;
 		if (["completed", "failed", "cancelled", "expired"].includes(updated.status)) {
 			this.acceptingAudio = false;
+			// A WebRTC call doesn't end with our sockets: hang it up at OpenAI too.
+			if (this.webrtc) await this.hangupLive();
 			this.closeSockets("realtime_session_terminal");
 			return;
 		}
@@ -2488,7 +3132,7 @@ export class RealtimeRelayDurableObject {
 		const key = `${code}:${threshold}`;
 		if (this.warningsSent.has(key)) return;
 		this.warningsSent.add(key);
-		this.sendClient(buildSessionWarningEvent(code, message, extra));
+		this.emitWarning(buildSessionWarningEvent(code, message, extra));
 	}
 
 	/**
@@ -2505,7 +3149,7 @@ export class RealtimeRelayDurableObject {
 		this.policyBlockReason = reason;
 		if (this.policyGraceTimer != null) return;
 		const endsAt = Date.now() + RELAY_POLICY_GRACE_MS;
-		this.sendClient(buildSessionWarningEvent("policy_blocked",
+		this.emitWarning(buildSessionWarningEvent("policy_blocked",
 			reason.includes("provider_not_available")
 				? "This provider is no longer allowed for the workspace. The call ends soon unless the change is undone."
 				: "A workspace policy now blocks this call. The call ends soon unless the change is undone.",
@@ -2535,7 +3179,7 @@ export class RealtimeRelayDurableObject {
 		this.policyGraceTimer = null;
 		this.policyGraceExpired = false;
 		this.policyBlockReason = null;
-		this.sendClient(buildSessionWarningEvent("policy_blocked",
+		this.emitWarning(buildSessionWarningEvent("policy_blocked",
 			"The policy change was undone. The call continues.", { status: "cleared" }));
 	}
 
@@ -2654,6 +3298,10 @@ export class RealtimeRelayDurableObject {
 			clearTimeout(this.drainTimer);
 			this.drainTimer = null;
 		}
+		if (this.liveFinalTimer != null) {
+			clearTimeout(this.liveFinalTimer);
+			this.liveFinalTimer = null;
+		}
 		if (this.idleTimer != null) {
 			clearTimeout(this.idleTimer);
 			this.idleTimer = null;
@@ -2719,16 +3367,20 @@ export class RealtimeRelayDurableObject {
 		this.noteEnd(reason);
 		if (this.isLive) {
 			try { assertLiveFinalUsage(this.usage); }
-			catch {
+			catch (error) {
+				// A sideband gap past OpenAI's replay may hide a delegated response: the usage is only
+				// a lower bound, which the review captures while an admin decides the rest.
+				const gap = error instanceof Error && error.message === "live_sideband_continuity_gap";
 				const needsDrain = this.usage.live_started && (!this.usage.live_final
 					|| this.usage.live_pending_responses?.length
 					|| this.usage.live_tool_calls?.some((call) => !call.done));
 				// A complete but invalid snapshot cannot be repaired by closing again.
-				// Avoid recursing through requestLiveClose() back into settlement.
-				if (needsDrain && this.upstream?.readyState === WebSocket.OPEN && !this.liveClosing) {
+				// Avoid recursing through requestLiveClose() back into settlement. A WebRTC call
+				// can still be closed without its sideband (hangup, then reattach for the usage).
+				if (needsDrain && (this.upstream?.readyState === WebSocket.OPEN || this.webrtc) && !this.liveClosing) {
 					await this.requestLiveClose(status, reason); return false;
 				}
-				return this.markBillingUnresolved("live_authoritative_usage_pending");
+				return this.markBillingUnresolved(gap ? "live_sideband_continuity_gap" : "live_authoritative_usage_pending");
 			}
 		}
 		const provider = providerFromSession(this.session);
@@ -2789,8 +3441,7 @@ export class RealtimeRelayDurableObject {
 			this.settled = true;
 			// Successful sessions have no Durable Object state worth retaining.
 			// Clearing all storage also lets Cloudflare clean up the stored object.
-			await this.state.storage.deleteAll();
-			await this.state.storage.deleteAlarm();
+			await this.clearStorageAfterBilling();
 			console.info("realtime_relay_settled", {
 				sessionId: this.session.session_id,
 				status,
@@ -2834,6 +3485,8 @@ export class RealtimeRelayDurableObject {
 		if (!this.session) return false;
 		this.acceptingAudio = false;
 		this.clearTimers();
+		// Never leave a WebRTC call running once nothing is watching its usage.
+		if (this.webrtc && !this.usage.live_final) await this.hangupLive();
 		await this.state.storage.put({
 			[STORAGE_SESSION_ID]: this.session.session_id,
 			[STORAGE_USAGE]: this.usage,
@@ -2854,9 +3507,9 @@ export class RealtimeRelayDurableObject {
 			});
 			this.settled = true;
 			// The authoritative unresolved record now lives in Supabase and this
-			// terminal session is not retried through the Durable Object.
-			await this.state.storage.deleteAll();
-			await this.state.storage.deleteAlarm();
+			// terminal session is not retried through the Durable Object (only an
+			// unconfirmed WebRTC hangup is).
+			await this.clearStorageAfterBilling();
 			this.noteEnd(reason);
 			this.sendSessionEnded("unresolved");
 			this.closeSockets("realtime_billing_unresolved");
@@ -2899,11 +3552,32 @@ export class RealtimeRelayDurableObject {
 		this.pendingSettlement = (await this.state.storage.get<PendingSettlement>(STORAGE_PENDING_SETTLEMENT)) ?? null;
 		this.claimedAtMs = (await this.state.storage.get<number>(STORAGE_CLAIMED_AT)) ?? this.claimedAtMs;
 		this.deadlineMs = (await this.state.storage.get<number>(STORAGE_DEADLINE)) ?? this.deadlineMs;
+		this.webrtc = (await this.state.storage.get<string>(STORAGE_LIVE_TRANSPORT)) === "webrtc";
+		if (this.webrtc) {
+			// The call outlived the old instance; only the sideband needs reattaching.
+			this.liveSessionId = (await this.state.storage.get<string>(STORAGE_LIVE_SESSION_ID)) ?? null;
+			this.providerSetupComplete = this.liveSessionId != null;
+			this.liveSeenEventIds = (await this.state.storage.get<string[]>(STORAGE_LIVE_EVENT_IDS)) ?? [];
+			const warnings = await this.state.storage.get<{ warnings: Record<string, unknown>[]; sent: string[] }>(STORAGE_LIVE_WARNINGS);
+			this.liveWarnings = warnings?.warnings ?? [];
+			this.warningsSent = new Set(warnings?.sent ?? []);
+			this.liveStandby = (await this.state.storage.get<boolean>(STORAGE_LIVE_STANDBY)) ?? null;
+			this.liveDrainDeadlineMs = (await this.state.storage.get<number>(STORAGE_LIVE_DRAIN_DEADLINE)) ?? 0;
+			this.liveHangup = (await this.state.storage.get<LiveHangupState>(STORAGE_LIVE_HANGUP)) ?? null;
+			// The last persisted sighting: the gap to the next attach counts from there.
+			this.liveSidebandSeenMs = this.liveSidebandSeenPersistedMs = (await this.state.storage.get<number>(STORAGE_LIVE_SIDEBAND_SEEN)) ?? 0;
+			this.liveClosing = this.pendingSettlement?.phase === "authoritative";
+		}
 	}
 
 	async alarm() {
 		const sessionId = await this.state.storage.get<string>(STORAGE_SESSION_ID);
 		if (!sessionId) return;
+		// A WebRTC call's alarm is mostly a heartbeat; it ends the call only at a deadline.
+		if (this.webrtc || (await this.state.storage.get<string>(STORAGE_LIVE_TRANSPORT)) === "webrtc") {
+			await this.webrtcAlarm(sessionId);
+			return;
+		}
 		// Every alarm ends the session (expiry, drain backup, settlement retry):
 		// stop accepting audio before anything else.
 		this.acceptingAudio = false;
@@ -2927,6 +3601,11 @@ export class RealtimeRelayDurableObject {
 	}
 
 	private isHealthy(): boolean {
+		// A WebRTC call has no client socket here; its sideband is attached or being reattached.
+		if (this.webrtc) {
+			return !this.settled && !this.settling && !this.liveClosing
+				&& (this.upstream?.readyState === WebSocket.OPEN || this.sidebandAttach != null);
+		}
 		return !this.settled
 			&& !this.settling
 			&& !this.pendingSettlement
@@ -2944,6 +3623,12 @@ export class RealtimeRelayDurableObject {
 		// A connected session with recent traffic is not stuck: leave it alone.
 		if (this.session?.session_id === sessionId && this.isHealthy()) {
 			return Response.json({ active: true, settled: false, healthy: true });
+		}
+		if (this.webrtc || (await this.state.storage.get<string>(STORAGE_LIVE_TRANSPORT)) === "webrtc") {
+			// The browser may still be talking to OpenAI: run the heartbeat (reattach, deadlines)
+			// rather than settle from stored usage. It ends the call itself when it can't recover.
+			await this.webrtcAlarm(sessionId);
+			return Response.json({ active: true, settled: this.settled, healthy: !this.settled });
 		}
 		this.acceptingAudio = false;
 		await this.restoreStateIfEvicted(sessionId);
@@ -2997,10 +3682,10 @@ export class RealtimeRelayDurableObject {
 	private async requestLiveClose(status: PendingSettlement["status"], reason: string) {
 		if (this.settled || this.liveClosing) return;
 		this.noteEnd(reason);
-		if (!this.usage.live_started || (this.usage.live_final && !this.usage.live_pending_responses?.length && !this.usage.live_tool_calls?.some((call) => !call.done))) {
+		if (!this.usage.live_started || this.liveUsageComplete()) {
 			await this.settle(status, reason); return;
 		}
-		if (this.upstream?.readyState !== WebSocket.OPEN) {
+		if (this.upstream?.readyState !== WebSocket.OPEN && !this.webrtc) {
 			await this.markBillingUnresolved("live_socket_closed_without_final_usage"); return;
 		}
 		this.liveClosing = true;
@@ -3008,6 +3693,27 @@ export class RealtimeRelayDurableObject {
 		this.clearTimers();
 		await this.state.storage.put(STORAGE_PENDING_SETTLEMENT, { status, reason, phase: "authoritative" } satisfies PendingSettlement);
 		await this.checkpointUsage(true);
+		if (this.webrtc) {
+			// session.close on the sideband, then the REST hangup as a safety net, then settle
+			// from session.closed (or, past the deadline, from the last usage under review).
+			this.liveDrainDeadlineMs = Date.now() + RELAY_DRAIN_TIMEOUT_MS;
+			await this.state.storage.put(STORAGE_LIVE_DRAIN_DEADLINE, this.liveDrainDeadlineMs);
+			await this.scheduleWebRTCAlarm();
+			if (this.upstream?.readyState === WebSocket.OPEN) this.sendUpstream({ type: "session.close" });
+			else {
+				await this.hangupLive();
+				this.state.waitUntil(this.ensureSideband());
+			}
+			this.drainTimer = setTimeout(() => {
+				this.drainTimer = null;
+				this.queueUpstreamEvent(async () => { if (!this.settled) await this.hangupLive(); });
+			}, LIVE_WEBRTC_HANGUP_AFTER_MS) as unknown as number;
+			this.liveFinalTimer = setTimeout(() => {
+				this.liveFinalTimer = null;
+				this.queueUpstreamEvent(async () => { await this.settle(status, "live_final_usage_timeout"); });
+			}, RELAY_DRAIN_TIMEOUT_MS) as unknown as number;
+			return;
+		}
 		await this.state.storage.setAlarm(Date.now() + RELAY_DRAIN_TIMEOUT_MS);
 		if (this.providerSetupComplete) this.sendUpstream({ type: "session.close" });
 		this.drainTimer = setTimeout(() => {
@@ -3041,7 +3747,7 @@ export class RealtimeRelayDurableObject {
 		if (this.endedSent || !this.session) return;
 		this.endedSent = true;
 		const end = this.end ?? { reason: "gateway_error", initiatedBy: "gateway" } satisfies RealtimeEnd;
-		const usage = normalizeRealtimeUsage(this.usage as Record<string, unknown>);
+		const usage = normalizeRealtimeUsage(this.usage as Record<string, unknown>, this.session.metadata);
 		const settled = billingStatus === "settled" && bill != null;
 		this.sendClient(buildSessionEndedEvent({
 			sessionId: this.session.session_id,

@@ -6,6 +6,7 @@ import { codeToHtmlBoth } from "./shiki";
 import { Button } from "@/components/ui/button";
 import { Check, Copy } from "lucide-react";
 import { ShikiLang } from "./shiki";
+import { writeClipboardText } from "@/lib/clipboard";
 
 function PlainBlock({ code }: { code: string }) {
 	return (
@@ -64,7 +65,7 @@ export default function CodeBlock({
 
 	const handleCopy = async () => {
 		try {
-			await navigator.clipboard.writeText(code);
+			if (!(await writeClipboardText(code))) throw new Error("Clipboard write failed");
 			setCopied(true);
 		} catch (err) {
 			console.error("Error copying quickstart code", err);

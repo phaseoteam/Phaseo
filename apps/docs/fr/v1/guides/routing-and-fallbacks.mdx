@@ -88,7 +88,7 @@ Choisissez ce que renvoie chaque modèle pour voir quand Phaseo passe au suivant
 - Les entrées peuvent être des identifiants de modèle, des [identifiants qualifiés par fournisseur](./provider-qualified-models) ou des préréglages tels que `@support`.
 - Chaque tentative est validée comme une requête à part entière (endpoint, paramètres, modèles de l’espace de travail, garde-fous, préréglages, tarification, BYOK). Un modèle de repli qui ne peut pas servir la requête est ignoré et journalisé ; il ne remplace jamais l’erreur que vous auriez reçue sinon. Une tentative identique à une tentative déjà effectuée est aussi ignorée.
 
-**Journaux et facturation.** Chaque tentative est une requête distincte avec son propre enregistrement d’utilisation, facturée comme si les solutions de repli n’existaient pas. Le champ `model` de la réponse nomme le modèle qui a répondu, et sa trace de routage liste l’identifiant de la requête principale, l’ordre de repli et chaque tentative antérieure.
+**Journaux et facturation.** Chaque tentative est une requête distincte avec son propre enregistrement d’utilisation, facturée comme si les solutions de repli n’existaient pas. Une tentative en échec ne coûte rien : vous ne payez que la tentative qui répond, au prix du modèle et du fournisseur qui l’ont servie. Le champ `model` de la réponse nomme le modèle qui a répondu, et sa trace de routage liste l’identifiant de la requête principale, l’ordre de repli et chaque tentative antérieure.
 
 **Streaming, vidéo et musique.** Un stream ne se replie qu’avant son premier octet ; ensuite, les erreurs arrivent dans le stream. La vidéo et la musique ne se replient que pendant la soumission de la tâche.
 
@@ -130,6 +130,15 @@ Cela désactive le repli vers d’autres fournisseurs pour la requête. Les suff
 | [Routage régional](./regional-routing) | Requête ou espace de travail | Maintient l’exécution ou les données dans une région. |
 | Routes dynamiques | **Paramètres -> Routage** | Règles par clé : voir ci-dessous. |
 | Repli BYOK | **Paramètres -> BYOK** | Indique si une requête BYOK en échec peut être relancée avec des crédits Phaseo. |
+
+<span id="require-trusted-execution"></span>
+### Exiger une exécution de confiance
+
+Définissez `provider.require_trusted_execution` sur `true` pour qu’une requête ne s’exécute que sur des routes de fournisseur qui fonctionnent dans un environnement d’exécution de confiance attesté par le matériel (TEE), comme les routes chiffrées de bout en bout de Venice. `tee: true` est accepté comme forme courte.
+
+Chaque route listée par `GET /v1/models/{author}/{slug}/endpoints` possède un champ `trusted_execution` qui indique si elle est admissible. Si aucune route du modèle ne l’est, la requête échoue avec `403 trusted_execution_unavailable` avant l’appel à un fournisseur, avec la raison `no_trusted_execution_provider` et `unmet_requirements.trusted_execution: true`. Les réponses à ces requêtes ne sont jamais stockées dans le cache de réponses.
+
+Pour l’exiger sur toutes les requêtes d’une clé d’API, définissez `requireTrustedExecution: true` sur une action d’une route dynamique associée à cette clé, avec l’API `/v1/routing/dynamic-routes`. Une requête ne peut pas le désactiver.
 
 <span id="attach-routing-rules-to-api-keys"></span>
 ### Associer des règles de routage à des clés API

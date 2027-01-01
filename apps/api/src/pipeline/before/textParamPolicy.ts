@@ -235,6 +235,9 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			"min_p",
 			"truncation",
 			"background",
+			"background_options",
+			// Gateway-only: customer webhook for a background response (no canonical param, never forwarded).
+			"webhook",
 			"user",
 			"meta",
 			"echo_upstream_request",
@@ -287,6 +290,7 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			webSearchOptions: "web_search_options",
 			safety_identifier: "safety_identifier",
 			background: "background",
+			background_options: "background",
 			instructions: "instructions",
 		},
 	},
@@ -317,6 +321,8 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			// Anthropic's effort and structured-output object; the decoder splits it into the
 			// IR reasoning effort and response format, so it has no single canonical param.
 			"output_config",
+			"mcp_servers",
+			"output_format",
 			// Documented Messages field; the decoder maps it to the IR geo. (Anthropic's
 			// `speed` stays rejected: service_tier "fast" is the public fast-mode control.)
 			"inference_geo",

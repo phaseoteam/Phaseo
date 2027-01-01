@@ -128,7 +128,7 @@ function RangeOptionButton({
 							{badge}
 						</span>
 					) : (
-						<span className="inline-flex min-w-[2.25rem] items-center justify-center rounded-full border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+						<span className="inline-flex min-w-[2.25rem] items-center justify-center rounded-[4px] border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
 							{badge}
 						</span>
 					)

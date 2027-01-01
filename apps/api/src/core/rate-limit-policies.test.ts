@@ -87,7 +87,7 @@ vi.mock("@core/customer-rate-limit-tiers", () => ({ readCustomerLimits: vi.fn() 
 import { __resetTieredCacheForTests } from "./tiered-cache";
 import { __resetCustomerQuotaStateForTests, CONCURRENCY_LEASE_TTL_MS, createConcurrencyLeases, releaseConcurrencyAfter } from "./customer-rate-limits";
 import {
-	applicableRateLimits, buildRateLimitPlan, chargeRateLimitPolicyTokens, copyKeyRateLimitAssignment, guardRateLimitPolicies, publishRateLimitPlan, reconcileRateLimitPlans,
+	applicableRateLimits, buildRateLimitPlan, chargeRateLimitPolicyTokens, guardRateLimitPolicies, prepareRateLimitPlan, publishRateLimitPlan, reconcileRateLimitPlans,
 	rateLimitPlanKey, rateLimitPolicyHeaders, readRateLimitPlan, rejectedByRateLimitPolicy, withRateLimitPolicyHeaders,
 	type RateLimitPlan,
 } from "./rate-limit-policies";
@@ -347,20 +347,6 @@ describe("rate limit plan publication", () => {
 		mocks.failGet = true;
 		expect(await readRateLimitPlan(WS)).toBeNull();
 	});
-
-	it("copies a rotated key's rate guardrails to its replacement", async () => {
-		mocks.tables.workspace_guardrail_assignments = [
-			{ ...level(STRICT, "key", "old"), workspace_guardrails: { kind: "rate" } },
-			{ ...level(LOOSE, "key", "old"), workspace_guardrails: { kind: "rate" } },
-		];
-		expect(await copyKeyRateLimitAssignment({ workspaceId: WS, fromKeyId: "old", toKeyId: "new", createdBy: "admin" })).toBe(true);
-		expect(mocks.inserts).toEqual([{ table: "key_guardrails", payload: [
-			{ key_id: "new", guardrail_id: STRICT },
-			{ key_id: "new", guardrail_id: LOOSE },
-		] }]);
-		expect(await copyKeyRateLimitAssignment({ workspaceId: WS, fromKeyId: "unassigned", toKeyId: "new", createdBy: null })).toBe(false);
-		expect(mocks.inserts).toHaveLength(1);
-	});
 });
 
 describe("applicable rate limits", () => {
@@ -451,6 +437,10 @@ describe("rate limit policy enforcement", () => {
 	it("counts every applicable scope in the background with the policy's limit", async () => {
 		publishPlan(plan);
 		const request = ctx({ quotaUserId: "user-guarded", endUser: "customer-42" });
+		const loading = prepareRateLimitPlan(request);
+		expect(prepareRateLimitPlan(request)).toBe(loading);
+		await loading;
+		expect(mocks.admit).not.toHaveBeenCalled();
 		expect(await guardRateLimitPolicies(request)).toBeNull();
 		await settle();
 		const scopes = mocks.admit.mock.calls.map(([scope, kind, id, limits]) => [scope, kind, id, limits]);

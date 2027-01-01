@@ -233,12 +233,12 @@ function isJsonSchemaResponseFormat(body: any): boolean {
 		return true;
 	}
 	// Responses text.format, or Anthropic Messages output_config.format (json_schema only).
-	const textFormat = body?.text?.format ?? body?.output_config?.format;
+	const textFormat = body?.text?.format ?? body?.output_config?.format ?? body?.output_format;
 	return Boolean(textFormat && typeof textFormat === "object" && textFormat.type === "json_schema");
 }
 
 function hasRequestedResponseFormat(body: any): boolean {
-	return body?.response_format != null || body?.text?.format != null || body?.output_config?.format != null;
+	return body?.response_format != null || body?.text?.format != null || body?.output_config?.format != null || body?.output_format != null;
 }
 
 function filterProvidersByCapability(

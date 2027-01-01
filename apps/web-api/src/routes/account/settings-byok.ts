@@ -3,6 +3,7 @@ import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { getDataClient } from "@/data/supabase";
 import { requireUser } from "@/auth/requireUser";
+import { requireStepUp } from "@/auth/stepUp";
 import { requireAccountWorkspace } from "./context";
 
 const MAX_KEYS_PER_ROUTING_MODE = 16;
@@ -157,6 +158,7 @@ accountSettingsByokRouter.post("/byok", async (c) => {
 	const providerId = canonicalProviderId(body.providerId);
 	const name = String(body.name ?? "").trim();
 	if (!name || !providerId) return c.json({ error: "Missing name or providerId" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: context.client, user: context.user, workspaceId: context.workspaceId, action: "provider_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	try {
 		const checked = validateProviderKey(providerId, body.value);
 		const encrypted = await encryptByokSecret(c.env, checked.value, {
@@ -213,6 +215,7 @@ accountSettingsByokRouter.post("/byok", async (c) => {
 accountSettingsByokRouter.put("/byok/:keyId", async (c) => {
 	const loaded = await keyContext(c.req.raw, c.env, c.req.param("keyId"));
 	if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.context.user, workspaceId: loaded.context.workspaceId, action: "provider_keys" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, any> = await c.req.json<Record<string, any>>().catch(() => ({}));
 	try {
 		const providerId = canonicalProviderId(loaded.key.provider_id);
@@ -275,6 +278,7 @@ accountSettingsByokRouter.put("/byok/:keyId", async (c) => {
 accountSettingsByokRouter.delete("/byok/:keyId", async (c) => {
 	const loaded = await keyContext(c.req.raw, c.env, c.req.param("keyId"));
 	if (!loaded) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: loaded.context.client, user: loaded.context.user, workspaceId: loaded.context.workspaceId, action: "deletions" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await loaded.context.client.from("byok_keys").delete().eq("id", loaded.key.id).eq("workspace_id", loaded.context.workspaceId);
 	if (result.error) return c.json({ error: "BYOK key delete failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	return c.json({ success: true }, 200, PRIVATE_NO_STORE_HEADERS);

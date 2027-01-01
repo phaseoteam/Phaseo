@@ -13,6 +13,7 @@ import { resolveActiveKeyPepper, resolveKeyPepperCandidates } from "@/lib/securi
 import { generateGatewayKey, hmacSecret, INFERENCE_KEY_PREFIX, randomBase62, timingSafeEqual } from "@/routes/auth.helpers";
 import { validateWebhookEndpointUrlForDelivery } from "@/core/webhook-endpoints";
 import { decodeJWT, validateOAuthToken, type JWTClaims } from "./jwt";
+import { importSigningKey, isJwsAlg, resolveJwkAlg, signJws, toPublicJwk, type Jwk, type JwsAlg } from "./jws";
 import { CLI_CLIENT_ID, DESKTOP_CLIENT_ID, LEGACY_CLI_CLIENT_ID, isFirstPartyCliClient, isFirstPartyOAuthClient } from "./clientIds";
 
 const encoder = new TextEncoder();
@@ -115,13 +116,20 @@ type TokenIssueInput = {
 	name?: string | null;
 };
 
-let ephemeralSigningKey:
-	| {
-			privateKey: CryptoKey;
-			publicJwk: JsonWebKey;
-			kid: string;
-	  }
-	| null = null;
+type SigningKeyMaterial = {
+	kid: string;
+	alg: JwsAlg;
+	privateKey: CryptoKey;
+	publicJwk: Jwk;
+};
+
+type SigningMaterial = {
+	active: SigningKeyMaterial;
+	keys: SigningKeyMaterial[];
+};
+
+let ephemeralSigningKey: SigningMaterial | null = null;
+let configuredSigningKeyCache: { fingerprint: string; value: SigningMaterial } | null = null;
 
 function base64UrlEncodeBytes(bytes: Uint8Array): string {
 	let binary = "";
@@ -304,41 +312,129 @@ export function normalizeUserCode(value: string): string {
 	return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^(.{4})(.+)$/, "$1-$2");
 }
 
-async function importPrivateJwk(jwk: JsonWebKey): Promise<CryptoKey> {
-	return crypto.subtle.importKey(
-		"jwk",
-		jwk,
-		{ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-		false,
-		["sign"],
-	);
+function parseJsonBinding(raw: string, bindingName: string): unknown {
+	try {
+		return JSON.parse(raw);
+	} catch {
+		// Never surface the parser message: V8 includes a snippet of the input,
+		// which would leak private key material into logs and telemetry.
+		throw new Error(`${bindingName} must be valid JSON`);
+	}
 }
 
-function publicJwkFromPrivate(jwk: JsonWebKey): JsonWebKey {
-	const { d, p, q, dp, dq, qi, oth, key_ops, ...publicJwk } = jwk as any;
-	return {
-		...publicJwk,
-		kid: (jwk as any).kid ?? "phaseo-oauth-v1",
-		alg: "RS256",
-		use: "sig",
-		key_ops: ["verify"],
-	} as JsonWebKey;
-}
-
-async function getSigningMaterial() {
-	const bindings = getBindings();
+function configuredPrivateJwks(bindings: ReturnType<typeof getBindings>): Jwk[] {
+	const rawJwks = String(bindings.PHASEO_OAUTH_PRIVATE_JWKS ?? "").trim();
+	if (rawJwks) {
+		const parsed = parseJsonBinding(rawJwks, "PHASEO_OAUTH_PRIVATE_JWKS");
+		if (
+			!Array.isArray(parsed) ||
+			parsed.length === 0 ||
+			!parsed.every((item) => item !== null && typeof item === "object" && !Array.isArray(item))
+		) {
+			throw new Error("PHASEO_OAUTH_PRIVATE_JWKS must be a non-empty JSON array of private JWKs");
+		}
+		return parsed as Jwk[];
+	}
 	const rawJwk = String(bindings.PHASEO_OAUTH_PRIVATE_JWK ?? "").trim();
 	if (rawJwk) {
-		const jwk = JSON.parse(rawJwk) as JsonWebKey;
-		return {
-			privateKey: await importPrivateJwk(jwk),
-			publicJwk: publicJwkFromPrivate(jwk),
-			kid: String((jwk as any).kid ?? "phaseo-oauth-v1"),
-		};
+		const parsed = parseJsonBinding(rawJwk, "PHASEO_OAUTH_PRIVATE_JWK");
+		if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+			throw new Error("PHASEO_OAUTH_PRIVATE_JWK must be a JSON private JWK");
+		}
+		return [parsed as Jwk];
+	}
+	return [];
+}
+
+function signingKeyKid(jwk: Jwk, index: number, total: number): string {
+	const kid = typeof jwk.kid === "string" && jwk.kid.length > 0 ? jwk.kid : "";
+	if (kid) return kid;
+	if (total === 1) return "phaseo-oauth-v1";
+	throw new Error(`OAuth signing key at index ${index} must include a kid when PHASEO_OAUTH_PRIVATE_JWKS has multiple keys`);
+}
+
+function configuredActiveKid(bindings: ReturnType<typeof getBindings>): string {
+	return typeof bindings.PHASEO_OAUTH_ACTIVE_KID === "string" ? bindings.PHASEO_OAUTH_ACTIVE_KID : "";
+}
+
+function signingKeyAlg(jwk: Jwk, kid: string): JwsAlg {
+	if (typeof jwk.alg === "string" && jwk.alg.length > 0 && !isJwsAlg(jwk.alg)) {
+		throw new Error(`Unsupported JWS algorithm "${jwk.alg}" for OAuth signing key ${kid}`);
+	}
+	const alg = resolveJwkAlg(jwk);
+	if (!alg) {
+		throw new Error(`Unable to determine JWS algorithm for OAuth signing key ${kid}`);
+	}
+	return alg;
+}
+
+type ConfiguredSigningKeyEntry = { jwk: Jwk; kid: string; alg: JwsAlg };
+
+function configuredSigningKeyEntries(
+	bindings: ReturnType<typeof getBindings>,
+): { entries: ConfiguredSigningKeyEntry[]; active: ConfiguredSigningKeyEntry } | null {
+	const jwks = configuredPrivateJwks(bindings);
+	if (jwks.length === 0) return null;
+
+	const entries: ConfiguredSigningKeyEntry[] = [];
+	const seenKids = new Set<string>();
+	for (let index = 0; index < jwks.length; index += 1) {
+		const jwk = jwks[index]!;
+		const kid = signingKeyKid(jwk, index, jwks.length);
+		if (seenKids.has(kid)) {
+			throw new Error(`Duplicate kid "${kid}" in PHASEO_OAUTH_PRIVATE_JWKS`);
+		}
+		seenKids.add(kid);
+		entries.push({ jwk, kid, alg: signingKeyAlg(jwk, kid) });
+	}
+
+	const requestedActiveKid = configuredActiveKid(bindings);
+	const active = requestedActiveKid
+		? entries.find((entry) => entry.kid === requestedActiveKid)
+		: entries[0];
+	if (!active) {
+		throw new Error(`PHASEO_OAUTH_ACTIVE_KID "${requestedActiveKid}" does not match any configured OAuth signing key`);
+	}
+	return { entries, active };
+}
+
+async function loadConfiguredSigningMaterial(bindings: ReturnType<typeof getBindings>): Promise<SigningMaterial | null> {
+	const configured = configuredSigningKeyEntries(bindings);
+	if (!configured) return null;
+
+	const keys: SigningKeyMaterial[] = [];
+	for (const entry of configured.entries) {
+		const privateKey = await importSigningKey(entry.jwk, entry.alg);
+		const publicJwk = { ...toPublicJwk(entry.jwk, entry.alg), kid: entry.kid };
+		keys.push({ kid: entry.kid, alg: entry.alg, privateKey, publicJwk });
+	}
+	const active = keys.find((key) => key.kid === configured.active.kid);
+	if (!active) {
+		throw new Error(`PHASEO_OAUTH_ACTIVE_KID "${configured.active.kid}" does not match any configured OAuth signing key`);
+	}
+	return { active, keys };
+}
+
+async function getSigningMaterial(): Promise<SigningMaterial> {
+	const bindings = getBindings();
+	const rawJwks = String(bindings.PHASEO_OAUTH_PRIVATE_JWKS ?? "").trim();
+	const rawJwk = String(bindings.PHASEO_OAUTH_PRIVATE_JWK ?? "").trim();
+	const activeKid = configuredActiveKid(bindings);
+
+	if (rawJwks || rawJwk) {
+		const fingerprint = `${rawJwks}\u0000${rawJwk}\u0000${activeKid}`;
+		if (configuredSigningKeyCache?.fingerprint === fingerprint) {
+			return configuredSigningKeyCache.value;
+		}
+		const configured = await loadConfiguredSigningMaterial(bindings);
+		if (configured) {
+			configuredSigningKeyCache = { fingerprint, value: configured };
+			return configured;
+		}
 	}
 
 	if (String(bindings.NODE_ENV ?? "").toLowerCase() === "production") {
-		throw new Error("PHASEO_OAUTH_PRIVATE_JWK is required for OAuth token signing");
+		throw new Error("PHASEO_OAUTH_PRIVATE_JWKS or PHASEO_OAUTH_PRIVATE_JWK is required for OAuth token signing");
 	}
 
 	if (!ephemeralSigningKey) {
@@ -353,7 +449,9 @@ async function getSigningMaterial() {
 			["sign", "verify"],
 		);
 		const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
-		ephemeralSigningKey = {
+		const key: SigningKeyMaterial = {
+			kid: "phaseo-oauth-dev",
+			alg: "RS256",
 			privateKey: keyPair.privateKey,
 			publicJwk: {
 				...publicJwk,
@@ -361,35 +459,39 @@ async function getSigningMaterial() {
 				alg: "RS256",
 				use: "sig",
 				key_ops: ["verify"],
-			} as JsonWebKey,
-			kid: "phaseo-oauth-dev",
+			} as Jwk,
 		};
+		ephemeralSigningKey = { active: key, keys: [key] };
 	}
 
 	return ephemeralSigningKey;
 }
 
-export async function getLocalJwks(): Promise<{ keys: JsonWebKey[] }> {
+/** Signing algorithms the configured key set may use, active key first. */
+export function getConfiguredSigningAlgorithms(): JwsAlg[] {
+	const configured = configuredSigningKeyEntries(getBindings());
+	if (!configured) return ["RS256"];
+	const ordered = [configured.active, ...configured.entries.filter((entry) => entry !== configured.active)];
+	return Array.from(new Set(ordered.map((entry) => entry.alg)));
+}
+
+export async function getLocalJwks(): Promise<{ keys: Jwk[] }> {
 	const material = await getSigningMaterial();
-	return { keys: [material.publicJwk] };
+	return { keys: material.keys.map((key) => key.publicJwk) };
 }
 
 async function signJwt(payload: Record<string, unknown>): Promise<string> {
-	const material = await getSigningMaterial();
+	const { active } = await getSigningMaterial();
 	const header = {
-		alg: "RS256",
+		alg: active.alg,
 		typ: "JWT",
-		kid: material.kid,
+		kid: active.kid,
 	};
 	const encodedHeader = base64UrlEncodeText(JSON.stringify(header));
 	const encodedPayload = base64UrlEncodeText(JSON.stringify(payload));
 	const signingInput = `${encodedHeader}.${encodedPayload}`;
-	const signature = await crypto.subtle.sign(
-		{ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-		material.privateKey,
-		encoder.encode(signingInput),
-	);
-	return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(signature))}`;
+	const signature = await signJws(signingInput, active.privateKey, active.alg);
+	return `${signingInput}.${base64UrlEncodeBytes(signature)}`;
 }
 
 export async function validateLocalAccessToken(token: string) {

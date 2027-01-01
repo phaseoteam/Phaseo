@@ -1,3 +1,6 @@
+import { providerLock } from "@/lib/chat/providerLock";
+import { blobToDataUrl } from "@/lib/chat/roomRequestBuilders";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import Link from "@/components/link";
 import { createPortal } from "react-dom";
@@ -12,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { getModelDetailsHref } from "@/lib/models/modelHref";
 import { APP_HEADERS } from "@/components/(chat)/playground/chat-playground-core";
 import { inferAudioMimeType } from "@/components/(chat)/chatConversationHelpers";
-import { extractGenerationUrls } from "@/lib/chat/roomRequestBuilders";
+import { extractAudioFromPayload, isLikelyHexEncodedAudio, hexToBase64, isLikelyBase64, extractMusicStatus, extractMusicResourceId, extractMusicErrorMessage } from "@/lib/chat/audioResults";
 import {
 	deleteRoomHistory,
 	listRoomHistory,
@@ -34,22 +37,11 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-	MediaPlayer,
-	MediaPlayerAudio,
-	MediaPlayerControls,
-	MediaPlayerError,
-	MediaPlayerLoading,
-	MediaPlayerPlay,
-	MediaPlayerSeek,
-	MediaPlayerSettings,
-	MediaPlayerTime,
-	MediaPlayerVolume,
-	MediaPlayerVolumeIndicator,
-} from "@/components/ui/media-player";
+import { AudioPlayer } from "@/components/ui/media-player";
 import { RoomModelSelector } from "@/components/(chat)/RoomModelSelector";
 import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
 import { RoomSearchDialog } from "@/components/(chat)/RoomSearchDialog";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
 import { ROOM_SIDEBAR_SLOT_ID } from "@/components/(chat)/RoomScaffold";
 import {
@@ -118,6 +110,16 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
+import { copyWithTextarea } from "@/lib/clipboard";
+import {
+	buildRoomConversations,
+	createRoomConversationId,
+	groupConversations,
+	nowIso,
+	safeParsePinned,
+	truncateTitle,
+	type RoomConversation,
+} from "@/components/(chat)/rooms/roomConversations";
 
 type AudioMode = "speech" | "transcription" | "translation" | "music";
 type AudioRoomId = Extract<
@@ -172,23 +174,7 @@ type AudioEntry = {
 	raw?: unknown;
 };
 
-type AudioConversation = {
-	id: string;
-	title: string;
-	mode: AudioMode;
-	updatedAt: string;
-	messageCount: number;
-	pinned: boolean;
-};
-
-type GroupedAudioConversations = {
-	pinned: AudioConversation[];
-	today: AudioConversation[];
-	yesterday: AudioConversation[];
-	week: AudioConversation[];
-	month: AudioConversation[];
-	older: AudioConversation[];
-};
+type AudioConversation = RoomConversation & { mode: AudioMode };
 
 const AUDIO_MODE_SUPPORT_FALLBACK: AudioModeSupport = {
 	speech: true,
@@ -199,20 +185,6 @@ const AUDIO_MODE_SUPPORT_FALLBACK: AudioModeSupport = {
 
 const MUSIC_POLL_INTERVAL_MS = 2_500;
 const MUSIC_POLL_MAX_ATTEMPTS = 36;
-
-function nowIso() {
-	return new Date().toISOString();
-}
-
-function createConversationId(roomId: AudioRoomId): string {
-	return `${roomId}-${crypto.randomUUID()}`;
-}
-
-function truncateTitle(value: string, max = 72): string {
-	const trimmed = value.trim();
-	if (trimmed.length <= max) return trimmed;
-	return `${trimmed.slice(0, max - 3).trimEnd()}...`;
-}
 
 function modeLabelKey(mode: AudioMode) {
 	if (mode === "speech") return "modeSpeech" as const;
@@ -248,227 +220,6 @@ function readFileAsBase64(file: File, errorMessage: string): Promise<string> {
 	});
 }
 
-function blobToDataUrl(blob: Blob, errorMessage: string): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onerror = () => reject(new Error(errorMessage));
-		reader.onload = () => resolve(String(reader.result ?? ""));
-		reader.readAsDataURL(blob);
-	});
-}
-
-function extractInlineAudioDataUrl(payload: unknown): string | undefined {
-	if (!payload || typeof payload !== "object") return undefined;
-	const audio = (payload as Record<string, any>).audio;
-	if (!audio || typeof audio !== "object") return undefined;
-	const data = typeof audio.data === "string" ? audio.data.trim() : "";
-	if (!data) return undefined;
-	if (data.startsWith("data:")) return data;
-	const mimeType =
-		typeof (payload as Record<string, any>).mime_type === "string"
-			? String((payload as Record<string, any>).mime_type).trim()
-			: "audio/mpeg";
-	return `data:${mimeType || "audio/mpeg"};base64,${data}`;
-}
-
-function normalizeAudioMimeType(mimeType: string | undefined): string {
-	const value = (mimeType ?? "").trim().toLowerCase();
-	if (!value) return "audio/mpeg";
-	if (value.includes("/")) return value;
-	if (value === "mp3") return "audio/mpeg";
-	if (value === "wav") return "audio/wav";
-	if (value === "pcm") return "audio/wav";
-	if (value === "opus") return "audio/opus";
-	return "audio/mpeg";
-}
-
-function isLikelyBase64(value: string): boolean {
-	if (!value || value.length < 32) return false;
-	const compact = value.replace(/\s+/g, "");
-	return compact.length % 4 === 0 && /^[A-Za-z0-9+/]+=*$/.test(compact);
-}
-
-function isLikelyHexEncodedAudio(value: string): boolean {
-	if (!value || value.length < 64) return false;
-	const compact = value.replace(/\s+/g, "");
-	return compact.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(compact);
-}
-
-function hexToBase64(value: string): string | null {
-	const compact = value.replace(/\s+/g, "");
-	if (!isLikelyHexEncodedAudio(compact)) return null;
-	try {
-		const bytes = new Uint8Array(compact.length / 2);
-		for (let i = 0; i < compact.length; i += 2) {
-			bytes[i / 2] = Number.parseInt(compact.slice(i, i + 2), 16);
-		}
-		let binary = "";
-		for (const byte of bytes) {
-			binary += String.fromCharCode(byte);
-		}
-		return btoa(binary);
-	} catch {
-		return null;
-	}
-}
-
-function coerceAudioStringToSource(value: string, mimeType: string): string | undefined {
-	const trimmed = value.trim();
-	if (!trimmed) return undefined;
-	if (trimmed.startsWith("data:audio/")) return trimmed;
-	if (/^(https?:)?\/\//i.test(trimmed) || trimmed.startsWith("/") || trimmed.startsWith("blob:")) {
-		return trimmed;
-	}
-	if (isLikelyHexEncodedAudio(trimmed)) {
-		const base64 = hexToBase64(trimmed);
-		if (base64) return `data:${mimeType};base64,${base64}`;
-		return undefined;
-	}
-	if (isLikelyBase64(trimmed)) {
-		return `data:${mimeType};base64,${trimmed.replace(/\s+/g, "")}`;
-	}
-	return undefined;
-}
-
-function extractAudioFromPayload(payload: unknown): string | undefined {
-	const asRecord =
-		payload && typeof payload === "object"
-			? (payload as Record<string, unknown>)
-			: null;
-	if (!asRecord) return undefined;
-
-	const directInline = extractInlineAudioDataUrl(payload);
-	if (directInline) return directInline;
-
-	const mimeType = normalizeAudioMimeType(
-		typeof asRecord.mime_type === "string"
-			? asRecord.mime_type
-			: typeof asRecord.format === "string"
-				? asRecord.format
-				: undefined,
-	);
-	const directAudioUrl =
-		typeof asRecord.audio_url === "string"
-			? asRecord.audio_url.trim()
-			: typeof asRecord.url === "string"
-				? asRecord.url.trim()
-				: "";
-	if (directAudioUrl) return directAudioUrl;
-	const directData =
-		typeof asRecord.data === "string" ? asRecord.data.trim() : "";
-	if (directData) {
-		const coerced = coerceAudioStringToSource(directData, mimeType);
-		if (coerced) return coerced;
-	}
-	const directAudioBase64 =
-		typeof asRecord.audio_base64 === "string"
-			? asRecord.audio_base64.trim()
-			: typeof asRecord.audio_b64 === "string"
-				? asRecord.audio_b64.trim()
-				: typeof asRecord.audio_data === "string"
-					? asRecord.audio_data.trim()
-					: typeof asRecord.b64_json === "string"
-						? asRecord.b64_json.trim()
-						: "";
-	if (directAudioBase64) {
-		const coerced = coerceAudioStringToSource(directAudioBase64, mimeType);
-		if (coerced) return coerced;
-	}
-	const directAudio =
-		typeof asRecord.audio === "string" ? asRecord.audio.trim() : "";
-	if (directAudio) {
-		const coerced = coerceAudioStringToSource(directAudio, mimeType);
-		if (coerced) return coerced;
-	}
-
-	const chooseFromObject = (value: unknown): string | undefined => {
-		if (!value || typeof value !== "object") return undefined;
-		const record = value as Record<string, unknown>;
-		const url =
-			typeof record.url === "string"
-				? record.url.trim()
-				: typeof record.audio_url === "string"
-					? record.audio_url.trim()
-					: typeof record.content_url === "string"
-						? record.content_url.trim()
-						: typeof record.href === "string"
-							? record.href.trim()
-						: "";
-		if (url) return url;
-		const data =
-			typeof record.data === "string"
-				? record.data.trim()
-				: typeof record.audio === "string"
-					? record.audio.trim()
-					: typeof record.audio_data === "string"
-						? record.audio_data.trim()
-						: typeof record.audio_b64 === "string"
-							? record.audio_b64.trim()
-							: typeof record.audio_base64 === "string"
-								? record.audio_base64.trim()
-				: typeof record.b64_json === "string"
-					? record.b64_json.trim()
-					: "";
-		if (data) {
-			const nodeMime = normalizeAudioMimeType(
-				typeof record.mime_type === "string"
-					? record.mime_type
-					: typeof record.format === "string"
-						? record.format
-						: mimeType,
-			);
-			const coerced = coerceAudioStringToSource(data, nodeMime);
-			if (coerced) return coerced;
-		}
-		const nestedFile = chooseFromObject(record.file);
-		if (nestedFile) return nestedFile;
-		const nestedAudio = chooseFromObject(record.audio);
-		if (nestedAudio) return nestedAudio;
-		return undefined;
-	};
-
-	const topLevelArrays = [asRecord.data, asRecord.output, asRecord.choices];
-	for (const node of topLevelArrays) {
-		if (!Array.isArray(node)) continue;
-		for (const entry of node) {
-			const direct = chooseFromObject(entry);
-			if (direct) return direct;
-			if (!entry || typeof entry !== "object") continue;
-			const nested = entry as Record<string, unknown>;
-			const nestedAudio = chooseFromObject(nested.audio ?? nested.message ?? nested.delta);
-			if (nestedAudio) return nestedAudio;
-			if (Array.isArray(nested.content)) {
-				for (const contentNode of nested.content) {
-					const fromContent = chooseFromObject(contentNode);
-					if (fromContent) return fromContent;
-				}
-			}
-		}
-	}
-
-	const resultRecord =
-		asRecord.result && typeof asRecord.result === "object"
-			? (asRecord.result as Record<string, unknown>)
-			: null;
-	const resultDirect = chooseFromObject(resultRecord);
-	if (resultDirect) return resultDirect;
-	const nestedArrays = [resultRecord?.output, resultRecord?.data];
-	for (const node of nestedArrays) {
-		if (node && typeof node === "object" && !Array.isArray(node)) {
-			const direct = chooseFromObject(node);
-			if (direct) return direct;
-		}
-		if (!Array.isArray(node)) continue;
-		for (const entry of node) {
-			const direct = chooseFromObject(entry);
-			if (direct) return direct;
-		}
-	}
-
-	const url = extractGenerationUrls(asRecord)[0];
-	return typeof url === "string" && url.trim() ? url.trim() : undefined;
-}
-
 function inferAudioMimeTypeFromSource(src: string): string {
 	if (src.startsWith("data:")) {
 		const match = src.match(/^data:([^;,]+)[;,]/i);
@@ -481,103 +232,6 @@ function wait(ms: number): Promise<void> {
 	return new Promise((resolve) => {
 		window.setTimeout(resolve, ms);
 	});
-}
-
-function normalizeMusicStatus(value: unknown): "queued" | "in_progress" | "completed" | "failed" | null {
-	if (typeof value === "number" && Number.isFinite(value)) {
-		if (value >= 2) return "completed";
-		if (value === 1) return "in_progress";
-		if (value <= -1) return "failed";
-		return "queued";
-	}
-	const status = String(value ?? "").trim().toLowerCase();
-	if (!status) return null;
-	if (
-		status === "completed" ||
-		status === "success" ||
-		status === "succeeded" ||
-		status === "finished" ||
-		status === "done"
-	) {
-		return "completed";
-	}
-	if (
-		status === "failed" ||
-		status === "error" ||
-		status === "cancelled" ||
-		status === "canceled"
-	) {
-		return "failed";
-	}
-	if (
-		status === "in_progress" ||
-		status === "running" ||
-		status === "processing" ||
-		status === "pending"
-	) {
-		return "in_progress";
-	}
-	if (status === "queued") return "queued";
-	return null;
-}
-
-function extractMusicStatus(payload: unknown): "queued" | "in_progress" | "completed" | "failed" | null {
-	if (!payload || typeof payload !== "object") return null;
-	const record = payload as Record<string, unknown>;
-	const result =
-		record.result && typeof record.result === "object"
-			? (record.result as Record<string, unknown>)
-			: null;
-	return (
-		normalizeMusicStatus(record.status) ??
-		normalizeMusicStatus(record.task_status) ??
-		normalizeMusicStatus(record.taskStatus) ??
-		normalizeMusicStatus(result?.status) ??
-		normalizeMusicStatus(result?.task_status) ??
-		normalizeMusicStatus(
-			result?.data && typeof result.data === "object"
-				? (result.data as Record<string, unknown>).status
-				: undefined,
-		) ??
-		null
-	);
-}
-
-function extractMusicResourceId(payload: unknown): string | null {
-	if (!payload || typeof payload !== "object") return null;
-	const record = payload as Record<string, unknown>;
-	const candidates = [
-		record.nativeId,
-		record.native_id,
-		record.nativeResponseId,
-		record.native_response_id,
-		record.musicId,
-		record.music_id,
-		record.id,
-	];
-	for (const value of candidates) {
-		if (typeof value !== "string") continue;
-		const trimmed = value.trim();
-		if (trimmed) return trimmed;
-	}
-	return null;
-}
-
-function extractMusicErrorMessage(payload: unknown): string | null {
-	if (!payload || typeof payload !== "object") return null;
-	const record = payload as Record<string, unknown>;
-	if (typeof record.error === "string" && record.error.trim()) return record.error.trim();
-	if (
-		record.error &&
-		typeof record.error === "object" &&
-		typeof (record.error as Record<string, unknown>).message === "string"
-	) {
-		const message = String((record.error as Record<string, unknown>).message).trim();
-		if (message) return message;
-	}
-	if (typeof record.message === "string" && record.message.trim()) return record.message.trim();
-	if (typeof record.detail === "string" && record.detail.trim()) return record.detail.trim();
-	return null;
 }
 
 async function pollMusicGeneration(
@@ -851,7 +505,7 @@ function getModelModeSupport(
 	const relevant = models.filter(
 		(model) =>
 			model.modelId === modelId &&
-			(restrictedProviderId === "auto" || model.providerId === restrictedProviderId),
+			(restrictedProviderId === "auto" || restrictedProviderId === FAKE_PROVIDER_ID || model.providerId === restrictedProviderId),
 	);
 	if (relevant.length === 0) return AUDIO_MODE_SUPPORT_FALLBACK;
 	return mergeAudioModeSupport(
@@ -865,99 +519,13 @@ function buildConversations(
 	entries: AudioEntry[],
 	pinnedById: Record<string, boolean>,
 ): AudioConversation[] {
-	const byId = new Map<string, AudioConversation>();
-	for (const entry of entries) {
-		const existing = byId.get(entry.conversationId);
-		if (!existing) {
-			byId.set(entry.conversationId, {
-				id: entry.conversationId,
-				title: entry.conversationTitle,
-				mode: entry.conversationMode ?? entry.mode,
-				updatedAt: entry.createdAt,
-				messageCount: 1,
-				pinned: Boolean(pinnedById[entry.conversationId]),
-			});
-			continue;
-		}
-		existing.messageCount += 1;
-		existing.pinned = Boolean(pinnedById[existing.id]);
-		existing.mode = existing.mode ?? entry.conversationMode ?? entry.mode;
-		if (entry.createdAt > existing.updatedAt) existing.updatedAt = entry.createdAt;
-		if (
-			(existing.title === "Past conversions" || !existing.title.trim()) &&
-			entry.conversationTitle.trim()
-		) {
-			existing.title = entry.conversationTitle.trim();
-		}
-	}
-	return Array.from(byId.values()).sort((a, b) =>
-		b.updatedAt.localeCompare(a.updatedAt),
-	);
-}
-
-function groupConversations(
-	conversations: AudioConversation[],
-	nowMs: number,
-): GroupedAudioConversations {
-	const groups: GroupedAudioConversations = {
-		pinned: [],
-		today: [],
-		yesterday: [],
-		week: [],
-		month: [],
-		older: [],
-	};
-	const now = new Date(nowMs);
-	const startOfToday = new Date(now);
-	startOfToday.setHours(0, 0, 0, 0);
-	const startOfYesterday = new Date(startOfToday);
-	startOfYesterday.setDate(startOfToday.getDate() - 1);
-	const startOfWeek = new Date(startOfToday);
-	const weekday = (startOfToday.getDay() + 6) % 7;
-	startOfWeek.setDate(startOfToday.getDate() - weekday);
-	const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-	const startOfTodayMs = startOfToday.getTime();
-	const startOfYesterdayMs = startOfYesterday.getTime();
-	const startOfWeekMs = startOfWeek.getTime();
-	const startOfMonthMs = startOfMonth.getTime();
-
-	for (const conversation of conversations) {
-		if (conversation.pinned) {
-			groups.pinned.push(conversation);
-			continue;
-		}
-		const updatedMs = Date.parse(conversation.updatedAt);
-		if (!Number.isFinite(updatedMs)) {
-			groups.older.push(conversation);
-			continue;
-		}
-		if (updatedMs >= startOfTodayMs) {
-			groups.today.push(conversation);
-		} else if (updatedMs >= startOfYesterdayMs) {
-			groups.yesterday.push(conversation);
-		} else if (updatedMs >= startOfWeekMs) {
-			groups.week.push(conversation);
-		} else if (updatedMs >= startOfMonthMs) {
-			groups.month.push(conversation);
-		} else {
-			groups.older.push(conversation);
-		}
-	}
-	return groups;
-}
-
-function safeParsePinned(value: string | null): Record<string, boolean> {
-	if (!value) return {};
-	try {
-		const parsed = JSON.parse(value) as Record<string, unknown>;
-		const normalized: Record<string, boolean> = {};
-		for (const [key, entry] of Object.entries(parsed)) {
-			if (entry === true) normalized[key] = true;
-		}
-		return normalized;
-	} catch {
-		return {};
-	}
+	return buildRoomConversations(entries, pinnedById, {
+		defaultTitle: "Past conversions",
+		initExtra: (entry) => ({ mode: entry.conversationMode ?? entry.mode }),
+		mergeExtra: (conversation, entry) => {
+			conversation.mode = conversation.mode ?? entry.conversationMode ?? entry.mode;
+		},
+	});
 }
 
 type AudioRoomProps = {
@@ -1025,7 +593,7 @@ export function AudioRoom({
 			}),
 		[allAudioModels, mode, roomModeSupport],
 	);
-	const [modelId, setModelId] = useState("");
+	const [modelId, setModelId] = useState(useRequestedRoomModel(filteredModels));
 	const [temporaryMode, setTemporaryMode] = useState(false);
 	const [textInput, setTextInput] = useState("");
 	const [musicLyricsInput, setMusicLyricsInput] = useState("");
@@ -1224,7 +792,7 @@ export function AudioRoom({
 				if (nextConversations.length > 0) {
 					setActiveConversationId(nextConversations[0].id);
 				} else {
-					setActiveConversationId(createConversationId(roomId));
+					setActiveConversationId(createRoomConversationId(roomId));
 				}
 			},
 		);
@@ -1249,7 +817,7 @@ export function AudioRoom({
 
 	const startNewConversation = () => {
 		setModelId("");
-		setActiveConversationId(createConversationId(roomId));
+		setActiveConversationId(createRoomConversationId(roomId));
 		setTextInput("");
 		setMusicLyricsInput("");
 		setShowMusicLyricsInput(false);
@@ -1262,7 +830,7 @@ export function AudioRoom({
 	const toggleTemporaryMode = () => {
 		if (!temporaryMode) {
 			setTemporaryMode(true);
-			setActiveConversationId(createConversationId(roomId));
+			setActiveConversationId(createRoomConversationId(roomId));
 			setTextInput("");
 			setMusicLyricsInput("");
 			setShowMusicLyricsInput(false);
@@ -1281,7 +849,7 @@ export function AudioRoom({
 			pinnedConversationIds,
 		);
 		setActiveConversationId(
-			remainingConversations[0]?.id ?? createConversationId(roomId),
+			remainingConversations[0]?.id ?? createRoomConversationId(roomId),
 		);
 		setTextInput("");
 		setMusicLyricsInput("");
@@ -1404,7 +972,7 @@ export function AudioRoom({
 				pinnedConversationIds,
 			);
 			setActiveConversationId(
-				remainingConversations[0]?.id ?? createConversationId(roomId),
+				remainingConversations[0]?.id ?? createRoomConversationId(roomId),
 			);
 		}
 	};
@@ -1412,24 +980,7 @@ export function AudioRoom({
 	const copyText = (value: string): boolean => {
 		const nextValue = value;
 		if (!nextValue.trim()) return false;
-		try {
-			const textArea = document.createElement("textarea");
-			textArea.value = nextValue;
-			textArea.setAttribute("readonly", "");
-			textArea.style.position = "fixed";
-			textArea.style.left = "-9999px";
-			textArea.style.top = "0";
-			textArea.style.opacity = "0";
-			document.body.appendChild(textArea);
-			textArea.focus();
-			textArea.select();
-			textArea.setSelectionRange(0, textArea.value.length);
-			const copied = document.execCommand("copy");
-			document.body.removeChild(textArea);
-			if (copied) return true;
-		} catch {
-			// final fallback below
-		}
+		if (copyWithTextarea(nextValue)) return true;
 
 		window.prompt("Copy text:", nextValue);
 		return false;
@@ -1570,7 +1121,7 @@ export function AudioRoom({
 		const conversationId =
 			overrides?.forcedConversationId ??
 			activeConversationId ??
-			createConversationId(roomId);
+			createRoomConversationId(roomId);
 		const lockedConversationMode = conversationModeById.get(conversationId);
 		const targetMode = lockedConversationMode ?? requestedMode;
 		const targetModeSupport =
@@ -1659,9 +1210,7 @@ export function AudioRoom({
 				selectedProviderId !== "auto" &&
 				targetModelId === modelId
 			) {
-				requestBody.provider = {
-					only: [selectedProviderId],
-				};
+				Object.assign(requestBody, providerLock(selectedProviderId, targetModelId));
 			}
 			if (targetMode === "speech") {
 				requestBody.input = promptText;
@@ -1881,11 +1430,11 @@ export function AudioRoom({
 	) => {
 		if (items.length === 0) return null;
 		return (
-			<div>
+			<li className="list-none">
 				<p className="px-2 pb-2 pt-3 text-xs font-semibold uppercase text-muted-foreground">
 					{label}
 				</p>
-				{items.map((conversation) => (
+				<ul className="flex w-full min-w-0 flex-col">{items.map((conversation) => (
 					<SidebarMenuItem key={conversation.id} className="mb-1 w-full overflow-hidden last:mb-0">
 						<SidebarMenuButton
 							className="rounded-md"
@@ -1900,7 +1449,7 @@ export function AudioRoom({
 							</span>
 						</SidebarMenuButton>
 						<DropdownMenu>
-							<DropdownMenuTrigger render={<SidebarMenuAction showOnHover />}>
+							<DropdownMenuTrigger render={<SidebarMenuAction showOnHover aria-label={tCopy("openChatActions", { title: conversation.title })} />}>
 
 									<MoreHorizontal className="h-4 w-4" />
 
@@ -1937,8 +1486,8 @@ export function AudioRoom({
 							</DropdownMenuContent>
 						</DropdownMenu>
 					</SidebarMenuItem>
-				))}
-			</div>
+				))}</ul>
+			</li>
 		);
 	};
 
@@ -2160,7 +1709,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 				</div>
 			</header>
 
-			<main className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain px-4 py-5 md:px-6">
+			<div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain px-4 py-5 md:px-6">
 				<div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5">
 					{activeEntries.length === 0 ? (
 						<RoomEmptyState
@@ -2336,29 +1885,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										</Link>
 										<div className="space-y-2">
 											{entry.audioSrc ? (
-												<MediaPlayer
-													theme="surface"
-													className="w-full border border-border bg-muted text-foreground"
-												>
-													<MediaPlayerAudio>
-														<source
-															src={entry.audioSrc}
-															type={inferAudioMimeTypeFromSource(entry.audioSrc)}
-														/>
-													</MediaPlayerAudio>
-													<MediaPlayerLoading />
-													<MediaPlayerError />
-													<MediaPlayerVolumeIndicator />
-													<MediaPlayerControls>
-														<MediaPlayerSeek />
-														<div className="flex flex-wrap items-center gap-1">
-															<MediaPlayerPlay />
-															<MediaPlayerTime className="mr-auto px-1 text-xs tabular-nums" />
-															<MediaPlayerVolume />
-															<MediaPlayerSettings />
-														</div>
-													</MediaPlayerControls>
-												</MediaPlayer>
+												<AudioPlayer src={entry.audioSrc} label={modelLabel} />
 											) : pendingEntry ? (
 <RoomWorkingIndicator label={t("generating")} />
 											) : entry.text ? null : (
@@ -2463,7 +1990,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 						})
 					)}
 				</div>
-			</main>
+			</div>
 
 			<RoomComposerFooter>
 				<div className="mx-auto w-full max-w-3xl">
@@ -2563,7 +2090,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										{audioUrlInput.trim() ? (
 											<button
 												type="button"
-												className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+												className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 												onClick={() => setAudioUrlInput("")}
 											>
 													<span className="max-w-[220px] truncate">{t("audioUrl")}</span>
@@ -2573,7 +2100,7 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 										{audioFile ? (
 											<button
 												type="button"
-												className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
+												className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
 												onClick={() => setAudioFile(null)}
 											>
 												<span className="max-w-[220px] truncate">{audioFile.name}</span>

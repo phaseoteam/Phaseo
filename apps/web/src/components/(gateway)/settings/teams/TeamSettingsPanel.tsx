@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -30,6 +32,7 @@ import WorkspaceIdentitySettings from "./WorkspaceIdentitySettings";
 import { WorkspacePolicyForm } from "../WorkspacePolicyForm";
 import type { TeamSsoSettingsRow } from "@/lib/auth/teamSsoSettings";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Team = { id: string; name: string; publisherHandle?: string | null; logoUrl?: string | null };
 type MembersByTeam = Record<
@@ -214,7 +217,7 @@ export default function TeamSettingsPanel({
 		}
 		setDeleting(true);
 		try {
-			await toast.promise(deleteTeamAction({ data: workspaceId }).then((result) => { void invalidateSettings(); return result; }), {
+			await toast.promise(runWithStepUp(() => deleteTeamAction({ data: workspaceId })).then((result) => { void invalidateSettings(); return result; }), {
 				loading: t("workspace.deletingWorkspace"),
 				success: t("workspace.workspaceDeleted"),
 				error: () => t("workspace.deleteError"),
@@ -386,24 +389,23 @@ function ConfirmDeleteTeam({
 					placeholder={t("workspace.typeDeleteWorkspacePrompt", { phrase })}
 					value={text}
 					onChange={(event) => setText(event.target.value)}
-					autoFocus
 				/>
 			</div>
 			{hasCredits ? (
-				<div className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950 dark:text-amber-200">
-					<div><p>{t("workspace.deleteCreditsWarning", { balance: formattedBalance ?? "" })}</p><p className="mt-1">{t("workspace.deleteCreditsForfeit")}</p></div>
+				<Callout tone="warning">
+					<div className="space-y-3">
+					<div><div>{t("workspace.deleteCreditsWarning", { balance: formattedBalance ?? "" })}</div><div className="mt-1">{t("workspace.deleteCreditsForfeit")}</div></div>
 					<label className="flex items-center gap-2 text-xs font-medium">
-						<input
-							type="checkbox"
-							className="h-4 w-4 rounded border-muted-foreground"
+						<Checkbox
 							checked={ackCredits}
-							onChange={(event) =>
-								setAckCredits(event.target.checked)
+							onCheckedChange={(checked) =>
+								setAckCredits(checked)
 							}
 						/>
 						{t("workspace.deleteCreditsAcknowledgement")}
 					</label>
-				</div>
+					</div>
+				</Callout>
 			) : null}
 			<AlertDialogFooter>
 				<div className="flex w-full items-center justify-end gap-2">

@@ -86,7 +86,7 @@ export function AnnouncementSocialLinks() {
 									handle: link.handle,
 								})}
 								title={link.handle}
-								className="group inline-flex h-9 items-center gap-2 rounded-full border border-zinc-200 bg-white/70 px-3 text-sm font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-white hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
+								className="group inline-flex h-9 items-center gap-2 rounded-md border border-zinc-200 bg-white/70 px-3 text-sm font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-white hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-50"
 							>
 								<span className="relative h-4 w-4 shrink-0">
 									<Logo

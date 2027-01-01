@@ -11,6 +11,8 @@ export interface WorkspaceSettingsUpdateRequest {
   privacy_enable_free_may_train?: boolean;
   privacy_enable_input_output_logging?: boolean;
   privacy_enable_paid_may_train?: boolean;
+  privacy_enable_safety_retention?: boolean;
+  privacy_zdr_allow_safety_retention?: boolean;
   privacy_zdr_only?: boolean;
   provider_restriction_enforce_allowed?: boolean;
   provider_restriction_mode?: "none" | "allowlist" | "blocklist";

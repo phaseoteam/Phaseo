@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 import { useInvalidatePrivateSettings } from "../PrivateSettingsQuery";
 
@@ -8,6 +9,7 @@ import { useTranslations } from "@/i18n/react";
 import { ChevronDown, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
@@ -112,6 +114,8 @@ export default function AccountPrivacySettingsClient({
 					privacyEnableFreeMayTrain: policy.privacyEnableFreeMayTrain,
 					privacyEnableInputOutputLogging: policy.privacyEnableInputOutputLogging,
 					privacyZdrOnly: policy.privacyZdrOnly,
+					privacyEnableSafetyRetention: policy.privacyEnableSafetyRetention,
+					privacyZdrAllowSafetyRetention: policy.privacyZdrAllowSafetyRetention,
 				}),
 				...(section === "privacy" && logStorage ? {
 					ioLoggingEnabled: logStorage.enabled,
@@ -217,7 +221,9 @@ export default function AccountPrivacySettingsClient({
 				<SettingRow disabled={editingDisabled} title={s("Allow paid routes that may train")} description={s("phrasePermitPaidRoutesWhoseProviderMayUsePromptsOrCompletionsForTraining")} checked={policy.privacyEnablePaidMayTrain} onCheckedChange={(value) => set("privacyEnablePaidMayTrain", value)} />
 				<SettingRow disabled={editingDisabled} title={s("Allow free routes that may train")} description={s("phrasePermitFreeRoutesWhoseProviderMayUsePromptsOrCompletionsForTraining")} checked={policy.privacyEnableFreeMayTrain} onCheckedChange={(value) => set("privacyEnableFreeMayTrain", value)} />
 				<SettingRow disabled={editingDisabled} title={s("Allow prompt logging")} description={s("phrasePermitProvidersThatMayRetainPromptsButDoNotUseThemForTraining")} checked={policy.privacyEnableInputOutputLogging} onCheckedChange={(value) => set("privacyEnableInputOutputLogging", value)} />
+				<SettingRow disabled={editingDisabled} title={s("Allow safety-only retention")} description={s("phrasePermitProvidersThatKeepPromptsOnlyForSafetyChecks")} checked={policy.privacyEnableSafetyRetention} onCheckedChange={(value) => set("privacyEnableSafetyRetention", value)} />
 				<SettingRow disabled={editingDisabled} title={s("Require zero data retention")} description={s("phraseOnlyRouteRequestsWhereTheSelectedCapabilityIsEligibleForZDR")} checked={policy.privacyZdrOnly} onCheckedChange={(value) => set("privacyZdrOnly", value)} />
+				{policy.privacyZdrOnly ? <SettingRow disabled={editingDisabled || !policy.privacyEnableSafetyRetention} title={s("Also allow safety-only retention")} description={s("phraseWithZdrOnlyAlsoAllowProvidersThatKeepPromptsOnlyForSafetyChecks")} checked={policy.privacyZdrAllowSafetyRetention && policy.privacyEnableSafetyRetention} onCheckedChange={(value) => set("privacyZdrAllowSafetyRetention", value)} /> : null}
 			</div>
 		</section> : null}
 		{section === "privacy" && logStorage ? <section className="border-t pt-8">
@@ -272,11 +278,11 @@ export default function AccountPrivacySettingsClient({
 				</div>
 			</div>
 		</section> : null}
-		<details open={section === "access" ? true : undefined} className="group border-t pt-6">
-			<summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-semibold [&::-webkit-details-marker]:hidden">
-				{tUi("privacyEligibility.title")}<ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-			</summary>
-		<section className="pt-5">
+		<Collapsible defaultOpen={section === "access"} className="border-t pt-6">
+			<CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-4 text-left text-base font-semibold">
+				{tUi("privacyEligibility.title")}<ChevronDown className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180" />
+			</CollapsibleTrigger>
+		<CollapsibleContent hiddenUntilFound render={<section />} className="pt-5">
 			<div className="space-y-5">
 				<div>
 					<p className="mt-1.5 text-sm leading-6 text-muted-foreground">{tUi("privacyEligibility.workspaceDescription")}</p>
@@ -298,11 +304,11 @@ export default function AccountPrivacySettingsClient({
 						const providerIds = isModel ? item.providerIds ?? [] : [];
 						const accessibleCount = providerIds.filter((id) => providerAvailability.get(id)?.available !== false).length;
 						return <li key={item.id} className="flex min-h-10 items-center justify-between gap-2 px-3 py-1.5"><div className="flex min-w-0 items-center gap-2"><Logo id={isModel ? item.organisationId ?? "" : item.id} alt="" width={16} height={16} className="size-4 shrink-0 rounded-sm object-contain" /><div className="min-w-0"><Link href={`/models/${item.id}`} className="block truncate text-sm font-medium underline-offset-4 hover:underline">{item.name}</Link>{item.reason ? <div className="truncate text-xs text-muted-foreground">{item.reason}</div> : null}</div></div><div className="flex shrink-0 items-center gap-2">{isModel ? <div className="flex items-center gap-1">{providerIds.map((providerId) => { const provider = providerAvailability.get(providerId); return <Tooltip key={`${item.id}-${providerId}`}><TooltipTrigger asChild><button type="button" aria-label={tUi("privacyEligibility.providerAvailability", { provider: provider?.name ?? providerId, status: provider?.available === false ? provider.reason ?? tUi("privacyEligibility.unavailable") : tUi("privacyEligibility.available") })} className="inline-flex items-center justify-center rounded-md p-0.5 hover:bg-muted/60"><Logo id={resolveProviderLogoId({ providerId: provider?.provider_family_id || providerId, providerFamilyId: provider?.provider_family_id })} alt="" width={16} height={16} className={`size-4 rounded-sm ${provider?.available === false ? "grayscale opacity-40" : ""}`} /></button></TooltipTrigger><TooltipContent side="top" sideOffset={6}><div className="space-y-1"><div className="font-medium">{provider?.name ?? providerId}</div><div>{provider?.available === false ? provider.reason ?? tUi("privacyEligibility.unavailable") : tUi("privacyEligibility.available")}</div></div></TooltipContent></Tooltip>; })}</div> : null}<Badge className="h-6 rounded-md px-2" variant={isModel ? accessibleCount > 0 ? "secondary" : "outline" : item.available ? "secondary" : "outline"}>{isModel ? `${accessibleCount}/${providerIds.length}` : item.available ? tUi("privacyEligibility.available") : tUi("privacyEligibility.unavailable")}</Badge></div></li>;
-					})}</ul></ScrollArea> : <div className="rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground">{noAvailabilityMessage}</div>}
+					})}</ul></ScrollArea> : <Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{noAvailabilityMessage}</EmptyDescription></EmptyHeader></Empty>}
 				</div>
 				</div>
 			</div>
-		</section>
-		</details>
+		</CollapsibleContent>
+		</Collapsible>
 	</WorkspacePolicyForm>;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelOptionDescriptor } from "../../shared/workspace";
-import { settingsLabel, withSetting } from "./ModelSettings";
+import { isFast, isFlex, isUltrafast, settingsLabel, withSetting } from "./ModelSettings";
 
 const reasoning: ModelOptionDescriptor = { id: "reasoningEffort", label: "Reasoning", type: "select", options: [{ id: "low", label: "Low" }, { id: "medium", label: "Medium", isDefault: true }, { id: "high", label: "High" }] };
 const speed: ModelOptionDescriptor = { id: "serviceTier", label: "Speed", type: "select", options: [{ id: "default", label: "Standard", isDefault: true }, { id: "priority", label: "Fast" }] };
@@ -15,6 +15,14 @@ describe("model settings beside the model name", () => {
 		expect(settingsLabel(high, [reasoning, speed])).toBe("High");
 		expect(settingsLabel({ harness: "claude", model: "x" }, [thinking])).toBe("Thinking Off");
 		expect(settingsLabel(selection, [])).toBe("");
+	});
+	it("leaves Flex to its hourglass too, rather than naming it after the model", () => {
+		const tiers: ModelOptionDescriptor = { id: "speed", label: "Speed", type: "select", options: [{ id: "standard", label: "Standard", isDefault: true }, { id: "priority", label: "Fast" }, { id: "flex", label: "Flex" }] };
+		const flex = withSetting(withSetting({ harness: "phaseo" as const, model: "gpt" }, reasoning, "high"), tiers, "flex");
+		expect(settingsLabel(flex, [reasoning, tiers])).toBe("High");
+		expect(isUltrafast(tiers, "ultrafast")).toBe(true); expect(isUltrafast(tiers, "priority")).toBe(false); expect(isFast(tiers, "ultrafast")).toBe(true);
+		expect(settingsLabel(withSetting({ harness: "phaseo" as const, model: "gpt" }, tiers, "ultrafast"), [reasoning, tiers])).toBe("Medium");
+		expect(isFlex(tiers, "flex")).toBe(true); expect(isFlex(tiers, "priority")).toBe(false); expect(isFlex(speed, "flex")).toBe(false);
 	});
 	it("stores a default choice as unset, so the chat keeps following the model's default", () => {
 		expect(withSetting({ harness: "codex", model: "gpt", reasoningEffort: "high" }, reasoning, "medium").reasoningEffort).toBeUndefined();

@@ -1,4 +1,4 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { formatLatency, formatUsd, formatUsdCost } from "@phaseo/app-kit/format";
 import React, { useMemo, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ import OAuthScopeSelector from "./OAuthScopeSelector";
 import { normalizeOAuthScopes } from "@/lib/oauth/scopes";
 import { updateOAuthAppScopesAction } from "@/features/settings/oauth-apps/actions";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface OAuthAppDetailPanelProps {
 	oauthApp: any;
@@ -100,13 +101,6 @@ function parseRedirectUris(value: unknown): string[] {
 		}
 	}
 	return [];
-}
-
-function formatCostUsd(nanos: number | null | undefined): string {
-	const value = Number(nanos ?? 0) / 1e9;
-	if (!Number.isFinite(value)) return "$0";
-	if (value === 0) return "$0";
-	return value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`;
 }
 
 function formatRelative(timestamp: string | null | undefined): string {
@@ -186,7 +180,7 @@ export default function OAuthAppDetailPanel({
 	}, [recentRequests]);
 
 	const copyClientId = () => {
-		navigator.clipboard.writeText(oauthApp.client_id);
+		void writeClipboardText(oauthApp.client_id);
 		setCopiedId(true);
 		toast.success(t("strings.Client ID copied to clipboard" as never));
 		setTimeout(() => setCopiedId(false), 2000);
@@ -398,7 +392,7 @@ export default function OAuthAppDetailPanel({
 			{canViewUsers === false ? (
 				<Card>
 					<CardContent className="pt-6">
-						<Empty size="compact" className="rounded-lg border border-dashed border-border/80 p-8">
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
 							<EmptyHeader>
 								<EmptyMedia variant="icon">
 									<Users className="h-5 w-5" />
@@ -423,7 +417,7 @@ export default function OAuthAppDetailPanel({
 						{authorizations.length === 0 ? (
 							<Empty
 								size="compact"
-								className="rounded-lg border border-dashed border-border/80 p-8"
+								className="rounded-md border border-dashed border-border/80"
 							>
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -471,7 +465,7 @@ export default function OAuthAppDetailPanel({
 						{userSummaries.length === 0 ? (
 							<Empty
 								size="compact"
-								className="rounded-lg border border-dashed border-border/80 p-8"
+								className="rounded-md border border-dashed border-border/80"
 							>
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -528,7 +522,7 @@ export default function OAuthAppDetailPanel({
 														{summary.errorCount}
 													</TableCell>
 													<TableCell className="text-right tabular-nums">
-														{formatCostUsd(summary.totalCostNanos)}
+														{formatUsd(Number(summary.totalCostNanos ?? 0) / 1e9)}
 													</TableCell>
 													<TableCell className="text-right text-muted-foreground">
 														{formatRelative(summary.lastUsedAt)}
@@ -558,7 +552,7 @@ export default function OAuthAppDetailPanel({
 						{recentRequests.length === 0 ? (
 							<Empty
 								size="compact"
-								className="rounded-lg border border-dashed border-border/80 p-8"
+								className="rounded-md border border-dashed border-border/80"
 							>
 								<EmptyHeader>
 									<EmptyMedia variant="icon">
@@ -632,7 +626,7 @@ export default function OAuthAppDetailPanel({
 															)}
 														</TableCell>
 														<TableCell className="text-right tabular-nums text-xs">
-															{formatCostUsd(request.cost_nanos)}
+															{formatUsdCost(Number(request.cost_nanos ?? 0) / 1e9) ?? "$0"}
 														</TableCell>
 														<TableCell className="text-right tabular-nums text-xs text-muted-foreground">
 															{request.latency_ms ? formatLatency(request.latency_ms) : "--"}

@@ -457,12 +457,14 @@ export async function handleStreamResponse(
         }
     };
     // Prices a drained stream's progress: provider-reported usage where there is any, output
-    // never below the streamed text. Null when there is nothing to charge or no price card.
+    // never below the streamed text, and the prompt estimated from the request until the
+    // provider reports it. Null when there is nothing to charge or no price card.
     const priceDrainProgress = (progress: { usage: any; outputChars: number }) => {
         if (!card) return null;
         const estimated = estimateDrainProgressUsage({
             usage: authoritativeUsageForFrame() ?? progress.usage,
             outputChars: progress.outputChars,
+            requestBody: ctx.body,
         });
         if (!estimated) return null;
         const tier = ctx.teamEnrichment?.tier ?? 'basic';
@@ -744,7 +746,7 @@ export async function handleStreamResponse(
             }
             const isByok = (result?.keySource ?? ctx.meta.keySource) === "byok";
             const maybeWriteStickyForUsage = async (usageForSticky: any) => {
-                if (!usageForSticky) return;
+                if (!usageForSticky || cacheAwareRoutingEnabled === false) return;
                 try {
                     await maybeWriteStickyRoutingFromUsage({
                         workspaceId: ctx.workspaceId,
@@ -810,7 +812,10 @@ export async function handleStreamResponse(
 				midStreamError,
 				finishReason: cachedFinishReason ?? result.bill.finish_reason ?? null,
 			});
-			if (info?.aborted || streamFailed || healthImpact === "failure") {
+			const failed = info?.aborted || streamFailed || healthImpact === "failure";
+			const outputTokens = Number(shapedUsage?.output_tokens ?? shapedUsage?.completion_tokens ?? shapedUsage?.output_text_tokens ?? 0);
+			result.finishExperimentStream?.(clientCancelled ? null : !failed && healthImpact === "success", outputTokens, ctx.meta.provider_ttft_ms ?? null);
+			if (failed) {
 				const healthUpdate = await onCallEnd(ctx.endpoint, {
 					observationId: healthContext?.observationId,
 					startedAt: healthContext?.startedAt,
@@ -930,12 +935,7 @@ export async function handleStreamResponse(
                         shapedUsage?.input_text_tokens ??
                         0
                 ),
-                tokens_out: Number(
-                    shapedUsage?.output_tokens ??
-                        shapedUsage?.completion_tokens ??
-                        shapedUsage?.output_text_tokens ??
-                        0
-                ),
+                tokens_out: outputTokens,
                 ...promptTokensFromUsage(shapedUsage),
             });
             if (isProbe && healthImpact !== "neutral") {

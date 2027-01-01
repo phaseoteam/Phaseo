@@ -1,4 +1,4 @@
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition } from "react";
 import { FingerprintPattern, Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "@/i18n/react";
 import { toast } from "sonner";
@@ -180,10 +180,6 @@ function writeField(draft: WorkloadDraft, target: FieldTarget, value: string): W
 	return typeof target === "string" ? { ...draft, [target]: value } : { ...draft, conditions: { ...draft.conditions, [target.claim]: value } };
 }
 
-function Notice({ children }: { children: ReactNode }) {
-	return <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">{children}</p>;
-}
-
 function useActionError() {
 	const t = useTranslations("SettingsUI.trustedWorkloads");
 	return (result: TrustedWorkloadActionError, fallback: string) => result.message ? t("errors.invalid", { message: result.message }) : fallback;
@@ -192,9 +188,16 @@ function useActionError() {
 export default function TrustedWorkloadsSettingsClient({ data }: { data: Data }) {
 	const t = useTranslations("SettingsUI.trustedWorkloads");
 	const [editor, setEditor] = useState<EditorState>(null);
-	if (!data.workspaceId) return <Notice>{t("selectWorkspace")}</Notice>;
-	if (!data.available) return <Notice>{t("unavailable")}</Notice>;
-	if (!data.canManage) return <Notice>{t("adminsOnly")}</Notice>;
+	const blocked = !data.workspaceId ? t("selectWorkspace") : !data.available ? t("unavailable") : !data.canManage ? t("adminsOnly") : null;
+	if (blocked) {
+		return (
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{blocked}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		);
+	}
 	return (
 		<div className="space-y-8">
 			<Callout>{t("howItWorks")}</Callout>
@@ -214,7 +217,7 @@ export default function TrustedWorkloadsSettingsClient({ data }: { data: Data })
 						{data.policies.map((policy) => <PolicyRow key={policy.id} policy={policy} onEdit={() => setEditor({ mode: "edit", policy })} />)}
 					</ul>
 				) : (
-					<Empty className="rounded-md border border-dashed p-8">
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 						<EmptyHeader>
 							<EmptyMedia variant="icon"><FingerprintPattern className="h-5 w-5" /></EmptyMedia>
 							<EmptyTitle>{t("emptyTitle")}</EmptyTitle>

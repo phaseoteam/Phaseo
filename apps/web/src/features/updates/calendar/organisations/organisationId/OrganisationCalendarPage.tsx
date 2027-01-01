@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import Link from "@/components/link";
 import { Rocket } from "lucide-react";
 import { getTranslations } from "@/i18n/server";
@@ -249,9 +250,11 @@ export default function OrganisationCalendarPage() {
 						{cardsTitle}
 					</h2>
 					{groupedByDay.length === 0 ? (
-						<div className="rounded-md border border-dashed border-zinc-300 p-4 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
-							{t("noReleasesThisDay")}
-						</div>
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+							<EmptyHeader>
+								<EmptyDescription>{t("noReleasesThisDay")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					) : (
 						<div className="space-y-4">
 							{groupedByDay.map((dayGroup) => (

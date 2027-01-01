@@ -419,10 +419,7 @@ async function benchmarkCard(env: Env, benchmarkId: string) {
 // --- family ----------------------------------------------------------------
 
 /**
- * Visible models of the family, counted in the database, plus the earliest and latest
- * release dates. A model's date is released_at, or announced_at when it has no release
- * date, so each bound is the better of one released_at lookup and one announced_at
- * lookup over the models without a release date.
+ * Counts and earliest dates must cover the whole family, beyond the newest preview.
  */
 async function familyAggregates(env: Env, familyId: string) {
 	const client = getDataClient(env);
@@ -431,31 +428,27 @@ async function familyAggregates(env: Env, familyId: string) {
 		.eq("family_slug", familyId)
 		.eq("hidden", false)
 		.neq("status", "disabled");
-	const bound = (column: "released_at" | "announced_at", ascending: boolean) => {
+	const earliest = (column: "released_at" | "announced_at") => {
 		let query = visible(column).not(column, "is", null);
 		if (column === "announced_at") query = query.is("released_at", null);
-		return query.order(column, { ascending }).limit(1).maybeSingle();
+		return query.order(column, { ascending: true }).limit(1).maybeSingle();
 	};
-	const [total, active, firstReleased, firstAnnounced, lastReleased, lastAnnounced] = await Promise.all([
+	const [total, active, firstReleased, firstAnnounced] = await Promise.all([
 		visible("model_slug", { count: "exact", head: true }),
 		visible("model_slug", { count: "exact", head: true }).eq("status", "active"),
-		bound("released_at", true),
-		bound("announced_at", true),
-		bound("released_at", false),
-		bound("announced_at", false),
+		earliest("released_at"),
+		earliest("announced_at"),
 	]);
-	for (const result of [total, active, firstReleased, firstAnnounced, lastReleased, lastAnnounced]) {
+	for (const result of [total, active, firstReleased, firstAnnounced]) {
 		if (result.error) throw result.error;
 	}
 	const dateOf = (result: { data: unknown }, column: "released_at" | "announced_at") =>
 		isRecord(result.data) ? dateOnly(result.data[column]) : null;
 	const firsts = [dateOf(firstReleased, "released_at"), dateOf(firstAnnounced, "announced_at")].filter((value): value is string => Boolean(value)).sort();
-	const lasts = [dateOf(lastReleased, "released_at"), dateOf(lastAnnounced, "announced_at")].filter((value): value is string => Boolean(value)).sort();
 	return {
 		models: total.count ?? 0,
 		active: active.count ?? 0,
 		firstRelease: firsts[0] ?? null,
-		latestRelease: lasts.at(-1) ?? null,
 	};
 }
 
@@ -465,7 +458,7 @@ async function familyAggregates(env: Env, familyId: string) {
  * partition (released; announced only; undated) are fetched and merged: the overall
  * newest LIST_LIMIT are always among them.
  */
-async function familyNewest(env: Env, familyId: string): Promise<Row[]> {
+async function familyNewest(env: Env, familyId: string) {
 	const visible = () => getDataClient(env).from("v2_models")
 		.select("model_slug,name,released_at,announced_at")
 		.eq("family_slug", familyId)
@@ -479,13 +472,17 @@ async function familyNewest(env: Env, familyId: string): Promise<Row[]> {
 	for (const result of results) {
 		if (result.error) throw result.error;
 	}
+	const [released, announced] = results;
+	const latestDates = [dateOnly(released.data?.[0]?.released_at), dateOnly(announced.data?.[0]?.announced_at)]
+		.filter((value): value is string => Boolean(value)).sort();
 	const time = (row: Row) => {
 		const parsed = Date.parse(str(row.released_at ?? row.announced_at));
 		return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
 	};
-	return results.flatMap((result) => (result.data ?? []) as Row[])
+	const preview = results.flatMap((result) => (result.data ?? []) as Row[])
 		.sort((left, right) => time(right) - time(left))
 		.slice(0, LIST_LIMIT);
+	return { preview, latestRelease: latestDates.at(-1) ?? null };
 }
 
 async function familyCard(env: Env, familyId: string) {
@@ -493,7 +490,7 @@ async function familyCard(env: Env, familyId: string) {
 	const family = await client.from("v2_model_families").select("family_slug,name,lab_slug,lab:v2_labs(lab_slug,name)").eq("family_slug", familyId).maybeSingle();
 	if (family.error) throw family.error;
 	if (!family.data) return null;
-	const [aggregates, preview] = await Promise.all([familyAggregates(env, familyId), familyNewest(env, familyId)]);
+	const [aggregates, { preview, latestRelease }] = await Promise.all([familyAggregates(env, familyId), familyNewest(env, familyId)]);
 	const lab = first(family.data.lab as Row | Row[] | null);
 	const organisationId = str(family.data.lab_slug) || str(lab?.lab_slug) || familyId.split("/")[0] || "";
 	const refs = preview.flatMap((row) => {
@@ -506,6 +503,7 @@ async function familyCard(env: Env, familyId: string) {
 		name: str(family.data.name) || familyId,
 		organisation: organisationId ? { id: organisationId, name: str(lab?.name) || organisationId } : null,
 		...aggregates,
+		latestRelease,
 		members: { items: refs, more: Math.max(0, aggregates.models - refs.length) },
 	};
 }

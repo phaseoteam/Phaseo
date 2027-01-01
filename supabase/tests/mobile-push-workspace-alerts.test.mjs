@@ -65,12 +65,16 @@ const message = async (kind, category, payload, isActor = false, workspaceName =
 try {
     // The migration carries every schema file it changed, and the manifest lists the new ones.
     const v3 = await read(v3File);
+    const batches = await read('../migrations/20261218215906_mobile_release_batches.sql');
     const lowBalance = await read(lowBalanceFile);
     for (const file of schemaFiles) {
         const carrier = file.endsWith('capture_workspace_notification_events.sql')
             ? await newestDefinition('CREATE OR REPLACE FUNCTION private.capture_workspace_notification_events')
+            : file.endsWith('claim_mobile_push_deliveries.sql') ? batches
             : redefinedLater.test(file) ? lowBalance : v3;
-        assert.ok(carrier.includes((await read(file)).trim()), `${file} is in the migration`);
+        const sql = (await read(file)).trim();
+        const definition = carrier === batches ? sql.split(/\n(?:GRANT|REVOKE) /)[0].trim() : sql;
+        assert.ok(carrier.includes(definition), `${file} is in the migration`);
     }
     const deliveries = await read('../schemas/public/tables/mobile_push_deliveries.sql');
     for (const text of [
@@ -238,6 +242,7 @@ try {
     assert.equal((await one(`select count(*)::int n from public.mobile_push_deliveries`)).n, 2, 'd2 and d7 queue the release');
 
     await db.exec(v3);
+    await db.exec(batches);
 
     // Workspaces: Acme has an owner (u1, also in a personal workspace), admins (u2, u5, u6) and
     // members (u3, who creates a key, and u4). u7 is not in Acme.
@@ -260,6 +265,20 @@ try {
     assert.deepEqual([pushes.d2.title, pushes.d2.category, pushes.d2.workspace_id, pushes.d2.workspace_name, pushes.d2.group_key],
         ['OpenAI released GPT-6 Astra', 'new-models', null, null, 'release:openai']);
     await sendAll(token, Object.values(pushes));
+
+    // A second release from the same lab gets its own title and deep link. Roll back
+    // so this extra delivery does not consume the daily cap in the workspace tests.
+    await db.exec('begin');
+    const later = await one(`insert into public.catalogue_notification_events
+        (kind, dedupe_key, model_slug, lab_slug, title, body, href, payload)
+        values ('model_released', 'release:openai/gpt-6-astra-pro', 'openai/gpt-6-astra-pro', 'openai', 'OpenAI released GPT-6 Astra Pro',
+            'See the details on Phaseo.', '/models/openai/gpt-6-astra-pro', '{"modelName":"GPT-6 Astra Pro","labName":"OpenAI"}') returning id`);
+    await asService(() => db.query('select public.enqueue_mobile_push_deliveries($1)', [later.id]));
+    await db.exec(`update public.mobile_push_deliveries set not_before = now() - interval '1 minute' where status = 'pending'`);
+    const next = await byDevice(await claim(claimToken()));
+    assert.deepEqual([next.d2.title, next.d2.href, next.d2.group_count, next.d2.tag],
+        ['OpenAI released GPT-6 Astra Pro', '/models/openai/gpt-6-astra-pro', 1, pushes.d2.tag]);
+    await db.exec('rollback');
 
     // The first run only sets the cursors; nothing that happened before it is pushed.
     assert.deepEqual(await fanOut(), { captured: 0, lowBalanceRepeats: 0, events: 0, queued: 0, deferred: 0 });

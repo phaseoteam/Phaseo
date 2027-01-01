@@ -16,7 +16,7 @@ export function ProviderLogoRow({ className }: { className?: string }) {
 			{PROVIDERS.map((provider) => (
 				<div
 					key={provider.id}
-					className="flex items-center gap-2 rounded-full border bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm"
+					className="flex items-center gap-2 rounded-md border bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm"
 					style={{ borderColor: provider.accent }}
 				>
 					<span

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	buildPriceCardRows,
 	describePriceCardRow,
-	formatCardUsd,
 	parsePriceMeterLabel,
 	parsePriceValue,
 	priceCardTokenUnits,
@@ -20,6 +19,8 @@ const labels: PriceCardLabels = {
 		webSearch: "Web search",
 		webFetch: "Web fetch",
 		tokens: "Tokens",
+		text_to_3d: "Text to 3D",
+		image_to_3d: "Image to 3D",
 	},
 	modalities: { image: "image", video: "video", audio: "audio" },
 	list: (items) => new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" }).format(items),
@@ -31,6 +32,16 @@ const labels: PriceCardLabels = {
 const describeAll = (rows: Array<[label: string, value: string]>) =>
 	buildPriceCardRows(rows.map(([label, value], index) => ({ id: `row-${index}`, label, value })))
 		.map((row) => describePriceCardRow(row, labels));
+
+it("localises 3D rows without appending a second image label", () => {
+	const rows = buildPriceCardRows([
+		{ id: "text", label: "Text to 3D", value: "$1.40 / generation" },
+		{ id: "image", label: "Image to 3D", value: "$1.40 / generation" },
+	]);
+	const kinds = { ...labels.kinds, text_to_3d: "Text zu 3D", image_to_3d: "Bild zu 3D" };
+	expect(rows.map(row => describePriceCardRow(row, { ...labels, kinds }).label))
+		.toEqual(["Text zu 3D", "Bild zu 3D"]);
+});
 
 describe("parsePriceMeterLabel", () => {
 	it.each([
@@ -176,16 +187,5 @@ describe("buildPriceCardRows", () => {
 	it("reports whether every priced row is per 1M tokens", () => {
 		expect(priceCardTokenUnits(buildPriceCardRows([{ id: "a", label: "Input", value: "$1 / 1M tokens" }]))).toBe("all");
 		expect(priceCardTokenUnits(buildPriceCardRows([{ id: "a", label: "Output Image", value: "$0.04 / image" }]))).toBe("none");
-	});
-});
-
-describe("formatCardUsd", () => {
-	it("formats US dollars and never rounds sub-cent prices up", () => {
-		expect(formatCardUsd(2)).toBe("$2");
-		expect(formatCardUsd(12.5)).toBe("$12.50");
-		expect(formatCardUsd(0.0375)).toBe("$0.0375");
-		expect(formatCardUsd(0.001239)).toBe("$0.001239");
-		expect(formatCardUsd(0.0012399999)).toBe("$0.00123999");
-		expect(formatCardUsd(0)).toBe("$0");
 	});
 });

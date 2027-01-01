@@ -2,12 +2,15 @@
 // Why: Keep IR/SSE behavior consistent without using a generic provider adapter.
 // How: Provider executors supply policy; this module maps wire formats and streams.
 
+import { checkMoonshotMedia } from "./providers/moonshot-ai/media";
+import { isMoonshot } from "./providers/moonshot-ai/quirks";
+import { signatureRequestHeaders } from "./providers/moonshot-ai/signature";
 // OpenAI-Compatible Executor
 // Handles: OpenAI, Groq, DeepSeek, Together, Fireworks, and other OpenAI-compatible providers
 // Uses OpenAI Responses API format upstream for consistency
 
 import { withScopedPromptCacheKey } from "../prompt-cache";
-import type { ExecutorExecuteArgs, ExecutorResult, Bill } from "@executors/types";
+import type { ExecutorExecuteArgs, ExecutorResult, Bill, ProviderReceiptCheck } from "@executors/types";
 import { fetchUpstream, UpstreamHeadersTimeoutError } from "@executors/_shared/timing/upstream";
 import type { IRChatResponse } from "@core/ir";
 import { resolveCacheTokenUsage, uncachedInputTokens } from "@core/cache-usage";
@@ -44,6 +47,8 @@ import {
 	normalizeTerminalResponsesFrames,
 	cancelledReaders,
 	readUntilFailure,
+	repairStreamedToolCalls,
+	singleFunctionToolName,
 } from "./stream-transforms";
 import {
 	adaptRequestFromUpstreamError,
@@ -121,6 +126,8 @@ export type OpenAIWirePolicy = {
 	transientRetries?: 0 | 1;
 	urlProviderId?: string;
 	emptyDoneBehavior?: "length";
+	/** Reads the successful upstream body through a provider receipt check (EmpirioLabs). */
+	tapReceipt?: (res: Response, requestBody: string) => { response: Response; receipt: Promise<ProviderReceiptCheck> };
 };
 
 export async function executeOpenAIWire(
@@ -235,6 +242,7 @@ export async function executeOpenAIWire(
 			: openAICompatHeaders(args.providerId, keyInfo.key, {
 				...upstreamTestHeaders(args.meta),
 				...sessionAffinityHeaders(args),
+				...signatureRequestHeaders(args.providerId, args.meta.moonshotNonce),
 				...(bytePlusMcpBeta ? { "ark-beta-mcp": "true" } : {}),
 			});
 		const response = await fetchUpstream(args, upstreamUrl, {
@@ -306,7 +314,12 @@ export async function executeOpenAIWire(
 		};
 	};
 
-	let attempt = await sendPayloadWithRetry(route, buildPayloadForRoute(route));
+	const initialPayload = buildPayloadForRoute(route);
+	if (isMoonshot(args.providerId) && keyInfo.source === "gateway") {
+		const denied = await checkMoonshotMedia(initialPayload, args.workspaceId);
+		if (denied) return denied;
+	}
+	let attempt = await sendPayloadWithRetry(route, initialPayload);
 	let res = attempt.response;
 	let requestBody = attempt.requestBody;
 	let mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest) ? requestBody : undefined;
@@ -377,9 +390,15 @@ export async function executeOpenAIWire(
 		};
 	}
 
+	// The receipt covers the exact bytes on the wire, so the body is read through the tap
+	// before anything parses or rewrites it. `res` stays the upstream response for logging.
+	const tapped = policy.tapReceipt?.(res, requestBody);
+	const body = tapped?.response ?? res;
+	const providerReceipt = tapped?.receipt;
+
 	const upstreamIsStreaming = attempt.request.stream === true;
 	if (!upstreamIsStreaming) {
-		const json = await res.json();
+		const json = await body.json();
 		const ir = route === "responses"
 			? openAIResponsesToIR(json, args.requestId, modelForRouting, args.providerId)
 			: openAIChatToIR(json, args.requestId, modelForRouting, args.providerId);
@@ -394,6 +413,7 @@ export async function executeOpenAIWire(
 			byokKeyId: keyInfo.byokId,
 			mappedRequest,
 			rawResponse: json,
+			...(providerReceipt ? { providerReceipt } : {}),
 			timing: {
 				requestBuildMs,
 				upstreamFetchStartMs,
@@ -405,10 +425,11 @@ export async function executeOpenAIWire(
 
 	// Handle streaming vs non-streaming
 	if (args.ir.stream) {
-		const stream = resolveStreamForProtocol(res, args, route);
+		const stream = resolveStreamForProtocol(body, args, route);
 		return {
 			kind: "stream",
 			stream,
+			...(providerReceipt ? { providerReceipt } : {}),
 			usageFinalizer: createUsageFinalizer(res, args),
 			bill,
 			upstream: res,
@@ -429,7 +450,7 @@ export async function executeOpenAIWire(
 		const selectedDispatchAtMs =
 			args.upstreamTiming?.timingFor(res)?.dispatchAtMs ?? Date.now();
 		const { ir, usage, rawResponse, firstByteMs, totalMs } = await bufferStreamToIR(
-			res,
+			body,
 			args,
 			route,
 			selectedDispatchAtMs,
@@ -454,6 +475,7 @@ export async function executeOpenAIWire(
 			byokKeyId: keyInfo.byokId,
 			mappedRequest,
 			rawResponse,
+			...(providerReceipt ? { providerReceipt } : {}),
 			timing: {
 			latencyMs: firstByteMs ?? undefined,
 				generationMs: totalMs,
@@ -1160,6 +1182,7 @@ function mapResponsesStatusToAnthropicStopReason(
 		const reason = String(response?.incomplete_details?.reason ?? "").toLowerCase();
 		if (reason.includes("stop_sequence")) return "stop_sequence";
 		if (reason.includes("content")) return "refusal";
+		if (readGatewayStop(response)?.reason === "model_context_window_exceeded") return "model_context_window_exceeded";
 		return "max_tokens";
 	}
 	if (hasToolUse) return "tool_use";
@@ -1296,6 +1319,10 @@ export async function bufferStreamToIR(
 
 	finaliseChatAudio(finalResponse);
 	const isChatLikeResponse = isChatCompletionResponse(finalResponse);
+	// Same repair as the streamed path: Together gpt-oss streams later calls with an empty id and no name.
+	if (isChatLikeResponse) {
+		repairStreamedToolCalls(finalResponse, (choiceIndex, toolIndex) => `call_${args.requestId}_${choiceIndex}_${toolIndex}`, singleFunctionToolName(args.ir.tools));
+	}
 
 	// Convert to IR using appropriate transformer
 	const ir = route === "responses"

@@ -45,7 +45,8 @@ export function projectTreeEntries(files: readonly string[], request: Exclude<Pr
 		}
 	}
 	const entry = (path: string, directory: boolean): ProjectFile => ({ name: path.slice(path.lastIndexOf("/") + 1), path, directory });
-	const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
+	const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+	const byName = (a: string, b: string) => collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
 	const entries = [...[...directories].sort(byName).map(path => entry(path, true)), ...[...leaves].sort(byName).map(path => entry(path, false))];
 	return { entries: entries.slice(0, limit), truncated: entries.length > limit };
 }

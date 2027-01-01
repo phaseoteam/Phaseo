@@ -88,6 +88,8 @@ export type ComposerEditor = {
 	insert: (mentions: Mention[]) => void;
 	/** Removes every chip for this attachment or image, as removing its thumbnail does. */
 	remove: (ref: string) => void;
+	/** Points every chip for this attachment or image at another, as an annotated image takes the original's place. */
+	replace: (ref: string, mention: Mention) => void;
 	/** Attaches files dropped on the box outside the text, as a drop on the text does; false when this box takes none. */
 	addFiles: (files: File[]) => boolean;
 };
@@ -218,5 +220,11 @@ export function useComposerEditor({ value, onChange, placeholder, disabled, onFi
 		for (const range of ranges.reverse()) transaction.delete(range.from, range.to);
 		editor.view.dispatch(transaction);
 	};
-	return { editor, keys, focus: position => { editor?.commands.focus(position ?? "end"); }, insert, remove, addFiles: files => { if (!latest.current.onFiles || !files.length) return false; latest.current.onFiles(files); return true; } };
+	const replace = (ref: string, mention: Mention) => {
+		if (!editor || editor.isDestroyed) return;
+		const transaction = editor.state.tr;
+		editor.state.doc.descendants((node, pos) => { if (node.type.name === "mention" && node.attrs.ref === ref) transaction.setNodeMarkup(pos, undefined, { ...mention }); });
+		if (transaction.docChanged) editor.view.dispatch(transaction);
+	};
+	return { editor, keys, focus: position => { editor?.commands.focus(position ?? "end"); }, insert, remove, replace, addFiles: files => { if (!latest.current.onFiles || !files.length) return false; latest.current.onFiles(files); return true; } };
 }

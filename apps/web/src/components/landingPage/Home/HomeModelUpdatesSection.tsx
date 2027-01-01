@@ -1,6 +1,6 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { IntentLink as Link } from "@/components/navigation/IntentLink";
 import { ChevronRight } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { LatestModelsCarousel } from "./LatestModelsCarousel";
 import { useTranslations } from "@/i18n/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -50,11 +50,11 @@ export default function HomeModelUpdatesSection() {
 				{modelCards.length > 0 ? <LatestModelsCarousel cards={modelCards} /> : null}
 
 					{modelCards.length === 0 ? (
-						<Card className="border border-dashed border-zinc-200 bg-white/70 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
-							<CardContent className="py-12">
-								{t("noModelUpdates")}
-							</CardContent>
-						</Card>
+						<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+							<EmptyHeader>
+								<EmptyDescription>{t("noModelUpdates")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					) : null}
 			</div>
 		</section>

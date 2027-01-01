@@ -32,7 +32,8 @@
 		"releaseAnnouncement": "Introducing Phaseo Gateway",
 		"newRelease": "New release",
 		"readDocs": "Read the docs",
-		"manageCatalog": "Manage catalog"
+		"manageCatalog": "Manage catalog",
+		"skipToContent": "Skip to content"
 	},
 	"footer": {
 		"models": "Models",
@@ -58,6 +59,7 @@
 		"quickstart": "Quickstart",
 		"sdks": "SDKs",
 		"migrationGuides": "Migration Guides",
+		"learn": "Learn",
 		"methodology": "Methodology",
 		"about": "About",
 		"trustCentre": "Trust Centre",
@@ -94,6 +96,7 @@
 		"apiProviders": "API Providers",
 		"labs": "Labs",
 		"benchmarks": "Benchmarks",
+		"benchmarkPublisher": "Benchmark publisher",
 		"onThisPage": "On this page",
 		"quickActions": "Quick actions",
 		"pinned": "Pinned",
@@ -212,6 +215,7 @@
 				"nav-providers": "API Providers",
 				"nav-organisations": "Labs",
 				"nav-benchmarks": "Benchmarks",
+				"nav-benchmark-publishers": "Benchmark Publishers",
 				"nav-families": "Model Families",
 				"nav-countries": "Countries",
 				"nav-plans": "Subscription Plans",
@@ -263,6 +267,7 @@
 				"nav-settings-broadcast": "Broadcast",
 				"nav-settings-webhooks": "Webhooks",
 				"nav-help": "Help Centre",
+				"nav-learn": "Learn",
 				"nav-blog": "Blog",
 				"nav-announcements": "Announcements",
 				"nav-methodology": "Methodology",
@@ -346,7 +351,8 @@
 				"nav-how-phaseo-tracks-provider-availability": "How Provider Availability Is Tracked",
 				"nav-chat-decisions": "Decisions",
 				"nav-settings-account-providers": "Provider onboarding",
-				"nav-settings-budgets": "Budgets"
+				"nav-settings-budgets": "Budgets",
+				"nav-settings-account-sessions": "Signed-in Sessions"
 			}
 		},
 		"searchDataUnavailable": "Unable to load search data.",
@@ -683,6 +689,9 @@
 		"lastYear": "Last year"
 	},
 	"ui": {
+		"tokenInput": {
+			"suggestions": "{count, plural, one {# suggestion} other {# suggestions}}. Up and Down to choose, Enter to insert."
+		},
 		"subscriptionCatalog": {
 			"view_plan": "View plan",
 			"on_login": "On login",
@@ -757,7 +766,15 @@
 			"published_limits": "Published limits",
 			"selectable": "Selectable",
 			"example": "Example",
-			"unverified": "Unverified"
+			"unverified": "Unverified",
+			"included": "Included",
+			"automatic": "Used automatically",
+			"usage_other_providers": "Also included with plans from {count} other providers",
+			"usage_show_all_plans": "Show all {count} plans",
+			"usage_show_fewer_plans": "Show fewer plans",
+			"usage_per_million": "≈ {price} per 1M tokens",
+			"usage_times_cheaper": "{value}× cheaper",
+			"usage_source_note": "Usage estimates come from <link>real-api-pricing</link>, which includes data from Awesome Coding Plan (CC BY 4.0). Real limits vary with workload, context length and caching."
 		},
 		"openui": {
 			"title": "Interactive answers",
@@ -823,6 +840,15 @@
 			"removeBenchmark": "Remove benchmark {index}",
 			"detailsHeading": "Model details",
 			"linksHeading": "Model links",
+			"linksDescription": "Add each link with the title people should see. The kind sets the fallback icon and the comparison column.",
+			"noLinks": "No links yet.",
+			"addLink": "Add link",
+			"linkUrl": "URL",
+			"linkTitle": "Title",
+			"linkKind": "Kind",
+			"moveLinkUp": "Move up",
+			"moveLinkDown": "Move down",
+			"removeLink": "Remove link",
 			"detailFields": {
 				"input_context_length": {
 					"label": "Input context length",
@@ -847,12 +873,19 @@
 			},
 			"linkFields": {
 				"announcement": "Announcement",
-				"api_reference": "API reference",
 				"model_card": "Model card",
 				"paper": "Paper",
-				"playground": "Playground",
+				"weights": "Weights",
 				"repository": "Repository",
-				"weights": "Weights"
+				"documentation": "Documentation",
+				"api_reference": "API reference",
+				"playground": "Playground",
+				"pricing": "Pricing",
+				"benchmark": "Benchmark",
+				"website": "Website",
+				"provider": "Provider",
+				"deprecation": "Deprecation notice",
+				"license": "Licence"
 			},
 			"subscriptionPlansTitle": "Subscription plans",
 			"subscriptionPlansDescription": "Attach or detach this model from subscription plans.",
@@ -1670,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "Play",
+			"pause": "Pause",
+			"mute": "Mute",
+			"unmute": "Unmute",
+			"seekAudio": "Seek audio",
+			"realtimeUnavailable": "This model is unavailable for realtime sessions.",
 			"pictureInPicture": "Picture in picture",
 			"playbackSpeed": "Playback speed",
 			"disableLoop": "Disable loop",
@@ -2490,6 +2529,7 @@
 			"serviceTierLineStyles": "Service tier line styles",
 			"inAudience": "In {audience}",
 			"usOnlyInference": "US-only inference",
+			"withKeyterms": "With keyterms",
 			"regionOnlyInference": "{region}-only inference"
 		},
 		"publicModelCopy": {
@@ -2608,6 +2648,30 @@
 			"latency": "Latency",
 			"agreements": "Agreements",
 			"uniqueInsight": "Unique insight"
+		},
+		"messageChips": {
+			"kindSuffix": ", {kind}",
+			"kinds": {
+				"file": "file",
+				"folder": "folder",
+				"link": "link",
+				"chat": "chat",
+				"commit": "commit",
+				"branch": "branch",
+				"local": "local server"
+			},
+			"chatFallback": "Chat",
+			"pullRequest": "PR #{number}",
+			"issue": "Issue #{number}",
+			"clickToCopy": "Click to copy",
+			"pathCopied": "Path copied",
+			"commitCopied": "Commit copied",
+			"branchCopied": "Branch copied",
+			"copyFailed": "Could not copy that"
+		},
+		"numberInput": {
+			"decrease": "Decrease",
+			"increase": "Increase"
 		}
 	},
 	"deprecationNotice": {

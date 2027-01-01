@@ -109,6 +109,7 @@ curl "https://api.phaseo.app/v1/models/anthropic/claude-sonnet-5/endpoints" \
 | `GET /v1/providers` | `providers[]` with `api_provider_id`, `api_provider_name`, `description`, `link`, `country_code`; `limit` up to 250 |
 | `GET /v1/pricing/models` | Active pricing cards, one per provider, model and endpoint, with their meters |
 | `POST /v1/pricing/calculate` | Price for `provider`, `model`, `endpoint` and a `usage` object; check the OpenAPI spec for the usage shape |
+| `GET /v1/embeddings/models`, `GET /v1/rerank/models`, `GET /v1/audio/speech/models`, `GET /v1/audio/transcriptions/models`, `GET /v1/images/models` | `data[]` of models usable on that API, each with `providers[]` carrying that API's `pricing`, `supported_params`, `parameter_specs` and modalities; `params` filters providers by parameter |
 | `GET /v1/videos/models`, `GET /v1/batches/models` | Video and batch models; need workspace preview access |
 
 ## Shortlisting recipes

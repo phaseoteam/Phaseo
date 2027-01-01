@@ -9,6 +9,7 @@ import {
 	loadCreditTopup,
 	resolveTopupPurchaseCountry,
 } from "@/lib/server/creditTopups";
+import { purchaseRefusalFor, readWorkspaceRestriction } from "@/lib/server/workspaceRestriction";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -23,6 +24,13 @@ async function handlePost(req: Request, params: { id: string }) {
 	const supabase = await createClient();
 	const { data: { user } } = await supabase.auth.getUser();
 	if (!user?.id) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+	// This confirms a charge: an account with two-factor sign-in must have finished it in this
+	// session, as on every other billing route (web-api's requireUser does the same).
+	const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+	if (aalError) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+	if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+		return Response.json({ error: "mfa_required" }, { status: 403, headers: NO_STORE });
+	}
 
 	const body = await req.json().catch(() => ({})) as { token?: unknown; country_code?: unknown };
 	const token = typeof body.token === "string" ? body.token.trim() : "";
@@ -32,6 +40,9 @@ async function handlePost(req: Request, params: { id: string }) {
 		const row = await loadCreditTopup(admin, id);
 		if (!row || !token) return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
 		if (row.flow !== "saved_card") return Response.json({ error: "use_checkout" }, { status: 400, headers: NO_STORE });
+		// Restricted mode: a request raised before the restriction can't be confirmed into a charge while it lasts.
+		const refusal = purchaseRefusalFor(await readWorkspaceRestriction(admin, row.workspace_id), NO_STORE);
+		if (refusal) return refusal;
 
 		// Ask for the country before confirming, so a missing one does not use up the request.
 		const countryCode = await resolveTopupPurchaseCountry(admin, user.id, body.country_code);

@@ -1,13 +1,56 @@
+import asyncio
 from email.message import Message
 from io import BytesIO
 from unittest.mock import patch
 
 import pytest
 import httpx
-from phaseo import Phaseo
+from phaseo import AsyncPhaseo, Phaseo, batch_results
 
 from gen.client import Client
 from gen.operations import retrieveBatchResults
+
+
+def test_batch_rows_check_byte_limits_across_chunks_and_close_on_failure():
+    row = '{"text":"🌊"}'.encode()
+    chunks = (part for part in [row[:-3], row[-3:] + b"\n" + row, b" \n", b"{}"])
+    results = batch_results(chunks, max_line_bytes=len(row))
+    assert next(results) == {"text": "🌊"}
+    with pytest.raises(ValueError, match="exceeds size limit"):
+        next(results)
+    assert next(chunks, None) is None
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16-le", "utf-32-le"])
+def test_batch_rows_preserve_encoding_detection(encoding):
+    row = '{"id":1}'.encode(encoding)
+    assert list(batch_results([row + b"\n"])) == [{"id": 1}]
+
+
+def test_batch_rows_preserve_utf8_surrogate_handling():
+    row = '{"text":"\ud800"}'.encode("utf-8", "surrogatepass")
+    assert list(batch_results([row + b"\n", row])) == [{"text": "\ud800"}] * 2
+    with pytest.raises(UnicodeDecodeError):
+        list(batch_results([b'{"text":"\xff"}']))
+
+
+def test_sync_and_async_batch_rows_handle_mixed_chunk_boundaries():
+    chunks = [b'{"text":"\xf0', b'', b'\x9f\x8c\x8a"}\r\n \n{}\n{"id":', b'3}']
+    expected = [{"text": "🌊"}, {}, {"id": 3}]
+    assert list(batch_results(chunks)) == expected
+
+    class Body(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for chunk in chunks:
+                yield chunk
+
+    async def run():
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=Body()))
+        async with httpx.AsyncClient(transport=transport) as http:
+            async with AsyncPhaseo(api_key="test", base_url="https://example.test/v1", http_client=http) as client:
+                assert [row async for row in client.batches.results("batch")] == expected
+
+    asyncio.run(run())
 
 
 def test_stream_results_yields_before_completion_and_closes(monkeypatch):

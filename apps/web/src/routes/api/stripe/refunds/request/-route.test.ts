@@ -84,6 +84,12 @@ beforeEach(() => {
 });
 
 describe("self-serve refund route", () => {
+	it("settles only the returned refund amount", async () => {
+		state.refundsCreate = vi.fn<RefundsCreate>(async () => ({ id: "re_1", amount: 500, status: "succeeded" }));
+		await request();
+		expect(state.rpcCalls[1].args).toMatchObject({ p_refund_net_nanos: 4_750_000_000 });
+	});
+
 	it("refuses without creating a Stripe refund when the SQL claim says the credits were used", async () => {
 		state.claim = { ok: false, reason: "lot_used", amount_nanos: 0, claim_ref_id: null };
 		const response = await request();
@@ -101,7 +107,7 @@ describe("self-serve refund route", () => {
 
 		expect(state.rpcCalls).toEqual([
 			{ name: "stripe_claim_self_serve_refund", args: { p_team_id: WORKSPACE, p_payment_intent_id: "pi_1", p_user_id: "user_1" } },
-			{ name: "stripe_apply_refund_once", args: { p_workspace_id: WORKSPACE, p_payment_intent_id: "pi_1", p_refund_id: "re_1", p_refund_net_nanos: 19_000_000_000, p_status: "succeeded" } },
+			{ name: "stripe_apply_refund_once", args: { p_workspace_id: WORKSPACE, p_payment_intent_id: "pi_1", p_claim_ref_id: state.claim.claim_ref_id, p_refund_id: "re_1", p_refund_net_nanos: 19_000_000_000, p_status: "succeeded" } },
 		]);
 		expect(state.refundsCreate).toHaveBeenCalledWith(
 			expect.objectContaining({ payment_intent: "pi_1", amount: 2000 }),
@@ -115,7 +121,7 @@ describe("self-serve refund route", () => {
 		const response = await request();
 		expect(response.status).toBe(500);
 		expect(state.rpcCalls.map((call) => call.name)).toEqual(["stripe_claim_self_serve_refund", "stripe_apply_refund_once"]);
-		expect(state.rpcCalls[1].args).toEqual({ p_workspace_id: WORKSPACE, p_payment_intent_id: "pi_1", p_refund_id: null, p_refund_net_nanos: null, p_status: "failed" });
+		expect(state.rpcCalls[1].args).toEqual({ p_workspace_id: WORKSPACE, p_payment_intent_id: "pi_1", p_claim_ref_id: state.claim.claim_ref_id, p_refund_id: null, p_refund_net_nanos: null, p_status: "failed" });
 	});
 
 	it("uses a new Stripe idempotency key for each claim, so a retry after a failed refund creates a new refund", async () => {

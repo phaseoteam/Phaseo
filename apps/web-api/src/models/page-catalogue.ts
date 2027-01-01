@@ -6,6 +6,7 @@ import { withDecisionOperationPricing } from "./decision-pricing";
 import { normalizeModelsPagePricing } from "./card-pricing";
 import { publicProviderDisplayName, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
 import { normalizeModelLicense } from "@/models/license";
+import { fetchByokOnlyModelIdsSafely } from "./byok-only";
 
 export { normalizeModelsPagePricing };
 
@@ -264,24 +265,31 @@ export type ModelsPageQuery = {
 	includeMetrics?: boolean;
 };
 
-async function loadPageRows(env: Env, region: string | null, organisationId: string | null): Promise<Row[]> {
-	const { data, error } = await getDataClient(env).rpc("get_public_models_page_payload", {
-		p_region: region,
-		// Match normalized modes after loading every provider alias in the region.
-		p_service_tier: null,
-		p_organisation_id: organisationId,
-	});
-	if (error) throw error;
-	if (!Array.isArray(data)) throw new Error("Invalid models catalogue payload");
-	return data;
+function needsOperationPricing(row: Row): boolean {
+	const endpoints = strings(row.gateway_endpoints);
+	return endpoints.includes("text.generate") && endpoints.includes("decisions.make");
 }
 
-// The payload costs ~1s of database time and ~6.6MB per build, yet edge
-// responses are keyed by URL, so every offset, search, projection, tier and
-// organisation page rebuilt it. Share one copy per catalogue revision and
-// region across those callers. Revision triggers cover every catalogue table
-// the payload reads except v2_labs, so the TTL bounds lab edits to the same
-// window as the edge cache.
+async function loadPageRows(env: Env, region: string | null, organisationId: string | null): Promise<Row[]> {
+	const [{ data, error }, byokOnlyIds] = await Promise.all([
+		getDataClient(env).rpc("get_public_models_page_payload", {
+			p_region: region,
+			// Match normalized modes after loading every provider alias in the region.
+			p_service_tier: null,
+			p_organisation_id: organisationId,
+		}),
+		fetchByokOnlyModelIdsSafely(env),
+	]);
+	if (error) throw error;
+	if (!Array.isArray(data)) throw new Error("Invalid models catalogue payload");
+	// Cache the display prices, not every provider's raw meters. Dual-operation
+	// cards must first receive their independently refreshed text rates.
+	return data.map((row: Row) => {
+		const card = needsOperationPricing(row) ? row : normalizeModelsPagePricing(row);
+		return byokOnlyIds.has(String(row.model_id ?? "").trim()) ? { ...card, gateway_byok_only: true } : card;
+	});
+}
+
 const SHARED_ROWS_TTL_SECONDS = 15 * 60;
 const sharedRowsInflight = new Map<string, Promise<Row[]>>();
 
@@ -295,16 +303,17 @@ async function sharedPageRows(env: Env, cache: Cache, region: string | null, org
 	const revision = await catalogueRevision(env);
 	// Without a revision nothing is cached, so keep the narrow organisation query.
 	if (!revision) return loadPageRows(env, region, organisationId);
-	const key = `https://web-api.internal/models-page-rows/v2/${revision}/${encodeURIComponent(region ?? "")}`;
-	const inflight = sharedRowsInflight.get(key);
+	const full = `https://web-api.internal/models-page-rows/v5/${revision}/${encodeURIComponent(region ?? "")}`;
+	const key = organisationId ? `${full}/org/${encodeURIComponent(organisationId)}` : full;
+	const inflight = sharedRowsInflight.get(full) ?? sharedRowsInflight.get(key);
 	if (inflight) return inflight;
 	const load = (async () => {
-		const cached = await cache.match(key).catch(() => undefined);
-		if (cached) {
-			const rows = await cached.json().catch(() => null);
+		for (const candidate of key === full ? [full] : [full, key]) {
+			const cached = await cache.match(candidate).catch(() => undefined);
+			const rows = await cached?.json().catch(() => null);
 			if (Array.isArray(rows)) return rows as Row[];
 		}
-		const rows = await loadPageRows(env, region, null);
+		const rows = await loadPageRows(env, region, organisationId);
 		await cache.put(key, new Response(JSON.stringify(rows), {
 			headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${SHARED_ROWS_TTL_SECONDS}` },
 		})).catch(() => {});
@@ -384,8 +393,7 @@ export async function fetchModelsPageCatalogue(
 		))
 		: weeklyMetrics(env);
 	const pricingPromise = rowsPromise.then(async rows => {
-		const dualModels = rows.filter(row => strings(row.gateway_endpoints).includes("text.generate") &&
-			strings(row.gateway_endpoints).includes("decisions.make"));
+		const dualModels = rows.filter(needsOperationPricing);
 		if (!dualModels.length) return [];
 		try {
 			return withDecisionOperationPricing(dualModels,
@@ -396,12 +404,11 @@ export async function fetchModelsPageCatalogue(
 		}
 	});
 	const [databaseRows, modelWeeklyMetrics, dualPricing] = await Promise.all([rowsPromise, metricsPromise, pricingPromise]);
-	const pricingByModel = new Map(dualPricing.map(row => [String(row.model_id), row]));
+	const pricingByModel = new Map(dualPricing.map(row => [String(row.model_id), normalizeModelsPagePricing(row)]));
 	return {
 		models: attachModelsPageVariants(mergeModelWeeklyMetrics(
 		databaseRows.map(row => pricingByModel.get(String(row.model_id)) ?? row)
 			.filter((row) => String(row.access_scope ?? "public").trim().toLowerCase() === "public" && String(row.capability_status ?? "").trim().toLowerCase() !== "internal_testing")
-			.map(normalizeModelsPagePricing)
 			.map((row) => query.includeMetrics === false ? {
 				...row, popularity_tokens_week: null, weekly_usage_metric: null,
 				weekly_usage_quantity: null, weekly_usage_unit: null,

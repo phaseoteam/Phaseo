@@ -1,5 +1,6 @@
 export interface MusicGenerateResponse {
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;

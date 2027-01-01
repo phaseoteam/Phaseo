@@ -242,6 +242,7 @@ Os nomes dos campos são os campos do formulário (ou campos JSON, para uma orig
 | `response_format` | `json`, `text`, `srt`, `verbose_json`, `vtt` ou `diarized_json`. |
 | `timestamp_granularities` | `word` e/ou `segment`. |
 | `stream` | Transmite a transcrição à medida que ela é produzida, quando o modelo dá suporte. |
+| `transcript_mode` | Somente modelos Cohere Transcribe: `verbatim` (como foi dito) ou `clean` (sem palavras de preenchimento e falsos começos). `clean` exige o Cohere Transcribe 2. |
 
 O schema completo está na [referência da API de transcrições](/pt-BR/v1/api-reference/endpoint/audio-transcriptions).
 

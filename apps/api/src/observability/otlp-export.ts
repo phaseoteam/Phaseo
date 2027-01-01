@@ -96,7 +96,7 @@ function ruleValues(args: GatewayGenAiTelemetry): Record<string, unknown> {
 		user_id: args.userId,
 		api_key_name: args.keyName,
 		finish_reason: args.finishReason,
-		input: JSON.stringify(args.requestPayload ?? null).slice(0, 16_000),
+		input: JSON.stringify(args.requestPayload ?? null, (key, value) => key === "authorization_token" ? "[REDACTED]" : value).slice(0, 16_000),
 		output: JSON.stringify(args.responsePayload ?? null).slice(0, 16_000),
 		token_cost: tokens.total > 0 && args.totalNanos != null ? args.totalNanos / tokens.total : null,
 		total_cost: args.totalNanos,

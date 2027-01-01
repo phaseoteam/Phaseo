@@ -1,6 +1,11 @@
+import { providerLock } from "@/lib/chat/providerLock";
+import { SimulationSettings } from "../SimulationSettings";
+import { useCanSimulateProvider } from "../ChatAuthProvider";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
+import { Switch } from "@/components/ui/switch";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
-import { PanelLeft, Copy, Download } from "lucide-react";
+import { PanelLeft, Copy, Download, ChevronRight } from "lucide-react";
 import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySupportedModelIds";
 import { filterModelsForRoom } from "@/lib/chat/rooms";
 import { ocrText, rankedDocuments, rerankDocuments } from "@/lib/chat/documentTools";
@@ -10,16 +15,21 @@ import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
 import { RoomWorkingIndicator } from "@/components/(chat)/RoomWorkingIndicator";
 import { RoomErrorNotice } from "./RoomErrorNotice";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; models: GatewaySupportedModel[] }) {
 	const t = useTranslations("Product.chatRooms");
 	const locale = useLocale();
 	const { toggleSidebar } = useSidebar();
 	const available = useMemo(() => filterModelsForRoom(models, room).filter((model) => model.isAvailable), [models, room]);
-	const [selected, setSelected] = useState("");
+	const canSimulate = useCanSimulateProvider();
+	const [simulate, setSimulate] = useState(false);
+	const [selected, setSelected] = useState(useRequestedRoomModel(available));
 	const modelId = available.some((model) => model.modelId === selected) ? selected : available[0]?.modelId ?? "";
 	const [imageUrl, setImageUrl] = useState("");
 	const [file, setFile] = useState<File | null>(null);
@@ -63,8 +73,10 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			const response = await fetchChatWebApi(`/api/chat/${room}`, {
 				method: "POST", signal: requestController.signal,
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ requestBody: isOcr ? { model: modelId, image } : {
-					model: modelId, query: query.trim(), documents: inputDocuments, top_n: Math.min(topN, inputDocuments.length), return_documents: true,
+				body: JSON.stringify({ requestBody: {
+					model: modelId,
+					...(simulate ? providerLock(FAKE_PROVIDER_ID, modelId) : {}),
+					...(isOcr ? { image } : { query: query.trim(), documents: inputDocuments, top_n: Math.min(topN, inputDocuments.length), return_documents: true }),
 				} }),
 			});
 			if (!response.ok) throw new Error(await response.text() || t("newMainCopy.requestStatusFailed", {status: response.status}));
@@ -87,11 +99,14 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 		URL.revokeObjectURL(url);
 	}
 
-	return <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+	return <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
 		<header className="flex min-h-[57px] shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 md:px-6">
 			<Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label={t("newMainCopy.toggleSidebar")}><PanelLeft className="size-4" /></Button>
 			<h1 className="text-sm font-medium">{title}</h1>
 			<RoomModelSelector models={available} selectedModelIds={modelId ? [modelId] : []} onSelectModel={setSelected} />
+			{canSimulate && <label className="flex items-center gap-2 text-xs">
+				<Switch checked={simulate} onCheckedChange={setSimulate} disabled={pending} />Fake Provider
+			</label>}
 			<div className="ml-auto flex items-center">
 				<RoomSdkExport />
 			</div>
@@ -100,6 +115,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			<div className="mx-auto grid w-full max-w-3xl gap-6">
 				<p className="text-sm text-muted-foreground">{isOcr ? t("newMainCopy.ocrDescription") : t("newMainCopy.rerankDescription")}</p>
 				{!available.length && <p role="status" className="rounded-md border border-border p-4 text-sm">{t("newMainCopy.unavailable", {title})}</p>}
+				{simulate && <SimulationSettings key={modelId} model={modelId} />}
 				<form onSubmit={submit} className="grid gap-4">
 					<fieldset disabled={pending} className="grid min-w-0 gap-4">
 						{isOcr ? <>
@@ -117,14 +133,14 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 				</form>
 				{result && <section aria-label={t("newMainCopy.results")} aria-live="polite" className="min-w-0 space-y-4 border-t border-border pt-5">
 					<div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-sm font-medium">{t("newMainCopy.results")}</h2>
-						{isOcr && text && <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(text).catch(() => setError(t("newMainCopy.copyTextFailed"))); }}><Copy className="size-4" />{t("newMainCopy.copyText")}</Button>}
+						{isOcr && text && <Button variant="outline" size="sm" onClick={() => { void writeClipboardText(text).then((ok) => { if (!ok) setError(t("newMainCopy.copyTextFailed")); }); }}><Copy className="size-4" />{t("newMainCopy.copyText")}</Button>}
 						<Button variant="outline" size="sm" onClick={download}><Download className="size-4" />{t("newMainCopy.downloadJson")}</Button>
 					</div>
 					<p className="break-all text-xs text-muted-foreground">{result.model}</p>
 					{isOcr ? <pre className="whitespace-pre-wrap break-words rounded-md border border-border p-4 font-sans text-sm">{text || t("newMainCopy.noText")}</pre> : ranked.length ? <ol className="space-y-3">{ranked.map((item, position) => <li key={`${item.index}-${position}`} className="rounded-md border border-border p-4"><div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{t("newMainCopy.documentRank", {rank: position + 1, index: item.index + 1})}</span><span>{item.score === null ? t("newMainCopy.scoreUnavailable") : t("newMainCopy.score", {score: item.score.toLocaleString(locale, {minimumFractionDigits: 4, maximumFractionDigits: 4})})}</span></div><p className="whitespace-pre-wrap break-words text-sm">{item.text}</p></li>)}</ol> : <p className="text-sm text-muted-foreground">{t("newMainCopy.noRanked")}</p>}
-					<details><summary className="cursor-pointer text-sm text-muted-foreground">{t("newMainCopy.fullResponse")}</summary><pre className="mt-3 max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(result.raw, null, 2)}</pre></details>
+					<Collapsible><CollapsibleTrigger className="group flex cursor-pointer items-center gap-1 text-left text-sm text-muted-foreground"><ChevronRight className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" aria-hidden />{t("newMainCopy.fullResponse")}</CollapsibleTrigger><CollapsibleContent hiddenUntilFound><pre className="mt-3 max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(result.raw, null, 2)}</pre></CollapsibleContent></Collapsible>
 				</section>}
 			</div>
 		</div>
-	</main>;
+	</div>;
 }

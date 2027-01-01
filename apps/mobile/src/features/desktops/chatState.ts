@@ -5,6 +5,12 @@ export function sortChats<T extends PhoneChat>(chats: T[]): T[] {
   return [...chats].sort((a, b) => Number(b.needsYou) - Number(a.needsYou) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/** Threads may move between page reads. Keep the incoming copy at its new position. */
+export function appendChatPage(current: PhoneChat[], page: PhoneChat[]): PhoneChat[] {
+  const incoming = new Set(page.map((chat) => chat.id));
+  return [...current.filter((chat) => !incoming.has(chat.id)), ...page];
+}
+
 /** A chat_updated frame applied to the list: replaced in place, or added; an archived chat leaves it. */
 export function mergeChat(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] {
   const index = chats.findIndex((entry) => entry.id === chat.id);
@@ -17,8 +23,18 @@ export function mergeChat(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] {
 
 /** The archive screen's list: an archived chat added or replaced, a restored one removed. */
 export function mergeArchived(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] {
+  if (!chat.archived) {
+    // Most updates are for active threads. Only copy the archive when a row leaves it.
+    let kept: PhoneChat[] | undefined;
+    for (let i = 0; i < chats.length; i++) {
+      const entry = chats[i]!;
+      if (entry.id === chat.id) kept ??= chats.slice(0, i);
+      else kept?.push(entry);
+    }
+    return kept ?? chats;
+  }
   const rest = chats.filter((entry) => entry.id !== chat.id);
-  return chat.archived ? [chat, ...rest].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : rest;
+  return [chat, ...rest].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 /**
@@ -27,8 +43,8 @@ export function mergeArchived(chats: PhoneChat[], chat: PhoneChat): PhoneChat[] 
  */
 export function mergeDetail(current: PhoneChatDetail, chat: PhoneChat | PhoneChatDetail): PhoneChatDetail {
   if ("approvals" in chat) return chat;
-  const { approvals, questions, queue, reasoningEffort, harness, accountId, permissionMode, pullRequests } = current;
-  return { approvals, questions, ...(queue ? { queue } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(harness ? { harness } : {}), ...(accountId ? { accountId } : {}), ...(permissionMode ? { permissionMode } : {}), ...(pullRequests ? { pullRequests } : {}), ...chat };
+  const { approvals, questions, queue, reasoningEffort, harness, accountId, permissionMode, pullRequests, issueDraft } = current;
+  return { approvals, questions, ...(queue ? { queue } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(harness ? { harness } : {}), ...(accountId ? { accountId } : {}), ...(permissionMode ? { permissionMode } : {}), ...(pullRequests ? { pullRequests } : {}), ...(issueDraft ? { issueDraft } : {}), ...chat };
 }
 
 /** An entries frame applied: changed entries replaced where they are, new ones added at the end in the order sent. */

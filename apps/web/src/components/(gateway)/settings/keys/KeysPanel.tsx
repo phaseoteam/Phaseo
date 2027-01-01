@@ -97,6 +97,7 @@ import {
 } from "@/lib/gateway/usage/limitForecast";
 
 import { getKeyState, organiseKeys, type KeyState } from "./keyOrdering";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 type KeyDialogType = "rotate" | "delete";
 type ActiveKeyDialog = { type: KeyDialogType; key: any } | null;
 
@@ -115,8 +116,8 @@ function KeyDialogMenuItem({
 }) {
 	return (
 		<DropdownMenuItem variant={variant} className="rounded-xl" render={<div
-				className="flex w-full items-center gap-2 text-left"
-				onClick={onOpen} />}>
+				className="flex w-full items-center gap-2 text-left" />}
+			onClick={onOpen}>
 
 				<Icon className="mr-2 h-4 w-4" />
 				<span>{label}</span>
@@ -410,11 +411,10 @@ const LimitPillStack = memo(function LimitPillStack({
 				return (
 					<HoverCard key={window.label} openDelay={120} closeDelay={100}>
 						<HoverCardTrigger asChild>
-							<div
-								tabIndex={0}
-								role="group"
+							<button
+								type="button"
 								aria-label={meterLabel}
-								className={`flex h-6 min-w-0 cursor-help items-center gap-1.5 rounded-md border px-1.5 text-[11px] leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${pillClass}`}
+								className={`flex h-6 min-w-0 cursor-help items-center gap-1.5 rounded-md border px-1.5 text-left text-[11px] leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${pillClass}`}
 							>
 								<span className="w-3 shrink-0 font-medium">{window.label}</span>
 								<LimitRadial pct={clamped} projectedPct={projectedPct} tone={tone} />
@@ -424,7 +424,7 @@ const LimitPillStack = memo(function LimitPillStack({
 										<span className="font-normal opacity-75"> → {projectedValue}</span>
 									) : null}
 								</span>
-							</div>
+							</button>
 						</HoverCardTrigger>
 						<HoverCardContent align="start" className="w-64">
 							<HoverCardBody>
@@ -556,7 +556,7 @@ const MobileKeyRow = memo(function MobileKeyRow({ k, selected, toggleKeySelectio
 							aria-label={meta.label}
 							className={`h-4 w-4 shrink-0 ${meta.className}`}
 						/>
-						<Link href={keyDetailHref(k)} className="font-medium truncate hover:underline">{k.name}</Link>
+						<Link href={keyDetailHref(k)} title={String(k.name ?? "")} className="font-medium truncate hover:underline">{k.name}</Link>
 				</div>
 				<div className="mt-1 font-mono text-[11px] text-muted-foreground truncate">
 					{formatKeyReference(k.prefix)}
@@ -653,7 +653,7 @@ const DesktopKeyRow = memo(function DesktopKeyRow({ k, selected, toggleKeySelect
 							</TooltipContent>
 						</Tooltip>
 						<div className="min-w-0">
-						<Link href={keyDetailHref(k)} className="font-medium truncate hover:underline">{k.name}</Link>
+						<Link href={keyDetailHref(k)} title={String(k.name ?? "")} className="block font-medium truncate hover:underline">{k.name}</Link>
 						<div className="font-mono text-xs text-muted-foreground truncate">
 							{formatKeyReference(k.prefix)}
 						</div>
@@ -877,7 +877,7 @@ export default function KeysPanel({ teamsWithKeys, observedAt }: any) {
 		try {
 			const operation = write(settleWrites(
 				selectedKeys.map((key: any) =>
-					deleteApiKeyAction({ data: { id: String(key.id), confirmName: String(key.name ?? "") } })
+					runWithStepUp(() => deleteApiKeyAction({ data: { id: String(key.id), confirmName: String(key.name ?? "") } }))
 				)
 			));
 			toast.promise(operation,
@@ -1021,7 +1021,7 @@ export default function KeysPanel({ teamsWithKeys, observedAt }: any) {
 					{!team.keys || team.keys.length === 0 ? (
 						<Empty
 							size="compact"
-							className="rounded-lg border border-dashed border-border/80 p-6"
+							className="rounded-md border border-dashed border-border/80"
 						>
 							<EmptyHeader>
 								<EmptyMedia variant="icon">

@@ -1,0 +1,270 @@
+---
+icon: "hourglass"
+title: "バックグラウンド応答"
+badge: "Beta"
+description: "Responses リクエストをバックグラウンドで実行し、ID で取得またはキャンセルします。OpenAI では 2h または 8h の完了ウィンドウで料金を抑えられます。"
+---
+
+`POST /v1/responses` に `background: true` を設定すると、応答 ID がすぐに返り、回答は後で受け取れます。OpenAI では、結果を待てる場合に `background_options.completion_window` を `2h` または `8h` に設定すると、料金が 30% または 40% 安くなります。
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-6.2-sol",
+    "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    "max_output_tokens": 4000,
+    "background": true,
+    "service_tier": "flex",
+    "background_options": { "completion_window": "8h" }
+  }'
+```
+
+```ts TypeScript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+	apiKey: process.env.PHASEO_API_KEY,
+	baseURL: "https://api.phaseo.app/v1",
+});
+
+const job = await client.responses.create({
+	model: "openai/gpt-6.2-sol",
+	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+	max_output_tokens: 4000,
+	background: true,
+	service_tier: "flex",
+	// Spread so this compiles whether or not your SDK version types background_options
+	...({ background_options: { completion_window: "8h" } } as object),
+});
+
+console.log(job.id, job.status); // store job.id, status is "queued"
+```
+
+```python Python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["PHASEO_API_KEY"],
+    base_url="https://api.phaseo.app/v1",
+)
+
+job = client.responses.create(
+    model="openai/gpt-6.2-sol",
+    input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    max_output_tokens=4000,
+    background=True,
+    service_tier="flex",
+    extra_body={"background_options": {"completion_window": "8h"}},
+)
+
+print(job.id, job.status)  # store job.id, status is "queued"
+```
+</CodeGroup>
+
+返ってくるのは、まだ出力のない Responses オブジェクトです。
+
+```json
+{
+  "id": "RESPONSE_ID",
+  "object": "response",
+  "model": "openai/gpt-6.2-sol",
+  "status": "queued",
+  "background": true,
+  "output": [],
+  "usage": null,
+  "nativeResponseId": "resp_..."
+}
+```
+
+`id` を保存してください。これは Phaseo の応答 ID で、取得とキャンセルのエンドポイントが受け付ける唯一の ID です。`nativeResponseId` は OpenAI 独自の ID で、サポートへの問い合わせに使います。
+
+## 完了ウィンドウを選ぶ
+
+| `completion_window` | 料金 | OpenAI が完了を目指す時間 | 未完了の場合に Phaseo がジョブをキャンセルするまでの時間 |
+| --- | --- | --- | --- |
+| `soonest`（デフォルト） | Standard | できるだけ早く | 6 時間 |
+| `2h` | Standard より 30% 安い | 2 時間 | 24 時間 |
+| `8h` | Standard より 40% 安い | 8 時間 | 48 時間 |
+
+モデルページでは `2h` と `8h` のウィンドウを **Flex 2h** と **Flex 8h** として表示しており、指定方法も同じです。`2h` または `8h` のウィンドウと一緒に `service_tier: "flex"` を送ります。OpenAI はこの形で割引を適用するため、Phaseo はそのウィンドウと Standard ティアを OpenAI に送信します。`service_tier` を未設定にしても動作します。
+
+ウィンドウは目標であり、期限ではありません。`2h` のジョブが数分で終わることも、2 時間を超えることもあります。例として、100 万トークンあたり $10 の出力料金は、`2h` で $7、`8h` で $6 になります。
+
+`2h` と `8h` のウィンドウは OpenAI でのみ、次のモデルで実行されます。
+
+- `openai/gpt-6.2-astra`
+- `openai/gpt-6.2-sol`
+- `openai/gpt-6.1-terra`
+- `openai/gpt-6-luna`
+
+それ以外のモデルでは、理由 `background_window_unsupported` 付きの `400 validation_error` が返ります。Pro バリアントは対象外です。`soonest` を含め、`background_options` を指定するとリクエストは OpenAI にのみルーティングされ、そのモデルを提供するほかのプロバイダーは使われません。
+
+`2h` または `8h` のウィンドウには、次の条件も必要です。
+
+- `background: true`。ウィンドウを指定すると暗黙に有効になるため、`background` は省略できます
+- `stream` が未設定または `false`
+- `service_tier` が `flex`、未設定、または `auto`、`default`、`standard`。OpenAI は Standard 処理にのみ割引を適用するため、Phaseo は OpenAI に `service_tier: "default"` を送信します。
+
+## 結果を取得する
+
+`status` が `completed`、`failed`、`incomplete`、`cancelled` のいずれかになるまで `GET /v1/responses/{id}` をポーリングします。ジョブが `queued` または `in_progress` の間は、`output` が空で `usage` は `null` です。完了したジョブは同期の Responses 応答と同じ形で、`model` は送信した Phaseo のモデル ID です。
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses/$RESPONSE_ID \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+```ts TypeScript
+let response = await client.responses.retrieve(job.id);
+while (response.status === "queued" || response.status === "in_progress") {
+	await new Promise((resolve) => setTimeout(resolve, 60_000));
+	response = await client.responses.retrieve(job.id);
+}
+console.log(response.status, response.output_text);
+```
+
+```python Python
+import time
+
+response = client.responses.retrieve(job.id)
+while response.status in ("queued", "in_progress"):
+    time.sleep(60)
+    response = client.responses.retrieve(job.id)
+print(response.status, response.output_text)
+```
+</CodeGroup>
+
+`soonest` ではおよそ 1 分ごと、`2h` と `8h` では数分ごとにポーリングしてください。取得できるのはバックグラウンド応答だけで、作成したワークスペースのキーが必要です。それ以外の ID では `404 not_found` が返ります。
+
+## ジョブをキャンセルする
+
+`POST /v1/responses/{id}/cancel` を送信します。現在のステータスを含む応答オブジェクトが返ります。すでに終了したジョブをキャンセルすると、変更されずに返ります。
+
+```bash
+curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+ジョブが停止するまでに使ったトークンは課金されます。使用量のないキャンセル済みジョブは無料です。
+
+## 完了時に Webhook を受け取る
+
+ポーリングの代わりに通知を受け取るには、リクエストに `webhook` を追加します。`endpoint_id` はワークスペース内の Webhook エンドポイントです。[Webhook エンドポイントを作成](../api-reference/endpoint/webhook-endpoints-create.mdx)を参照してください。
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+  "background": true,
+  "background_options": { "completion_window": "8h" },
+  "webhook": {
+    "endpoint_id": "YOUR_ENDPOINT_ID",
+    "events": ["response.completed", "response.failed", "response.cancelled"]
+  }
+}
+```
+
+| イベント | 送信されるタイミング |
+| --- | --- |
+| `response.completed` | ジョブが `completed` または `incomplete` になったとき |
+| `response.failed` | ジョブが `failed` になったとき |
+| `response.cancelled` | ジョブが `cancelled` になったとき |
+| `response.status_changed` | ジョブのステータスが変わったとき（最終ステータスへの変化を含む） |
+
+終了したジョブは、`response.status_changed` と最終イベントの両方を送信します。作成、進捗、期限切れのイベントはありません。実行時間が長すぎて Phaseo がキャンセルしたジョブは `response.cancelled` を、OpenAI 側に存在しなくなったジョブは `response.failed` を送信します。
+
+`webhook` には `background: true` と、未設定または `false` の `stream` が必要で、`endpoint_id` はワークスペース内の有効なエンドポイントでなければなりません。`events` には汎用の `job.*` イベントや、`completed` のような接頭辞なしのフェーズも指定できます。`canceled` は `cancelled` として扱われます。
+
+`events` を省略すると、エンドポイントが購読しているイベントが使われます。新しいエンドポイントは `response.*` イベントを購読していないため、リクエストでイベントを指定するか、エンドポイントに `response.*` イベント（または対応する `job.*` イベント）を追加してください。
+
+### ペイロードを読む
+
+配信には動画とバッチの Webhook と同じエンベロープが使われ、署名と再試行の方法も同じです。[配信を検証して確認応答する](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)を参照してください。`data.id` は Phaseo の応答 ID、`data.status` はジョブのステータスです。そのため `incomplete` のジョブは、`data.status: "incomplete"` を含む `response.completed` として届きます。`data.billing` には確保額と、ジョブの精算後は課金額が表示されます。`response.status_changed` には `status_change` も含まれます。省略した例:
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Webhook には出力は含まれません。出力を読むには `GET /v1/responses/{id}` で応答を取得してください。
+
+## 複数リクエストの処理を続ける
+
+Phaseo は応答を保存しないため、`previous_response_id` を指定すると `400 validation_error`（`unsupported_param`）が返ります。後続のリクエストでは、前の応答の出力アイテムを含め、会話全体を `input` に入れて送信してください。
+
+複数のバックグラウンドリクエストからなる処理では、最初のリクエストに `background_options.continuation_id`（256 文字以内）を設定し、後続の各リクエストで同じモデル・同じウィンドウとともに再利用します。OpenAI は、既知の継続を持つリクエストのキュー優先度を上げます。
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": [
+    { "role": "user", "content": "Write a migration plan for moving our job queue from Redis to PostgreSQL." },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "output_text", "text": "1. Inventory the queues..." }]
+    },
+    { "role": "user", "content": "Add a rollback section." }
+  ],
+  "background": true,
+  "background_options": {
+    "completion_window": "8h",
+    "continuation_id": "migration-plan-42"
+  }
+}
+```
+
+## 課金の仕組み
+
+Phaseo はジョブの送信時にクレジットを確保し、ジョブの終了時に一度だけ課金します。応答を取得したかどうかは関係ありません。取得されていないジョブは、終了するまで Phaseo がポーリングします。
+
+- **確保額**は最大コストをカバーします。入力の上限（リクエスト本文の 1 バイトを 1 トークンとして計算）に `max_output_tokens` を加えた額で、未設定の場合はモデルの出力上限を使います。確保額を小さくするには `max_output_tokens` を設定してください。確保額は、ジョブが精算されるまで API キーの支出上限とリクエスト上限に計上されます。
+- **課金**はジョブの実際の使用量に基づきます。OpenAI がジョブを Standard 処理で実行したと報告した場合はウィンドウの割引が適用され、そうでなければ Standard 料金になります。使用量のない失敗またはキャンセル済みのジョブでは、確保額が解放されます。
+- **ウィンドウ表のキャンセル時間を過ぎたジョブ**はキャンセルされ、それまでの使用量が課金されます。
+- **BYOK リクエスト**も使えます。OpenAI はお使いのキーに請求し、BYOK 手数料がかかります。
+
+確保が拒否された場合、Phaseo は OpenAI 側のジョブをキャンセルし、`402 insufficient_funds`（クレジット不足）または `429`（API キー、部門、ワークスペースの支出上限）を返します。
+
+## OpenAI 側で変わること
+
+- `2h` または `8h` のウィンドウを指定したリクエストは、モデルの Standard 上限ではなく、OpenAI の Batch レート制限を共有します。
+- `2h` と `8h` のリクエストが書き込んだプロンプトキャッシュのエントリは、Standard リクエストでは再利用できません。
+- 最初のトークンが届くのは、送信から数時間後になることがあります。
+- Phaseo は `store: false` を送信しますが、OpenAI はバックグラウンド応答を完了まで暗号化して一時的に保持します。データ保持ゼロを必須とするワークスペースでは、バックグラウンドリクエストはすべて `400 invalid_request` になります。
+
+## エラー
+
+| ステータス | コード | 原因 |
+| --- | --- | --- |
+| 400 | `validation_error` | `2h` または `8h` のウィンドウで、`background: false` が指定されている("A completion window runs in the background. Remove background: false.")、`stream: true` が指定されている("A completion window requires stream to be false.")、または `service_tier` が `flex`、`auto`、`default`、`standard` 以外("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.")。`completion_window` の不明な値はスキーマ検証で失敗します。 |
+| 400 | `validation_error`、理由 `background_window_unsupported` | このモデルとウィンドウに対応する OpenAI のルートがありません。 |
+| 400 | `validation_error`、キーワード `unsupported_param` | `previous_response_id` または `conversation` が設定されています。 |
+| 400 | `validation_error` | `background: true` なしの `webhook`（"webhook requires background to be true."）、または `stream: true` 付きの `webhook`（"webhook requires stream to be false."）。 |
+| 400 | `validation_error`、理由 `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` がワークスペース内の有効な Webhook エンドポイントではありません。 |
+| 400 | `invalid_request` | ワークスペースがデータ保持ゼロを必須としています。 |
+| 402 | `insufficient_funds` | 確保額が利用可能なクレジットを超えています。 |
+| 429 | `key_limit_exceeded` または `spend_rule_blocked` | 確保額が API キー、部門、ワークスペースの上限を超えます。 |
+| 404 | `not_found` | ワークスペース内のバックグラウンド応答ではない ID で `GET` または `cancel` を呼び出しました。 |
+| 502 | `upstream_error` | 取得またはキャンセルの際に OpenAI に接続できませんでした。リクエストを再試行してください。ジョブには影響しません。 |
+
+フィールドの完全なリファレンスは[応答を作成](../api-reference/endpoint/responses.mdx)にあります。

@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@/i18n/navigation";
@@ -77,9 +78,11 @@ function SectionHeader({
 
 function EmptyTelemetry({ text }: { text: string }) {
 	return (
-		<p className="rounded-xl border border-dashed border-border/70 px-4 py-8 text-center text-sm text-muted-foreground">
-			{text}
-		</p>
+		<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+			<EmptyHeader>
+				<EmptyDescription>{text}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	);
 }
 

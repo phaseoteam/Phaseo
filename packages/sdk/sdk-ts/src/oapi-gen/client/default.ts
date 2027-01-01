@@ -1,5 +1,25 @@
 import type { Client } from "../../runtime/client.js";
 
+function toMultipart(value: unknown): FormData | undefined {
+  if (value == null) return undefined;
+  if (value instanceof FormData) return value;
+  const form = new FormData();
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    for (const part of Array.isArray(entry) ? entry : [entry]) {
+      if (part == null) continue;
+      form.append(
+        key,
+        part instanceof Blob
+          ? part
+          : typeof part === "object"
+            ? JSON.stringify(part)
+            : String(part),
+      );
+    }
+  }
+  return form;
+}
+
 export type AcceptWorkspaceInviteParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
@@ -846,6 +866,413 @@ export async function cancelBatchAlias(
   });
 }
 
+export type CancelResponseParams = {
+  path: {
+    response_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Cancels a response created with `background: true` and returns it with its current status. A job that has already finished is returned unchanged. Usage before the job stopped is charged.
+ */
+export async function cancelResponse(
+  client: Client,
+  args: CancelResponseParams,
+): Promise<{
+  background?: boolean;
+  content?: {}[];
+  cost_cents?: number;
+  cost_nanos?: number;
+  created?: number;
+  currency?: string;
+  finish_reason?: string | null;
+  id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
+  meta?: {
+    [key: string]: unknown;
+  };
+  model?: string;
+  nativeResponseId?: string | null;
+  object?: string;
+  output?: {
+    arguments?: string;
+    call_id?: string;
+    compression?: number;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    current_time?: string;
+    deadline?: string;
+    encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
+    id?: string;
+    modalities?: string[];
+    name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
+    role?: string;
+    start_seconds?: number;
+    status?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+    video_id?: string;
+  }[];
+  output_items?: {
+    arguments?: string;
+    call_id?: string;
+    compression?: number;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    current_time?: string;
+    deadline?: string;
+    encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
+    id?: string;
+    modalities?: string[];
+    name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
+    role?: string;
+    start_seconds?: number;
+    status?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+    video_id?: string;
+  }[];
+  pricing_lines?: {
+    [key: string]: unknown;
+  }[];
+  provider?: string;
+  provider_id?: string;
+  role?: string;
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
+  stop_reason?: string;
+  type?: string;
+  usage?: {
+    completion_tokens?: number;
+    cost?: number;
+    cost_details?: {
+      upstream_inference_cost?: number | null;
+    };
+    input_tokens?: number;
+    input_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    output_tokens?: number;
+    prompt_tokens?: number;
+    prompt_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    server_tool_use?: {
+      advisor_requests?: number;
+      apply_patch_requests?: number;
+      datetime_requests?: number;
+      fusion_requests?: number;
+      image_generation_requests?: number;
+      search_models_requests?: number;
+      subagent_requests?: number;
+      web_fetch_requests?: number;
+      web_search_requests?: number;
+    };
+    total_tokens?: number;
+  } | null;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["response_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/responses/${encodeURIComponent(String(path["response_id"]))}/cancel`;
+  return client.request<{
+    background?: boolean;
+    content?: {}[];
+    cost_cents?: number;
+    cost_nanos?: number;
+    created?: number;
+    currency?: string;
+    finish_reason?: string | null;
+    id?: string;
+    incomplete_details?: {
+      reason?: string;
+    } | null;
+    meta?: {
+      [key: string]: unknown;
+    };
+    model?: string;
+    nativeResponseId?: string | null;
+    object?: string;
+    output?: {
+      arguments?: string;
+      call_id?: string;
+      compression?: number;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      current_time?: string;
+      deadline?: string;
+      encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
+      id?: string;
+      modalities?: string[];
+      name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
+      role?: string;
+      start_seconds?: number;
+      status?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+      video_id?: string;
+    }[];
+    output_items?: {
+      arguments?: string;
+      call_id?: string;
+      compression?: number;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      current_time?: string;
+      deadline?: string;
+      encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
+      id?: string;
+      modalities?: string[];
+      name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
+      role?: string;
+      start_seconds?: number;
+      status?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+      video_id?: string;
+    }[];
+    pricing_lines?: {
+      [key: string]: unknown;
+    }[];
+    provider?: string;
+    provider_id?: string;
+    role?: string;
+    status?:
+      | "queued"
+      | "in_progress"
+      | "completed"
+      | "failed"
+      | "incomplete"
+      | "cancelled";
+    stop_reason?: string;
+    type?: string;
+    usage?: {
+      completion_tokens?: number;
+      cost?: number;
+      cost_details?: {
+        upstream_inference_cost?: number | null;
+      };
+      input_tokens?: number;
+      input_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      output_tokens?: number;
+      prompt_tokens?: number;
+      prompt_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      server_tool_use?: {
+        advisor_requests?: number;
+        apply_patch_requests?: number;
+        datetime_requests?: number;
+        fusion_requests?: number;
+        image_generation_requests?: number;
+        search_models_requests?: number;
+        subagent_requests?: number;
+        web_fetch_requests?: number;
+        web_search_requests?: number;
+      };
+      total_tokens?: number;
+    } | null;
+  }>({
+    method: "POST",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type CancelVideoParams = {
   path: {
     video_id: string;
@@ -904,10 +1331,81 @@ export async function cancelVideoAlias(
   });
 }
 
+export type CloseLiveSessionParams = {
+  path: {
+    session_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Ends a WebRTC session through Phaseo, for clients whose data channel isn't open. The final bill follows on `GET /v1/live/sessions/{session_id}`.
+ */
+export async function closeLiveSession(
+  client: Client,
+  args: CloseLiveSessionParams,
+): Promise<{
+  billing?: {
+    [key: string]: unknown;
+  };
+  ended?: {
+    [key: string]: unknown;
+  } | null;
+  expires_at?: string | null;
+  id?: string;
+  model?: string;
+  session_id?: string;
+  standby?: boolean | null;
+  status?: string;
+  transport?: {
+    type?: "websocket" | "webrtc";
+  };
+  warnings?: {
+    [key: string]: unknown;
+  }[];
+  [key: string]: unknown;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["session_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/live/sessions/${encodeURIComponent(String(path["session_id"]))}/close`;
+  return client.request<{
+    billing?: {
+      [key: string]: unknown;
+    };
+    ended?: {
+      [key: string]: unknown;
+    } | null;
+    expires_at?: string | null;
+    id?: string;
+    model?: string;
+    session_id?: string;
+    standby?: boolean | null;
+    status?: string;
+    transport?: {
+      type?: "websocket" | "webrtc";
+    };
+    warnings?: {
+      [key: string]: unknown;
+    }[];
+    [key: string]: unknown;
+  }>({
+    method: "POST",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type CreateAnthropicMessageParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
-  headers?: Record<string, never>;
+  headers?: {
+    "X-Msh-Request-Nonce"?: string;
+  };
   body?: {
     cache_control?: {
       scope?: string;
@@ -931,6 +1429,12 @@ export type CreateAnthropicMessageParams = {
     };
     echo_upstream_request?: boolean;
     max_tokens: number;
+    mcp_servers?: {
+      authorization_token?: string;
+      name: string;
+      type: "url";
+      url: string;
+    }[];
     messages: (
       | {
           content:
@@ -942,10 +1446,20 @@ export type CreateAnthropicMessageParams = {
                   type?: string;
                   [key: string]: unknown;
                 };
-                content?: string;
+                content?:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }[]
+                  | {
+                      [key: string]: unknown;
+                    };
+                data?: string;
                 id?: string;
                 input?: {};
+                mcp_server_name?: string;
                 name?: string;
+                signature?: string;
                 source?: {
                   data?: string;
                   media_type?: string;
@@ -953,24 +1467,61 @@ export type CreateAnthropicMessageParams = {
                   url?: string;
                 };
                 text?: string;
+                thinking?: string;
                 tool_use_id?: string;
-                type?: "text" | "image" | "tool_use" | "tool_result";
+                tools?: {
+                  async?: boolean;
+                  description?: string;
+                  input_schema?: {
+                    [key: string]: unknown;
+                  };
+                  name: string;
+                  strict?: boolean;
+                }[];
+                type?:
+                  | "text"
+                  | "image"
+                  | "tool_use"
+                  | "tool_result"
+                  | "thinking"
+                  | "redacted_thinking"
+                  | "server_tool_use"
+                  | "mcp_tool_listing"
+                  | "mcp_tool_use"
+                  | "mcp_tool_result"
+                  | "advisor_tool_result"
+                  | "advisor_redacted_result"
+                  | "code_execution_tool_result"
+                  | "document";
+                [key: string]: unknown;
               }[];
           role: "user" | "assistant";
         }
       | {
           content:
             | string
-            | {
-                cache_control?: {
-                  scope?: string;
-                  ttl?: string;
-                  type?: string;
-                  [key: string]: unknown;
-                };
-                text: string;
-                type: "text";
-              }[];
+            | (
+                | {
+                    cache_control?: {
+                      scope?: string;
+                      ttl?: string;
+                      type?: string;
+                      [key: string]: unknown;
+                    };
+                    text: string;
+                    type: "text";
+                  }
+                | {
+                    tool: {
+                      definition?: {
+                        [key: string]: unknown;
+                      };
+                      name?: string;
+                      type: "tool_reference" | "tool_definition";
+                    };
+                    type: "tool_addition" | "tool_removal";
+                  }
+              )[];
           output_config?: {
             effort: "low" | "medium" | "high" | "xhigh" | "max";
           };
@@ -983,6 +1534,26 @@ export type CreateAnthropicMessageParams = {
     };
     model: string;
     models?: string[];
+    output_config?: {
+      effort?: "low" | "medium" | "high" | "xhigh" | "max";
+      format?: {
+        schema: {
+          [key: string]: unknown;
+        };
+        type: "json_schema";
+      } | null;
+      task_budget?: {
+        remaining?: number;
+        total: number;
+        type: "tokens";
+      };
+    };
+    output_format?: {
+      schema: {
+        [key: string]: unknown;
+      };
+      type: "json_schema";
+    };
     plugins?: (
       | {
           enabled?: boolean;
@@ -993,12 +1564,14 @@ export type CreateAnthropicMessageParams = {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           exclude_domains?: string[];
           id: "web";
           include_domains?: string[];
           max_results?: number;
           max_uses?: number;
+          mode?: string;
           search_context_size?: "low" | "medium" | "high";
         }
       | {
@@ -1006,7 +1579,13 @@ export type CreateAnthropicMessageParams = {
           blocked_domains?: string[];
           enabled?: boolean;
           engine?:
-            "auto" | "native" | "direct" | "exa" | "firecrawl" | "parallel";
+            | "auto"
+            | "native"
+            | "direct"
+            | "exa"
+            | "firecrawl"
+            | "parallel"
+            | "deepseek";
           id: "web-fetch";
           max_content_tokens?: number;
           max_uses?: number;
@@ -1052,6 +1631,7 @@ export type CreateAnthropicMessageParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -1060,6 +1640,7 @@ export type CreateAnthropicMessageParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -1092,6 +1673,9 @@ export type CreateAnthropicMessageParams = {
           [key: string]: unknown;
         };
         prompt_cache_retention?: string;
+      };
+      scaledown?: {
+        rate?: "auto" | number;
       };
       xai?: {
         conversation_id?: string;
@@ -1131,13 +1715,45 @@ export type CreateAnthropicMessageParams = {
           type?: "text";
         }[];
     temperature?: number;
+    thinking?: {
+      block_binding?: {
+        prefix_mismatch_behavior: "error" | "drop_block";
+      };
+      budget_tokens?: number;
+      display?: "summarized" | "omitted" | "titles";
+      type: "adaptive" | "enabled" | "disabled" | "between_tools";
+    };
     tool_choice?: {} | string;
     tools?: (
       | {
           async?: boolean;
           description?: string;
-          input_schema?: {};
+          input_schema?: {
+            [key: string]: unknown;
+          };
           name: string;
+          strict?: boolean;
+        }
+      | {
+          mcp_server_name?: string;
+          model?: string;
+          name?: string;
+          tools?: {
+            async?: boolean;
+            description?: string;
+            input_schema?: {
+              [key: string]: unknown;
+            };
+            name: string;
+            strict?: boolean;
+          }[];
+          type:
+            | "computer_toolset_20260801"
+            | "text_editor_20250728"
+            | "code_execution_20260521"
+            | "advisor_20260301"
+            | "mcp_toolset";
+          [key: string]: unknown;
         }
       | {
           parameters?: {
@@ -1154,11 +1770,13 @@ export type CreateAnthropicMessageParams = {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           include_highlights?: boolean;
           include_text?: boolean;
           language?: string;
           max_results?: number;
+          mode?: string;
           page?: number;
           parameters?: {
             engine?:
@@ -1168,11 +1786,13 @@ export type CreateAnthropicMessageParams = {
               | "firecrawl"
               | "parallel"
               | "perplexity"
-              | "tinyfish";
+              | "tinyfish"
+              | "deepseek";
             include_highlights?: boolean;
             include_text?: boolean;
             language?: string;
             max_results?: number;
+            mode?: string;
             page?: number;
           };
           type: "phaseo:web_search" | "gateway:web_search";
@@ -1226,10 +1846,20 @@ export async function createAnthropicMessage(
       type?: string;
       [key: string]: unknown;
     };
-    content?: string;
+    content?:
+      | string
+      | {
+          [key: string]: unknown;
+        }[]
+      | {
+          [key: string]: unknown;
+        };
+    data?: string;
     id?: string;
     input?: {};
+    mcp_server_name?: string;
     name?: string;
+    signature?: string;
     source?: {
       data?: string;
       media_type?: string;
@@ -1237,8 +1867,33 @@ export async function createAnthropicMessage(
       url?: string;
     };
     text?: string;
+    thinking?: string;
     tool_use_id?: string;
-    type?: "text" | "image" | "tool_use" | "tool_result";
+    tools?: {
+      async?: boolean;
+      description?: string;
+      input_schema?: {
+        [key: string]: unknown;
+      };
+      name: string;
+      strict?: boolean;
+    }[];
+    type?:
+      | "text"
+      | "image"
+      | "tool_use"
+      | "tool_result"
+      | "thinking"
+      | "redacted_thinking"
+      | "server_tool_use"
+      | "mcp_tool_listing"
+      | "mcp_tool_use"
+      | "mcp_tool_result"
+      | "advisor_tool_result"
+      | "advisor_redacted_result"
+      | "code_execution_tool_result"
+      | "document";
+    [key: string]: unknown;
   }[];
   context_management?: {
     applied_edits?: {
@@ -1246,8 +1901,16 @@ export async function createAnthropicMessage(
     }[];
   };
   id?: string;
+  input_transformations?: {
+    path?: string;
+    reason?: string;
+    type?: string;
+  }[];
   model?: string;
   role?: "assistant";
+  stop_details?: {
+    [key: string]: unknown;
+  };
   stop_reason?: string;
   stop_sequence?: string;
   type?: string;
@@ -1276,10 +1939,20 @@ export async function createAnthropicMessage(
         type?: string;
         [key: string]: unknown;
       };
-      content?: string;
+      content?:
+        | string
+        | {
+            [key: string]: unknown;
+          }[]
+        | {
+            [key: string]: unknown;
+          };
+      data?: string;
       id?: string;
       input?: {};
+      mcp_server_name?: string;
       name?: string;
+      signature?: string;
       source?: {
         data?: string;
         media_type?: string;
@@ -1287,8 +1960,33 @@ export async function createAnthropicMessage(
         url?: string;
       };
       text?: string;
+      thinking?: string;
       tool_use_id?: string;
-      type?: "text" | "image" | "tool_use" | "tool_result";
+      tools?: {
+        async?: boolean;
+        description?: string;
+        input_schema?: {
+          [key: string]: unknown;
+        };
+        name: string;
+        strict?: boolean;
+      }[];
+      type?:
+        | "text"
+        | "image"
+        | "tool_use"
+        | "tool_result"
+        | "thinking"
+        | "redacted_thinking"
+        | "server_tool_use"
+        | "mcp_tool_listing"
+        | "mcp_tool_use"
+        | "mcp_tool_result"
+        | "advisor_tool_result"
+        | "advisor_redacted_result"
+        | "code_execution_tool_result"
+        | "document";
+      [key: string]: unknown;
     }[];
     context_management?: {
       applied_edits?: {
@@ -1296,8 +1994,16 @@ export async function createAnthropicMessage(
       }[];
     };
     id?: string;
+    input_transformations?: {
+      path?: string;
+      reason?: string;
+      type?: string;
+    }[];
     model?: string;
     role?: "assistant";
+    stop_details?: {
+      [key: string]: unknown;
+    };
     stop_reason?: string;
     stop_sequence?: string;
     type?: string;
@@ -1563,6 +2269,7 @@ export type CreateBatchParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -1571,6 +2278,7 @@ export type CreateBatchParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -1893,6 +2601,7 @@ export type CreateBatchAliasParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -1901,6 +2610,7 @@ export type CreateBatchAliasParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -2170,7 +2880,9 @@ export async function createBatchAlias(
 export type CreateChatCompletionParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
-  headers?: Record<string, never>;
+  headers?: {
+    "X-Msh-Request-Nonce"?: string;
+  };
   body?: {
     cache_control?: {
       scope?: string;
@@ -2241,9 +2953,12 @@ export type CreateChatCompletionParams = {
                 type: "text";
               }
             | {
-                image_url: {
-                  url?: string;
-                };
+                image_url:
+                  | string
+                  | {
+                      detail?: "auto" | "low" | "high" | "original";
+                      url: string;
+                    };
                 type: "image_url";
               }
             | {
@@ -2255,8 +2970,12 @@ export type CreateChatCompletionParams = {
                 type: "input_audio";
               }
             | {
-                type: "input_video";
-                video_url: string;
+                type: "input_video" | "video_url";
+                video_url:
+                  | string
+                  | {
+                      url: string;
+                    };
               }
             | {
                 cache_control?: {
@@ -2332,12 +3051,14 @@ export type CreateChatCompletionParams = {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           exclude_domains?: string[];
           id: "web";
           include_domains?: string[];
           max_results?: number;
           max_uses?: number;
+          mode?: string;
           search_context_size?: "low" | "medium" | "high";
         }
       | {
@@ -2345,7 +3066,13 @@ export type CreateChatCompletionParams = {
           blocked_domains?: string[];
           enabled?: boolean;
           engine?:
-            "auto" | "native" | "direct" | "exa" | "firecrawl" | "parallel";
+            | "auto"
+            | "native"
+            | "direct"
+            | "exa"
+            | "firecrawl"
+            | "parallel"
+            | "deepseek";
           id: "web-fetch";
           max_content_tokens?: number;
           max_uses?: number;
@@ -2416,6 +3143,7 @@ export type CreateChatCompletionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -2424,6 +3152,7 @@ export type CreateChatCompletionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
     provider_options?: {
@@ -2456,6 +3185,9 @@ export type CreateChatCompletionParams = {
           [key: string]: unknown;
         };
         prompt_cache_retention?: string;
+      };
+      scaledown?: {
+        rate?: "auto" | number;
       };
       xai?: {
         conversation_id?: string;
@@ -2557,11 +3289,13 @@ export type CreateChatCompletionParams = {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           include_highlights?: boolean;
           include_text?: boolean;
           language?: string;
           max_results?: number;
+          mode?: string;
           page?: number;
           parameters?: {
             engine?:
@@ -2571,11 +3305,13 @@ export type CreateChatCompletionParams = {
               | "firecrawl"
               | "parallel"
               | "perplexity"
-              | "tinyfish";
+              | "tinyfish"
+              | "deepseek";
             include_highlights?: boolean;
             include_text?: boolean;
             language?: string;
             max_results?: number;
+            mode?: string;
             page?: number;
           };
           type: "phaseo:web_search" | "gateway:web_search";
@@ -3337,6 +4073,7 @@ export type CreateDynamicRouteParams = {
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -3372,6 +4109,7 @@ export type CreateDynamicRouteParams = {
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -3412,6 +4150,7 @@ export async function createDynamicRoute(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -3447,6 +4186,7 @@ export async function createDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -3495,6 +4235,7 @@ export async function createDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -3530,6 +4271,7 @@ export async function createDynamicRoute(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -3707,6 +4449,7 @@ export type CreateEmbeddingParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -3715,6 +4458,7 @@ export type CreateEmbeddingParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -3845,6 +4589,10 @@ export type CreateExtractionParams = {
   query?: Record<string, never>;
   headers?: Record<string, never>;
   body?: {
+    documents?: {
+      base64: string;
+      content_type: "application/pdf";
+    }[];
     fields: {
       [key: string]:
         | {
@@ -3932,7 +4680,7 @@ export async function createExtraction(
   truncated: boolean;
   usage: {
     input_tokens: number;
-    output_tokens: 0;
+    output_tokens: number;
     total_tokens: number;
   };
 }> {
@@ -3963,7 +4711,7 @@ export async function createExtraction(
     truncated: boolean;
     usage: {
       input_tokens: number;
-      output_tokens: 0;
+      output_tokens: number;
       total_tokens: number;
     };
   }>({
@@ -4171,6 +4919,8 @@ export type CreateGuardrailParams = {
     privacyEnableFreeMayTrain?: boolean | null;
     privacyEnableInputOutputLogging?: boolean | null;
     privacyEnablePaidMayTrain?: boolean | null;
+    privacyEnableSafetyRetention?: boolean;
+    privacyZdrAllowSafetyRetention?: boolean;
     privacyZdrOnly?: boolean | null;
     promptInjectionAction?: "flag" | "block";
     promptInjectionEnabled?: boolean;
@@ -4204,6 +4954,8 @@ export async function createGuardrail(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -4236,6 +4988,8 @@ export async function createGuardrail(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -4305,6 +5059,7 @@ export type CreateImageParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -4313,6 +5068,7 @@ export type CreateImageParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     quality?: string;
@@ -4425,6 +5181,7 @@ export type CreateImageEditParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -4433,6 +5190,7 @@ export type CreateImageEditParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     quality?: "standard" | "low" | "medium" | "high" | "xhigh" | "max" | "auto";
@@ -4502,13 +5260,18 @@ export type CreateLiveSessionParams = {
       verbosity?: "low" | "medium" | "high";
       web_search?: boolean;
     };
+    idle_timeout_s?: number;
     instructions?: string;
     metadata?: {
       [key: string]: unknown;
     };
-    model: "openai/gpt-live-1";
+    model: "openai/gpt-live-1" | "openai/gpt-live-1.1" | "openai/gpt-live-1.2";
     provider: "openai";
     source?: "api" | "chat";
+    transport?: {
+      sdp?: string;
+      type: "websocket" | "webrtc";
+    };
     type?: "live";
     voice?:
       | "alloy"
@@ -4533,11 +5296,15 @@ export type CreateLiveSessionParams = {
       | "verse"
       | "vesper"
       | "willow";
+    wake_policy?: {
+      type: "speech";
+      vad_threshold?: number;
+    };
   };
 };
 
 /**
- * Creates a metered GPT Live voice session, which delegates reasoning to a Responses backend model, and returns relay connection details. Function tools run on your client: the relay forwards each `function_call` and accepts its `function_call_output` followed by `response.create`.
+ * Creates a metered GPT Live voice session, which delegates reasoning to a Responses backend model. With the default WebSocket transport it returns relay connection details, and function tools run on your client: the relay forwards each `function_call` and accepts its `function_call_output` followed by `response.create`. With the WebRTC transport, send your peer connection's SDP offer and apply the SDP answer that comes back; audio then goes directly to OpenAI, and standby is available. Function tool results then go to `POST /v1/live/sessions/{session_id}/function_call_output`.
  */
 export async function createLiveSession(
   client: Client,
@@ -4562,6 +5329,10 @@ export async function createLiveSession(
   provider_model?: string;
   session_id?: string;
   status?: string;
+  transport?: {
+    sdp?: string;
+    type?: "webrtc";
+  };
   voice?: string | null;
   [key: string]: unknown;
 }> {
@@ -4587,6 +5358,10 @@ export async function createLiveSession(
     provider_model?: string;
     session_id?: string;
     status?: string;
+    transport?: {
+      sdp?: string;
+      type?: "webrtc";
+    };
     voice?: string | null;
     [key: string]: unknown;
   }>({
@@ -4729,6 +5504,7 @@ export type CreateModerationParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -4737,6 +5513,7 @@ export type CreateModerationParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
   };
@@ -5204,6 +5981,7 @@ export type CreateOcrParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -5212,6 +5990,7 @@ export type CreateOcrParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
   };
@@ -5286,6 +6065,7 @@ export type CreateParseParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -5294,6 +6074,7 @@ export type CreateParseParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     routing?: {
@@ -5323,6 +6104,7 @@ export type CreateParseParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -5331,6 +6113,7 @@ export type CreateParseParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
   };
@@ -6104,6 +6887,11 @@ export type CreateRealtimeSessionParams = {
     model: string;
     provider?: string;
     source?: "api" | "chat";
+    thinking_level?: "minimal" | "low" | "medium" | "high";
+    translation?: {
+      echo_target_language?: boolean;
+      target_language_code: string;
+    };
     type?: "realtime";
     voice?: string;
   };
@@ -6221,6 +7009,7 @@ export type CreateRerankParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -6229,6 +7018,7 @@ export type CreateRerankParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -6368,9 +7158,15 @@ export async function createRerank(
 export type CreateResponseParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
-  headers?: Record<string, never>;
+  headers?: {
+    "X-Msh-Request-Nonce"?: string;
+  };
   body?: {
     background?: boolean;
+    background_options?: {
+      completion_window?: "soonest" | "2h" | "8h";
+      continuation_id?: string;
+    };
     cache_control?: {
       scope?: string;
       ttl?: string;
@@ -6403,22 +7199,51 @@ export type CreateResponseParams = {
     input:
       | string
       | {
+          audio_url?: string;
+          call_id?: string;
+          compression?: number;
           content?: string | {}[] | {};
+          current_time?: string;
+          deadline?: string;
           encrypted_content?: string;
+          end_seconds?: number;
+          execution?: "server" | "client";
+          file_id?: string;
           format?:
             | "anthropic-claude-v1"
             | "openai-responses-v1"
             | "azure-openai-responses-v1"
             | "xai-responses-v1"
-            | "google-gemini-v1";
+            | "google-gemini-v1"
+            | "subquadratic-v1"
+            | {
+                sample_rate?: number;
+                type?: "audio/pcm";
+              };
+          frames?: {
+            [key: string]: unknown;
+          };
           id?: string;
+          modalities?: string[];
+          output?:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | {
+                [key: string]: unknown;
+              }[];
+          reason?: string;
           role?: "user" | "assistant" | "system" | "developer";
           signature?: string;
+          start_seconds?: number;
+          status?: string;
           summary?: {
             text: string;
             type: "summary_text";
           }[];
           type?: string;
+          video_id?: string;
         }[]
       | {};
     instructions?: string;
@@ -6441,12 +7266,14 @@ export type CreateResponseParams = {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           exclude_domains?: string[];
           id: "web";
           include_domains?: string[];
           max_results?: number;
           max_uses?: number;
+          mode?: string;
           search_context_size?: "low" | "medium" | "high";
         }
       | {
@@ -6454,7 +7281,13 @@ export type CreateResponseParams = {
           blocked_domains?: string[];
           enabled?: boolean;
           engine?:
-            "auto" | "native" | "direct" | "exa" | "firecrawl" | "parallel";
+            | "auto"
+            | "native"
+            | "direct"
+            | "exa"
+            | "firecrawl"
+            | "parallel"
+            | "deepseek";
           id: "web-fetch";
           max_content_tokens?: number;
           max_uses?: number;
@@ -6507,6 +7340,7 @@ export type CreateResponseParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -6515,6 +7349,7 @@ export type CreateResponseParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -6548,6 +7383,9 @@ export type CreateResponseParams = {
         };
         prompt_cache_retention?: string;
       };
+      scaledown?: {
+        rate?: "auto" | number;
+      };
       xai?: {
         conversation_id?: string;
       };
@@ -6564,6 +7402,11 @@ export type CreateResponseParams = {
         | "max"
         | null;
       enabled?: boolean;
+      experimental?: {
+        persistent: {
+          deadline: "24h";
+        };
+      };
       max_tokens?: number;
       mode?: "standard" | "pro";
       summary?: "auto" | "concise" | "detailed";
@@ -6631,11 +7474,13 @@ export type CreateResponseParams = {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           include_highlights?: boolean;
           include_text?: boolean;
           language?: string;
           max_results?: number;
+          mode?: string;
           page?: number;
           parameters?: {
             engine?:
@@ -6645,11 +7490,13 @@ export type CreateResponseParams = {
               | "firecrawl"
               | "parallel"
               | "perplexity"
-              | "tinyfish";
+              | "tinyfish"
+              | "deepseek";
             include_highlights?: boolean;
             include_text?: boolean;
             language?: string;
             max_results?: number;
+            mode?: string;
             page?: number;
           };
           type: "phaseo:web_search" | "gateway:web_search";
@@ -6696,11 +7543,22 @@ export type CreateResponseParams = {
           };
           [key: string]: unknown;
         }
+      | {
+          execution: "server" | "client";
+          type: "video_read";
+        }
+      | {
+          type: "clock";
+        }
     )[];
     top_p?: number;
     truncation?: "auto" | "disabled";
     usage?: boolean;
     user?: string;
+    webhook?: {
+      endpoint_id: string;
+      events?: string[];
+    };
   };
 };
 
@@ -6711,6 +7569,7 @@ export async function createResponse(
   client: Client,
   args: CreateResponseParams = {},
 ): Promise<{
+  background?: boolean;
   content?: {}[];
   cost_cents?: number;
   cost_nanos?: number;
@@ -6718,6 +7577,9 @@ export async function createResponse(
   currency?: string;
   finish_reason?: string | null;
   id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
   meta?: {
     [key: string]: unknown;
   };
@@ -6727,6 +7589,7 @@ export async function createResponse(
   output?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -6755,19 +7618,37 @@ export async function createResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   output_items?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -6796,15 +7677,32 @@ export async function createResponse(
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   pricing_lines?: {
     [key: string]: unknown;
@@ -6812,7 +7710,13 @@ export async function createResponse(
   provider?: string;
   provider_id?: string;
   role?: string;
-  status?: "completed" | "failed" | "incomplete";
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
   stop_reason?: string;
   type?: string;
   usage?: {
@@ -6852,11 +7756,12 @@ export async function createResponse(
       web_search_requests?: number;
     };
     total_tokens?: number;
-  };
+  } | null;
 }> {
   const { path, query, headers, body } = args;
   const resolvedPath = "/responses";
   return client.request<{
+    background?: boolean;
     content?: {}[];
     cost_cents?: number;
     cost_nanos?: number;
@@ -6864,6 +7769,9 @@ export async function createResponse(
     currency?: string;
     finish_reason?: string | null;
     id?: string;
+    incomplete_details?: {
+      reason?: string;
+    } | null;
     meta?: {
       [key: string]: unknown;
     };
@@ -6873,6 +7781,7 @@ export async function createResponse(
     output?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -6901,19 +7810,37 @@ export async function createResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     output_items?: {
       arguments?: string;
       call_id?: string;
+      compression?: number;
       content?: (
         | {
             annotations?: {}[];
@@ -6942,15 +7869,32 @@ export async function createResponse(
             type: "output_audio";
           }
       )[];
+      current_time?: string;
+      deadline?: string;
       encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
       id?: string;
+      modalities?: string[];
       name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
       role?: string;
+      start_seconds?: number;
+      status?: string;
       summary?: {
         text: string;
         type: "summary_text";
       }[];
       type?: string;
+      video_id?: string;
     }[];
     pricing_lines?: {
       [key: string]: unknown;
@@ -6958,7 +7902,13 @@ export async function createResponse(
     provider?: string;
     provider_id?: string;
     role?: string;
-    status?: "completed" | "failed" | "incomplete";
+    status?:
+      | "queued"
+      | "in_progress"
+      | "completed"
+      | "failed"
+      | "incomplete"
+      | "cancelled";
     stop_reason?: string;
     type?: string;
     usage?: {
@@ -6998,7 +7948,7 @@ export async function createResponse(
         web_search_requests?: number;
       };
       total_tokens?: number;
-    };
+    } | null;
   }>({
     method: "POST",
     path: resolvedPath,
@@ -7058,6 +8008,7 @@ export type CreateSpeechParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7066,6 +8017,7 @@ export type CreateSpeechParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     speed?: number;
@@ -7219,6 +8171,54 @@ export async function createSpendRule(
   });
 }
 
+export type CreateThreeDParams = {
+  path?: Record<string, never>;
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: {
+    enable_pbr?: boolean;
+    face_count?: number;
+    image_url?: string;
+    images?: {
+      role: "back_view" | "left_view" | "right_view";
+      url: string;
+    }[];
+    model: string;
+    output_format?: "glb";
+    prompt?: string;
+  };
+};
+
+/**
+ * Submit a prompt or reference image. Poll the job until it completes, then request a download link.
+ */
+export async function createThreeD(
+  client: Client,
+  args: CreateThreeDParams = {},
+): Promise<{
+  error?: string;
+  expires_at?: string;
+  id: string;
+  model: string;
+  status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/3d";
+  return client.request<{
+    error?: string;
+    expires_at?: string;
+    id: string;
+    model: string;
+    status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+  }>({
+    method: "POST",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type CreateTranscriptionParams = {
   path?: Record<string, never>;
   query?: Record<string, never>;
@@ -7266,6 +8266,7 @@ export type CreateTranscriptionParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7274,8 +8275,10 @@ export type CreateTranscriptionParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
+    transcript_mode?: "verbatim" | "clean";
   };
 };
 
@@ -7339,6 +8342,7 @@ export type CreateTranslationParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7347,6 +8351,7 @@ export type CreateTranslationParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     temperature?: number;
@@ -7447,6 +8452,7 @@ export type CreateVideoParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7455,6 +8461,7 @@ export type CreateVideoParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -7786,6 +8793,7 @@ export type CreateVideoAliasParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -7794,6 +8802,7 @@ export type CreateVideoAliasParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     provider_options?: {
@@ -8158,6 +9167,10 @@ export type CreateWebhookEndpointParams = {
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     name?: string;
     url: string;
@@ -9322,6 +10335,41 @@ export async function deleteSpendRule(
   });
 }
 
+export type DeleteUserDataFileParams = {
+  path: {
+    file_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Deletes an OpenAI user_data file owned by the authenticated workspace.
+ */
+export async function deleteUserDataFile(
+  client: Client,
+  args: DeleteUserDataFileParams,
+): Promise<{
+  deleted?: boolean;
+  id?: string;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["file_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/files/${encodeURIComponent(String(path["file_id"]))}`;
+  return client.request<{
+    deleted?: boolean;
+    id?: string;
+  }>({
+    method: "DELETE",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type DeleteVideoParams = {
   path: {
     video_id: string;
@@ -10045,6 +11093,11 @@ export type GenerateMusicParams = {
       with_timestamps?: boolean;
     };
     format?: "mp3" | "wav" | "ogg" | "aac";
+    input_audio?: {
+      data?: string;
+      format?: "wav" | "mp3" | "flac" | "m4a" | "ogg";
+      url?: string;
+    };
     model: string;
     models?: string[];
     prompt?: string;
@@ -10075,6 +11128,7 @@ export type GenerateMusicParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -10083,6 +11137,7 @@ export type GenerateMusicParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     suno?: {
@@ -10111,6 +11166,7 @@ export async function generateMusic(
   args: GenerateMusicParams = {},
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -10131,6 +11187,7 @@ export async function generateMusic(
   const resolvedPath = "/music/generate";
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -10181,6 +11238,11 @@ export type GenerateMusicAliasParams = {
       with_timestamps?: boolean;
     };
     format?: "mp3" | "wav" | "ogg" | "aac";
+    input_audio?: {
+      data?: string;
+      format?: "wav" | "mp3" | "flac" | "m4a" | "ogg";
+      url?: string;
+    };
     model: string;
     models?: string[];
     prompt?: string;
@@ -10211,6 +11273,7 @@ export type GenerateMusicAliasParams = {
           };
       quantizations?: string[] | null;
       require_parameters?: boolean | null;
+      require_trusted_execution?: boolean | null;
       require_zero_data_retention?: boolean | null;
       required_data_region?: string | null;
       required_execution_region?: string | null;
@@ -10219,6 +11282,7 @@ export type GenerateMusicAliasParams = {
         | {
             [key: string]: unknown;
           };
+      tee?: boolean | null;
       zdr?: boolean | null;
     };
     suno?: {
@@ -10247,6 +11311,7 @@ export async function generateMusicAlias(
   args: GenerateMusicAliasParams = {},
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -10267,6 +11332,7 @@ export async function generateMusicAlias(
   const resolvedPath = "/music/generations";
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -10754,6 +11820,7 @@ export async function getCredits(
     remaining: number;
     reserved_nanos: number;
     thirty_day_requests: number;
+    thirty_day_spend_nanos?: number | null;
     thirty_day_usage: number | null;
   };
   ok: true;
@@ -10767,6 +11834,7 @@ export async function getCredits(
       remaining: number;
       reserved_nanos: number;
       thirty_day_requests: number;
+      thirty_day_spend_nanos?: number | null;
       thirty_day_usage: number | null;
     };
     ok: true;
@@ -11217,6 +12285,7 @@ export async function getDynamicRoute(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -11252,6 +12321,7 @@ export async function getDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -11302,6 +12372,7 @@ export async function getDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -11337,6 +12408,7 @@ export async function getDynamicRoute(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -11599,6 +12671,8 @@ export async function getGuardrail(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -11634,6 +12708,8 @@ export async function getGuardrail(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -11679,6 +12755,75 @@ export async function getHealth(
   const resolvedPath = "/health";
   return client.request<{
     status?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type GetLiveSessionParams = {
+  path: {
+    session_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns a GPT Live session's status, standby state and Phaseo warnings, and the `session.ended` event with the bill once the session has ended. WebRTC clients read Phaseo's events here, because they can't use OpenAI's data channel.
+ */
+export async function getLiveSession(
+  client: Client,
+  args: GetLiveSessionParams,
+): Promise<{
+  billing?: {
+    [key: string]: unknown;
+  };
+  ended?: {
+    [key: string]: unknown;
+  } | null;
+  expires_at?: string | null;
+  id?: string;
+  model?: string;
+  session_id?: string;
+  standby?: boolean | null;
+  status?: string;
+  transport?: {
+    type?: "websocket" | "webrtc";
+  };
+  warnings?: {
+    [key: string]: unknown;
+  }[];
+  [key: string]: unknown;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["session_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/live/sessions/${encodeURIComponent(String(path["session_id"]))}`;
+  return client.request<{
+    billing?: {
+      [key: string]: unknown;
+    };
+    ended?: {
+      [key: string]: unknown;
+    } | null;
+    expires_at?: string | null;
+    id?: string;
+    model?: string;
+    session_id?: string;
+    standby?: boolean | null;
+    status?: string;
+    transport?: {
+      type?: "websocket" | "webrtc";
+    };
+    warnings?: {
+      [key: string]: unknown;
+    }[];
+    [key: string]: unknown;
   }>({
     method: "GET",
     path: resolvedPath,
@@ -11843,6 +12988,7 @@ export async function getMusicGeneration(
   args: GetMusicGenerationParams,
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -11865,6 +13011,7 @@ export async function getMusicGeneration(
   const resolvedPath = `/music/generate/${encodeURIComponent(String(path["music_id"]))}`;
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -11906,6 +13053,7 @@ export async function getMusicGenerationAlias(
   args: GetMusicGenerationAliasParams,
 ): Promise<{
   audio_base64?: string;
+  audio_mime_type?: string;
   audio_url?: string;
   id: string;
   model: string;
@@ -11928,6 +13076,7 @@ export async function getMusicGenerationAlias(
   const resolvedPath = `/music/generations/${encodeURIComponent(String(path["music_id"]))}`;
   return client.request<{
     audio_base64?: string;
+    audio_mime_type?: string;
     audio_url?: string;
     id: string;
     model: string;
@@ -12933,6 +14082,413 @@ export async function getRateLimitTier(
   });
 }
 
+export type GetResponseParams = {
+  path: {
+    response_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns a response created with `background: true`, with its current status. While it is queued or in progress, output is empty and usage is null; once finished it has the same shape as a synchronous response. Only background responses created in the caller's workspace can be retrieved.
+ */
+export async function getResponse(
+  client: Client,
+  args: GetResponseParams,
+): Promise<{
+  background?: boolean;
+  content?: {}[];
+  cost_cents?: number;
+  cost_nanos?: number;
+  created?: number;
+  currency?: string;
+  finish_reason?: string | null;
+  id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
+  meta?: {
+    [key: string]: unknown;
+  };
+  model?: string;
+  nativeResponseId?: string | null;
+  object?: string;
+  output?: {
+    arguments?: string;
+    call_id?: string;
+    compression?: number;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    current_time?: string;
+    deadline?: string;
+    encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
+    id?: string;
+    modalities?: string[];
+    name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
+    role?: string;
+    start_seconds?: number;
+    status?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+    video_id?: string;
+  }[];
+  output_items?: {
+    arguments?: string;
+    call_id?: string;
+    compression?: number;
+    content?: (
+      | {
+          annotations?: {}[];
+          text: string;
+          type: "output_text";
+        }
+      | {
+          text: string;
+          type: "reasoning_text";
+        }
+      | {
+          b64_json?: string;
+          image_url?: {
+            url?: string;
+          };
+          mime_type?: string;
+          type: "output_image";
+        }
+      | {
+          audio_url?: {
+            url?: string;
+          };
+          b64_json?: string;
+          format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+          mime_type?: string;
+          type: "output_audio";
+        }
+    )[];
+    current_time?: string;
+    deadline?: string;
+    encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
+    id?: string;
+    modalities?: string[];
+    name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
+    role?: string;
+    start_seconds?: number;
+    status?: string;
+    summary?: {
+      text: string;
+      type: "summary_text";
+    }[];
+    type?: string;
+    video_id?: string;
+  }[];
+  pricing_lines?: {
+    [key: string]: unknown;
+  }[];
+  provider?: string;
+  provider_id?: string;
+  role?: string;
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
+  stop_reason?: string;
+  type?: string;
+  usage?: {
+    completion_tokens?: number;
+    cost?: number;
+    cost_details?: {
+      upstream_inference_cost?: number | null;
+    };
+    input_tokens?: number;
+    input_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    output_tokens?: number;
+    prompt_tokens?: number;
+    prompt_tokens_details?: {
+      cache_write_tokens?: number;
+      cache_write_tokens_details?: {
+        ttl_12h_tokens?: number;
+        ttl_30m_tokens?: number;
+      };
+      cached_tokens?: number;
+    };
+    server_tool_use?: {
+      advisor_requests?: number;
+      apply_patch_requests?: number;
+      datetime_requests?: number;
+      fusion_requests?: number;
+      image_generation_requests?: number;
+      search_models_requests?: number;
+      subagent_requests?: number;
+      web_fetch_requests?: number;
+      web_search_requests?: number;
+    };
+    total_tokens?: number;
+  } | null;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["response_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/responses/${encodeURIComponent(String(path["response_id"]))}`;
+  return client.request<{
+    background?: boolean;
+    content?: {}[];
+    cost_cents?: number;
+    cost_nanos?: number;
+    created?: number;
+    currency?: string;
+    finish_reason?: string | null;
+    id?: string;
+    incomplete_details?: {
+      reason?: string;
+    } | null;
+    meta?: {
+      [key: string]: unknown;
+    };
+    model?: string;
+    nativeResponseId?: string | null;
+    object?: string;
+    output?: {
+      arguments?: string;
+      call_id?: string;
+      compression?: number;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      current_time?: string;
+      deadline?: string;
+      encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
+      id?: string;
+      modalities?: string[];
+      name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
+      role?: string;
+      start_seconds?: number;
+      status?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+      video_id?: string;
+    }[];
+    output_items?: {
+      arguments?: string;
+      call_id?: string;
+      compression?: number;
+      content?: (
+        | {
+            annotations?: {}[];
+            text: string;
+            type: "output_text";
+          }
+        | {
+            text: string;
+            type: "reasoning_text";
+          }
+        | {
+            b64_json?: string;
+            image_url?: {
+              url?: string;
+            };
+            mime_type?: string;
+            type: "output_image";
+          }
+        | {
+            audio_url?: {
+              url?: string;
+            };
+            b64_json?: string;
+            format?: "wav" | "mp3" | "flac" | "m4a" | "ogg" | "pcm16" | "pcm24";
+            mime_type?: string;
+            type: "output_audio";
+          }
+      )[];
+      current_time?: string;
+      deadline?: string;
+      encrypted_content?: string;
+      end_seconds?: number;
+      execution?: "server" | "client";
+      frames?: {
+        [key: string]: unknown;
+      };
+      id?: string;
+      modalities?: string[];
+      name?: string;
+      output?:
+        | string
+        | {
+            [key: string]: unknown;
+          };
+      reason?: string;
+      role?: string;
+      start_seconds?: number;
+      status?: string;
+      summary?: {
+        text: string;
+        type: "summary_text";
+      }[];
+      type?: string;
+      video_id?: string;
+    }[];
+    pricing_lines?: {
+      [key: string]: unknown;
+    }[];
+    provider?: string;
+    provider_id?: string;
+    role?: string;
+    status?:
+      | "queued"
+      | "in_progress"
+      | "completed"
+      | "failed"
+      | "incomplete"
+      | "cancelled";
+    stop_reason?: string;
+    type?: string;
+    usage?: {
+      completion_tokens?: number;
+      cost?: number;
+      cost_details?: {
+        upstream_inference_cost?: number | null;
+      };
+      input_tokens?: number;
+      input_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      output_tokens?: number;
+      prompt_tokens?: number;
+      prompt_tokens_details?: {
+        cache_write_tokens?: number;
+        cache_write_tokens_details?: {
+          ttl_12h_tokens?: number;
+          ttl_30m_tokens?: number;
+        };
+        cached_tokens?: number;
+      };
+      server_tool_use?: {
+        advisor_requests?: number;
+        apply_patch_requests?: number;
+        datetime_requests?: number;
+        fusion_requests?: number;
+        image_generation_requests?: number;
+        search_models_requests?: number;
+        subagent_requests?: number;
+        web_fetch_requests?: number;
+        web_search_requests?: number;
+      };
+      total_tokens?: number;
+    } | null;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type GetSpendRuleParams = {
   path: {
     id: string;
@@ -13026,6 +14582,590 @@ export async function getSpendRule(
       updated_at: string;
       window_hours: number | null;
       workspace_id: string;
+    };
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type GetThreeDContentParams = {
+  path: {
+    job_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Get a signed GLB download link
+ */
+export async function getThreeDContent(
+  client: Client,
+  args: GetThreeDContentParams,
+): Promise<{
+  format: "glb";
+  url: string;
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["job_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/3d/${encodeURIComponent(String(path["job_id"]))}/content`;
+  return client.request<{
+    format: "glb";
+    url: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type GetThreeDJobParams = {
+  path: {
+    job_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Get a 3D job
+ */
+export async function getThreeDJob(
+  client: Client,
+  args: GetThreeDJobParams,
+): Promise<{
+  error?: string;
+  expires_at?: string;
+  id: string;
+  model: string;
+  status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["job_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/3d/${encodeURIComponent(String(path["job_id"]))}`;
+  return client.request<{
+    error?: string;
+    expires_at?: string;
+    id: string;
+    model: string;
+    status: "queued" | "in_progress" | "completed" | "failed" | "expired";
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type GetTranscriptionModelParams = {
+  path: {
+    author: string;
+    slug: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns one model as this API serves it. An alias resolves to its Phaseo model id.
+ */
+export async function getTranscriptionModel(
+  client: Client,
+  args: GetTranscriptionModelParams,
+): Promise<{
+  endpoints?: string[];
+  id?: string;
+  input_modalities?: string[];
+  input_types?: string[];
+  limits?: {
+    input_tokens?: number | null;
+    output_tokens?: number | null;
+  };
+  model?: string;
+  name?: string;
+  object?: string;
+  organization?: {
+    id?: string;
+    name?: string | null;
+  } | null;
+  output_modalities?: string[];
+  output_types?: string[];
+  parameter_specs?: {
+    [key: string]: {
+      alias_of?: string;
+      aliases?: string[];
+      always_on?: boolean;
+      default?: string | number | boolean;
+      dimensions?: {
+        aspect_ratios?: string[];
+        max?: number;
+        max_aspect_ratio?: string;
+        max_height?: number;
+        max_pixels?: number;
+        max_width?: number;
+        min?: number;
+        min_pixels?: number;
+        multiple_of?: number;
+      };
+      extra?: {
+        [key: string]: unknown;
+      };
+      format?: string;
+      formats?: string[];
+      item_types?: string[];
+      max?: number;
+      max_file_size_bytes?: number;
+      max_items?: number;
+      max_length?: number;
+      max_tokens?: number;
+      media?: "image" | "audio" | "video";
+      min?: number;
+      min_items?: number;
+      min_length?: number;
+      multiple_of?: number;
+      notes?: string;
+      open?: boolean;
+      options?: {
+        description?: string;
+        label?: string;
+        value: string | number | boolean;
+        [key: string]: unknown;
+      }[];
+      properties?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      provider_default?: string | number | boolean;
+      required?: boolean;
+      requires?: string[];
+      source?: {
+        url?: string;
+        verified_at?: string;
+      };
+      step?: number;
+      support_level?: string;
+      supported: boolean;
+      type?:
+        | "string"
+        | "integer"
+        | "number"
+        | "boolean"
+        | "array"
+        | "object"
+        | "file"
+        | (
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+          )[];
+      upstream_name?: string;
+      upstream_values?: (string | number | boolean)[];
+      values?: (string | number | boolean)[];
+      when?: {
+        default?: string | number | boolean;
+        if: {
+          [key: string]: (string | number | boolean)[];
+        };
+        max?: number;
+        message?: string;
+        min?: number;
+        step?: number;
+        supported?: boolean;
+        values?: (string | number | boolean)[];
+      }[];
+    };
+  };
+  pricing?: {
+    [key: string]: unknown;
+  };
+  providers?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    name?: string | null;
+    output_modalities?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    routable?: boolean;
+    status?: "active" | "coming_soon" | "inactive";
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  status?: string | null;
+  supported_parameters?: string[];
+  supported_parameters_detail?: {
+    [key: string]: {
+      [key: string]: unknown;
+    };
+  };
+  supported_params?: string[];
+  supported_params_detail?: {
+    [key: string]: {
+      [key: string]: unknown;
+    };
+  };
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["author"])))
+    throw new Error("Dot segments are not valid path parameters");
+  if ([".", ".."].includes(String(path?.["slug"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/audio/transcriptions/models/${encodeURIComponent(String(path["author"]))}/${encodeURIComponent(String(path["slug"]))}`;
+  return client.request<{
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
     };
   }>({
     method: "GET",
@@ -13631,6 +15771,10 @@ export async function getWebhookEndpoint(
     | "batch.failed"
     | "batch.cancelled"
     | "batch.expired"
+    | "response.status_changed"
+    | "response.completed"
+    | "response.failed"
+    | "response.cancelled"
   )[];
   hasSecret: boolean;
   id: string;
@@ -13670,6 +15814,10 @@ export async function getWebhookEndpoint(
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     hasSecret: boolean;
     id: string;
@@ -14192,6 +16340,8 @@ export async function getWorkspaceSettings(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     provider_restriction_enforce_allowed?: boolean | null;
     provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -14220,6 +16370,8 @@ export async function getWorkspaceSettings(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       provider_restriction_enforce_allowed?: boolean | null;
       provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -16253,6 +18405,7 @@ export async function listDynamicRoutes(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -16288,6 +18441,7 @@ export async function listDynamicRoutes(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -16337,6 +18491,7 @@ export async function listDynamicRoutes(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -16372,6 +18527,7 @@ export async function listDynamicRoutes(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -16407,6 +18563,515 @@ export async function listDynamicRoutes(
       workspace_id: string;
     }[];
     total_count: number;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type ListEmbeddingModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listEmbeddingModels(
+  client: Client,
+  args: ListEmbeddingModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/embeddings/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
   }>({
     method: "GET",
     path: resolvedPath,
@@ -16897,6 +19562,8 @@ export async function listGuardrails(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -16930,6 +19597,8 @@ export async function listGuardrails(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -16947,6 +19616,515 @@ export async function listGuardrails(
       workspace_id: string;
     }[];
     total_count: number;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type ListImageModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listImageModels(
+  client: Client,
+  args: ListImageModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/images/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
   }>({
     method: "GET",
     path: resolvedPath,
@@ -17247,6 +20425,7 @@ export async function listModelEndpoints(
       | "provider_inactive"
       | "inactive"
       | "retired";
+    trusted_execution: boolean;
   }[];
   id: string;
   modalities: {
@@ -17461,6 +20640,7 @@ export async function listModelEndpoints(
         | "provider_inactive"
         | "inactive"
         | "retired";
+      trusted_execution: boolean;
     }[];
     id: string;
     modalities: {
@@ -19629,6 +22809,1024 @@ export async function listRateLimitPolicies(
   });
 }
 
+export type ListRerankModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listRerankModels(
+  client: Client,
+  args: ListRerankModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/rerank/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
+export type ListSpeechModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listSpeechModels(
+  client: Client,
+  args: ListSpeechModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/audio/speech/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type ListSpendBlocksParams = {
   path?: Record<string, never>;
   query?: {
@@ -20949,6 +25147,515 @@ export async function listTeamModels(
   });
 }
 
+export type ListTranscriptionModelsParams = {
+  path?: Record<string, never>;
+  query?: {
+    params?: string[];
+  };
+  headers?: Record<string, never>;
+  body?: never;
+};
+
+/**
+ * Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+ */
+export async function listTranscriptionModels(
+  client: Client,
+  args: ListTranscriptionModelsParams = {},
+): Promise<{
+  data?: {
+    endpoints?: string[];
+    id?: string;
+    input_modalities?: string[];
+    input_types?: string[];
+    limits?: {
+      input_tokens?: number | null;
+      output_tokens?: number | null;
+    };
+    model?: string;
+    name?: string;
+    object?: string;
+    organization?: {
+      id?: string;
+      name?: string | null;
+    } | null;
+    output_modalities?: string[];
+    output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
+    pricing?: {
+      [key: string]: unknown;
+    };
+    providers?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      name?: string | null;
+      output_modalities?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      routable?: boolean;
+      status?: "active" | "coming_soon" | "inactive";
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    status?: string | null;
+    supported_parameters?: string[];
+    supported_parameters_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    supported_params?: string[];
+    supported_params_detail?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+  }[];
+  object?: string;
+}> {
+  const { path, query, headers, body } = args;
+  const resolvedPath = "/audio/transcriptions/models";
+  return client.request<{
+    data?: {
+      endpoints?: string[];
+      id?: string;
+      input_modalities?: string[];
+      input_types?: string[];
+      limits?: {
+        input_tokens?: number | null;
+        output_tokens?: number | null;
+      };
+      model?: string;
+      name?: string;
+      object?: string;
+      organization?: {
+        id?: string;
+        name?: string | null;
+      } | null;
+      output_modalities?: string[];
+      output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
+      pricing?: {
+        [key: string]: unknown;
+      };
+      providers?: {
+        endpoints?: string[];
+        id?: string;
+        input_modalities?: string[];
+        name?: string | null;
+        output_modalities?: string[];
+        parameter_specs?: {
+          [key: string]: {
+            alias_of?: string;
+            aliases?: string[];
+            always_on?: boolean;
+            default?: string | number | boolean;
+            dimensions?: {
+              aspect_ratios?: string[];
+              max?: number;
+              max_aspect_ratio?: string;
+              max_height?: number;
+              max_pixels?: number;
+              max_width?: number;
+              min?: number;
+              min_pixels?: number;
+              multiple_of?: number;
+            };
+            extra?: {
+              [key: string]: unknown;
+            };
+            format?: string;
+            formats?: string[];
+            item_types?: string[];
+            max?: number;
+            max_file_size_bytes?: number;
+            max_items?: number;
+            max_length?: number;
+            max_tokens?: number;
+            media?: "image" | "audio" | "video";
+            min?: number;
+            min_items?: number;
+            min_length?: number;
+            multiple_of?: number;
+            notes?: string;
+            open?: boolean;
+            options?: {
+              description?: string;
+              label?: string;
+              value: string | number | boolean;
+              [key: string]: unknown;
+            }[];
+            properties?: {
+              [key: string]: {
+                [key: string]: unknown;
+              };
+            };
+            provider_default?: string | number | boolean;
+            required?: boolean;
+            requires?: string[];
+            source?: {
+              url?: string;
+              verified_at?: string;
+            };
+            step?: number;
+            support_level?: string;
+            supported: boolean;
+            type?:
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+              | (
+                  | "string"
+                  | "integer"
+                  | "number"
+                  | "boolean"
+                  | "array"
+                  | "object"
+                  | "file"
+                )[];
+            upstream_name?: string;
+            upstream_values?: (string | number | boolean)[];
+            values?: (string | number | boolean)[];
+            when?: {
+              default?: string | number | boolean;
+              if: {
+                [key: string]: (string | number | boolean)[];
+              };
+              max?: number;
+              message?: string;
+              min?: number;
+              step?: number;
+              supported?: boolean;
+              values?: (string | number | boolean)[];
+            }[];
+          };
+        };
+        pricing?: {
+          [key: string]: unknown;
+        };
+        routable?: boolean;
+        status?: "active" | "coming_soon" | "inactive";
+        supported_parameters?: string[];
+        supported_parameters_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        supported_params?: string[];
+        supported_params_detail?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+      }[];
+      status?: string | null;
+      supported_parameters?: string[];
+      supported_parameters_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+      supported_params?: string[];
+      supported_params_detail?: {
+        [key: string]: {
+          [key: string]: unknown;
+        };
+      };
+    }[];
+    object?: string;
+  }>({
+    method: "GET",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type ListVideoModelsParams = {
   path?: Record<string, never>;
   query?: {
@@ -20966,15 +25673,109 @@ export async function listVideoModels(
   args: ListVideoModelsParams = {},
 ): Promise<{
   data?: {
+    input_modalities?: string[];
     input_types?: string[];
     model?: string;
     name?: string;
+    output_modalities?: string[];
     output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
     pricing?: {
       [key: string]: unknown;
     };
     providers?: {
       id?: string;
+      input_modalities?: string[];
+      output_modalities?: string[];
       parameter_specs?: {
         [key: string]: {
           alias_of?: string;
@@ -21098,15 +25899,109 @@ export async function listVideoModels(
   const resolvedPath = "/videos/models";
   return client.request<{
     data?: {
+      input_modalities?: string[];
       input_types?: string[];
       model?: string;
       name?: string;
+      output_modalities?: string[];
       output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
       pricing?: {
         [key: string]: unknown;
       };
       providers?: {
         id?: string;
+        input_modalities?: string[];
+        output_modalities?: string[];
         parameter_specs?: {
           [key: string]: {
             alias_of?: string;
@@ -21249,15 +26144,109 @@ export async function listVideoModelsAlias(
   args: ListVideoModelsAliasParams = {},
 ): Promise<{
   data?: {
+    input_modalities?: string[];
     input_types?: string[];
     model?: string;
     name?: string;
+    output_modalities?: string[];
     output_types?: string[];
+    parameter_specs?: {
+      [key: string]: {
+        alias_of?: string;
+        aliases?: string[];
+        always_on?: boolean;
+        default?: string | number | boolean;
+        dimensions?: {
+          aspect_ratios?: string[];
+          max?: number;
+          max_aspect_ratio?: string;
+          max_height?: number;
+          max_pixels?: number;
+          max_width?: number;
+          min?: number;
+          min_pixels?: number;
+          multiple_of?: number;
+        };
+        extra?: {
+          [key: string]: unknown;
+        };
+        format?: string;
+        formats?: string[];
+        item_types?: string[];
+        max?: number;
+        max_file_size_bytes?: number;
+        max_items?: number;
+        max_length?: number;
+        max_tokens?: number;
+        media?: "image" | "audio" | "video";
+        min?: number;
+        min_items?: number;
+        min_length?: number;
+        multiple_of?: number;
+        notes?: string;
+        open?: boolean;
+        options?: {
+          description?: string;
+          label?: string;
+          value: string | number | boolean;
+          [key: string]: unknown;
+        }[];
+        properties?: {
+          [key: string]: {
+            [key: string]: unknown;
+          };
+        };
+        provider_default?: string | number | boolean;
+        required?: boolean;
+        requires?: string[];
+        source?: {
+          url?: string;
+          verified_at?: string;
+        };
+        step?: number;
+        support_level?: string;
+        supported: boolean;
+        type?:
+          | "string"
+          | "integer"
+          | "number"
+          | "boolean"
+          | "array"
+          | "object"
+          | "file"
+          | (
+              | "string"
+              | "integer"
+              | "number"
+              | "boolean"
+              | "array"
+              | "object"
+              | "file"
+            )[];
+        upstream_name?: string;
+        upstream_values?: (string | number | boolean)[];
+        values?: (string | number | boolean)[];
+        when?: {
+          default?: string | number | boolean;
+          if: {
+            [key: string]: (string | number | boolean)[];
+          };
+          max?: number;
+          message?: string;
+          min?: number;
+          step?: number;
+          supported?: boolean;
+          values?: (string | number | boolean)[];
+        }[];
+      };
+    };
     pricing?: {
       [key: string]: unknown;
     };
     providers?: {
       id?: string;
+      input_modalities?: string[];
+      output_modalities?: string[];
       parameter_specs?: {
         [key: string]: {
           alias_of?: string;
@@ -21381,15 +26370,109 @@ export async function listVideoModelsAlias(
   const resolvedPath = "/video/generations/models";
   return client.request<{
     data?: {
+      input_modalities?: string[];
       input_types?: string[];
       model?: string;
       name?: string;
+      output_modalities?: string[];
       output_types?: string[];
+      parameter_specs?: {
+        [key: string]: {
+          alias_of?: string;
+          aliases?: string[];
+          always_on?: boolean;
+          default?: string | number | boolean;
+          dimensions?: {
+            aspect_ratios?: string[];
+            max?: number;
+            max_aspect_ratio?: string;
+            max_height?: number;
+            max_pixels?: number;
+            max_width?: number;
+            min?: number;
+            min_pixels?: number;
+            multiple_of?: number;
+          };
+          extra?: {
+            [key: string]: unknown;
+          };
+          format?: string;
+          formats?: string[];
+          item_types?: string[];
+          max?: number;
+          max_file_size_bytes?: number;
+          max_items?: number;
+          max_length?: number;
+          max_tokens?: number;
+          media?: "image" | "audio" | "video";
+          min?: number;
+          min_items?: number;
+          min_length?: number;
+          multiple_of?: number;
+          notes?: string;
+          open?: boolean;
+          options?: {
+            description?: string;
+            label?: string;
+            value: string | number | boolean;
+            [key: string]: unknown;
+          }[];
+          properties?: {
+            [key: string]: {
+              [key: string]: unknown;
+            };
+          };
+          provider_default?: string | number | boolean;
+          required?: boolean;
+          requires?: string[];
+          source?: {
+            url?: string;
+            verified_at?: string;
+          };
+          step?: number;
+          support_level?: string;
+          supported: boolean;
+          type?:
+            | "string"
+            | "integer"
+            | "number"
+            | "boolean"
+            | "array"
+            | "object"
+            | "file"
+            | (
+                | "string"
+                | "integer"
+                | "number"
+                | "boolean"
+                | "array"
+                | "object"
+                | "file"
+              )[];
+          upstream_name?: string;
+          upstream_values?: (string | number | boolean)[];
+          values?: (string | number | boolean)[];
+          when?: {
+            default?: string | number | boolean;
+            if: {
+              [key: string]: (string | number | boolean)[];
+            };
+            max?: number;
+            message?: string;
+            min?: number;
+            step?: number;
+            supported?: boolean;
+            values?: (string | number | boolean)[];
+          }[];
+        };
+      };
       pricing?: {
         [key: string]: unknown;
       };
       providers?: {
         id?: string;
+        input_modalities?: string[];
+        output_modalities?: string[];
         parameter_specs?: {
           [key: string]: {
             alias_of?: string;
@@ -22102,6 +27185,10 @@ export async function listWebhookEndpoints(
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     hasSecret: boolean;
     id: string;
@@ -22142,6 +27229,10 @@ export async function listWebhookEndpoints(
         | "batch.failed"
         | "batch.cancelled"
         | "batch.expired"
+        | "response.status_changed"
+        | "response.completed"
+        | "response.failed"
+        | "response.cancelled"
       )[];
       hasSecret: boolean;
       id: string;
@@ -23005,6 +28096,14 @@ export type MakeDecisionParams = {
                               url: string;
                             };
                       }
+                    | {
+                        file_data: string;
+                        type: "input_file";
+                      }
+                    | {
+                        file_url: string;
+                        type: "input_file";
+                      }
                   )[];
               role: "user";
               type?: "message";
@@ -23042,6 +28141,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -23050,6 +28150,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         provider_options?: {
@@ -23086,6 +28187,11 @@ export type MakeDecisionParams = {
               name?: string;
               type: "box";
             }
+          | {
+              instructions: string;
+              name?: string;
+              type: "locate";
+            }
         )[];
         routing?: {
           allow_fallbacks?: boolean | null;
@@ -23114,6 +28220,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -23122,11 +28229,13 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         safety_identifier?: string | null;
       }
     | {
+        audio?: string[];
         debug?: {
           enabled?: boolean;
           return_upstream_request?: boolean;
@@ -23175,6 +28284,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -23183,6 +28293,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         provider_options?: {
@@ -23216,6 +28327,7 @@ export type MakeDecisionParams = {
                       [key: string]: unknown;
                     }
                   | unknown[];
+                multiple?: boolean;
                 type: "choice";
               }
             | {
@@ -23236,6 +28348,72 @@ export type MakeDecisionParams = {
                     }
                   | unknown[];
                 type: "box";
+              }
+            | {
+                instructions: string;
+                type: "locate";
+              }
+            | {
+                instructions:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }
+                  | unknown[];
+                type: "text";
+              }
+            | {
+                instructions:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }
+                  | unknown[];
+                range?: number[];
+                step?: number;
+                type: "number";
+                unit?: string;
+              }
+            | {
+                instructions:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }
+                  | unknown[];
+                type: "date";
+              }
+            | {
+                instructions:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }
+                  | unknown[];
+                type: "spans";
+              }
+            | {
+                instructions:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }
+                  | unknown[];
+                max?: number;
+                type: "boxes";
+              }
+            | {
+                criteria: {
+                  [key: string]: string | null;
+                };
+                instructions:
+                  | string
+                  | {
+                      [key: string]: unknown;
+                    }
+                  | unknown[];
+                top_k?: number;
+                type: "ranking";
               };
         };
         routing?: {
@@ -23265,6 +28443,7 @@ export type MakeDecisionParams = {
               };
           quantizations?: string[] | null;
           require_parameters?: boolean | null;
+          require_trusted_execution?: boolean | null;
           require_zero_data_retention?: boolean | null;
           required_data_region?: string | null;
           required_execution_region?: string | null;
@@ -23273,6 +28452,7 @@ export type MakeDecisionParams = {
             | {
                 [key: string]: unknown;
               };
+          tee?: boolean | null;
           zdr?: boolean | null;
         };
         state:
@@ -23333,6 +28513,16 @@ export async function makeDecision(
             confidence: number | null;
             name: string | null;
             type: "box";
+          }
+        | {
+            name: string | null;
+            spans: {
+              end: number;
+              score: number;
+              start: number;
+              text: string;
+            }[];
+            type: "locate";
           }
       )[];
       meta?: {
@@ -23421,6 +28611,16 @@ export async function makeDecision(
               confidence: number | null;
               name: string | null;
               type: "box";
+            }
+          | {
+              name: string | null;
+              spans: {
+                end: number;
+                score: number;
+                start: number;
+                text: string;
+              }[];
+              type: "locate";
             }
         )[];
         meta?: {
@@ -25533,6 +30733,47 @@ export async function saveSuccessorReplacement(
   });
 }
 
+export type SendLiveFunctionCallOutputParams = {
+  path: {
+    session_id: string;
+  };
+  query?: Record<string, never>;
+  headers?: Record<string, never>;
+  body?: {
+    call_id: string;
+    create_response?: boolean;
+    output: string;
+  };
+};
+
+/**
+ * Returns a function tool's result for a WebRTC session. The browser's data channel can't send tool events, so your server sends each output here and Phaseo passes it to the call. Phaseo accepts an output only for a call the backend made, once per call. By default it then asks the backend for its reply; set `create_response` to false on every output but the last when the backend made several calls at once.
+ */
+export async function sendLiveFunctionCallOutput(
+  client: Client,
+  args: SendLiveFunctionCallOutputParams,
+): Promise<{
+  call_id?: string;
+  response_requested?: boolean;
+  status?: "accepted";
+}> {
+  const { path, query, headers, body } = args;
+  if ([".", ".."].includes(String(path?.["session_id"])))
+    throw new Error("Dot segments are not valid path parameters");
+  const resolvedPath = `/live/sessions/${encodeURIComponent(String(path["session_id"]))}/function_call_output`;
+  return client.request<{
+    call_id?: string;
+    response_requested?: boolean;
+    status?: "accepted";
+  }>({
+    method: "POST",
+    path: resolvedPath,
+    query,
+    headers,
+    body,
+  });
+}
+
 export type SendObservabilityDestinationSampleParams = {
   path: {
     id: string;
@@ -26694,6 +31935,7 @@ export type UpdateDynamicRouteParams = {
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -26729,6 +31971,7 @@ export type UpdateDynamicRouteParams = {
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -26768,6 +32011,7 @@ export async function updateDynamicRoute(
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -26803,6 +32047,7 @@ export async function updateDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {
@@ -26853,6 +32098,7 @@ export async function updateDynamicRoute(
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         edges?: {
@@ -26888,6 +32134,7 @@ export async function updateDynamicRoute(
             providerIgnore?: string[];
             providerOnly?: string[];
             providerOrder?: string[];
+            requireTrustedExecution?: boolean;
             routingMode?: "balanced" | "price" | "latency" | "throughput";
           };
           condition: {
@@ -26947,6 +32194,8 @@ export type UpdateGuardrailParams = {
     privacyEnableFreeMayTrain?: boolean | null;
     privacyEnableInputOutputLogging?: boolean | null;
     privacyEnablePaidMayTrain?: boolean | null;
+    privacyEnableSafetyRetention?: boolean;
+    privacyZdrAllowSafetyRetention?: boolean;
     privacyZdrOnly?: boolean | null;
     promptInjectionAction?: "flag" | "block";
     promptInjectionEnabled?: boolean;
@@ -26980,6 +32229,8 @@ export async function updateGuardrail(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     prompt_injection_action?: "flag" | "block" | null;
     prompt_injection_enabled?: boolean | null;
@@ -27014,6 +32265,8 @@ export async function updateGuardrail(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       prompt_injection_action?: "flag" | "block" | null;
       prompt_injection_enabled?: boolean | null;
@@ -28293,6 +33546,10 @@ export type UpdateWebhookEndpointParams = {
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     name?: string;
     status?: "active" | "disabled";
@@ -28332,6 +33589,10 @@ export async function updateWebhookEndpoint(
     | "batch.failed"
     | "batch.cancelled"
     | "batch.expired"
+    | "response.status_changed"
+    | "response.completed"
+    | "response.failed"
+    | "response.cancelled"
   )[];
   hasSecret: boolean;
   id: string;
@@ -28371,6 +33632,10 @@ export async function updateWebhookEndpoint(
       | "batch.failed"
       | "batch.cancelled"
       | "batch.expired"
+      | "response.status_changed"
+      | "response.completed"
+      | "response.failed"
+      | "response.cancelled"
     )[];
     hasSecret: boolean;
     id: string;
@@ -29010,7 +34275,7 @@ export type UpdateWorkspaceNotificationSettingsParams = {
 };
 
 /**
- * Updates one or more durable notification-policy sections. Turning on auto top-up, or changing its amount, threshold or payment method, needs `billing:write`, an existing saved payment method identifier and verified two-factor authentication, and apps that use Sign in with Phaseo can't do it. Turning it off needs only `settings:write`. An existing auto top-up configuration may be updated without repeating the MFA acknowledgement. The two-factor bypass (`mfa_bypass_acknowledged` and `mfa_bypass_phrase`) can only be accepted in Settings; the API rejects it. Payment collection remains an interactive account flow.
+ * Updates one or more durable notification-policy sections. Auto top-up can only be turned off here, which needs `settings:write`. Turning it on, or changing its amount, threshold or payment method, needs a code from the person's authenticator app, so it is done in Settings, Credits: the API returns `403` with `confirmation_required`. The two-factor bypass fields (`mfa_bypass_acknowledged` and `mfa_bypass_phrase`) are rejected. Payment collection remains an interactive account flow.
  */
 export async function updateWorkspaceNotificationSettings(
   client: Client,
@@ -29133,6 +34398,8 @@ export type UpdateWorkspaceSettingsParams = {
     privacy_enable_free_may_train?: boolean;
     privacy_enable_input_output_logging?: boolean;
     privacy_enable_paid_may_train?: boolean;
+    privacy_enable_safety_retention?: boolean;
+    privacy_zdr_allow_safety_retention?: boolean;
     privacy_zdr_only?: boolean;
     provider_restriction_enforce_allowed?: boolean;
     provider_restriction_mode?: "none" | "allowlist" | "blocklist";
@@ -29164,6 +34431,8 @@ export async function updateWorkspaceSettings(
     privacy_enable_free_may_train?: boolean | null;
     privacy_enable_input_output_logging?: boolean | null;
     privacy_enable_paid_may_train?: boolean | null;
+    privacy_enable_safety_retention?: boolean | null;
+    privacy_zdr_allow_safety_retention?: boolean | null;
     privacy_zdr_only?: boolean | null;
     provider_restriction_enforce_allowed?: boolean | null;
     provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -29192,6 +34461,8 @@ export async function updateWorkspaceSettings(
       privacy_enable_free_may_train?: boolean | null;
       privacy_enable_input_output_logging?: boolean | null;
       privacy_enable_paid_may_train?: boolean | null;
+      privacy_enable_safety_retention?: boolean | null;
+      privacy_zdr_allow_safety_retention?: boolean | null;
       privacy_zdr_only?: boolean | null;
       provider_restriction_enforce_allowed?: boolean | null;
       provider_restriction_mode?: "none" | "allowlist" | "blocklist" | null;
@@ -29365,7 +34636,7 @@ export type UploadFileParams = {
   path?: Record<string, never>;
   query?: {
     model?: string;
-    provider?: "openai" | "groq" | "together" | "mistral";
+    provider?: "openai" | "groq" | "together" | "mistral" | "moonshotai";
   };
   headers?: {
     "x-ai-stats-provider"?: string;
@@ -29377,7 +34648,7 @@ export type UploadFileParams = {
 };
 
 /**
- * Compatibility alias for `/batches/files`. Uploads a file for batch processing and returns the upstream file metadata. Pass `model` so Phaseo can infer the upstream provider. Defaults to OpenAI for legacy clients that omit both `model` and `provider`.
+ * Compatibility alias for `/batches/files`. Uploads a file for batch processing and returns the upstream file metadata. Pass `model` so Phaseo can infer the upstream provider. Defaults to OpenAI for legacy clients that omit both `model` and `provider`. For OpenAI audio or video understanding, upload with purpose `user_data`; the workspace upload limit is 20 MiB including the multipart envelope. For Kimi, set provider=moonshotai and purpose image or video. Use ms:// followed by the returned file ID.
  */
 export async function uploadFile(
   client: Client,
@@ -29408,6 +34679,6 @@ export async function uploadFile(
     path: resolvedPath,
     query,
     headers,
-    body,
+    body: toMultipart(body),
   });
 }

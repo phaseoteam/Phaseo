@@ -1,0 +1,40 @@
+---
+title: "生成 3D 资产"
+sidebarTitle: "生成 3D 资产"
+description: "提交提示词或参考图。轮询任务直至完成，再请求下载链接。"
+openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml POST /3d"
+---
+
+测试版可用性取决于模型和定价。提交时预留额度，成功后扣费。
+
+prompt 和 image_url 必须二选一。添加其他视角时必须提供 image_url。 公开 HTTPS 地址或 PNG、JPEG 的 base64 数据 URL。 每张图片最多 4 MiB。 每个视角最多使用一次。
+
+```bash
+curl https://api.phaseo.app/v1/3d \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"tencent/hy-3d-3.6","prompt":"A ceramic teapot shaped like a pear"}'
+```
+
+```json
+{
+  "model": "tencent/hy-3d-3.6",
+  "image_url": "https://example.com/front.png",
+  "images": [{"role": "left_view", "url": "https://example.com/left.png"}],
+  "output_format": "glb"
+}
+```
+
+```typescript
+const job = await client.threeD.generateAndWait({
+  model: "tencent/hy-3d-3.6", prompt: "A ceramic teapot"
+});
+const { url } = await client.threeD.content(job.id);
+```
+
+```python
+job = client.three_d.generate_and_wait({
+    "model": "tencent/hy-3d-3.6", "prompt": "A ceramic teapot"
+})
+url = client.three_d.content(job["id"])["url"]
+```

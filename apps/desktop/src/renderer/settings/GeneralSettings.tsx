@@ -146,6 +146,10 @@ export function ExperimentalSettings() {
 			{modelError && <SettingsNote tone="error" role="alert">{modelError}</SettingsNote>}
 			{(loading || error) && <SettingsNote tone={error ? "error" : "muted"} role={error ? "alert" : "status"}>{error || "Loading settings…"}</SettingsNote>}
 		</SettingsSection>
+		<SettingsSection title="Thread groups" label="Thread groups">
+			<SettingsRow title="Thread groups" description="Keep related chats together in the sidebar, across projects. Agents can read and change groups. While off, chats keep their groups but nothing shows them."
+				control={<Switch aria-label="Thread groups" disabled={disabled} checked={preferences.threadGroups} onCheckedChange={value => void save({ ...preferences, threadGroups: value })} />} />
+		</SettingsSection>
 	</SettingsPageLayout>;
 }
 

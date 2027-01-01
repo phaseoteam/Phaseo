@@ -37,7 +37,7 @@ describe("SlackReplyStream", () => {
 		expect(slack.of("chat.appendStream").map((call) => call.args)).toEqual([{ channel: "C0CHANNEL1", ts: "1792600100.000001", markdown_text: "lo, world" }]);
 		clock.now += STREAM_BATCH_MS - 1;
 		await reply.push("!");
-		await reply.close();
+		await reply.flush();
 		expect(slack.of("chat.appendStream").map((call) => call.args.markdown_text)).toEqual(["lo, world", "!"]);
 		expect(reply.text).toBe("Hello, world!");
 		expect(slack.of("chat.startStream")).toHaveLength(1);
@@ -57,7 +57,7 @@ describe("SlackReplyStream", () => {
 		clock.now += 1_000;
 		await reply.push("b".repeat(20_000));
 		await reply.push("never sent");
-		await reply.close();
+		await reply.flush();
 		expect(reply.text.length).toBeLessThan(MAX_REPLY_CHARS + 200);
 		expect(reply.text).toMatch(/cut short because it was too long/);
 		expect(reply.text).not.toContain("never sent");
@@ -84,7 +84,7 @@ describe("SlackReplyStream", () => {
 		expect(reply.failure).toBe("appendStream_internal_error");
 		clock.now += 1_000;
 		await reply.push(", more");
-		await reply.close();
+		await reply.flush();
 		expect(slack.of("chat.appendStream")).toHaveLength(1);
 		expect(reply.text).toBe("Hi there, more");
 		expect(reply.streaming).toBe(false);
@@ -101,7 +101,7 @@ describe("SlackReplyStream", () => {
 		await reply.push("A fresh ");
 		clock.now += 1_000;
 		await reply.push("answer");
-		await reply.close();
+		await reply.flush();
 		expect(slack.calls).toHaveLength(0);
 		expect(reply).toMatchObject({ ts: "1792600100.000009", text: "A fresh answer" });
 		expect(reply.streaming).toBe(false);

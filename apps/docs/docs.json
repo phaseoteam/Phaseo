@@ -67,7 +67,9 @@
                   "v1/developers/integrating-with-the-gateway",
                   "v1/developers/cli-and-mcp",
                   "v1/developers/manage-from-an-agent",
-                  "v1/community/faq"
+                  "v1/community/faq",
+                  "v1/developers/feature-maturity",
+                  "v1/glossary"
                 ]
               },
               {
@@ -102,6 +104,7 @@
                   "v1/guides/multimodality",
                   "v1/guides/realtime-voice",
                   "v1/guides/async-video-and-batch",
+                  "v1/guides/background-responses",
                   "v1/guides/document-parsing",
                   "v1/guides/tool-calling",
                   {
@@ -196,7 +199,8 @@
                       "v1/guides/integrations/mastra",
                       "v1/guides/integrations/eve",
                       "v1/guides/integrations/tanstack-ai",
-                      "v1/guides/integrations/effect-ai"
+                      "v1/guides/integrations/effect-ai",
+                      "v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -235,6 +239,7 @@
                 "pages": [
                   "v1/guides/workspaces",
                   "v1/guides/workspace-audit-log",
+                  "v1/guides/confirm-its-you",
                   "v1/developers/management-api-keys",
                   "v1/developers/trusted-workloads"
                 ]
@@ -342,7 +347,8 @@
                       "v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "v1/community/code-of-conduct"
+                  "v1/community/code-of-conduct",
+                  "v1/community/accessibility"
                 ]
               }
             ]
@@ -369,6 +375,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "v1/api-reference/endpoint/responses",
+                  "v1/api-reference/endpoint/responses-retrieve",
+                  "v1/api-reference/endpoint/responses-cancel",
                   "v1/api-reference/endpoint/chat-completions",
                   "v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -378,13 +386,14 @@
                 "icon": "image",
                 "pages": [
                   "v1/api-reference/endpoint/images-generations",
-                  "v1/api-reference/endpoint/images-edits"
+                  "v1/api-reference/endpoint/images-edits",
+                  "v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "Video",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "v1/api-reference/endpoint/video-create",
                   "v1/api-reference/endpoint/video-status",
@@ -400,7 +409,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "v1/api-reference/endpoint/embeddings"
+                  "v1/api-reference/endpoint/embeddings",
+                  "v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -422,7 +432,8 @@
                 "group": "Rerank",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "v1/api-reference/endpoint/rerank"
+                  "v1/api-reference/endpoint/rerank",
+                  "v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -437,14 +448,17 @@
                 "group": "Speech",
                 "icon": "audio-lines",
                 "pages": [
-                  "v1/api-reference/endpoint/audio-speech"
+                  "v1/api-reference/endpoint/audio-speech",
+                  "v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcription",
                 "icon": "captions",
                 "pages": [
-                  "v1/api-reference/endpoint/audio-transcriptions"
+                  "v1/api-reference/endpoint/audio-transcriptions",
+                  "v1/api-reference/endpoint/audio-transcriptions-models",
+                  "v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -452,6 +466,15 @@
                 "icon": "languages",
                 "pages": [
                   "v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D generation",
+                "icon": "box",
+                "pages": [
+                  "v1/api-reference/endpoint/three-d-generate",
+                  "v1/api-reference/endpoint/three-d-status",
+                  "v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -654,7 +677,7 @@
                   },
                   {
                     "group": "Feedback & Evaluations",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "v1/api-reference/endpoint/feedback-create",
@@ -744,7 +767,6 @@
                   },
                   {
                     "group": "Spend Rules",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "v1/api-reference/endpoint/spend-rules-create",
@@ -761,7 +783,6 @@
                   },
                   {
                     "group": "OAuth Applications",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "v1/api-reference/endpoint/oauth-clients-create",
@@ -813,7 +834,6 @@
                   },
                   {
                     "group": "Notifications",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "v1/api-reference/endpoint/notifications-settings-get",
@@ -830,7 +850,6 @@
                   },
                   {
                     "group": "Applications",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "v1/api-reference/endpoint/apps-list",
@@ -840,7 +859,6 @@
                   },
                   {
                     "group": "Data Contribution",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "v1/api-reference/endpoint/data-contribution-get",
@@ -1089,6 +1107,7 @@
                 "group": "2026",
                 "pages": [
                   "v1/changelog",
+                  "v1/changelog/2026-11",
                   "v1/changelog/2026-10",
                   "v1/changelog/2026-09",
                   "v1/changelog/2026-08",
@@ -1138,7 +1157,9 @@
                   "es/v1/developers/integrating-with-the-gateway",
                   "es/v1/developers/cli-and-mcp",
                   "es/v1/developers/manage-from-an-agent",
-                  "es/v1/community/faq"
+                  "es/v1/community/faq",
+                  "es/v1/developers/feature-maturity",
+                  "es/v1/glossary"
                 ]
               },
               {
@@ -1173,6 +1194,7 @@
                   "es/v1/guides/multimodality",
                   "es/v1/guides/realtime-voice",
                   "es/v1/guides/async-video-and-batch",
+                  "es/v1/guides/background-responses",
                   "es/v1/guides/document-parsing",
                   "es/v1/guides/tool-calling",
                   {
@@ -1267,7 +1289,8 @@
                       "es/v1/guides/integrations/mastra",
                       "es/v1/guides/integrations/eve",
                       "es/v1/guides/integrations/tanstack-ai",
-                      "es/v1/guides/integrations/effect-ai"
+                      "es/v1/guides/integrations/effect-ai",
+                      "es/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -1306,6 +1329,7 @@
                 "pages": [
                   "es/v1/guides/workspaces",
                   "es/v1/guides/workspace-audit-log",
+                  "es/v1/guides/confirm-its-you",
                   "es/v1/developers/management-api-keys",
                   "es/v1/developers/trusted-workloads"
                 ]
@@ -1413,7 +1437,8 @@
                       "es/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "es/v1/community/code-of-conduct"
+                  "es/v1/community/code-of-conduct",
+                  "es/v1/community/accessibility"
                 ]
               }
             ]
@@ -1440,6 +1465,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "es/v1/api-reference/endpoint/responses",
+                  "es/v1/api-reference/endpoint/responses-retrieve",
+                  "es/v1/api-reference/endpoint/responses-cancel",
                   "es/v1/api-reference/endpoint/chat-completions",
                   "es/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -1449,13 +1476,14 @@
                 "icon": "image",
                 "pages": [
                   "es/v1/api-reference/endpoint/images-generations",
-                  "es/v1/api-reference/endpoint/images-edits"
+                  "es/v1/api-reference/endpoint/images-edits",
+                  "es/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "Vídeo",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "es/v1/api-reference/endpoint/video-create",
                   "es/v1/api-reference/endpoint/video-status",
@@ -1471,7 +1499,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "es/v1/api-reference/endpoint/embeddings"
+                  "es/v1/api-reference/endpoint/embeddings",
+                  "es/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -1493,7 +1522,8 @@
                 "group": "Reordenamiento",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "es/v1/api-reference/endpoint/rerank"
+                  "es/v1/api-reference/endpoint/rerank",
+                  "es/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -1508,14 +1538,17 @@
                 "group": "Voz",
                 "icon": "audio-lines",
                 "pages": [
-                  "es/v1/api-reference/endpoint/audio-speech"
+                  "es/v1/api-reference/endpoint/audio-speech",
+                  "es/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcripción",
                 "icon": "captions",
                 "pages": [
-                  "es/v1/api-reference/endpoint/audio-transcriptions"
+                  "es/v1/api-reference/endpoint/audio-transcriptions",
+                  "es/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "es/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -1523,6 +1556,15 @@
                 "icon": "languages",
                 "pages": [
                   "es/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "Generación 3D",
+                "icon": "box",
+                "pages": [
+                  "es/v1/api-reference/endpoint/three-d-generate",
+                  "es/v1/api-reference/endpoint/three-d-status",
+                  "es/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -1725,7 +1767,7 @@
                   },
                   {
                     "group": "Comentarios y evaluaciones",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "es/v1/api-reference/endpoint/feedback-create",
@@ -1815,7 +1857,6 @@
                   },
                   {
                     "group": "Reglas de gasto",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "es/v1/api-reference/endpoint/spend-rules-create",
@@ -1832,7 +1873,6 @@
                   },
                   {
                     "group": "Aplicaciones OAuth",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "es/v1/api-reference/endpoint/oauth-clients-create",
@@ -1884,7 +1924,6 @@
                   },
                   {
                     "group": "Notificaciones",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "es/v1/api-reference/endpoint/notifications-settings-get",
@@ -1901,7 +1940,6 @@
                   },
                   {
                     "group": "Aplicaciones",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "es/v1/api-reference/endpoint/apps-list",
@@ -1911,7 +1949,6 @@
                   },
                   {
                     "group": "Contribución de datos",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "es/v1/api-reference/endpoint/data-contribution-get",
@@ -2160,6 +2197,7 @@
                 "group": "2026",
                 "pages": [
                   "es/v1/changelog",
+                  "es/v1/changelog/2026-11",
                   "es/v1/changelog/2026-10",
                   "es/v1/changelog/2026-09",
                   "es/v1/changelog/2026-08",
@@ -2243,7 +2281,9 @@
                   "fr/v1/developers/integrating-with-the-gateway",
                   "fr/v1/developers/cli-and-mcp",
                   "fr/v1/developers/manage-from-an-agent",
-                  "fr/v1/community/faq"
+                  "fr/v1/community/faq",
+                  "fr/v1/developers/feature-maturity",
+                  "fr/v1/glossary"
                 ]
               },
               {
@@ -2278,6 +2318,7 @@
                   "fr/v1/guides/multimodality",
                   "fr/v1/guides/realtime-voice",
                   "fr/v1/guides/async-video-and-batch",
+                  "fr/v1/guides/background-responses",
                   "fr/v1/guides/document-parsing",
                   "fr/v1/guides/tool-calling",
                   {
@@ -2372,7 +2413,8 @@
                       "fr/v1/guides/integrations/mastra",
                       "fr/v1/guides/integrations/eve",
                       "fr/v1/guides/integrations/tanstack-ai",
-                      "fr/v1/guides/integrations/effect-ai"
+                      "fr/v1/guides/integrations/effect-ai",
+                      "fr/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -2411,6 +2453,7 @@
                 "pages": [
                   "fr/v1/guides/workspaces",
                   "fr/v1/guides/workspace-audit-log",
+                  "fr/v1/guides/confirm-its-you",
                   "fr/v1/developers/management-api-keys",
                   "fr/v1/developers/trusted-workloads"
                 ]
@@ -2518,7 +2561,8 @@
                       "fr/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "fr/v1/community/code-of-conduct"
+                  "fr/v1/community/code-of-conduct",
+                  "fr/v1/community/accessibility"
                 ]
               }
             ]
@@ -2545,6 +2589,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "fr/v1/api-reference/endpoint/responses",
+                  "fr/v1/api-reference/endpoint/responses-retrieve",
+                  "fr/v1/api-reference/endpoint/responses-cancel",
                   "fr/v1/api-reference/endpoint/chat-completions",
                   "fr/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -2554,13 +2600,14 @@
                 "icon": "image",
                 "pages": [
                   "fr/v1/api-reference/endpoint/images-generations",
-                  "fr/v1/api-reference/endpoint/images-edits"
+                  "fr/v1/api-reference/endpoint/images-edits",
+                  "fr/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "Vidéo",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "fr/v1/api-reference/endpoint/video-create",
                   "fr/v1/api-reference/endpoint/video-status",
@@ -2576,7 +2623,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/embeddings"
+                  "fr/v1/api-reference/endpoint/embeddings",
+                  "fr/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -2598,7 +2646,8 @@
                 "group": "Réordonnancement",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/rerank"
+                  "fr/v1/api-reference/endpoint/rerank",
+                  "fr/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -2613,14 +2662,17 @@
                 "group": "Parole",
                 "icon": "audio-lines",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/audio-speech"
+                  "fr/v1/api-reference/endpoint/audio-speech",
+                  "fr/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcription",
                 "icon": "captions",
                 "pages": [
-                  "fr/v1/api-reference/endpoint/audio-transcriptions"
+                  "fr/v1/api-reference/endpoint/audio-transcriptions",
+                  "fr/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "fr/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -2628,6 +2680,15 @@
                 "icon": "languages",
                 "pages": [
                   "fr/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "Génération 3D",
+                "icon": "box",
+                "pages": [
+                  "fr/v1/api-reference/endpoint/three-d-generate",
+                  "fr/v1/api-reference/endpoint/three-d-status",
+                  "fr/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -2830,7 +2891,7 @@
                   },
                   {
                     "group": "Retours et évaluations",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "fr/v1/api-reference/endpoint/feedback-create",
@@ -2920,7 +2981,6 @@
                   },
                   {
                     "group": "Règles de dépenses",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "fr/v1/api-reference/endpoint/spend-rules-create",
@@ -2937,7 +2997,6 @@
                   },
                   {
                     "group": "Applications OAuth",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "fr/v1/api-reference/endpoint/oauth-clients-create",
@@ -2989,7 +3048,6 @@
                   },
                   {
                     "group": "Notifications",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "fr/v1/api-reference/endpoint/notifications-settings-get",
@@ -3006,7 +3064,6 @@
                   },
                   {
                     "group": "Applications",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "fr/v1/api-reference/endpoint/apps-list",
@@ -3016,7 +3073,6 @@
                   },
                   {
                     "group": "Contribution de données",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "fr/v1/api-reference/endpoint/data-contribution-get",
@@ -3265,6 +3321,7 @@
                 "group": "2026",
                 "pages": [
                   "fr/v1/changelog",
+                  "fr/v1/changelog/2026-11",
                   "fr/v1/changelog/2026-10",
                   "fr/v1/changelog/2026-09",
                   "fr/v1/changelog/2026-08",
@@ -3348,7 +3405,9 @@
                   "de/v1/developers/integrating-with-the-gateway",
                   "de/v1/developers/cli-and-mcp",
                   "de/v1/developers/manage-from-an-agent",
-                  "de/v1/community/faq"
+                  "de/v1/community/faq",
+                  "de/v1/developers/feature-maturity",
+                  "de/v1/glossary"
                 ]
               },
               {
@@ -3383,6 +3442,7 @@
                   "de/v1/guides/multimodality",
                   "de/v1/guides/realtime-voice",
                   "de/v1/guides/async-video-and-batch",
+                  "de/v1/guides/background-responses",
                   "de/v1/guides/document-parsing",
                   "de/v1/guides/tool-calling",
                   {
@@ -3477,7 +3537,8 @@
                       "de/v1/guides/integrations/mastra",
                       "de/v1/guides/integrations/eve",
                       "de/v1/guides/integrations/tanstack-ai",
-                      "de/v1/guides/integrations/effect-ai"
+                      "de/v1/guides/integrations/effect-ai",
+                      "de/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -3516,6 +3577,7 @@
                 "pages": [
                   "de/v1/guides/workspaces",
                   "de/v1/guides/workspace-audit-log",
+                  "de/v1/guides/confirm-its-you",
                   "de/v1/developers/management-api-keys",
                   "de/v1/developers/trusted-workloads"
                 ]
@@ -3623,7 +3685,8 @@
                       "de/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "de/v1/community/code-of-conduct"
+                  "de/v1/community/code-of-conduct",
+                  "de/v1/community/accessibility"
                 ]
               }
             ]
@@ -3650,6 +3713,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "de/v1/api-reference/endpoint/responses",
+                  "de/v1/api-reference/endpoint/responses-retrieve",
+                  "de/v1/api-reference/endpoint/responses-cancel",
                   "de/v1/api-reference/endpoint/chat-completions",
                   "de/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -3659,13 +3724,14 @@
                 "icon": "image",
                 "pages": [
                   "de/v1/api-reference/endpoint/images-generations",
-                  "de/v1/api-reference/endpoint/images-edits"
+                  "de/v1/api-reference/endpoint/images-edits",
+                  "de/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "Video",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "de/v1/api-reference/endpoint/video-create",
                   "de/v1/api-reference/endpoint/video-status",
@@ -3681,7 +3747,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "de/v1/api-reference/endpoint/embeddings"
+                  "de/v1/api-reference/endpoint/embeddings",
+                  "de/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -3703,7 +3770,8 @@
                 "group": "Neusortierung",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "de/v1/api-reference/endpoint/rerank"
+                  "de/v1/api-reference/endpoint/rerank",
+                  "de/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -3718,14 +3786,17 @@
                 "group": "Sprache",
                 "icon": "audio-lines",
                 "pages": [
-                  "de/v1/api-reference/endpoint/audio-speech"
+                  "de/v1/api-reference/endpoint/audio-speech",
+                  "de/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transkription",
                 "icon": "captions",
                 "pages": [
-                  "de/v1/api-reference/endpoint/audio-transcriptions"
+                  "de/v1/api-reference/endpoint/audio-transcriptions",
+                  "de/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "de/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -3733,6 +3804,15 @@
                 "icon": "languages",
                 "pages": [
                   "de/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D-Generierung",
+                "icon": "box",
+                "pages": [
+                  "de/v1/api-reference/endpoint/three-d-generate",
+                  "de/v1/api-reference/endpoint/three-d-status",
+                  "de/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -3935,7 +4015,7 @@
                   },
                   {
                     "group": "Feedback und Bewertungen",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "de/v1/api-reference/endpoint/feedback-create",
@@ -4025,7 +4105,6 @@
                   },
                   {
                     "group": "Ausgabenregeln",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "de/v1/api-reference/endpoint/spend-rules-create",
@@ -4042,7 +4121,6 @@
                   },
                   {
                     "group": "OAuth-Anwendungen",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "de/v1/api-reference/endpoint/oauth-clients-create",
@@ -4094,7 +4172,6 @@
                   },
                   {
                     "group": "Benachrichtigungen",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "de/v1/api-reference/endpoint/notifications-settings-get",
@@ -4111,7 +4188,6 @@
                   },
                   {
                     "group": "Anwendungen",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "de/v1/api-reference/endpoint/apps-list",
@@ -4121,7 +4197,6 @@
                   },
                   {
                     "group": "Datenbeiträge",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "de/v1/api-reference/endpoint/data-contribution-get",
@@ -4370,6 +4445,7 @@
                 "group": "2026",
                 "pages": [
                   "de/v1/changelog",
+                  "de/v1/changelog/2026-11",
                   "de/v1/changelog/2026-10",
                   "de/v1/changelog/2026-09",
                   "de/v1/changelog/2026-08",
@@ -4453,7 +4529,9 @@
                   "pt-BR/v1/developers/integrating-with-the-gateway",
                   "pt-BR/v1/developers/cli-and-mcp",
                   "pt-BR/v1/developers/manage-from-an-agent",
-                  "pt-BR/v1/community/faq"
+                  "pt-BR/v1/community/faq",
+                  "pt-BR/v1/developers/feature-maturity",
+                  "pt-BR/v1/glossary"
                 ]
               },
               {
@@ -4488,6 +4566,7 @@
                   "pt-BR/v1/guides/multimodality",
                   "pt-BR/v1/guides/realtime-voice",
                   "pt-BR/v1/guides/async-video-and-batch",
+                  "pt-BR/v1/guides/background-responses",
                   "pt-BR/v1/guides/document-parsing",
                   "pt-BR/v1/guides/tool-calling",
                   {
@@ -4582,7 +4661,8 @@
                       "pt-BR/v1/guides/integrations/mastra",
                       "pt-BR/v1/guides/integrations/eve",
                       "pt-BR/v1/guides/integrations/tanstack-ai",
-                      "pt-BR/v1/guides/integrations/effect-ai"
+                      "pt-BR/v1/guides/integrations/effect-ai",
+                      "pt-BR/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -4621,6 +4701,7 @@
                 "pages": [
                   "pt-BR/v1/guides/workspaces",
                   "pt-BR/v1/guides/workspace-audit-log",
+                  "pt-BR/v1/guides/confirm-its-you",
                   "pt-BR/v1/developers/management-api-keys",
                   "pt-BR/v1/developers/trusted-workloads"
                 ]
@@ -4728,7 +4809,8 @@
                       "pt-BR/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "pt-BR/v1/community/code-of-conduct"
+                  "pt-BR/v1/community/code-of-conduct",
+                  "pt-BR/v1/community/accessibility"
                 ]
               }
             ]
@@ -4755,6 +4837,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "pt-BR/v1/api-reference/endpoint/responses",
+                  "pt-BR/v1/api-reference/endpoint/responses-retrieve",
+                  "pt-BR/v1/api-reference/endpoint/responses-cancel",
                   "pt-BR/v1/api-reference/endpoint/chat-completions",
                   "pt-BR/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -4764,13 +4848,14 @@
                 "icon": "image",
                 "pages": [
                   "pt-BR/v1/api-reference/endpoint/images-generations",
-                  "pt-BR/v1/api-reference/endpoint/images-edits"
+                  "pt-BR/v1/api-reference/endpoint/images-edits",
+                  "pt-BR/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "Vídeo",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "pt-BR/v1/api-reference/endpoint/video-create",
                   "pt-BR/v1/api-reference/endpoint/video-status",
@@ -4786,7 +4871,8 @@
                 "group": "Embeddings",
                 "icon": "braces",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/embeddings"
+                  "pt-BR/v1/api-reference/endpoint/embeddings",
+                  "pt-BR/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -4808,7 +4894,8 @@
                 "group": "Reclassificação",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/rerank"
+                  "pt-BR/v1/api-reference/endpoint/rerank",
+                  "pt-BR/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -4823,14 +4910,17 @@
                 "group": "Fala",
                 "icon": "audio-lines",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/audio-speech"
+                  "pt-BR/v1/api-reference/endpoint/audio-speech",
+                  "pt-BR/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "Transcrição",
                 "icon": "captions",
                 "pages": [
-                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions"
+                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions",
+                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "pt-BR/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -4838,6 +4928,15 @@
                 "icon": "languages",
                 "pages": [
                   "pt-BR/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "Geração 3D",
+                "icon": "box",
+                "pages": [
+                  "pt-BR/v1/api-reference/endpoint/three-d-generate",
+                  "pt-BR/v1/api-reference/endpoint/three-d-status",
+                  "pt-BR/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -5040,7 +5139,7 @@
                   },
                   {
                     "group": "Feedback e avaliações",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "pt-BR/v1/api-reference/endpoint/feedback-create",
@@ -5130,7 +5229,6 @@
                   },
                   {
                     "group": "Regras de gastos",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "pt-BR/v1/api-reference/endpoint/spend-rules-create",
@@ -5147,7 +5245,6 @@
                   },
                   {
                     "group": "Aplicativos OAuth",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "pt-BR/v1/api-reference/endpoint/oauth-clients-create",
@@ -5199,7 +5296,6 @@
                   },
                   {
                     "group": "Notificações",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "pt-BR/v1/api-reference/endpoint/notifications-settings-get",
@@ -5216,7 +5312,6 @@
                   },
                   {
                     "group": "Aplicativos",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "pt-BR/v1/api-reference/endpoint/apps-list",
@@ -5226,7 +5321,6 @@
                   },
                   {
                     "group": "Contribuição de dados",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "pt-BR/v1/api-reference/endpoint/data-contribution-get",
@@ -5475,6 +5569,7 @@
                 "group": "2026",
                 "pages": [
                   "pt-BR/v1/changelog",
+                  "pt-BR/v1/changelog/2026-11",
                   "pt-BR/v1/changelog/2026-10",
                   "pt-BR/v1/changelog/2026-09",
                   "pt-BR/v1/changelog/2026-08",
@@ -5558,7 +5653,9 @@
                   "ja/v1/developers/integrating-with-the-gateway",
                   "ja/v1/developers/cli-and-mcp",
                   "ja/v1/developers/manage-from-an-agent",
-                  "ja/v1/community/faq"
+                  "ja/v1/community/faq",
+                  "ja/v1/developers/feature-maturity",
+                  "ja/v1/glossary"
                 ]
               },
               {
@@ -5593,6 +5690,7 @@
                   "ja/v1/guides/multimodality",
                   "ja/v1/guides/realtime-voice",
                   "ja/v1/guides/async-video-and-batch",
+                  "ja/v1/guides/background-responses",
                   "ja/v1/guides/document-parsing",
                   "ja/v1/guides/tool-calling",
                   {
@@ -5687,7 +5785,8 @@
                       "ja/v1/guides/integrations/mastra",
                       "ja/v1/guides/integrations/eve",
                       "ja/v1/guides/integrations/tanstack-ai",
-                      "ja/v1/guides/integrations/effect-ai"
+                      "ja/v1/guides/integrations/effect-ai",
+                      "ja/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -5726,6 +5825,7 @@
                 "pages": [
                   "ja/v1/guides/workspaces",
                   "ja/v1/guides/workspace-audit-log",
+                  "ja/v1/guides/confirm-its-you",
                   "ja/v1/developers/management-api-keys",
                   "ja/v1/developers/trusted-workloads"
                 ]
@@ -5833,7 +5933,8 @@
                       "ja/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "ja/v1/community/code-of-conduct"
+                  "ja/v1/community/code-of-conduct",
+                  "ja/v1/community/accessibility"
                 ]
               }
             ]
@@ -5860,6 +5961,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "ja/v1/api-reference/endpoint/responses",
+                  "ja/v1/api-reference/endpoint/responses-retrieve",
+                  "ja/v1/api-reference/endpoint/responses-cancel",
                   "ja/v1/api-reference/endpoint/chat-completions",
                   "ja/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -5869,13 +5972,14 @@
                 "icon": "image",
                 "pages": [
                   "ja/v1/api-reference/endpoint/images-generations",
-                  "ja/v1/api-reference/endpoint/images-edits"
+                  "ja/v1/api-reference/endpoint/images-edits",
+                  "ja/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "動画",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "ja/v1/api-reference/endpoint/video-create",
                   "ja/v1/api-reference/endpoint/video-status",
@@ -5891,7 +5995,8 @@
                 "group": "埋め込み",
                 "icon": "braces",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/embeddings"
+                  "ja/v1/api-reference/endpoint/embeddings",
+                  "ja/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -5913,7 +6018,8 @@
                 "group": "再ランキング",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/rerank"
+                  "ja/v1/api-reference/endpoint/rerank",
+                  "ja/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -5928,14 +6034,17 @@
                 "group": "音声",
                 "icon": "audio-lines",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/audio-speech"
+                  "ja/v1/api-reference/endpoint/audio-speech",
+                  "ja/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "文字起こし",
                 "icon": "captions",
                 "pages": [
-                  "ja/v1/api-reference/endpoint/audio-transcriptions"
+                  "ja/v1/api-reference/endpoint/audio-transcriptions",
+                  "ja/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "ja/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -5943,6 +6052,15 @@
                 "icon": "languages",
                 "pages": [
                   "ja/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D 生成",
+                "icon": "box",
+                "pages": [
+                  "ja/v1/api-reference/endpoint/three-d-generate",
+                  "ja/v1/api-reference/endpoint/three-d-status",
+                  "ja/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -6145,7 +6263,7 @@
                   },
                   {
                     "group": "フィードバックと評価",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "ja/v1/api-reference/endpoint/feedback-create",
@@ -6235,7 +6353,6 @@
                   },
                   {
                     "group": "支出ルール",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ja/v1/api-reference/endpoint/spend-rules-create",
@@ -6252,7 +6369,6 @@
                   },
                   {
                     "group": "OAuth アプリケーション",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ja/v1/api-reference/endpoint/oauth-clients-create",
@@ -6304,7 +6420,6 @@
                   },
                   {
                     "group": "通知",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ja/v1/api-reference/endpoint/notifications-settings-get",
@@ -6321,7 +6436,6 @@
                   },
                   {
                     "group": "アプリケーション",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ja/v1/api-reference/endpoint/apps-list",
@@ -6331,7 +6445,6 @@
                   },
                   {
                     "group": "データへの貢献",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ja/v1/api-reference/endpoint/data-contribution-get",
@@ -6580,6 +6693,7 @@
                 "group": "2026",
                 "pages": [
                   "ja/v1/changelog",
+                  "ja/v1/changelog/2026-11",
                   "ja/v1/changelog/2026-10",
                   "ja/v1/changelog/2026-09",
                   "ja/v1/changelog/2026-08",
@@ -6663,7 +6777,9 @@
                   "zh-Hans/v1/developers/integrating-with-the-gateway",
                   "zh-Hans/v1/developers/cli-and-mcp",
                   "zh-Hans/v1/developers/manage-from-an-agent",
-                  "zh-Hans/v1/community/faq"
+                  "zh-Hans/v1/community/faq",
+                  "zh-Hans/v1/developers/feature-maturity",
+                  "zh-Hans/v1/glossary"
                 ]
               },
               {
@@ -6698,6 +6814,7 @@
                   "zh-Hans/v1/guides/multimodality",
                   "zh-Hans/v1/guides/realtime-voice",
                   "zh-Hans/v1/guides/async-video-and-batch",
+                  "zh-Hans/v1/guides/background-responses",
                   "zh-Hans/v1/guides/document-parsing",
                   "zh-Hans/v1/guides/tool-calling",
                   {
@@ -6792,7 +6909,8 @@
                       "zh-Hans/v1/guides/integrations/mastra",
                       "zh-Hans/v1/guides/integrations/eve",
                       "zh-Hans/v1/guides/integrations/tanstack-ai",
-                      "zh-Hans/v1/guides/integrations/effect-ai"
+                      "zh-Hans/v1/guides/integrations/effect-ai",
+                      "zh-Hans/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -6831,6 +6949,7 @@
                 "pages": [
                   "zh-Hans/v1/guides/workspaces",
                   "zh-Hans/v1/guides/workspace-audit-log",
+                  "zh-Hans/v1/guides/confirm-its-you",
                   "zh-Hans/v1/developers/management-api-keys",
                   "zh-Hans/v1/developers/trusted-workloads"
                 ]
@@ -6938,7 +7057,8 @@
                       "zh-Hans/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "zh-Hans/v1/community/code-of-conduct"
+                  "zh-Hans/v1/community/code-of-conduct",
+                  "zh-Hans/v1/community/accessibility"
                 ]
               }
             ]
@@ -6965,6 +7085,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "zh-Hans/v1/api-reference/endpoint/responses",
+                  "zh-Hans/v1/api-reference/endpoint/responses-retrieve",
+                  "zh-Hans/v1/api-reference/endpoint/responses-cancel",
                   "zh-Hans/v1/api-reference/endpoint/chat-completions",
                   "zh-Hans/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -6974,13 +7096,14 @@
                 "icon": "image",
                 "pages": [
                   "zh-Hans/v1/api-reference/endpoint/images-generations",
-                  "zh-Hans/v1/api-reference/endpoint/images-edits"
+                  "zh-Hans/v1/api-reference/endpoint/images-edits",
+                  "zh-Hans/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "视频",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "zh-Hans/v1/api-reference/endpoint/video-create",
                   "zh-Hans/v1/api-reference/endpoint/video-status",
@@ -6996,7 +7119,8 @@
                 "group": "嵌入",
                 "icon": "braces",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/embeddings"
+                  "zh-Hans/v1/api-reference/endpoint/embeddings",
+                  "zh-Hans/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -7018,7 +7142,8 @@
                 "group": "重排序",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/rerank"
+                  "zh-Hans/v1/api-reference/endpoint/rerank",
+                  "zh-Hans/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -7033,14 +7158,17 @@
                 "group": "语音",
                 "icon": "audio-lines",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/audio-speech"
+                  "zh-Hans/v1/api-reference/endpoint/audio-speech",
+                  "zh-Hans/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "转录",
                 "icon": "captions",
                 "pages": [
-                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions"
+                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions",
+                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "zh-Hans/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -7048,6 +7176,15 @@
                 "icon": "languages",
                 "pages": [
                   "zh-Hans/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D 生成",
+                "icon": "box",
+                "pages": [
+                  "zh-Hans/v1/api-reference/endpoint/three-d-generate",
+                  "zh-Hans/v1/api-reference/endpoint/three-d-status",
+                  "zh-Hans/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -7250,7 +7387,7 @@
                   },
                   {
                     "group": "反馈与评估",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "zh-Hans/v1/api-reference/endpoint/feedback-create",
@@ -7340,7 +7477,6 @@
                   },
                   {
                     "group": "支出规则",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "zh-Hans/v1/api-reference/endpoint/spend-rules-create",
@@ -7357,7 +7493,6 @@
                   },
                   {
                     "group": "OAuth 应用",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "zh-Hans/v1/api-reference/endpoint/oauth-clients-create",
@@ -7409,7 +7544,6 @@
                   },
                   {
                     "group": "通知",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "zh-Hans/v1/api-reference/endpoint/notifications-settings-get",
@@ -7426,7 +7560,6 @@
                   },
                   {
                     "group": "应用",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "zh-Hans/v1/api-reference/endpoint/apps-list",
@@ -7436,7 +7569,6 @@
                   },
                   {
                     "group": "数据贡献",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "zh-Hans/v1/api-reference/endpoint/data-contribution-get",
@@ -7685,6 +7817,7 @@
                 "group": "2026",
                 "pages": [
                   "zh-Hans/v1/changelog",
+                  "zh-Hans/v1/changelog/2026-11",
                   "zh-Hans/v1/changelog/2026-10",
                   "zh-Hans/v1/changelog/2026-09",
                   "zh-Hans/v1/changelog/2026-08",
@@ -7768,7 +7901,9 @@
                   "hi/v1/developers/integrating-with-the-gateway",
                   "hi/v1/developers/cli-and-mcp",
                   "hi/v1/developers/manage-from-an-agent",
-                  "hi/v1/community/faq"
+                  "hi/v1/community/faq",
+                  "hi/v1/developers/feature-maturity",
+                  "hi/v1/glossary"
                 ]
               },
               {
@@ -7803,6 +7938,7 @@
                   "hi/v1/guides/multimodality",
                   "hi/v1/guides/realtime-voice",
                   "hi/v1/guides/async-video-and-batch",
+                  "hi/v1/guides/background-responses",
                   "hi/v1/guides/document-parsing",
                   "hi/v1/guides/tool-calling",
                   {
@@ -7897,7 +8033,8 @@
                       "hi/v1/guides/integrations/mastra",
                       "hi/v1/guides/integrations/eve",
                       "hi/v1/guides/integrations/tanstack-ai",
-                      "hi/v1/guides/integrations/effect-ai"
+                      "hi/v1/guides/integrations/effect-ai",
+                      "hi/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -7936,6 +8073,7 @@
                 "pages": [
                   "hi/v1/guides/workspaces",
                   "hi/v1/guides/workspace-audit-log",
+                  "hi/v1/guides/confirm-its-you",
                   "hi/v1/developers/management-api-keys",
                   "hi/v1/developers/trusted-workloads"
                 ]
@@ -8043,7 +8181,8 @@
                       "hi/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "hi/v1/community/code-of-conduct"
+                  "hi/v1/community/code-of-conduct",
+                  "hi/v1/community/accessibility"
                 ]
               }
             ]
@@ -8070,6 +8209,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "hi/v1/api-reference/endpoint/responses",
+                  "hi/v1/api-reference/endpoint/responses-retrieve",
+                  "hi/v1/api-reference/endpoint/responses-cancel",
                   "hi/v1/api-reference/endpoint/chat-completions",
                   "hi/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -8079,13 +8220,14 @@
                 "icon": "image",
                 "pages": [
                   "hi/v1/api-reference/endpoint/images-generations",
-                  "hi/v1/api-reference/endpoint/images-edits"
+                  "hi/v1/api-reference/endpoint/images-edits",
+                  "hi/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "वीडियो",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "hi/v1/api-reference/endpoint/video-create",
                   "hi/v1/api-reference/endpoint/video-status",
@@ -8101,7 +8243,8 @@
                 "group": "एम्बेडिंग",
                 "icon": "braces",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/embeddings"
+                  "hi/v1/api-reference/endpoint/embeddings",
+                  "hi/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -8123,7 +8266,8 @@
                 "group": "पुनः क्रमित करना",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/rerank"
+                  "hi/v1/api-reference/endpoint/rerank",
+                  "hi/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -8138,14 +8282,17 @@
                 "group": "वाक्",
                 "icon": "audio-lines",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/audio-speech"
+                  "hi/v1/api-reference/endpoint/audio-speech",
+                  "hi/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "लिप्यंतरण",
                 "icon": "captions",
                 "pages": [
-                  "hi/v1/api-reference/endpoint/audio-transcriptions"
+                  "hi/v1/api-reference/endpoint/audio-transcriptions",
+                  "hi/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "hi/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -8153,6 +8300,15 @@
                 "icon": "languages",
                 "pages": [
                   "hi/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "3D जनरेशन",
+                "icon": "box",
+                "pages": [
+                  "hi/v1/api-reference/endpoint/three-d-generate",
+                  "hi/v1/api-reference/endpoint/three-d-status",
+                  "hi/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -8355,7 +8511,7 @@
                   },
                   {
                     "group": "फ़ीडबैक और मूल्यांकन",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "hi/v1/api-reference/endpoint/feedback-create",
@@ -8445,7 +8601,6 @@
                   },
                   {
                     "group": "खर्च नियम",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "hi/v1/api-reference/endpoint/spend-rules-create",
@@ -8462,7 +8617,6 @@
                   },
                   {
                     "group": "OAuth ऐप्लिकेशन",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "hi/v1/api-reference/endpoint/oauth-clients-create",
@@ -8514,7 +8668,6 @@
                   },
                   {
                     "group": "सूचनाएं",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "hi/v1/api-reference/endpoint/notifications-settings-get",
@@ -8531,7 +8684,6 @@
                   },
                   {
                     "group": "ऐप्लिकेशन",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "hi/v1/api-reference/endpoint/apps-list",
@@ -8541,7 +8693,6 @@
                   },
                   {
                     "group": "डेटा योगदान",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "hi/v1/api-reference/endpoint/data-contribution-get",
@@ -8790,6 +8941,7 @@
                 "group": "2026",
                 "pages": [
                   "hi/v1/changelog",
+                  "hi/v1/changelog/2026-11",
                   "hi/v1/changelog/2026-10",
                   "hi/v1/changelog/2026-09",
                   "hi/v1/changelog/2026-08",
@@ -8873,7 +9025,9 @@
                   "ar/v1/developers/integrating-with-the-gateway",
                   "ar/v1/developers/cli-and-mcp",
                   "ar/v1/developers/manage-from-an-agent",
-                  "ar/v1/community/faq"
+                  "ar/v1/community/faq",
+                  "ar/v1/developers/feature-maturity",
+                  "ar/v1/glossary"
                 ]
               },
               {
@@ -8908,6 +9062,7 @@
                   "ar/v1/guides/multimodality",
                   "ar/v1/guides/realtime-voice",
                   "ar/v1/guides/async-video-and-batch",
+                  "ar/v1/guides/background-responses",
                   "ar/v1/guides/document-parsing",
                   "ar/v1/guides/tool-calling",
                   {
@@ -9002,7 +9157,8 @@
                       "ar/v1/guides/integrations/mastra",
                       "ar/v1/guides/integrations/eve",
                       "ar/v1/guides/integrations/tanstack-ai",
-                      "ar/v1/guides/integrations/effect-ai"
+                      "ar/v1/guides/integrations/effect-ai",
+                      "ar/v1/guides/integrations/blood"
                     ]
                   },
                   {
@@ -9041,6 +9197,7 @@
                 "pages": [
                   "ar/v1/guides/workspaces",
                   "ar/v1/guides/workspace-audit-log",
+                  "ar/v1/guides/confirm-its-you",
                   "ar/v1/developers/management-api-keys",
                   "ar/v1/developers/trusted-workloads"
                 ]
@@ -9148,7 +9305,8 @@
                       "ar/v1/contributing/editing-an-organisation"
                     ]
                   },
-                  "ar/v1/community/code-of-conduct"
+                  "ar/v1/community/code-of-conduct",
+                  "ar/v1/community/accessibility"
                 ]
               }
             ]
@@ -9175,6 +9333,8 @@
                 "icon": "message-square-text",
                 "pages": [
                   "ar/v1/api-reference/endpoint/responses",
+                  "ar/v1/api-reference/endpoint/responses-retrieve",
+                  "ar/v1/api-reference/endpoint/responses-cancel",
                   "ar/v1/api-reference/endpoint/chat-completions",
                   "ar/v1/api-reference/endpoint/anthropic-messages"
                 ]
@@ -9184,13 +9344,14 @@
                 "icon": "image",
                 "pages": [
                   "ar/v1/api-reference/endpoint/images-generations",
-                  "ar/v1/api-reference/endpoint/images-edits"
+                  "ar/v1/api-reference/endpoint/images-edits",
+                  "ar/v1/api-reference/endpoint/images-models"
                 ]
               },
               {
                 "group": "فيديو",
                 "icon": "video",
-                "tag": "Beta",
+                "tag": "Alpha",
                 "pages": [
                   "ar/v1/api-reference/endpoint/video-create",
                   "ar/v1/api-reference/endpoint/video-status",
@@ -9206,7 +9367,8 @@
                 "group": "التضمينات",
                 "icon": "braces",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/embeddings"
+                  "ar/v1/api-reference/endpoint/embeddings",
+                  "ar/v1/api-reference/endpoint/embeddings-models"
                 ]
               },
               {
@@ -9228,7 +9390,8 @@
                 "group": "إعادة الترتيب",
                 "icon": "arrow-down-wide-narrow",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/rerank"
+                  "ar/v1/api-reference/endpoint/rerank",
+                  "ar/v1/api-reference/endpoint/rerank-models"
                 ]
               },
               {
@@ -9243,14 +9406,17 @@
                 "group": "الكلام",
                 "icon": "audio-lines",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/audio-speech"
+                  "ar/v1/api-reference/endpoint/audio-speech",
+                  "ar/v1/api-reference/endpoint/audio-speech-models"
                 ]
               },
               {
                 "group": "التفريغ النصي",
                 "icon": "captions",
                 "pages": [
-                  "ar/v1/api-reference/endpoint/audio-transcriptions"
+                  "ar/v1/api-reference/endpoint/audio-transcriptions",
+                  "ar/v1/api-reference/endpoint/audio-transcriptions-models",
+                  "ar/v1/api-reference/endpoint/audio-transcriptions-model"
                 ]
               },
               {
@@ -9258,6 +9424,15 @@
                 "icon": "languages",
                 "pages": [
                   "ar/v1/api-reference/endpoint/audio-translations"
+                ]
+              },
+              {
+                "group": "التوليد ثلاثي الأبعاد",
+                "icon": "box",
+                "pages": [
+                  "ar/v1/api-reference/endpoint/three-d-generate",
+                  "ar/v1/api-reference/endpoint/three-d-status",
+                  "ar/v1/api-reference/endpoint/three-d-content"
                 ]
               },
               {
@@ -9460,7 +9635,7 @@
                   },
                   {
                     "group": "الملاحظات والتقييمات",
-                    "tag": "Beta",
+                    "tag": "Alpha",
                     "expanded": false,
                     "pages": [
                       "ar/v1/api-reference/endpoint/feedback-create",
@@ -9550,7 +9725,6 @@
                   },
                   {
                     "group": "قواعد الإنفاق",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ar/v1/api-reference/endpoint/spend-rules-create",
@@ -9567,7 +9741,6 @@
                   },
                   {
                     "group": "تطبيقات OAuth",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ar/v1/api-reference/endpoint/oauth-clients-create",
@@ -9619,7 +9792,6 @@
                   },
                   {
                     "group": "الإشعارات",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ar/v1/api-reference/endpoint/notifications-settings-get",
@@ -9636,7 +9808,6 @@
                   },
                   {
                     "group": "التطبيقات",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ar/v1/api-reference/endpoint/apps-list",
@@ -9646,7 +9817,6 @@
                   },
                   {
                     "group": "المساهمة بالبيانات",
-                    "tag": "Beta",
                     "expanded": false,
                     "pages": [
                       "ar/v1/api-reference/endpoint/data-contribution-get",
@@ -9895,6 +10065,7 @@
                 "group": "2026",
                 "pages": [
                   "ar/v1/changelog",
+                  "ar/v1/changelog/2026-11",
                   "ar/v1/changelog/2026-10",
                   "ar/v1/changelog/2026-09",
                   "ar/v1/changelog/2026-08",

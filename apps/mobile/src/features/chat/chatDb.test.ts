@@ -4,7 +4,7 @@ const mockDb = testDatabase();
 jest.mock("expo-sqlite", () => ({ openDatabaseSync: () => mockDb }));
 
 // eslint-disable-next-line import/first
-import { appendDeltas, copyMessages, createChat, db, deleteMessagesFrom, finishMessage, insertMessage, newerPage, newestMatch, newestPage, olderPage, pageAround, recoverInterrupted, saveSummary, threadSize, threadTail, type MessagePage } from "./db";
+import { appendDeltas, copyMessages, createChat, db, deleteMessagesFrom, finishMessage, insertMessage, listChats, listChatsAsync, newerPage, newestMatch, newestPage, olderPage, pageAround, recoverInterrupted, saveSummary, threadSize, threadTail, type MessagePage } from "./db";
 // eslint-disable-next-line import/first
 import type { ChatMessage } from "./types";
 
@@ -27,6 +27,17 @@ beforeAll(() => {
   db();
   seed("long", 100, ["m/one"]);
   seed("multi", 30, ["m/one", "m/two", "m/three"]);
+});
+
+test("history gives each chat independent defaults and preserves saved model settings", async () => {
+  const defaults = listChats().filter((chat) => chat.id === "long" || chat.id === "multi");
+  const settings = defaults.map((chat) => chat.modelSettings);
+  expect(settings).toEqual([{}, {}]);
+  expect(settings[0]).not.toBe(settings[1]);
+
+  const modelSettings = { "m/one": { temperature: 0.5 } };
+  createChat({ id: "configured", title: "", models: ["m/one"], modelSettings, workspaceId: null, createdAt: 1, updatedAt: 1 });
+  expect((await listChatsAsync()).find((chat) => chat.id === "configured")?.modelSettings).toEqual(modelSettings);
 });
 
 describe("conversation pages", () => {
@@ -73,6 +84,20 @@ describe("one model's thread", () => {
     // The first model's failed answer on turn 3 is left out of its thread.
     const one = await threadTail("multi", "m/one", 11, 16, Number.MAX_SAFE_INTEGER);
     expect(one.messages.map((message) => message.id)).toEqual(["multi-u3", "multi-u4"]);
+  });
+
+  test("a bounded thread keeps the whole boundary message and its attachments for the selected model", async () => {
+    seed("budget", 2, ["m/one", "m/two"]);
+    const attachment = { id: "a", kind: "text", name: "note.txt", mimeType: "text/plain", uri: "file:///note.txt" };
+    mockDb.runSync("UPDATE messages SET content = ?, attachments = ? WHERE id = 'budget-u1'", "📎", JSON.stringify([attachment]));
+    // The selected answer is 100 characters. SQLite counts the paperclip as one character.
+    const exact = await threadTail("budget", "m/one", -1, 5, 101);
+    expect(exact.messages.map((message) => message.id)).toEqual(["budget-u1", "budget-a1-m/one"]);
+    expect(exact.messages[0]?.attachments).toEqual([attachment]);
+    expect(exact.skipped).toBe(2);
+    const over = await threadTail("budget", "m/one", -1, 5, 102);
+    expect(over.messages.map((message) => message.id)).toEqual(["budget-a0-m/one", "budget-u1", "budget-a1-m/one"]);
+    expect(over.skipped).toBe(1);
   });
 
   test("reads only the newest messages that fit a budget, counted in SQLite", async () => {

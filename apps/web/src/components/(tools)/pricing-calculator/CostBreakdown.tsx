@@ -9,8 +9,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { formatUsdCost, formatUsdExact } from "@phaseo/app-kit/format";
 import {
-	fmtUSD,
 	formatMeterName,
 	formatPricingTimeWindow,
 	formatQuantity,
@@ -124,7 +124,7 @@ export function CostBreakdown({
 								</TableCell>
 								{activeModels.map((model) => (
 									<TableCell key={`estimate-total-${model.key}`}>
-										<span className="text-base font-semibold tabular-nums">{fmtUSD(totalsByModel.get(model.key) ?? 0)}</span>
+										<span className="text-base font-semibold tabular-nums">{formatUsdCost(totalsByModel.get(model.key) ?? 0) ?? "—"}</span>
 									</TableCell>
 								))}
 							</TableRow>
@@ -147,10 +147,10 @@ export function CostBreakdown({
 											const lineCost = calculateLineCost(meter, meterInputs, safeRequestMultiplier, pricingTimeUtc);
 											return (
 												<TableCell key={`estimate-${model.key}-${meterName}`}>
-													<p className="font-semibold tabular-nums">{fmtUSD(lineCost)}</p>
+													<p className="font-semibold tabular-nums">{formatUsdCost(lineCost) ?? "—"}</p>
 													<p className="mt-1 text-xs text-muted-foreground">
 													{t("unitPrice", {
-														price: fmtUSD(resolvedPrice.pricePerUnit),
+														price: formatUsdExact(resolvedPrice.pricePerUnit) ?? "—",
 														currency: meter.currency,
 														count: format.number(meter.unit_size),
 														unit: meter.unit,

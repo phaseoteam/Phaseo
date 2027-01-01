@@ -7,7 +7,7 @@ import { droppedParamsForClient, recordDroppedParams, type DroppedParam } from "
 
 const oneHour = { type: "ephemeral", ttl: "1h" };
 
-// A Messages request with a 1-hour breakpoint on every block type that takes one.
+// Automatic caching and four explicit marks compete for four breakpoint slots.
 function messagesRequest(model: string): any {
 	return {
 		model,
@@ -30,7 +30,7 @@ function marks(request: any): any[] {
 		if (value.cache_control) found.push(value.cache_control);
 		for (const child of Object.values(value)) walk(child);
 	};
-	walk({ system: request.system, tools: request.tools, messages: request.messages });
+	walk(request);
 	return found;
 }
 
@@ -48,9 +48,10 @@ describe("1-hour cache TTL on Claude models that cache for 5 minutes only", () =
 		["amazon-bedrock", "anthropic.claude-3-7-sonnet-20250219-v1:0"],
 		["google-vertex", "claude-3-7-sonnet@20250219"],
 		["google-vertex-eu", "claude-3-5-sonnet-v2@20241022"],
-	])("keeps every breakpoint without a ttl on %s %s and reports the drop", (providerId, providerModel) => {
+	])("keeps four breakpoints without a ttl on %s %s and reports the drop", (providerId, providerModel) => {
 		const { request, dropped } = upstream(providerId, "anthropic/claude-3.7-sonnet", providerModel);
-		expect(marks(request).length).toBeGreaterThanOrEqual(4);
+		expect(request.cache_control).toEqual({ type: "ephemeral" });
+		expect(marks(request)).toHaveLength(4);
 		for (const mark of marks(request)) expect(mark).toEqual({ type: "ephemeral" });
 		expect(dropped).toEqual([
 			{ param: "cache_control.ttl", reason: "value_not_supported", source: "provider_api", clientSent: true },
@@ -103,7 +104,8 @@ describe("1-hour cache TTL on Claude models that cache for 5 minutes only", () =
 		["anthropic-aws", "anthropic/claude-3.7-sonnet", "claude-3-7-sonnet-20250219"],
 	])("keeps the 1-hour ttl on %s %s", (providerId, gatewayModel, providerModel) => {
 		const { request, dropped } = upstream(providerId, gatewayModel, providerModel);
-		expect(marks(request).length).toBeGreaterThanOrEqual(4);
+		expect(request.cache_control).toEqual(oneHour);
+		expect(marks(request)).toHaveLength(4);
 		for (const mark of marks(request)) expect(mark).toEqual(oneHour);
 		expect(dropped).toEqual([]);
 	});

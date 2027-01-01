@@ -96,6 +96,27 @@ Phaseo हर प्रदाता के लिए तय करता है,
 
 चैट UI और लंबी प्रतिक्रियाओं के लिए इसका उपयोग करें। जब आप एक JSON प्रतिक्रिया चाहते हैं जिसे दोबारा आज़माना और पार्स करना आसान हो, तो इसे बंद रखें। टूल कॉल और संरचित आउटपुट प्रदाता के अनुसार अलग तरह से स्ट्रीम हो सकते हैं। [स्ट्रीमिंग](../guides/streaming.mdx) देखें।
 
+## Kimi में इमेज और वीडियो
+
+Kimi के लिए `provider=moonshotai` और `purpose=image` या `purpose=video` चुनें। बेस64 डेटा URI भेजें या `POST /v1/files?provider=moonshotai` पर `file` और `purpose` मल्टीपार्ट फ़ील्ड के साथ फ़ाइल अपलोड करें (कुल 20 MiB)। उसी वर्कस्पेस में उन्हीं क्रेडेंशियल के साथ मिली आईडी इस्तेमाल करें। Kimi सार्वजनिक इमेज URL स्वीकार नहीं करता। Chat Completions के `content` का उदाहरण
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+फ़ाइल हटाने के लिए यह अनुरोध भेजें `DELETE /v1/files/{id}`
+
+## Kimi अनुरोध हस्ताक्षर
+
+Chat Completions, Responses या Messages में रिस्पॉन्स कैश छोड़ने के लिए `X-Msh-Request-Nonce` में नया UUID भेजें। स्ट्रीमिंग में भी `Msh-Request-Timestamp` और `Msh-Request-Signature` HTTP हेडर पढ़ें। प्रबंधित टूल के साथ हस्ताक्षर पहले अनुरोध का होता है।
+
+[Kimi से हस्ताक्षर की पुष्टि करें](https://platform.kimi.ai/docs/api/signatures-verify)
+
+Kimi कुंजी, नॉन्स, टाइमस्टैम्प, हस्ताक्षर और मूल मॉडल (`kimi-k3.2-flash`) इस्तेमाल करें। हस्ताक्षर स्वीकृति और समय की पुष्टि करता है। यह उत्तर की सामग्री या पूर्णता की गारंटी नहीं देता।
+
 ## सैंपलिंग
 
 <span id="temperature"></span>
@@ -387,6 +408,7 @@ Phaseo इसे सिर्फ़ उन्हीं मॉडलों को
 | `required_execution_region` | `string` | सिर्फ़ इसी क्षेत्र में चलाएं। |
 | `required_data_region` | `string` | डेटा सिर्फ़ इसी क्षेत्र में संभालें। |
 | `require_zero_data_retention` | `boolean` | सिर्फ़ शून्य डेटा प्रतिधारण पूरा करने वाले प्रदाता। |
+| `require_trusted_execution` | `boolean` | सिर्फ़ वे प्रदाता रूट जो विश्वसनीय निष्पादन परिवेश (TEE) में चलते हैं। |
 | `max_price` | `object` | `prompt`, `completion`, `image`, `audio` या `request` लागत की ऊपरी सीमाएं। |
 | `quantizations` | `string[]` | सिर्फ़ वे ऑफ़र जिनका कैटलॉग quantization इनमें से किसी से मेल खाता है। |
 

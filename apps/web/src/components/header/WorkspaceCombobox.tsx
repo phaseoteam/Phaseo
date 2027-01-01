@@ -93,8 +93,11 @@ export function WorkspaceCombobox({
 
 	const listedWorkspaces = useMemo(() => {
 		if (!isSearching) return workspaces;
-		return (searchQuery.data?.pages.flatMap((page) => page.workspaces) ?? []).sort((left, right) =>
-			left.name.localeCompare(right.name, undefined, { sensitivity: "base" }) || left.id.localeCompare(right.id),
+		const results = searchQuery.data?.pages.flatMap((page) => page.workspaces) ?? [];
+		if (results.length < 2) return results;
+		const collator = new Intl.Collator(undefined, { sensitivity: "base" });
+		return results.sort((left, right) =>
+			collator.compare(left.name, right.name) || left.id.localeCompare(right.id),
 		);
 	}, [isSearching, searchQuery.data, workspaces]);
 	const hasMoreSearchResults = Boolean(searchQuery.hasNextPage);
@@ -186,7 +189,6 @@ export function WorkspaceCombobox({
 						onValueChange={setSearch}
 						placeholder={t("searchAll")}
 						aria-label={t("searchAll")}
-						autoFocus
 					/>
 					<ScrollArea
 						style={{ height: `min(60vh, 24rem, ${scrollAreaHeight}px)` }}

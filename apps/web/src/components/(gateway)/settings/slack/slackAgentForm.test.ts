@@ -6,7 +6,6 @@ import {
 	callbackNotice,
 	chargeMonth,
 	customAppPayload,
-	formatUsd,
 	installDraftDefaults,
 	installPayload,
 	isAutoModel,
@@ -42,13 +41,6 @@ const saved: SlackAgentSettings = {
 };
 
 describe("Slack agent money", () => {
-	it("formats dollars in US format with cents", () => {
-		expect(formatUsd(12.5)).toBe("$12.50");
-		expect(formatUsd(0)).toBe("$0.00");
-		expect(formatUsd(100_000)).toBe("$100,000.00");
-		expect(formatUsd(0.99)).toBe("$0.99");
-	});
-
 	it("reads typed amounts strictly, never taking a comma as a decimal mark", () => {
 		expect(parseAmount("25")).toBe(25);
 		expect(parseAmount(" $12.50 ")).toBe(12.5);

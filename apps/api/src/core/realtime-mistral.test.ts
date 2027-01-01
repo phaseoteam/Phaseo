@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 	markRealtimeSessionBillingUnresolved: vi.fn(async () => ({})),
 }));
 
-vi.mock("@/runtime/env", () => ({ configureRuntime: vi.fn(), getBindings: () => ({ MISTRAL_API_KEY: "test" }) }));
+vi.mock("@/runtime/env", () => ({ configureRuntime: vi.fn(), getBindings: () => ({ MISTRAL_NON_ZDR_API_KEY: "test", MISTRAL_ZDR_API_KEY: "private" }) }));
 vi.mock("@observability/otlp-export", () => ({ enqueueAsyncGenAiOtlpExport: vi.fn(async () => undefined) }));
 vi.mock("@core/realtime-sessions", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./realtime-sessions")>()),
@@ -100,6 +100,14 @@ afterEach(() => {
 });
 
 describe("Mistral realtime transcription models", () => {
+	it("keeps the ZDR provider while resolving the Voxtral 3.1 upstream id", () => {
+		const model = "mistral/voxtral-mini-transcribe-realtime-3-1";
+		expect(providerFromModel(model, "mistral-zdr")).toBe("mistral-zdr");
+		expect(canonicalModel("mistral-zdr", model)).toBe(model);
+		expect(mistralProviderModel(model)).toBe("voxtral-mini-transcribe-realtime-3-1");
+		expect(realtimeMaxDurationSeconds("mistral-zdr")).toBe(realtimeMaxDurationSeconds("mistral"));
+	});
+
 	it("maps catalogue and Mistral model ids", () => {
 		expect(providerFromModel("mistral/voxtral-mini-transcribe-realtime-3")).toBe("mistral");
 		expect(providerFromModel("voxtral-mini-transcribe-realtime-3-0", "mistral")).toBe("mistral");
@@ -190,16 +198,21 @@ describe("Mistral realtime relay", () => {
 		expect(sentOfType(object, "relay.client_event_rejected")).toHaveLength(1);
 	});
 
-	it("waits for Mistral's session.created before the relay reports itself connected", async () => {
+	it.each([["mistral", "test"], ["mistral-zdr", "private"]])("authenticates %s and waits for session.created", async (provider, key) => {
 		vi.useFakeTimers();
 		const { object } = relay();
 		object.providerSetupComplete = false;
-		object.session.provider_model_id = "voxtral-mini-transcribe-realtime-3-0";
+		object.session.provider = provider;
+		object.session.provider_model_id = "voxtral-mini-transcribe-realtime-3-1";
 		const socket = { readyState: OPEN, bufferedAmount: 0, send: vi.fn(), close: vi.fn(), addEventListener: vi.fn() };
 		vi.stubGlobal("fetch", vi.fn(async () => ({ status: 101, webSocket: { ...socket, accept: vi.fn() } })));
 		let connected = false;
 		const connecting = object.connectProvider().then(() => { connected = true; });
 		await vi.advanceTimersByTimeAsync(0);
+		expect(fetch).toHaveBeenCalledWith(
+			"https://api.mistral.ai/v1/audio/transcriptions/realtime?model=voxtral-mini-transcribe-realtime-3-1",
+			expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer " + key }) }),
+		);
 		expect(connected).toBe(false);
 		await object.handleUpstreamMessage(JSON.stringify(created.event));
 		await connecting;

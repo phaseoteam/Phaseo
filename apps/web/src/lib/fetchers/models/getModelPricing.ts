@@ -1,6 +1,7 @@
 import { fetchPublicWebApi } from "@/lib/web-api/client";
 import { fetchAdminModelSource } from "@/lib/fetchers/internal/fetchAdminModelSource";
 import { normalizeQuantizationScheme } from "@/lib/quantization";
+import { parseBackgroundCompletionWindows, type BackgroundCompletionWindows } from "@/lib/models/backgroundWindows";
 
 /** mirrors new rules schema */
 export interface PricingRule {
@@ -124,6 +125,8 @@ export interface ProviderModel {
     max_input_tokens?: number | null;
     max_output_tokens?: number | null;
     data_policy?: ProviderModelDataPolicy | null;
+    /** OpenAI background completion windows priced from this route's Standard rules. */
+    background_completion_windows?: BackgroundCompletionWindows | null;
 }
 
 export interface ProviderModelDataPolicy {
@@ -132,6 +135,8 @@ export interface ProviderModelDataPolicy {
     trainingPolicy?: string | null;
     termsOfServiceUrl?: string | null;
     requirements?: { contract_mode: string; account_settings: Array<{ id: string; description: string; documentation_url: string }> } | null;
+    /** Set on admin route pins; overrides the provider's contract for this route. */
+    contractMode?: string | null;
     zeroDataRetention?: boolean | null;
     tier?: string | null;
     confidence?: string | null;
@@ -164,6 +169,9 @@ export interface ProviderInfo {
     default_data_regions?: string[] | null;
     zero_data_retention?: boolean | null;
     data_retention_days?: number | null;
+    data_retention_status?: "stated" | "none" | "not_stated" | "conditional" | (string & {}) | null;
+    data_retention_notes?: string | null;
+    data_retention_source_url?: string | null;
     residency_source_url?: string | null;
     residency_notes?: string | null;
     regional_pricing_mode?:
@@ -188,6 +196,8 @@ export interface ProviderInfo {
     privacy_policy_url?: string | null;
     terms_of_service_url?: string | null;
     service_tier_data_policies?: Record<string, ProviderModelDataPolicy> | null;
+    /** Provider-specific tier names, e.g. { priority: "Highspeed" }. */
+    service_tier_labels?: Record<string, string> | null;
 }
 
 export interface ProviderPricing {
@@ -272,10 +282,12 @@ export default async function getModelPricing(
     includeHidden: boolean,
     includeInternal = false,
 	signal?: AbortSignal,
+	// External providers are listings Phaseo cannot route to; only the provider table shows them.
+	includeExternal = false,
 ): Promise<ProviderPricing[]> {
 	if (!includeHidden && !includeInternal) {
 		return (await fetchPublicWebApi<{ providers: ProviderPricing[] }>(
-			`/api/_web/models/${encodeURIComponent(modelId)}/pricing`,
+			`/api/_web/models/${encodeURIComponent(modelId)}/pricing${includeExternal ? "?include_external=true" : ""}`,
 			{ signal },
 		)).providers;
 	}
@@ -488,6 +500,12 @@ export default async function getModelPricing(
                         typeof row.data_api_providers?.data_retention_days === "number"
                             ? row.data_api_providers.data_retention_days
                             : null,
+                    data_retention_status:
+                        row.data_api_providers?.data_retention_status ?? null,
+                    data_retention_notes:
+                        row.data_api_providers?.data_retention_notes ?? null,
+                    data_retention_source_url:
+                        row.data_api_providers?.data_retention_source_url ?? null,
                     residency_source_url:
                         row.data_api_providers?.residency_source_url ?? null,
                     residency_notes:
@@ -524,6 +542,8 @@ export default async function getModelPricing(
                         row.data_api_providers?.terms_of_service_url ?? null,
                     service_tier_data_policies:
                         row.data_api_providers?.service_tier_data_policies ?? null,
+                    service_tier_labels:
+                        row.data_api_providers?.service_tier_labels ?? null,
                 },
                 provider_models: [],
                 pricing_rules: [],
@@ -581,6 +601,7 @@ export default async function getModelPricing(
                 max_input_tokens: null,
                 max_output_tokens: row.max_output_tokens ?? null,
                 data_policy: row.data_policy ?? null,
+                background_completion_windows: parseBackgroundCompletionWindows(row.background_completion_windows),
             };
 
             providerModels.push(providerModel);
@@ -628,6 +649,7 @@ export default async function getModelPricing(
                 max_output_tokens:
                     capability.max_output_tokens ?? row.max_output_tokens ?? null,
                 data_policy: capability.data_policy ?? null,
+                background_completion_windows: parseBackgroundCompletionWindows(row.background_completion_windows),
             };
 
             providerModels.push(providerModel);

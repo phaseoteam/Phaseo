@@ -38,7 +38,8 @@ vi.mock("../pricing/byok-fee", () => ({
 vi.mock("@/plugins/registry", () => ({
 	applyResponsePlugins: ({ payload }: any) => ({ payload, executions: [] }),
 }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({}) }));
+// Telemetry destination lookups would otherwise retry against the fixture's Supabase URL.
+vi.mock("@observability/otlp-export", () => ({ enqueueGatewayOtlpExport: async () => undefined }));
 vi.mock("@/runtime/env", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/runtime/env")>();
 	return {
@@ -111,11 +112,7 @@ const splitUsage = {
 const EXPECTED_SPLIT = expectedNanos([[2_100, INPUT], [48_000, READ], [1_000, WRITE_30M], [2_000, WRITE_12H], [850, OUTPUT]]);
 
 async function settle() {
-	for (let i = 0; i < 6; i++) {
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		const pending = mocks.background.splice(0);
-		await Promise.all(pending);
-	}
+	while (mocks.background.length) await Promise.all(mocks.background.splice(0));
 }
 
 function charged(): number {

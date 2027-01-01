@@ -3,6 +3,7 @@
 // How: Persist/read batch metadata from shared async-operations storage.
 
 import {
+	type ReconciliationClaim,
 	claimAsyncOperationsForReconciliation,
 	findAsyncOperationByNativeId,
 	getAsyncOperation,
@@ -69,6 +70,10 @@ export type BatchJobMeta = {
 	submissionError?: string | null;
 	createdAt?: number;
 	providerDispatchedAtMs?: number;
+	/** The provider's own submit time for the job (its `created_at`), epoch ms. */
+	providerCreatedAtMs?: number | null;
+	/** The provider's own finish time for the job (`completed_at`, `ended_at`, `endTime`, ...), epoch ms. */
+	providerCompletedAtMs?: number | null;
 	durationMs?: number | null;
 	generationMs?: number | null;
 	otelParentContext?: {
@@ -290,6 +295,10 @@ function parseBatchMeta(value: unknown): BatchJobMeta | null {
 	if (typeof source.createdAt === "number") out.createdAt = source.createdAt;
 	if (typeof source.providerDispatchedAtMs === "number") out.providerDispatchedAtMs = source.providerDispatchedAtMs;
 	if (typeof source.provider_dispatched_at_ms === "number") out.providerDispatchedAtMs = source.provider_dispatched_at_ms;
+	if (typeof source.providerCreatedAtMs === "number") out.providerCreatedAtMs = source.providerCreatedAtMs;
+	if (typeof source.provider_created_at_ms === "number") out.providerCreatedAtMs = source.provider_created_at_ms;
+	if (typeof source.providerCompletedAtMs === "number") out.providerCompletedAtMs = source.providerCompletedAtMs;
+	if (typeof source.provider_completed_at_ms === "number") out.providerCompletedAtMs = source.provider_completed_at_ms;
 	if (typeof source.durationMs === "number") out.durationMs = source.durationMs;
 	if (typeof source.duration_ms === "number") out.durationMs = source.duration_ms;
 	if (typeof source.generationMs === "number") out.generationMs = source.generationMs;
@@ -383,7 +392,6 @@ export async function saveBatchJobMeta(
 			internalId: batchId,
 			status: payload.status ?? existing.status ?? "queued",
 			metaPatch: safeMetaPatch,
-			nextReconcileAt: initialBatchReconcileAt(payload.status ?? existing.status),
 		});
 		await patchAsyncOperationIdentity({
 			workspaceId,
@@ -482,7 +490,7 @@ export async function listPendingBatchJobs(
 		shardCount?: number;
 		shardIndex?: number;
 	},
-): Promise<BatchJobRecord[]> {
+): Promise<Array<BatchJobRecord & ReconciliationClaim>> {
 	const records = await claimAsyncOperationsForReconciliation({
 		kind: "batch",
 		limit,
@@ -493,8 +501,10 @@ export async function listPendingBatchJobs(
 		shardIndex: options?.shardIndex,
 	});
 	return records
-		.map((record) => toBatchJobRecord(record))
-		.filter((record): record is BatchJobRecord => Boolean(record))
+		.flatMap((record) => {
+			const job = toBatchJobRecord(record);
+			return job ? [{ ...job, reconcileLockedBy: record.reconcileLockedBy }] : [];
+		})
 		.filter((record) => {
 			const status = String(record.status ?? "").toLowerCase();
 			return (
@@ -550,7 +560,6 @@ export async function setBatchJobStatus(
 		internalId: batchId,
 		status,
 		metaPatch,
-		nextReconcileAt: initialBatchReconcileAt(status),
 	});
 }
 
@@ -570,6 +579,7 @@ export async function patchBatchJobMeta(
 }
 
 export async function updateBatchJobReconciliation(args: {
+	claim: ReconciliationClaim;
 	workspaceId: string;
 	batchId: string;
 	nextReconcileAt?: string | null;
@@ -577,6 +587,7 @@ export async function updateBatchJobReconciliation(args: {
 }): Promise<void> {
 	if (!args.workspaceId || !args.batchId) return;
 	await updateAsyncOperationReconciliation({
+		claim: args.claim,
 		workspaceId: args.workspaceId,
 		kind: "batch",
 		internalId: args.batchId,

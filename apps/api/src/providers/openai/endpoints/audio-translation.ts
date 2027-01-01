@@ -76,7 +76,7 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
     };
 
     const modelName = normalizeModelName(body.model).toLowerCase();
-    const responseFormat = body.response_format ?? defaultTranslationResponseFormat();
+    const responseFormat = body.response_format ?? (args.providerId === "tinfoil" ? "json" : defaultTranslationResponseFormat());
     const isOpenAI = args.providerId === "openai" || args.providerId === "openai-eu";
     if (isOpenAI && modelName !== "whisper-1") {
         return {

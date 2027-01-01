@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import {
@@ -211,9 +212,11 @@ export default function ModelTimeOfDayChart({
 						</ResponsiveContainer>
 					</ChartContainer>
 				) : (
-					<div className="flex h-full items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
-						{t("timeOfDay.noSamples")}
-					</div>
+					<Empty size="compact" className="h-full rounded-md border border-dashed border-border/80">
+						<EmptyHeader>
+							<EmptyDescription>{t("timeOfDay.noSamples")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</div>
 			<p className="mt-3 text-xs text-muted-foreground">

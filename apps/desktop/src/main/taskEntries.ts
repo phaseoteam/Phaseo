@@ -4,6 +4,7 @@ import { textPrefilter } from "./textPrefilter";
 import { activitiesForWindow, conversationPageBytes, type ConversationPage, type ConversationPageQuery } from "../shared/conversationPage";
 import { isPhaseoUsageId } from "../shared/usageAmounts";
 import type { AgentActivity, Message, Task } from "../shared/workspace";
+import { messagesSinceClear } from "../shared/contextClear";
 
 type Kind = 0 | 1;
 type Entry = Message | AgentActivity;
@@ -139,6 +140,35 @@ export class TaskEntries {
 			if (before.ids.length > entries.length) this.statement("DELETE FROM task_entries WHERE rowid >= ? AND rowid < ?").run(start + entries.length, base(key, kind) + kindSpan);
 		}
 		return next;
+	}
+
+	/** One activity by id: through the owner index when the id names its turn (`<message id>:<step>`), otherwise by a scan. */
+	activity(key: number, id: string): AgentActivity | undefined {
+		const turn = id.slice(0, Math.max(0, id.indexOf(":")));
+		const row = (turn ? this.statement(`SELECT ${entryColumns} FROM task_entries WHERE task_key = ? AND kind = 1 AND owner = ? AND id = ?`).get(key, turn, id) : undefined)
+			?? this.statement(`SELECT ${entryColumns} FROM task_entries WHERE rowid >= ? AND rowid < ? AND id = ?`).get(base(key, 1), base(key, 1) + kindSpan, id);
+		return row ? decode(row as Row) as AgentActivity : undefined;
+	}
+	/** The id of the `nth` last user message (1 is the latest), read backwards from the end of the chat. */
+	lastUserId(key: number, nth = 1): string | undefined {
+		return (this.statement("SELECT id FROM task_entries WHERE rowid >= ? AND rowid < ? AND role = 'user' ORDER BY rowid DESC LIMIT 1 OFFSET ?").get(base(key, 0), base(key, 0) + kindSpan, nth - 1) as { id: string } | undefined)?.id;
+	}
+	/** The highest timeline position among a chat's messages and activities, without reading their data. */
+	maxTimelineOrder(key: number): number {
+		return (this.statement("SELECT max(timeline_order) AS maximum FROM task_entries WHERE rowid >= ? AND rowid < ?").get(base(key, 0), base(key, 0) + chatSpan) as { maximum: number | null }).maximum ?? 0;
+	}
+	/** The highest timeline position among the last `rows` messages and the last `rows` activities, read from the end. */
+	recentMaxTimelineOrder(key: number, rows = 200): number {
+		const latest = (kind: Kind) => (this.statement("SELECT max(timeline_order) AS maximum FROM (SELECT timeline_order FROM task_entries WHERE rowid >= ? AND rowid < ? ORDER BY rowid DESC LIMIT ?)").get(base(key, kind), base(key, kind) + kindSpan, rows) as { maximum: number | null }).maximum ?? 0;
+		return Math.max(latest(0), latest(1));
+	}
+	/**
+	 * Messages after the latest /clear that carry attachments: the agent sees nothing before the marker. Message data is
+	 * never compressed, so the filter runs in SQL, reading the markers too.
+	 */
+	messagesWithAttachments(key: number): Message[] {
+		const rows = this.statement(`SELECT ${entryColumns} FROM task_entries WHERE rowid >= ? AND rowid < ? AND (data LIKE '%"attachments":[{%' OR data LIKE '%"kind":"context-cleared"%') ORDER BY rowid`).all(base(key, 0), base(key, 0) + kindSpan) as Row[];
+		return messagesSinceClear(rows.map(row => decode(row)) as Message[]).filter(message => message.attachments?.length);
 	}
 
 	/** Positions run from 0 without gaps, so the count is the last rowid's place plus one. */

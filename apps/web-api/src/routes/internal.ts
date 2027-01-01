@@ -1,7 +1,12 @@
+import { infrastructureRouter } from "@/security/infrastructure";
 import { Hono } from "hono";
+import { githubSecurityRouter } from "@/security/github";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
+import { getAdminUser, isCrossSiteBrowserRequest } from "@/auth/admin";
+import { proxySimulation } from "@/chat/fake-provider";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import { validateCompatibility, type CompatibilityTarget } from "@/compatibility/validators";
 import { internalGatewayBenchmarkRouter } from "@/routes/internal-gateway-benchmark";
@@ -9,6 +14,7 @@ import { providerCatalogWebhookRouter } from "@/routes/provider-catalog-webhook"
 import { internalProviderCatalogReviewRouter } from "@/routes/internal-provider-catalog-review";
 import { internalRealtimeBillingRouter } from "@/routes/internal-realtime-billing";
 import { internalKeyIncidentsRouter } from "@/routes/internal-key-incidents";
+import { internalWorkspaceRestrictionsRouter } from "@/routes/internal-workspace-restrictions";
 import { internalSlackAgentRouter } from "@/routes/internal-slack-agent";
 import {
 	LEGACY_ALLOWED_CACHE_TAGS,
@@ -30,30 +36,21 @@ type WorkersCacheContext = {
 	}>;
 };
 
-async function getAdminUser(request: Request, env: Env) {
-	const user = await requireUser(request, env);
-	if (!user) return null;
-	const role = await getDataClient(env)
-		.from("users")
-		.select("role")
-		.eq("user_id", user.id)
-		.maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return null;
-	return user;
-}
-
-function isCrossSiteBrowserRequest(request: Request) {
-	return request.headers.get("sec-fetch-site")?.toLowerCase() === "cross-site";
-}
-
 export const internalRouter = new Hono<{ Bindings: Env }>();
 
+internalRouter.route("/", githubSecurityRouter);
+internalRouter.route("/", infrastructureRouter);
 internalRouter.route("/", providerCatalogWebhookRouter);
 internalRouter.route("/", internalProviderCatalogReviewRouter);
 internalRouter.route("/", internalGatewayBenchmarkRouter);
 internalRouter.route("/", internalRealtimeBillingRouter);
 internalRouter.route("/", internalKeyIncidentsRouter);
+internalRouter.route("/", internalWorkspaceRestrictionsRouter);
 internalRouter.route("/", internalSlackAgentRouter);
+
+internalRouter.on("POST", ["/fake-provider/chat/completions", "/fake-provider/simulate"], (c) =>
+	proxySimulation(c.req.raw, c.env, c.req.path.endsWith("/simulate") ? "/simulate" : "/chat/completions"),
+);
 
 internalRouter.get("/cache", async (c) => {
 	if (isCrossSiteBrowserRequest(c.req.raw)) {
@@ -158,7 +155,7 @@ internalRouter.post("/compatibility/validate", async (c) => {
 	const user = await requireUser(c.req.raw, c.env);
 	if (!user) return c.json({ error: "Unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const role = await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "Unauthorized" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "Unauthorized" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: { target?: unknown; payload?: unknown } = await c.req.json().catch(() => ({}));
 	const target = body.target as CompatibilityTarget;
 	if (!["openai.responses", "openai.chat.completions", "anthropic.messages"].includes(String(target))) return c.json({ error: "Invalid target" }, 400, PRIVATE_NO_STORE_HEADERS);
@@ -193,7 +190,7 @@ internalRouter.post("/revalidate", async (c) => {
 		const user = await requireUser(c.req.raw, c.env);
 		if (user) {
 			const role = await getDataClient(c.env).from("users").select("role").eq("user_id", user.id).maybeSingle();
-			authorized = !role.error && String(role.data?.role ?? "").toLowerCase() === "admin";
+			authorized = !role.error && await platformAdminAccess(c.env, user, role.data?.role);
 		}
 	}
 	if (!authorized) {

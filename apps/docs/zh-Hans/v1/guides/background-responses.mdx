@@ -1,0 +1,270 @@
+---
+icon: "hourglass"
+title: "后台响应"
+badge: "Beta"
+description: "在后台运行 Responses 请求，按 ID 获取或取消它，并在 OpenAI 上使用 2h 或 8h 完成窗口降低费用。"
+---
+
+在 `POST /v1/responses` 上设置 `background: true`，即可立即拿到响应 ID，稍后再获取结果。在 OpenAI 上，如果结果可以等待，添加 `background_options.completion_window` 并设为 `2h` 或 `8h`，费用可降低 30% 或 40%。
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-6.2-sol",
+    "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    "max_output_tokens": 4000,
+    "background": true,
+    "service_tier": "flex",
+    "background_options": { "completion_window": "8h" }
+  }'
+```
+
+```ts TypeScript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+	apiKey: process.env.PHASEO_API_KEY,
+	baseURL: "https://api.phaseo.app/v1",
+});
+
+const job = await client.responses.create({
+	model: "openai/gpt-6.2-sol",
+	input: "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+	max_output_tokens: 4000,
+	background: true,
+	service_tier: "flex",
+	// Spread so this compiles whether or not your SDK version types background_options
+	...({ background_options: { completion_window: "8h" } } as object),
+});
+
+console.log(job.id, job.status); // store job.id, status is "queued"
+```
+
+```python Python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["PHASEO_API_KEY"],
+    base_url="https://api.phaseo.app/v1",
+)
+
+job = client.responses.create(
+    model="openai/gpt-6.2-sol",
+    input="Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+    max_output_tokens=4000,
+    background=True,
+    service_tier="flex",
+    extra_body={"background_options": {"completion_window": "8h"}},
+)
+
+print(job.id, job.status)  # store job.id, status is "queued"
+```
+</CodeGroup>
+
+返回的是一个尚无输出的 Responses 对象：
+
+```json
+{
+  "id": "RESPONSE_ID",
+  "object": "response",
+  "model": "openai/gpt-6.2-sol",
+  "status": "queued",
+  "background": true,
+  "output": [],
+  "usage": null,
+  "nativeResponseId": "resp_..."
+}
+```
+
+保存 `id`：它是 Phaseo 响应 ID，也是获取和取消端点唯一接受的 ID。`nativeResponseId` 是 OpenAI 自己的 ID，用于支持请求。
+
+## 选择完成窗口
+
+| `completion_window` | 价格 | OpenAI 目标完成时间 | 超过此时间仍未完成，Phaseo 将取消任务 |
+| --- | --- | --- | --- |
+| `soonest`（默认） | Standard | 尽快 | 6 小时 |
+| `2h` | 比 Standard 低 30% | 2 小时 | 24 小时 |
+| `8h` | 比 Standard 低 40% | 8 小时 | 48 小时 |
+
+模型页面将 `2h` 和 `8h` 窗口显示为 **Flex 2h** 和 **Flex 8h**，请求方式也一样：发送 `service_tier: "flex"` 并指定 `2h` 或 `8h` 窗口。Phaseo 会将 Standard 层级与该窗口一起发送给 OpenAI，OpenAI 正是以这种方式应用折扣。不设置 `service_tier` 同样可用。
+
+窗口是目标，不是截止时间：`2h` 任务可能几分钟就完成，也可能超过两小时。举例来说，每百万 token $10 的输出价格，使用 `2h` 时变为 $7，使用 `8h` 时变为 $6。
+
+`2h` 和 `8h` 窗口仅在 OpenAI 上运行，适用于以下模型：
+
+- `openai/gpt-6.2-astra`
+- `openai/gpt-6.2-sol`
+- `openai/gpt-6.1-terra`
+- `openai/gpt-6-luna`
+
+其他模型会返回 `400 validation_error`，原因为 `background_window_unsupported`。不包括 Pro 版本。任何 `background_options`（包括 `soonest`）都会让请求只路由到 OpenAI，提供该模型的其他提供商会被跳过。
+
+`2h` 或 `8h` 窗口还要求：
+
+- `background: true`，或省略 `background`，因为指定窗口即隐含此设置；
+- `stream` 不设置或为 `false`；
+- `service_tier` 为 `flex`、不设置，或为 `auto`、`default` 或 `standard`。由于 OpenAI 只对 Standard 处理打折，Phaseo 会向 OpenAI 发送 `service_tier: "default"`。
+
+## 获取结果
+
+轮询 `GET /v1/responses/{id}`，直到 `status` 为 `completed`、`failed`、`incomplete` 或 `cancelled`。任务处于 `queued` 或 `in_progress` 时，`output` 为空，`usage` 为 `null`。已完成的任务与同步 Responses 回复的结构相同，`model` 是你发送的 Phaseo 模型 ID。
+
+<CodeGroup>
+```bash curl
+curl https://api.phaseo.app/v1/responses/$RESPONSE_ID \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+```ts TypeScript
+let response = await client.responses.retrieve(job.id);
+while (response.status === "queued" || response.status === "in_progress") {
+	await new Promise((resolve) => setTimeout(resolve, 60_000));
+	response = await client.responses.retrieve(job.id);
+}
+console.log(response.status, response.output_text);
+```
+
+```python Python
+import time
+
+response = client.responses.retrieve(job.id)
+while response.status in ("queued", "in_progress"):
+    time.sleep(60)
+    response = client.responses.retrieve(job.id)
+print(response.status, response.output_text)
+```
+</CodeGroup>
+
+使用 `soonest` 时大约每分钟轮询一次，使用 `2h` 和 `8h` 时每隔几分钟轮询一次。只能获取后台响应，且只能使用创建它的工作区中的密钥：其他 ID 都会返回 `404 not_found`。
+
+## 取消任务
+
+发送 `POST /v1/responses/{id}/cancel`。返回的是带有当前状态的响应对象；取消已经结束的任务时，会按原样返回。
+
+```bash
+curl -X POST https://api.phaseo.app/v1/responses/$RESPONSE_ID/cancel \
+  -H "Authorization: Bearer $PHASEO_API_KEY"
+```
+
+任务停止前使用的 token 需要付费。没有用量的已取消任务不收费。
+
+## 任务完成时接收 Webhook
+
+在请求中添加 `webhook`，即可接收通知而无需轮询。`endpoint_id` 是你工作区中的 Webhook 端点；参见[创建 webhook 端点](../api-reference/endpoint/webhook-endpoints-create.mdx)。
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": "Write a migration plan for moving our job queue from Redis to PostgreSQL.",
+  "background": true,
+  "background_options": { "completion_window": "8h" },
+  "webhook": {
+    "endpoint_id": "YOUR_ENDPOINT_ID",
+    "events": ["response.completed", "response.failed", "response.cancelled"]
+  }
+}
+```
+
+| 事件 | 发送时机 |
+| --- | --- |
+| `response.completed` | 任务变为 `completed` 或 `incomplete` |
+| `response.failed` | 任务变为 `failed` |
+| `response.cancelled` | 任务变为 `cancelled` |
+| `response.status_changed` | 任务状态发生变化，包括变为最终状态 |
+
+已结束的任务会同时发送 `response.status_changed` 和最终事件。没有创建、进度或过期事件：因运行过久被 Phaseo 取消的任务发送 `response.cancelled`，OpenAI 已不再保有的任务发送 `response.failed`。
+
+`webhook` 要求 `background: true`，且 `stream` 不设置或为 `false`；`endpoint_id` 必须是你工作区中处于启用状态的端点。`events` 也接受通用的 `job.*` 事件和 `completed` 这样不带前缀的阶段；`canceled` 会被视为 `cancelled`。
+
+省略 `events` 时，使用端点已订阅的事件。新端点默认不订阅 `response.*` 事件，因此请在请求中列出事件，或为端点添加 `response.*` 事件或对应的 `job.*` 事件。
+
+### 读取载荷
+
+投递使用与视频和批处理 Webhook 相同的信封，签名和重试方式也相同；参见[验证并确认投递](./async-video-and-batch.mdx#verify-and-acknowledge-deliveries)。`data.id` 是 Phaseo 响应 ID，`data.status` 是任务状态，因此 `incomplete` 任务会以 `response.completed` 送达，并带有 `data.status: "incomplete"`。`data.billing` 显示预留额度，任务结算后还会显示扣费。`response.status_changed` 还包含 `status_change`。精简示例：
+
+```json
+{
+  "id": "EVENT_ID",
+  "type": "response.status_changed",
+  "created_at": 1763510400,
+  "delivery": { "key": "response.status_changed:in_progress:completed", "attempt": 1, "max_attempts": 4 },
+  "data": {
+    "id": "RESPONSE_ID",
+    "object": "response",
+    "kind": "response",
+    "status": "completed",
+    "model": "openai/gpt-6.2-sol",
+    "completion_window": "8h",
+    "polling_url": "https://api.phaseo.app/v1/responses/RESPONSE_ID",
+    "billing": { "currency": "usd", "estimated_user_cost": "0.07", "settled_user_cost": "0.02", "state": "settled" }
+  },
+  "status_change": { "previous_status": "in_progress", "status": "completed" }
+}
+```
+
+Webhook 不包含输出：要读取输出，请用 `GET /v1/responses/{id}` 获取响应。
+
+## 继续多请求流程
+
+Phaseo 不存储响应，因此 `previous_response_id` 会返回 `400 validation_error`（`unsupported_param`）。后续请求请在 `input` 中发送完整对话，包括上一个响应的输出项。
+
+对于由多个后台请求组成的流程，在第一个请求中设置 `background_options.continuation_id`（最多 256 个字符），并在每个后续请求中以相同的模型和窗口重复使用。OpenAI 会为带有已知续接标识的请求提供更高的队列优先级。
+
+```json
+{
+  "model": "openai/gpt-6.2-sol",
+  "input": [
+    { "role": "user", "content": "Write a migration plan for moving our job queue from Redis to PostgreSQL." },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{ "type": "output_text", "text": "1. Inventory the queues..." }]
+    },
+    { "role": "user", "content": "Add a rollback section." }
+  ],
+  "background": true,
+  "background_options": {
+    "completion_window": "8h",
+    "continuation_id": "migration-plan-42"
+  }
+}
+```
+
+## 计费方式
+
+Phaseo 在你提交任务时预留额度，并在任务结束时只扣费一次，无论你是否获取结果：没人获取的任务会被持续轮询，直到结束。
+
+- **预留额度**覆盖最大费用：输入上限（请求体每个字节按一个 token 计）加上 `max_output_tokens`，未设置时使用模型的输出上限。设置 `max_output_tokens` 可以让预留额度保持较小。在任务结算前，预留额度会计入 API 密钥的支出和请求限制。
+- **扣费**按任务的实际用量计算。如果 OpenAI 报告任务以 Standard 处理运行，则享受窗口折扣；否则按 Standard 价格计费。没有用量的失败或已取消任务会释放预留额度。
+- **超过窗口表中取消时间的任务**会被取消，已产生的用量照常计费。
+- **BYOK 请求**可以使用：OpenAI 向你自己的密钥计费，并收取 BYOK 费用。
+
+如果预留被拒绝，Phaseo 会在 OpenAI 端取消任务，并返回 `402 insufficient_funds`（额度不足）或 `429`（API 密钥、部门或工作区的支出限制）。
+
+## OpenAI 端的变化
+
+- 使用 `2h` 或 `8h` 窗口的请求共享 OpenAI 的 Batch 速率限制，而不是模型的 Standard 限制。
+- `2h` 和 `8h` 请求写入的提示缓存条目不能被 Standard 请求复用。
+- 第一个 token 可能在提交数小时后才到达。
+- 即使 Phaseo 发送 `store: false`，OpenAI 也会将后台响应加密后临时保存，直到任务结束。要求零数据保留的工作区发出的任何后台请求都会收到 `400 invalid_request`。
+
+## 错误
+
+| 状态 | 代码 | 原因 |
+| --- | --- | --- |
+| 400 | `validation_error` | `2h` 或 `8h` 窗口设置了 `background: false`("A completion window runs in the background. Remove background: false.")、设置了 `stream: true`("A completion window requires stream to be false.")，或 `service_tier` 不是 `flex`、`auto`、`default` 或 `standard`("A completion window runs on Flex pricing. Set service_tier to \"flex\" or leave it unset.")。未知的 `completion_window` 值无法通过 schema 校验。 |
+| 400 | `validation_error`，原因 `background_window_unsupported` | 此模型和窗口没有可用的 OpenAI 路由。 |
+| 400 | `validation_error`，关键字 `unsupported_param` | 设置了 `previous_response_id` 或 `conversation`。 |
+| 400 | `validation_error` | `webhook` 未配合 `background: true`（"webhook requires background to be true."），或与 `stream: true` 一起使用（"webhook requires stream to be false."）。 |
+| 400 | `validation_error`，原因 `response_webhook_endpoint_not_found_or_inactive` | `webhook.endpoint_id` 不是你工作区中处于启用状态的 Webhook 端点。 |
+| 400 | `invalid_request` | 工作区要求零数据保留。 |
+| 402 | `insufficient_funds` | 预留额度超过你的可用额度。 |
+| 429 | `key_limit_exceeded` 或 `spend_rule_blocked` | 预留额度将超过 API 密钥、部门或工作区的限制。 |
+| 404 | `not_found` | 对不属于你工作区后台响应的 ID 调用 `GET` 或 `cancel`。 |
+| 502 | `upstream_error` | 获取或取消时无法连接 OpenAI。请重试请求；任务不受影响。 |
+
+完整字段参考见[创建响应](../api-reference/endpoint/responses.mdx)。

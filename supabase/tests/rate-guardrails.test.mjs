@@ -106,6 +106,16 @@ try {
       ('${AOFF}', '${W2}', '${POFF}', 'guardrail', null, null, null, '${GOFF}', null);
   `);
   await db.exec(migration);
+  // A later migration adds two privacy columns and extends this kind check to keep them neutral; the
+  // table file declares the result, so apply those workspace_guardrails statements too.
+  const safetyName = migrations.find((name) => name.endsWith('_safety_retention_tier.sql'));
+  if (safetyName) {
+    const statements = (await read(`../migrations/${safetyName}`)).replace(/\r\n/g, '\n').split(';\n')
+      .map((statement) => statement.replace(/^(\s*--[^\n]*\n)+/, '').trim())
+      .filter((statement) => statement.startsWith('ALTER TABLE "public"."workspace_guardrails"')
+        && (statement.includes('ADD COLUMN') || statement.includes('workspace_guardrails_rate_kind_check')));
+    for (const statement of statements) await db.exec(`${statement};`);
+  }
 
   // The table file declares exactly the constraints the migration adds.
   for (const row of await rows(`

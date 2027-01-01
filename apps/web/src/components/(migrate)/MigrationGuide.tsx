@@ -1,6 +1,7 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "@/components/link";
-import { Sparkles } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import CodeBlock from "@/components/(data)/model/quickstart/CodeBlock";
@@ -1504,7 +1505,7 @@ export function MigrationGuide() {
 							const logoId = SOURCE_LOGOS[option.id];
 							const icon =
 								option.id === "getting-started" ? (
-									<Sparkles className="h-4 w-4" />
+									<BookOpen className="h-4 w-4" />
 								) : null;
 							return (
 								<OptionCard
@@ -1543,9 +1544,11 @@ export function MigrationGuide() {
 							))}
 						</div>
 					) : (
-						<div className="rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
-							{tAssistant("selectSourcePrompt")}
-						</div>
+						<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+							<EmptyHeader>
+								<EmptyDescription>{tAssistant("selectSourcePrompt")}</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					)}
 				</section>
 			</div>
@@ -1659,7 +1662,7 @@ export function MigrationGuide() {
 													size="sm"
 													onClick={() => setAfterSurface(surfaceOption.id)}
 													aria-pressed={afterSurface === surfaceOption.id}
-													className="h-7 rounded-full px-3 text-xs"
+													className="h-7 rounded-md px-3 text-xs"
 												>
 													{translateCopy(surfaceOption.label)}
 												</Button>

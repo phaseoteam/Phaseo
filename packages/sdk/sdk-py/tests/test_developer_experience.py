@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 from phaseo import AsyncPhaseo, Phaseo, PhaseoHTTPError, JobFailedError, JobTimeoutError, parse_output, check_capabilities, check_parameter_support, batch_results
 from phaseo.testing import MockTransport, job_fixtures
-from phaseo import collect_stream
+from phaseo import StreamResponseError, collect_async_stream, collect_stream
 
 
 def test_sync_transport_metadata_retries_and_post_safety():
@@ -67,7 +67,7 @@ def test_async_raw_response_and_idempotency():
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("kind,path", [("music", "/music/generate"), ("videos", "/videos"), ("batches", "/batches")])
+@pytest.mark.parametrize("kind,path", [("three_d", "/3d"), ("music", "/music/generate"), ("videos", "/videos"), ("batches", "/batches")])
 def test_async_jobs_submit_once_and_resume(kind, path):
     async def run():
         fixtures = MockTransport(job_fixtures("/v1" + path, "job_1"))
@@ -141,6 +141,51 @@ def test_helpers_preserve_batch_errors_and_validate_capabilities():
     assert rows[0]["text"] == "🎵"
     assert not check_capabilities({}, output_types=["video"])["ok"]
     assert check_capabilities({"modalities": {"output": ["video"]}}, output_types=["video"])["ok"]
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+def test_collectors_preserve_stream_metadata_and_replace_partial_text(use_async):
+    final = {"output_text": "Complete"}
+    usage = {"output_tokens": 3}
+    events = [
+        {"text": "partial"},
+        {"type": "response.completed", "response": final, "usage": usage},
+        {"type": "response.output_text.done", "text": "Complete"},
+        {"text": " 🌊"},
+    ]
+
+    async def feed():
+        for event in events:
+            yield event
+
+    result = asyncio.run(collect_async_stream(feed())) if use_async else collect_stream(iter(events))
+    assert result == {"text": "Complete 🌊", "usage": usage, "last_event": events[-1], "final_response": final}
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+def test_collectors_close_failed_streams_without_returning_partial_text(use_async):
+    failure = {"type": "response.failed"}
+    events = [{"text": "partial"}, failure, {"text": "unreachable"}]
+
+    async def async_feed():
+        for event in events:
+            yield event
+
+    async def check_async():
+        stream = async_feed()
+        with pytest.raises(StreamResponseError) as error:
+            await collect_async_stream(stream)
+        assert error.value.event is failure
+        assert await anext(stream, None) is None
+
+    if use_async:
+        asyncio.run(check_async())
+    else:
+        stream = (event for event in events)
+        with pytest.raises(StreamResponseError) as error:
+            collect_stream(stream)
+        assert error.value.event is failure
+        assert next(stream, None) is None
 
 
 def test_completed_response_does_not_duplicate_streamed_text():
@@ -446,3 +491,57 @@ def test_async_image_edits_use_multipart_and_preserve_file_ownership(tmp_path):
         asyncio.run(run())
     finally:
         mask.close()
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_response_hook_failure_closes_body_once(streaming, asynchronous):
+    error = RuntimeError("hook failed")
+    closed = []
+
+    class Body(httpx.SyncByteStream, httpx.AsyncByteStream):
+        def close(self):
+            closed.append(True)
+            raise RuntimeError("cleanup failed")
+
+        async def aclose(self):
+            self.close()
+
+    def fail(event):
+        raise error
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=Body()))
+    # Omit the model to avoid a separate lifecycle lookup.
+    params = {"input": "hi"}
+
+    async def run_async():
+        async with httpx.AsyncClient(transport=transport) as http:
+            client = AsyncPhaseo(api_key="test", http_client=http, on_response=fail)
+            if streaming:
+                await anext(client.responses.stream(params))
+            else:
+                await client.request("GET", "/health")
+
+    with pytest.raises(RuntimeError) as caught:
+        if asynchronous:
+            asyncio.run(run_async())
+        else:
+            with httpx.Client(transport=transport) as http:
+                client = Phaseo(api_key="test", http_client=http, on_response=fail)
+                if streaming:
+                    next(iter(client.stream_responses(params)))
+                else:
+                    client.request("GET", "/health")
+    assert caught.value is error
+    assert closed == [True]
+
+
+def test_parameter_matches_preserve_route_order_and_repeated_ids():
+    def route(provider, names):
+        return {"provider": {"id": provider}, "endpoint": "responses", "routable": True,
+                "status": "active", "capabilities": {"parameters": names}}
+
+    model = {"endpoints": [route("z", ["a", "b"]), route("y", ["a"]), route("x", ["a", "b"]), route("z", ["a", "b"])]}
+    report = check_parameter_support(model, {"a": 1, "b": 2})
+    assert [r["id"] for r in report["matching_routes"]] == ["z:responses", "x:responses", "z:responses"]
+    assert len(check_parameter_support(model, {})["matching_routes"]) == 4
+    assert not check_parameter_support(model, {"missing": 1})["matching_routes"]

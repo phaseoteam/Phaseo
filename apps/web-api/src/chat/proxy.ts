@@ -1,9 +1,10 @@
+import { simulateChatRequest } from "./fake-provider";
 import { requireUser } from "@/auth/requireUser";
 import { getDataClient } from "@/data/supabase";
+import { WORKSPACE_RESTRICTED_MESSAGE, WORKSPACE_RESTRICTED_REASON } from "@/auth/restrictedWorkspace";
 import type { Env } from "@/env";
 import { traceContext } from "../../../../packages/shared/observability/index.mjs";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
-import { hasReviewedChatPrivacy } from "./privacyReview";
 
 export type ChatProxyEnvelope = {
 	baseUrl?: string;
@@ -84,8 +85,12 @@ export async function resolveChatWorkspace(request: Request, env: Env) {
 	if (profile.error || memberships.error || owned.error) return { status: 503, code: "workspace_unavailable", message: "Unable to resolve a workspace for chat" };
 	const accessible = new Set([...(memberships.data ?? []).map((row) => String(row.workspace_id ?? "")), ...(owned.data ?? []).map((row) => String(row.id ?? ""))].filter(Boolean));
 	const requested = cookieValue(request, "activeWorkspaceId").trim();
+	// Chat runs in the workspace picked in the header. If that one can't be used (the user left it, or it was
+	// deleted), say so rather than quietly sending under another workspace's rules and billing.
+	if (requested && !accessible.has(requested)) return { status: 409, code: "active_workspace_unavailable", message: "The workspace picked in the header is not available. Pick another workspace to use chat" };
 	const fallback = String(profile.data?.default_workspace_id ?? "").trim();
-	const workspaceId = (requested && accessible.has(requested) ? requested : "") || (fallback && accessible.has(fallback) ? fallback : "") || [...accessible][0] || "";
+	// No workspace picked yet (the session normally sets the default one): the default, else the first available.
+	const workspaceId = requested || (fallback && accessible.has(fallback) ? fallback : "") || [...accessible][0] || "";
 	if (!workspaceId) return { status: 403, code: "no_workspace_membership", message: "A workspace is required to use chat" };
 	return { user, client, workspaceId };
 }
@@ -102,17 +107,20 @@ export async function ensureChatGatewayKey(
 	{ user, client, workspaceId }: { user: { id: string; appMetadata: Record<string, unknown> }; client: ReturnType<typeof getDataClient>; workspaceId: string },
 	waitUntil: (promise: Promise<unknown>) => void,
 ): Promise<GatewayKeys | GatewayKeyError> {
-	if (!hasReviewedChatPrivacy(user.appMetadata, workspaceId)) return {
-		status: 403, code: "chat_privacy_review_required",
-		message: "Review your workspace privacy settings before using Chat",
-	};
 	const seed = String(env.CHAT_ROUTE_KEY_SEED ?? env.KEY_PEPPER_ACTIVE ?? "").trim();
 	const pepper = String(env.KEY_PEPPER_ACTIVE ?? "").trim();
 	if (!seed || !pepper) return { status: 503, code: "chat_key_configuration_missing", message: "Chat authentication is not configured" };
 	const { kid, secret } = await deriveChatGatewayKey(seed, workspaceId, user.id);
 	const apiKey = `phaseo_v1_sk_${kid}_${secret}`;
 	const expectedHash = await keyHash(pepper, secret);
-	const existing = await client.from("keys").select("id,workspace_id,status,hash").eq("kid", kid).maybeSingle();
+	// Restricted mode: a workspace under review can't generate. The gateway refuses its keys too; checking here
+	// as well means chat (and the dashboard's classifier test) never sends the request or creates the key.
+	const [existing, workspace] = await Promise.all([
+		client.from("keys").select("id,workspace_id,status,hash").eq("kid", kid).maybeSingle(),
+		client.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle(),
+	]);
+	if (workspace.error) return { status: 503, code: "workspace_status_unavailable", message: "Could not confirm this workspace's status. Retry shortly." };
+	if (workspace.data?.restricted_at) return { status: 403, code: WORKSPACE_RESTRICTED_REASON, message: WORKSPACE_RESTRICTED_MESSAGE };
 	if (existing.error) return { status: 503, code: "chat_key_lookup_failed", message: "Unable to prepare chat authentication" };
 	if (!existing.data) {
 		const inserted = await client.from("keys").insert({ workspace_id: workspaceId, name: "__chat_route_managed_key__", kid, hash: expectedHash, prefix: kid.slice(0, 6), status: "active", scopes: "[]", created_by: user.id, daily_limit_requests: 0, weekly_limit_requests: 0, monthly_limit_requests: 0, daily_limit_cost_nanos: 0, weekly_limit_cost_nanos: 0, monthly_limit_cost_nanos: 0 });
@@ -393,8 +401,11 @@ export function sanitizeAppHeaders(input: unknown): Record<string, string> {
 	}));
 }
 
-export async function proxyGateway(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void, args: { path: string; method?: "GET" | "POST"; requestBody?: Record<string, unknown>; appHeaders?: unknown; debug?: boolean; stream?: boolean; baseUrl?: string }): Promise<Response> {
-	const auth = await resolveGatewayKeys(request, env, waitUntil);
+export async function proxyGateway(request: Request, env: Env, waitUntil: (promise: Promise<unknown>) => void, args: { path: string; method?: "GET" | "POST"; requestBody?: Record<string, unknown>; audioFile?: File; uploadAuth?: GatewayKeys; appHeaders?: unknown; debug?: boolean; stream?: boolean; baseUrl?: string }): Promise<Response> {
+	// Simulation is terminal. Never provision a managed key or retry a failed simulation on a live route.
+	const simulation = simulateChatRequest(request, env, args.path, args.requestBody);
+	if (simulation) return simulation;
+	const auth = args.uploadAuth ?? await resolveGatewayKeys(request, env, waitUntil);
 	if (!("apiKey" in auth)) return jsonError(auth.status, auth.code, auth.message);
 	const baseUrl = resolveGatewayBaseUrlForEnvironment({ configuredBaseUrl: env.AI_STATS_GATEWAY_URL ?? env.PHASEO_GATEWAY_URL, stagingBaseUrl: env.STAGING_GATEWAY_BASE_URL, requestedBaseUrl: args.baseUrl, environment: env.ENV });
 	if (!baseUrl) return jsonError(500, "gateway_not_configured", "Missing AI_STATS_GATEWAY_URL for chat gateway proxy.");
@@ -407,11 +418,18 @@ export async function proxyGateway(request: Request, env: Env, waitUntil: (promi
 	const parent = traceContext(request.headers.get("traceparent"));
 	const traceHeaders = parent ? { traceparent: `00-${parent.traceId}-${parent.parentSpanId}-${parent.traceFlags.toString(16).padStart(2, "0")}` } : {};
 	const debug = args.debug && !previewAccess.preview;
+	const upload = args.audioFile ? new FormData() : null;
+	if (upload && args.audioFile) {
+		upload.set("file", args.audioFile);
+		for (const [key, value] of Object.entries(requestBody ?? {})) {
+			upload.set(key, typeof value === "string" ? value : JSON.stringify(value));
+		}
+	}
 	try {
 		const upstream = await fetch(`${baseUrl}${args.path}`, {
 			method: args.method ?? "POST",
-			headers: { ...(args.method === "GET" ? {} : { "Content-Type": "application/json" }), ...CANONICAL_CHAT_APP_HEADERS, ...sanitizeAppHeaders(args.appHeaders), ...previewHeaders, ...traceHeaders, Authorization: `Bearer ${auth.apiKey}`, ...(debug ? { "x-gateway-debug": "true" } : {}), ...(args.stream ? { Accept: "text/event-stream" } : {}) },
-			...(args.method === "GET" ? {} : { body: JSON.stringify(requestBody ?? {}) }),
+			headers: { ...(args.method === "GET" || upload ? {} : { "Content-Type": "application/json" }), ...CANONICAL_CHAT_APP_HEADERS, ...sanitizeAppHeaders(args.appHeaders), ...previewHeaders, ...traceHeaders, Authorization: `Bearer ${auth.apiKey}`, ...(debug ? { "x-gateway-debug": "true" } : {}), ...(args.stream ? { Accept: "text/event-stream" } : {}) },
+			...(args.method === "GET" ? {} : { body: upload ?? JSON.stringify(requestBody ?? {}) }),
 		});
 		return privateResponse(upstream);
 	} catch {

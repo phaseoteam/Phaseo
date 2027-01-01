@@ -1,3 +1,4 @@
+import { formatUsd } from "@phaseo/app-kit/format";
 import { useState } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
@@ -14,6 +15,7 @@ import {
 	keyRequestQuery,
 	type KeyRequestView,
 } from "./keyRequest.functions";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 const ROUTE_ID = "/{-$locale}/_dashboard/settings/keys/requests/$requestId/";
 
@@ -22,9 +24,9 @@ export async function getKeyRequestMetadata(): Promise<PageMetadata> {
 	return { title: t("title") };
 }
 
-/** US dollars with cents, as everywhere else in Phaseo. */
+/** A key's cost limit, in nanodollars, as US dollars: $12.50. */
 function usd(nanos: number): string {
-	return (nanos / 1_000_000_000).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	return formatUsd(nanos / 1_000_000_000);
 }
 
 // Viewing the page never changes the request: Approve and Deny are POSTs.
@@ -112,7 +114,7 @@ function KeyRequestDecision({ request }: { request: KeyRequestView }) {
 		setError(null);
 		try {
 			const outcome = action === "approve"
-				? await approveKeyRequestAction({ data: { id: request.id, shown: { keyName: request.keyName, dailyCostNanos: request.dailyCostNanos, monthlyCostNanos: request.monthlyCostNanos, keyLifetimeDays: request.keyLifetimeDays } } })
+				? await runWithStepUp(() => approveKeyRequestAction({ data: { id: request.id, shown: { keyName: request.keyName, dailyCostNanos: request.dailyCostNanos, monthlyCostNanos: request.monthlyCostNanos, keyLifetimeDays: request.keyLifetimeDays } } }))
 				: await denyKeyRequestAction({ data: { id: request.id } });
 			if (!outcome.ok) setError(errorMessage(outcome.error));
 			await queryClient.invalidateQueries({ queryKey: keyRequestQuery(request.id).queryKey });

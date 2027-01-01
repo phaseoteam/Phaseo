@@ -7,7 +7,8 @@ packages:
 # - "@typescript/native" is TypeScript 7. Its `tsc` bin is the compiler for
 #   every typecheck and build script, and the one Node scripts resolve.
 # - "typescript" is TypeScript 6 (@typescript/typescript6, bin `tsc6`) for
-#   tools that import the JS API: typescript-eslint, apps/web scripts and
+#   tools that import the JS API: typescript-eslint (only apps/mobile's Expo
+#   ESLint config now; the other apps lint with oxlint), apps/web scripts and
 #   tests, scripts/check-sdk-room-examples.mjs. TS 7.0 ships no JS API and
 #   typescript-eslint 8 peers typescript <6.1. Next.js would type-check with
 #   this package's `tsc6`, so apps/web runs `tsc` before `next build` instead.
@@ -19,7 +20,7 @@ packages:
 catalog:
   "@typescript/native": npm:typescript@^7.0.2
   typescript: npm:@typescript/typescript6@^6.0.2
-  vitest: ^4.1.11
+  vitest: ^4.1.12
 
 publicHoistPattern:
   - "@electron-forge/*"
@@ -37,8 +38,12 @@ allowBuilds:
   es5-ext: set this to true or false
   esbuild: true
   keytar: set this to true or false
+  # Electron Forge uses appdmg to write Finder aliases and extended attributes.
+  macos-alias: true
+  fs-xattr: true
   node-pty: true
   protobufjs: set this to true or false
+  react-native-enriched-markdown: true
   puppeteer: set this to true or false
   sharp: set this to true or false
   supabase: set this to true or false
@@ -48,11 +53,22 @@ allowBuilds:
 # Hold dependency installs until versions have been available for 7 days.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
+  # Security fixes and required glob dependencies. Remove after 2027-01-07.
+  - "appdmg@0.6.7"
+  - "glob@15.0.20"
+  - "minimatch@11.0.31"
+  - "@isaacs/nonrecursive-glob-match@1.1.14"
+  - "path-scurry@4.1.8"
+  - "node-forge@1.7.0"
+  - "tar@8.2.3"
   # Isolated OpenUI experiment evaluates the newly released renderer.
   - "@openuidev/*"
   # Security patches for static-path middleware bypasses must not wait a week.
   - "hono"
   - "@hono/node-server"
+  # Critical Windows command injection in cross-spawn (fixed in 6.0.7 and
+  # 7.1.0, released 2026-11-28). Remove after 2026-12-06.
+  - "cross-spawn"
   - "@shadcn/react"
   - "cn"
   # Expo SDK releases are coordinated and must resolve as a compatible set.
@@ -72,5 +88,6 @@ minimumReleaseAgeExclude:
   - "2g@1.0.1"
   - "react-native-drawer-layout@4.2.12"
   - "react-native-keyboard-controller@1.22.7"
-  - "react-native-screens@4.30.0"
+  # Expo SDK 58.1.2 pins react-native-screens ~4.31.0 (released 2026-12-04).
+  - "react-native-screens@4.30.0 || 4.31.0"
   - "react-native-svg@15.16.0"

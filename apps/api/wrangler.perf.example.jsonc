@@ -20,13 +20,13 @@
 		"MODEL_DISCOVERY_ENABLED": "false",
 		"VIDEO_RECONCILIATION_ENABLED": "false",
 		"BATCH_RECONCILIATION_ENABLED": "false",
+		"RESPONSE_RECONCILIATION_ENABLED": "false",
 		"VIDEO_API_ENABLED": "false",
 		"EMAIL_OUTBOX_DRAIN_ENABLED": "false",
 		"PRICING_MONITOR_ENABLED": "false",
 		"SPEND_RULES_ENABLED": "false",
 		"SPEND_RULE_BLOCKS_ENABLED": "false",
 		"SPEND_REPORTS_ENABLED": "false",
-		"ENTERPRISE_INVOICING_ENABLED": "false",
 
 		// Point each provider at a synthetic scenario while retaining its real adapter.
 		// Replace the host after deploying apps/perf-upstream.

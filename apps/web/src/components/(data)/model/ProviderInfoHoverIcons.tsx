@@ -14,10 +14,12 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TAP_TARGET_24 } from "@/lib/tapTargets";
 import {
-	CircleHelp,
 	MapPin,
+	Shield,
 	ShieldAlert,
 	ShieldCheck,
+	ShieldHalf,
+	ShieldQuestion,
 	Tag,
 	Workflow,
 } from "lucide-react";
@@ -208,14 +210,19 @@ function getDataPolicyIcon(state: ProviderDataPolicyTier | "mixed") {
 	switch (state) {
 		case "private":
 			return <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
+		// Keeping logs for a while is normal for most providers, so it stays neutral. An unknown
+		// policy is the riskier case and gets the warning colour.
+		case "safety":
+			// Kept only for safety checks, for a stated time: closer to private than to logs.
+			return <ShieldHalf className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />;
 		case "logs":
-			return <ShieldAlert className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />;
+			return <Shield className="h-3.5 w-3.5 text-muted-foreground" />;
 		case "trains":
 			return <ShieldAlert className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />;
 		case "mixed":
-			return <Workflow className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />;
+			return <Workflow className="h-3.5 w-3.5 text-muted-foreground" />;
 		default:
-			return <CircleHelp className="h-3.5 w-3.5" />;
+			return <ShieldQuestion className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />;
 	}
 }
 
@@ -525,6 +532,7 @@ export default function ProviderInfoHoverIcons({
 							) : (
 								<HoverCardNote>{policyNote ?? dataPolicySummary}</HoverCardNote>
 							)}
+							{confidenceState !== "confirmed" ? <HoverCardNote>{tCard("uncheckedPolicyNote")}</HoverCardNote> : null}
 							{contractNotes ? <HoverCardNote>{contractNotes}</HoverCardNote> : null}
 							<HoverCardLinks>
 								{policyUrl ? <Link key="policy" href={policyUrl} target="_blank" rel="noopener noreferrer">{tCard("linkPolicy")}</Link> : null}

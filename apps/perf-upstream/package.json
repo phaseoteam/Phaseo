@@ -12,10 +12,11 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^4.20260523.1",
+		"@cloudflare/workers-types": "^5.20261106.1",
 		"@typescript/native": "catalog:",
+		"eventsource-parser": "3.1.1",
 		"typescript": "catalog:",
 		"vitest": "^4.1.7",
-		"wrangler": "^4.94.0"
+		"wrangler": "4.118.0"
 	}
 }

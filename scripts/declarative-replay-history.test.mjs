@@ -32,7 +32,7 @@ test("changed SQL or missing recorded history fails closed", () => {
 test("desired routing function bodies match the latest recorded migration", () => {
 	for (const name of ["canonical_routing_capability_id", "enforce_canonical_routing_capability", "normalize_routing_pricing_operation"]) {
 		const migration = name === "canonical_routing_capability_id"
-			? "20261019193017_add_extraction_capability.sql"
+			? "20261225133000_add_three_d_generation.sql"
 			: "20261004222339_tighten_canonical_capability_boundaries.sql";
 		const latest = readMigration(migration).replaceAll("\r\n", "\n");
 		const desired = readFileSync(new URL(`../supabase/schemas/public/functions/${name}.sql`, import.meta.url), "utf8").replaceAll("\r\n", "\n");

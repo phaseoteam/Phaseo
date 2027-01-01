@@ -1,0 +1,15 @@
+---
+title: "Get a signed GLB download link"
+sidebarTitle: "Get a signed GLB download link"
+description: "Short-lived link. Download without sending your Phaseo key."
+"og:image": "https://phaseo.app/og/dynamic?title=Get%20a%20signed%20GLB%20download%20link&description=Short-lived%20link.%20Download%20without%20sending%20your%20Phaseo%20key.&pathname=/docs/v1/api-reference/endpoint/three-d-content"
+openapi: "/openapi/v1/openapi.yaml GET /3d/{job_id}/content"
+---
+
+409 → Asset is not ready. 410 → Asset has expired.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

@@ -22,6 +22,71 @@ function args(protocol: Protocol, stream = false, extra: Record<string, unknown>
 	} as unknown as ExecutorExecuteArgs;
 }
 
+describe.each([false, true])("Opus 5.6 Vertex Fast mode streaming=%s", stream => {
+	it.each(protocols)("sends fast speed and bills the fast plan for %s", async protocol => {
+		const request = args(protocol, stream, { model: "anthropic/claude-opus-5.6", service_tier: "fast" });
+		request.providerModelSlug = "claude-opus-5-6";
+		const mock = installFetchMock([{
+			match: url => url.includes("/locations/global/publishers/anthropic/models/claude-opus-5-6:streamRawPredict"),
+			response: opusStream("", "end_turn", { speed: "fast", service_tier: "standard" }),
+		}]);
+		try {
+			const result = await executor(request);
+			expect(mock.calls[0].bodyJson).toMatchObject({ speed: "fast", stream: true });
+			expect(mock.calls[0].bodyJson).not.toHaveProperty("service_tier");
+			expect(result.kind).toBe(stream ? "stream" : "completed");
+			if (result.kind === "stream") await new Response(result.stream).text();
+			const bill = result.kind === "stream" ? await result.usageFinalizer?.() : result.bill;
+			expect(bill?.usage).toMatchObject({ input_tokens: 10, output_tokens: 7, service_tier: "priority" });
+		} finally { mock.restore(); }
+	});
+});
+
+describe.each(["opus", "sonnet"])("managed Vertex Claude %s 5.6", family => {
+	it("streams native binding reports and composes all requested control headers", async () => {
+		const request = args("anthropic.messages", true, {
+			model: "anthropic/claude-" + family + "-5.6",
+			thinking: { type: "adaptive", display: "titles", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+			output_config: { task_budget: { type: "tokens", total: 50000 } },
+			messages: [{ role: "user", content: "Hi" }, { role: "system", content: [
+				{ type: "tool_removal", tool: { type: "tool_reference", name: "lookup" } },
+			] }],
+		});
+		request.providerModelSlug = "claude-" + family + "-5-6";
+		const input_transformations = [{ type: "thinking_dropped", reason: "prefix_binding_mismatch", path: "messages.1.content.0" }];
+		const frames = [{ type: "message_start", message: { id: "msg_1", input_transformations, content: [] } },
+			{ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 2 } }, { type: "message_stop" }];
+		const mock = installFetchMock([{ match: url => url.includes(":streamRawPredict"),
+			response: new Response(frames.map(frame => "data: " + JSON.stringify(frame) + "\n\n").join(""), { headers: { "Content-Type": "text/event-stream" } }) }]);
+		try {
+			const result = await executor(request);
+			if (result.kind !== "stream") throw new Error("expected stream");
+			expect(await new Response(result.stream).text()).toContain(JSON.stringify(input_transformations));
+			expect(mock.calls[0].headers["anthropic-beta"].split(",")).toEqual(expect.arrayContaining([
+				"thinking-display-titles-2026-12-01", "thinking-binding-controls-2026-08-01",
+				"task-budgets-2026-03-13", "mid-conversation-tool-changes-2026-07-01",
+			]));
+		} finally { mock.restore(); }
+	});
+	it.each(protocols)("preserves schema failure and usage on %s", async protocol => {
+		const model = "anthropic/claude-" + family + "-5.6";
+		const request = args(protocol, false, { model });
+		request.providerModelSlug = "claude-" + family + "-5-6";
+		request.ir.responseFormat = { type: "json_schema", schema: { type: "object" } };
+		const mock = installFetchMock([{
+			match: url => url.includes(":streamRawPredict"),
+			response: opusStream("", "schema_enforcement_failed"),
+		}]);
+		try {
+			const result = await executor(request);
+			if (result.kind !== "completed") throw new Error("expected buffered response");
+			expect(result.ir?.choices[0]).toMatchObject({ finishReason: "error", finishDetail: "schema_enforcement_failed", message: { content: [] } });
+			expect(result.bill.finish_reason).toBe("error");
+			expect(result.ir?.usage?.outputTokens).toBe(7);
+		} finally { mock.restore(); }
+	});
+});
+
 describe("managed Vertex Opus 5.5", () => {
 	it.each(protocols)("accepts documented default sampling on %s without upstream overrides", async protocol => {
 		const sampling = protocol === "openai.chat.completions" ? { temperature: 1 } : { top_p: protocol === "openai.responses" ? 0.99 : 1 };

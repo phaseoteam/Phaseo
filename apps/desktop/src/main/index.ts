@@ -1,6 +1,8 @@
 import "./threadPool";
-import { imageMime } from "./attachments";
+import { imageMime, sortChosenAttachments } from "./attachments";
+import { readsLocalFiles } from "../shared/attachmentLimits";
 import { linkTitle } from "./linkTitle";
+import { remoteImage } from "./remoteImage";
 import { KeybindingsFile } from "./keybindingsFile";
 import { browserShortcuts } from "../shared/keybindings";
 import { phaseoProfile, renewPhaseoKey, PHASEO_GATEWAY_ENDPOINT } from "./phaseoOAuth";
@@ -11,7 +13,8 @@ import { codexNativeActions } from "./codexNativeActions";
 import { claudeNativeActions, claudeNativeModels } from "./claudeNativeActions";
 import { piNativeActions } from "./piNativeActions";
 import { copyFile, mkdir } from "node:fs/promises";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { threadWindowRequest, ThreadWindows } from "./threadWindows";
 import { openCodeNativeActions } from "./openCodeNativeActions";
 import { OpenCode } from "@opencode/client";
 import { Service } from "@opencode/client/service";
@@ -21,10 +24,14 @@ import { importMcpPromptAttachments } from "./mcpPromptAttachments";
 import { projectPullRequestContents } from "./projectPullRequestContents";
 import { projectPullRequestFiles, projectPullRequestFilesViewed, projectSetPullRequestFilesViewed } from "./projectPullRequestFiles";
 import { projectPullRequestThreads } from "./projectPullRequestThreads";
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, shell } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, powerSaveBlocker, safeStorage, screen, shell } from "electron";
 import path from "node:path";
 import { BrowserHost } from "./browserHost";
 import { BrowserAgent } from "./browserAgent";
+import { BrowserBridge, type PairedBrowser } from "./browserBridge";
+import { UserBrowser } from "./userBrowser";
+import { OtherApps, otherAppsChat, otherAppsHandoffWaitMs, userBrowserMcpHandler } from "./userBrowserMcp";
+import type { UserBrowserStatus } from "../shared/userBrowser";
 import { htmlPreview, registerHtmlRenderScheme, serveHtmlRenders } from "./htmlRenders";
 import { htmlRenderUrl } from "../shared/htmlRender";
 import { BrowserRecordings } from "./browserRecordings";
@@ -38,7 +45,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import type { DesktopAppAction, DesktopUpdateState, DesktopWindowAction } from "../shared/desktop";
 import { isAllowedExternalUrl } from "../shared/desktop";
-import { validateCommand } from "../shared/workspace";
+import { retiredHarnesses, validateCommand } from "../shared/workspace";
 import { validateWorktreeChatRequest } from "../shared/worktreeChat";
 import { validatePublishRepository } from "../shared/gitWorkflow";
 import { validateWorktreeCleanupRequest, type WorktreeSize } from "../shared/worktreeCleanup";
@@ -46,20 +53,24 @@ import { measureWorktree } from "./worktreeSizes";
 import { limitResetAt } from "../shared/usageLimitRecovery";
 import { validateSecretAnswer } from "../shared/secretRequests";
 import { generateCommitMessage, gitInit, publishOwners, publishRepository } from "./gitWorkflow";
-import type { Account, AccountStatus, Harness, PhaseoSignInMethod, PhaseoSignInResult } from "../shared/workspace";
+import type { Account, AccountStatus, AgentActivity, Harness, PhaseoSignInMethod, PhaseoSignInResult } from "../shared/workspace";
+import { previewActivities, previewTask } from "../shared/activityPreview";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import { resolveNativeCommand } from "./nativeProcess";
 import { harnessVersion } from "./harnessVersion";
 import { claudeModelsFor } from "./claudeModels";
 import { resolveHarnessMaintenance } from "./harnessMaintenance";
 import { runHarnessUpdate } from "./runHarnessUpdate";
-import { resolveGrokCommand } from "./grokLaunch";
-import { grokAccountStatus } from "./grokAccountStatus";
-import { grokModelCatalog } from "./grokModelCatalog";
 import { SecretVault } from "./secretVault";
 import { stopCredentialHelper, windowsCredentialEncryption } from "./windowsCredentialEncryption";
 import { warmMcpSdk } from "./mcpSdk";
 import { signInNative } from "./accountConnections";
+import { antigravitySignIn } from "./antigravitySignIn";
+import { antigravityAccountStatus, antigravityProbe } from "./antigravityProbe";
+import { antigravityVersion, findExecutableOnPath, managedAntigravityDirectory, resolveAntigravityInstallation, setManagedAntigravityDirectory } from "./antigravityLaunch";
+import { installManagedAntigravity, latestAntigravityRelease, managedAntigravity, type AntigravityRelease } from "./antigravityInstallation";
+import { AgentCheckFailedError, AgentInstaller, agentSetupStates, isSetupHarness, type AgentSetupDeps } from "./agentSetup";
+import { pathWithVendorDirectories, runVendorInstall, vendorCliNames, vendorInstallDirectories } from "./vendorCliInstall";
 import { gitReview, gitWorkingStatus, listProjectFiles, projectRelativePath, readFilePreview, readProjectFile } from "./projectFiles";
 import { gitCommits, gitRefs, gitScopedDiff, readScopedDiffContents } from "./gitDiffScopes";
 import { turnChanges } from "./gitCheckpoints";
@@ -75,6 +86,8 @@ import { diagnosticsSection, triagePlaybook, triagePlaybookName, triageSourceRep
 import { readTraceDiagnostics } from "./diagnostics/traceDiagnostics";
 import { UsageHubs, usageHubFile } from "./usageHubs";
 import { validateUsageHubRequest } from "../shared/usageHubs";
+import { validateUsageAccessAnswer } from "../shared/usageAccess";
+import { StatusRuns, UsageAccessGate, needsUsageAccessStatus, revokedRead, statusLane, type StatusPurpose } from "./usageAccess";
 import { editorInstallations, findEditor, launchEditor, openProjectTarget } from "./projectEditors";
 import { codexModels } from "./modelCatalog";
 import { apiModelCatalog, type CatalogPageValidator } from "./apiModelCatalog";
@@ -111,11 +124,12 @@ import { branchPullRequest, forgetBranchPullRequest } from "./branchPullRequest"
 import { createPullRequest, parsePullRequestText, pullRequestPrompt, threadWorkLog, type PullRequestContext } from "./createPullRequest";
 import { OutsideAgentsMcp } from "./outsideAgentsMcp";
 import { PhoneService, type PhaseoSignIn } from "./phone/phoneService";
-import { phoneModels, phoneSetChat, startPhoneChat, type DiscoverModels, type PhoneModelSources } from "./phone/phoneHost";
+import { phoneModels, phoneSetChat, startPhoneChat, startPhoneTriage, type DiscoverModels, type PhoneModelSources } from "./phone/phoneHost";
 import { phoneFilePreview } from "./phone/phoneFiles";
 import { codeHostSettings, configureCodeHosts, removeCodeHostToken, saveCodeHostToken, saveCustomCodeHosts } from "./codeHosts";
 import { codeHostKinds, validHostName, type CodeHostKind } from "../shared/codeHosts";
 import { validateCodeHostTokenRequest } from "../shared/codeHostSettings";
+import { IssueTrackers } from "./issueTrackers";
 import { githubRepository } from "./projectPullRequests";
 import { parsePullRequestReference, pullRequestLinkSnapshot } from "../shared/pullRequestView";
 import { readGitHunks } from "./gitHunks";
@@ -130,6 +144,7 @@ import { validatePreferences } from "../shared/preferences";
 import { validateRememberedModels, type RememberedModels } from "../shared/rememberedModels";
 import { cachedConnectedHarnesses } from "./connectedHarnesses";
 import { QuitGuard, workingChats } from "./quitGuard";
+import { KeepAwake } from "./keepAwake";
 import { QuitHold } from "./quitHold";
 import { settingsProject, validateProjectUpdate } from "../shared/projectSettings";
 import { TaskNotifications } from "./taskNotifications";
@@ -146,7 +161,8 @@ const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const preloadPath = path.join(currentDirectory, "../preload/index.cjs");
 const rendererPath = path.join(currentDirectory, "../renderer/index.html");
 const developmentUrl = app.isPackaged ? undefined : process.env.PHASEO_DESKTOP_DEV_URL;
-const applicationIcon = path.join(app.getAppPath(), "assets", `icon-${developmentUrl ? "development" : "production"}.png`);
+const nightly = app.isPackaged && app.getName() === "Phaseo Nightly";
+const applicationIcon = path.join(app.getAppPath(), "assets", `icon-${developmentUrl || nightly ? "development" : "production"}.png`);
 const updateFeedUrl = resolveUpdateFeedUrl(app.isPackaged, process.env);
 let workspaceRuntime: WorkspaceRuntime;
 let appAnalytics: ReturnType<typeof createDesktopAnalytics> | undefined;
@@ -184,19 +200,77 @@ const quitGuard = new QuitGuard({
 	quit: () => app.quit(),
 });
 // "Hold the shortcut to quit": ⌘Q, or Ctrl+Q on Windows and Linux, quits once held; the window shows the hold.
+// Settings → Maintenance → Keep the computer awake while agents work. Every chat counts: scheduled tasks, Factory stages and delegated chats are chats too.
+const keepAwake = new KeepAwake({ start: () => powerSaveBlocker.start("prevent-app-suspension"), stop: id => { if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id); } });
+const updateKeepAwake = (tasks = workspaceRuntime?.store.getOverview().tasks) => { if (workspaceRuntime && tasks && !shutdownStarted) keepAwake.update(workspaceRuntime.store.getPreferences().threads.keepAwake && workingChats(tasks) > 0); };
 const quitHold = new QuitHold({ mac: process.platform === "darwin", enabled: () => workspaceRuntime?.store.getPreferences().chat.quitConfirmation === "hold", quit: () => quitGuard.quitNow() });
 const quitHoldInput = (input: Electron.Input, window: BrowserWindow) => quitHold.input(input, state => { if (!window.isDestroyed()) window.webContents.send("desktop:quit-hold", state); });
 const signIns = new Map<string, AbortController>();
+/** Antigravity sign-ins waiting for the code its sign-in page shows, by account. */
+const signInCodes = new Map<string, (code: string) => void>();
+/** The signed-in Antigravity profile a chat or check uses when none is named: the first active one. */
+const antigravityProfile = (accountId?: string) => workspaceRuntime.store.getAccounts().find(value => value.harness === "antigravity" && value.kind === "native" && !value.archived && (accountId ? value.id === accountId : value.configured));
 const phaseoSignIns = new Map<number, AbortController>();
 const modelChecks = new Map<Harness, number>();
 const nativeCatalogChecks = new Set<AbortController>();
 const mcpPromptChecks = new Map<string, { controller: AbortController; taskId: string; senderId: number }>();
 let harnessUpdate: { harness: "codex" | "claude" | "pi"; controller: AbortController; completed: Promise<void> } | undefined;
 const accountChecks = new Map<string, AbortController>();
-/** A status check already running answers anyone who asks again (the sidebar and Usage & limits both read limits). */
-const accountStatusRuns = new Map<string, Promise<AccountStatus>>();
+/** A status check already running answers anyone who asks again for the same purpose (the sidebar and Usage & limits both read limits). */
+const accountStatusRuns = new StatusRuns<AccountStatus>();
+/** Whether the person allowed reading each agent's usage; refusing stops the reads it tracks (main/usageAccess.ts). */
+const usageAccess = new UsageAccessGate({
+	load: () => workspaceRuntime.store.getPreferences().usageAccess,
+	save: access => { workspaceRuntime.store.savePreferences({ ...workspaceRuntime.store.getPreferences(), usageAccess: access }); },
+	accounts: () => workspaceRuntime.store.getAccounts(),
+	broadcast: change => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:usage-access-changed", change); },
+});
 const agentChecks = new Map<string, AbortController>();
 let credentialVault: SecretVault;
+let issueTrackers: IssueTrackers | undefined;
+let browserBridge: BrowserBridge | undefined;
+let userBrowserService: UserBrowser | undefined;
+/** The apps (Claude Code, Cursor…) allowed to use Your browser as an MCP server, each with its own token, kept in the vault. */
+const otherAppsKey = "user-browser-mcp-apps";
+let otherAppsList: OtherApps | undefined;
+const userBrowserExtensionFolder = () => path.join(app.getPath("userData"), "browser-extension");
+const userBrowserExtensionFiles = ["manifest.json", "background.js", "popup.html", "popup.js", "icon.png"];
+let bundledExtensionVersion: string | undefined;
+function userBrowserStatus(): UserBrowserStatus {
+	if (!browserBridge) return { available: false, listening: false, browsers: [] };
+	if (bundledExtensionVersion === undefined) { try { bundledExtensionVersion = String((JSON.parse(readFileSync(path.join(app.getAppPath(), "browser-extension", "manifest.json"), "utf8")) as { version?: unknown }).version ?? ""); } catch { bundledExtensionVersion = ""; } }
+	const status = browserBridge.status(), otherApps = workspaceRuntime?.store.getPreferences().browser.yourBrowser.otherApps ?? "off";
+	return { available: true, ...status, extensionFolder: userBrowserExtensionFolder(), ...(bundledExtensionVersion ? { extensionVersion: bundledExtensionVersion } : {}), ...(otherApps !== "off" && otherAppsList && status.port ? { otherApps: { url: `http://127.0.0.1:${status.port}/mcp`, apps: otherAppsList.list() } } : {}) };
+}
+ipcMain.handle("desktop:user-browser", async (event, command: unknown) => {
+	if (!senderWindow(event)) throw new Error("Untrusted browser request.");
+	const input = command && typeof command === "object" ? command as { type?: unknown; keyId?: unknown; id?: unknown } : {};
+	if (!browserBridge) throw new Error("Phaseo is still starting.");
+	switch (input.type) {
+		case "status": await browserBridge.start(); break;
+		case "pair": await browserBridge.start(); browserBridge.pair(); break;
+		case "cancel-pairing": browserBridge.cancelPairing(); break;
+		case "forget": if (typeof input.keyId !== "string") throw new Error("Invalid browser."); await browserBridge.forget(input.keyId); break;
+		case "connect-app": {
+			if (!otherAppsList) throw new Error("Phaseo is still starting.");
+			await browserBridge.start();
+			// The new app's token goes back once, to be copied into its settings; status never carries tokens.
+			return { ...userBrowserStatus(), newApp: otherAppsList.create() };
+		}
+		case "forget-app": if (typeof input.id !== "string") throw new Error("Invalid app."); otherAppsList?.remove(input.id); break;
+		case "setup": {
+			// The extension ships inside the app (perhaps in the asar), so it is copied to a folder the browser can load unpacked.
+			const folder = userBrowserExtensionFolder();
+			await mkdir(folder, { recursive: true });
+			for (const file of userBrowserExtensionFiles) await copyFile(path.join(app.getAppPath(), "browser-extension", file), path.join(folder, file));
+			await browserBridge.start();
+			void shell.openPath(folder);
+			break;
+		}
+		default: throw new Error("Unknown browser request.");
+	}
+	return userBrowserStatus();
+});
 let outsideAgents: OutsideAgentsMcp | undefined;
 let phoneService: PhoneService | undefined;
 let terminalService: TerminalService;
@@ -255,10 +329,14 @@ ipcMain.handle("workspace:autopilot-log", event => { if (!senderWindow(event)) t
 ipcMain.handle("workspace:global-instructions", event => { if (!senderWindow(event)) throw new Error("Untrusted instruction request."); return globalInstructions.read(); });
 ipcMain.handle("workspace:save-global-instructions", (event, edit: unknown) => { if (!senderWindow(event) || shutdownStarted) throw new Error("Instruction editing is unavailable."); return globalInstructions.save(edit); });
 ipcMain.handle("workspace:preferences", event => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); return { preferences: workspaceRuntime.store.getPreferences(), notificationsSupported: Notification.isSupported() }; });
-ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...workspaceRuntime.store.getPreferences(), ...value })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
+ipcMain.handle("workspace:save-preferences", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid preferences request."); if (!value || typeof value !== "object") throw new Error("Invalid workspace preferences."); const current = workspaceRuntime.store.getPreferences(); const preferences = workspaceRuntime.store.savePreferences(validatePreferences({ ...current, ...value, usageAccess: current.usageAccess })); taskNotifications.configure(preferences); workspaceRuntime.limitPreferencesChanged(); updateKeepAwake(); appAnalytics?.configure(preferences.analyticsEnabled); return preferences; });
 ipcMain.handle("workspace:mcp", (event, value: unknown) => {
 	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
 	return workspaceRuntime.mcp(validateMcpCommand(value));
+});
+ipcMain.handle("workspace:agent-mcp-servers", event => {
+	if (!senderWindow(event)) throw new Error("Invalid MCP request.");
+	return workspaceRuntime.agentMcpServers();
 });
 ipcMain.handle("workspace:terminals", event => {
 	if (!senderWindow(event)) throw new Error("Invalid terminal request.");
@@ -274,6 +352,7 @@ function terminalCommand(command: unknown) {
 	return terminalService.command(command);
 }
 ipcMain.handle("workspace:link-title", (event, value: unknown) => { if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid link."); return linkTitle(value); });
+ipcMain.handle("workspace:remote-image", (event, value: unknown) => { if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid image."); return remoteImage(value); });
 ipcMain.handle("workspace:open-link", async (event, value: unknown) => {
 	if (!senderWindow(event) || typeof value !== "string") throw new Error("Invalid link.");
 	const url = new URL(value);
@@ -464,7 +543,8 @@ ipcMain.handle("workspace:usage-folders", async (event, request: unknown) => {
 	} else if (type === "remove" && typeof directory === "string") store.saveAddedTranscriptFolders(added.filter(folder => folder.directory !== directory));
 	else if (type !== "list") throw new Error("Invalid usage request.");
 	const folders = transcriptFolders(store.getAccounts(), store.addedTranscriptFolders());
-	return Promise.all(folders.map(async (folder: TranscriptFolder) => ({ ...folder, files: (await transcriptFiles(folder)).length })));
+	// A folder whose agent has no usage access is listed but not opened.
+	return Promise.all(folders.map(async (folder: TranscriptFolder) => usageAccess.allowed(folder.harness) ? { ...folder, files: (await transcriptFiles(folder)).length } : { ...folder, files: 0, needsUsageAccess: true as const }));
 });
 /** Pull requests you opened and merged since a day, asked of GitHub at most every five minutes per day. */
 const pullRequestCountCache = new Map<string, { at: number; counts: Promise<{ opened: number; merged: number } | undefined> }>();
@@ -477,6 +557,8 @@ function usagePullRequests(since: string) {
 	return counts;
 }
 function discoverDesktopModels(harness: Harness, accountId?: string, projectId?: string, force = false) {
+	// A retired agent (Grok CLI) would otherwise fall through to the Codex catalogue below, e.g. from a phone's settings change.
+	if (retiredHarnesses.includes(harness)) return Promise.reject(new Error("Grok CLI is no longer supported. Choose Grok Build or another agent."));
 	return span("models.discover", { harness, force }, () => {
 		if (harness === "phaseo") return discoverModels(harness, accountId, projectId, force);
 		// Counted here rather than per request, so a background refresh also holds off a harness update.
@@ -496,18 +578,23 @@ async function discoverModels(harness: Harness, accountId: string | undefined, p
 			const key = { endpoint: account.endpoint ?? "", accountId: account.id }, fetchModels = async (validators?: CatalogPageValidator[]) => apiModelCatalog(account, await credentialVault.get(account.secretId ?? account.id), validators);
 			return await (force ? modelCatalogCache.refresh(key, fetchModels) : modelCatalogCache.get(key, fetchModels));
 		}
-		if (harness === "cursor") { if (!account || account.archived) throw new Error("Choose a connected Cursor account."); return await cursorModels(await credentialVault.get(account.secretId ?? account.id)); }
+		if (harness === "cursor") { if (!account || account.archived) throw new Error("Choose a connected Grok Build account."); return await cursorModels(await credentialVault.get(account.secretId ?? account.id)); }
 		if (harness === "opencode") return await openCodeModels(cwd, await workspaceRuntime.openCode.connect());
 		if (harness === "pi") return await piModels(cwd);
 		if (harness === "claude") {
 			const [aliases, version] = await Promise.all([claudeNativeModels(cwd, AbortSignal.any([AbortSignal.timeout(15000), modelDiscovery.signal]), account), resolveNativeCommand("claude").then(command => harnessVersion(command, app.getPath("userData"))).catch(() => undefined)]);
 			return claudeModelsFor(aliases, version);
 		}
-		if (harness === "grok") return await grokModelCatalog(cwd, account);
+		if (harness === "antigravity") {
+			const profile = account ?? antigravityProfile(); if (!profile) throw new Error("Sign in to an Antigravity account in Settings → Accounts.");
+			const probe = await antigravityProbe(profile, AbortSignal.any([AbortSignal.timeout(30000), modelDiscovery.signal]));
+			if (probe.status.authenticated !== true) throw new Error("Sign in to this Antigravity account in Settings → Accounts.");
+			return probe.models;
+		}
 		return await codexModels(cwd, account);
 }
 async function modelRequest(event: Electron.IpcMainInvokeEvent, harness: unknown, accountId: unknown, projectId: unknown, force: boolean) {
-	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "grok"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
+	if (!senderWindow(event) || !["codex", "claude", "phaseo", "opencode", "pi", "cursor", "antigravity"].includes(String(harness)) || (accountId !== undefined && typeof accountId !== "string") || (projectId !== undefined && typeof projectId !== "string")) throw new Error("Model discovery is unavailable for this harness.");
 	workspaceRuntime.assertHarnessAvailable(harness as Harness);
 	return await discoverDesktopModels(harness as Harness, accountId as string | undefined, projectId as string | undefined, force);
 }
@@ -529,8 +616,11 @@ app.on("before-quit", event => {
 	event.preventDefault();
 	if (shutdownStarted || quitGuard.intercept()) return;
 	shutdownStarted = true;
+	keepAwake.close();
 	void stopCredentialHelper();
 	browserHost.downloads.close();
+	browserBridge?.close();
+	userBrowserService?.stop();
 	diagnostics.close();
 	missionService?.close();
 	if (settleTimer) clearInterval(settleTimer);
@@ -553,13 +643,14 @@ app.on("before-quit", event => {
 	const deadline = setTimeout(() => { console.error("Shutdown timed out; quitting anyway."); stopTracing(); shutdownComplete = true; app.exit(0); }, 10_000);
 	// Factory saves its running stages as interrupted before the runtime stops their threads.
 	const factoryClosed = (factoryService?.shutdown() ?? Promise.resolve()).catch(() => { console.error("Factory shutdown failed."); });
-	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
+	void Promise.allSettled([factoryClosed.then(() => Promise.allSettled([outsideAgents?.stop(), phoneService?.stop()])).then(() => workspaceRuntime.close()).catch(() => { console.error("Workspace shutdown failed."); }), harnessUpdate?.completed, agentInstaller.settle(), closeBackgroundCommands(), closePhaseoMcpPool(), appAnalytics?.close()]).finally(() => { clearTimeout(deadline); stopTracing(); shutdownComplete = true; app.quit(); });
 });
 
 ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string") throw new Error("Invalid sign-in request.");
 	const account = workspaceRuntime.store.getAccounts().find(value => value.id === id);
 	if (!account) throw new Error("Account no longer exists.");
+	if (retiredHarnesses.includes(account.harness)) throw new Error("Grok CLI is no longer supported. Add a Grok Build account instead.");
 	if (account.kind !== "native" || account.archived) throw new Error("Choose an active native account for sign-in.");
 	if (signIns.has(id) || accountChecks.has(id)) throw new Error("Sign-in or an account check is already in progress.");
 	const releaseAccount = workspaceRuntime.beginAccountSignIn(id);
@@ -573,19 +664,27 @@ ipcMain.handle("workspace:sign-in", async (event, id: unknown) => {
 			if (shutdownStarted || controller.signal.aborted) { credentialVault.remove(newSecret); throw new Error("Sign-in cancelled."); }
 			current.secretId = newSecret; current.configured = true;
 			try { workspaceRuntime.store.saveAccount(current); } catch (error) { credentialVault.remove(newSecret); throw error; } credentialVault.remove(oldSecret);
+		} else if (account.harness === "antigravity") {
+			await antigravitySignIn(account, url => shell.openExternal(url), submit => signInCodes.set(id, submit), controller.signal);
+			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
+			const { status } = await antigravityProbe(account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+			if (status.authenticated !== true) throw new Error("Antigravity did not confirm this profile is signed in.");
+			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
+			const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (!current) throw new Error("Account no longer exists.");
+			current.configured = true; workspaceRuntime.store.saveAccount(current);
 		} else {
 			await signInNative(account, url => shell.openExternal(url), controller.signal);
 			if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
-			if (account.harness === "grok") {
-				const status = await grokAccountStatus(account.configDirectory!, account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
-				if (status.authenticated !== true) throw new Error("Grok did not confirm this profile is signed in.");
-				if (shutdownStarted || controller.signal.aborted) throw new Error("Sign-in cancelled.");
-			}
 			const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (!current) throw new Error("Account no longer exists.");
 			current.configured = true; workspaceRuntime.store.saveAccount(current);
 		}
 		const state = workspaceRuntime.store.getOverview(); workspaceRuntime.onChange(state); return state;
-	} finally { signIns.delete(id); releaseAccount(); }
+	} finally { signIns.delete(id); signInCodes.delete(id); releaseAccount(); }
+});
+ipcMain.handle("workspace:sign-in-code", (event, id: unknown, code: unknown) => {
+	if (!senderWindow(event) || typeof id !== "string" || typeof code !== "string" || code.length > 8192) throw new Error("Invalid sign-in code.");
+	const submit = signInCodes.get(id); if (!submit) throw new Error("This sign-in is not waiting for a code. Start sign-in again.");
+	submit(code); signInCodes.delete(id);
 });
 ipcMain.handle("workspace:cancel-sign-in", (event, id: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string") throw new Error("Invalid sign-in request.");
@@ -598,27 +697,50 @@ ipcMain.handle("workspace:usage-hubs", async (event, request: unknown) => {
 	if (!usageHubs) throw new Error("Usage hubs are not ready yet.");
 	return usageHubs.request(validateUsageHubRequest(request));
 });
-ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown) => {
-	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "grok") || (id !== undefined && typeof id !== "string")) throw new Error("Invalid account status request.");
-	return accountStatus(harness, id as string | undefined);
+ipcMain.handle("workspace:account-status", async (event, harness: unknown, id: unknown, purpose: unknown) => {
+	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "cursor" && harness !== "antigravity") || (id !== undefined && id !== null && typeof id !== "string") || (purpose !== undefined && purpose !== null && purpose !== "limits")) throw new Error("Invalid account status request.");
+	return accountStatus(harness, typeof id === "string" ? id : undefined, purpose === "limits" ? "limits" : "status");
 });
-/** Whether a CLI (or one of its accounts) is signed in, as Settings checks it; concurrent checks of one key share a run. */
-function accountStatus(harness: "codex" | "claude" | "cursor" | "grok", id?: string) {
+/** Allows or refuses reading an agent's usage. Refusing stops its reads in progress; allowing Claude Code or Codex reads their history. */
+ipcMain.handle("workspace:usage-access", (event, provider: unknown, answer: unknown) => {
+	if (!senderWindow(event) || shutdownStarted) throw new Error("Invalid usage access request.");
+	const change = validateUsageAccessAnswer(provider, answer), access = usageAccess.set(change.provider, change.answer);
+	if (change.provider === "claude" || change.provider === "codex") { if (change.answer === "denied") transcriptScanner?.revoke(change.provider); else void transcriptScanner?.scan(true).catch(() => {}); }
+	return access;
+});
+/**
+ * Whether a CLI (or one of its accounts) is signed in, as Settings checks it, and its limits when usage access allows;
+ * concurrent checks of one key and purpose share a run. `limits` (the limit views) starts nothing without usage access;
+ * `sign-in` (pickers and phones) never reads limits, so turning access off never cancels it.
+ */
+function accountStatus(harness: "codex" | "claude" | "cursor" | "antigravity", id?: string, purpose: StatusPurpose = "status") {
+	if (harness === "antigravity" && !id) throw new Error("Choose an Antigravity account to check.");
 	const account = id ? workspaceRuntime.store.getAccounts().find(value => value.id === id && value.harness === harness && (value.kind === "native" || harness === "cursor")) : undefined;
 	if (id && !account) throw new Error("Account no longer exists.");
 	workspaceRuntime.assertHarnessAvailable(harness);
-	const key = id ?? harness; const running = accountStatusRuns.get(key); if (running) return running;
+	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
+	const key = id ?? harness;
+	return accountStatusRuns.run(key, () => statusLane(purpose, usageAccess.allowed(harness), usageAccess.generation(harness)), () => startAccountStatus(harness, key, account, purpose));
+}
+function startAccountStatus(harness: "codex" | "claude" | "cursor" | "antigravity", key: string, account: Account | undefined, purpose: StatusPurpose) {
+	const id = account?.id;
+	// A limits check that waited behind another one asks again, in case access was turned off meanwhile.
+	if (purpose === "limits" && !usageAccess.allowed(harness)) return Promise.resolve(needsUsageAccessStatus());
 	if (accountChecks.has(key) || (id && signIns.has(id))) throw new Error("An account check or sign-in is already in progress.");
 	const controller = new AbortController(); accountChecks.set(key, controller);
+	// Limits are read only with usage access, and turning it off mid-check stops the check.
+	const readLimits = purpose !== "sign-in" && usageAccess.allowed(harness), untrack = readLimits ? usageAccess.track(harness, controller) : () => {};
 	const run = (async () => {
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
 		const cwd = account?.configDirectory ?? app.getPath("userData");
-		const status = harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : harness === "grok" ? await grokAccountStatus(cwd, account, signal) : await nativeAccountStatus(harness, cwd, account, signal);
+		let status: AccountStatus;
+		try { status = harness === "antigravity" ? await antigravityAccountStatus(account!, controller.signal, readLimits) : harness === "cursor" ? await cursorAccountStatus(account?.configured ? await credentialVault.get(account.secretId ?? account.id) : undefined) : await nativeAccountStatus(harness, cwd, account, signal, readLimits); }
+		catch (error) { if (revokedRead(controller.signal)) return needsUsageAccessStatus(); throw error; }
+		if (revokedRead(controller.signal)) return needsUsageAccessStatus();
 		if (shutdownStarted) throw new Error("The workspace is shutting down.");
 		if (account && status.authenticated !== null) { const current = workspaceRuntime.store.getAccounts().find(value => value.id === account.id); if (current) { current.configured = status.authenticated; workspaceRuntime.store.saveAccount(current); workspaceRuntime.onChange(workspaceRuntime.store.getOverview()); } }
 		return status;
-	})().finally(() => { accountChecks.delete(key); accountStatusRuns.delete(key); });
-	accountStatusRuns.set(key, run);
+	})().finally(() => { untrack(); accountChecks.delete(key); });
 	return run;
 }
 ipcMain.handle("workspace:check-agent", async (event, id: unknown) => {
@@ -680,7 +802,15 @@ ipcMain.handle("workspace:mcp-prompts", async (event, id: unknown, request: unkn
  const abort = () => controller.abort(); event.sender.once("destroyed", abort);
  try {
   if (!task.projectId) await mkdir(cwd, { recursive: true });
-  return await new McpPromptCatalogService(await workspaceRuntime.resolvedMcpConnections(task.projectId), cwd, task.projectId).request(request, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+  // The deadline covers reading sign-ins too, and a cancelled request stops waiting for them (a shared refresh carries on).
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
+  const connections = await new Promise<Awaited<ReturnType<typeof workspaceRuntime.resolvedMcpConnections>>>((resolve, reject) => {
+   const stop = () => reject(new Error("MCP prompt loading was cancelled or timed out."));
+   if (signal.aborted) { stop(); return; }
+   signal.addEventListener("abort", stop, { once: true });
+   workspaceRuntime.resolvedMcpConnections(task.projectId, task.mcpServers).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+  return await new McpPromptCatalogService(connections, cwd, task.projectId).request(request, signal);
  } finally { event.sender.removeListener("destroyed", abort); mcpPromptChecks.delete(requestId); nativeCatalogChecks.delete(controller); }
 });
 ipcMain.handle("workspace:search-files", (event, id: unknown, query: unknown) => { const root = projectRoot(event, id); return span("files.search", undefined, () => searchProjectFiles(root, query as string)); });
@@ -772,6 +902,15 @@ ipcMain.handle("workspace:code-host-token-remove", (event, kind: unknown, host: 
 	removeCodeHostToken(kind as CodeHostKind, host);
 	return codeHostSettings();
 });
+/** Settings ▸ Issue trackers and the Issues page. Every tracker call runs here; keys never reach the window. */
+function trackers(event: Electron.IpcMainInvokeEvent) { if (!senderWindow(event) || !issueTrackers) throw new Error("Invalid request."); return issueTrackers; }
+const issueProjects = () => workspaceRuntime.store.getProjects().filter(project => { try { workspaceRuntime.assertProjectAvailable(project.id); return true; } catch { return false; } });
+ipcMain.handle("workspace:issue-trackers", event => trackers(event).settings());
+ipcMain.handle("workspace:issue-tracker-connect", (event, request: unknown) => { if (shutdownStarted) throw new Error("The workspace is shutting down."); return trackers(event).connect(request); });
+ipcMain.handle("workspace:issue-tracker-disconnect", (event, id: unknown) => trackers(event).disconnect(id));
+ipcMain.handle("workspace:issue-directory", (event, query: unknown) => { const service = trackers(event); return span("issues.directory", undefined, () => service.directory(issueProjects(), query)); });
+ipcMain.handle("workspace:tracker-issue", (event, ref: unknown) => { const service = trackers(event); return span("issues.read", undefined, () => service.issue(issueProjects(), ref)); });
+ipcMain.handle("workspace:tracker-issue-comment", (event, ref: unknown, body: unknown) => { const service = trackers(event); if (shutdownStarted) throw new Error("The workspace is shutting down."); return service.comment(issueProjects(), ref, body); });
 ipcMain.handle("workspace:code-host-servers", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid request."); saveCustomCodeHosts(value); return codeHostSettings(); });
 ipcMain.handle("workspace:project-repository", async (event, id: unknown) => {
 	const root = projectRoot(event, id);
@@ -911,12 +1050,20 @@ ipcMain.handle("workspace:checkpoint-changes", (event, taskId: unknown, messageI
 ipcMain.handle("workspace:task", (event, id: unknown) => {
 	if (shutdownStarted) return;
 	if (!senderWindow(event) || typeof id !== "string" || !id || id.length > 200) throw new Error("Invalid task request.");
-	return workspaceRuntime.store.getTaskView(id);
+	// The window gets long tool output and reasoning of finished turns as previews; a row reads the rest when opened.
+	const store = workspaceRuntime.store;
+	return previewTask(store.getTaskView(id, store.getPreferences().chat.historyPageSize), store.lastUserId(id));
 });
 ipcMain.handle("workspace:conversation-page", (event, query: unknown) => {
 	if (shutdownStarted) return;
 	if (!senderWindow(event)) throw new Error("Untrusted workspace request.");
-	return workspaceRuntime.store.conversationPage(query);
+	const store = workspaceRuntime.store, page = store.conversationPage(query), taskId = (query as { taskId: string }).taskId;
+	return page.kind === "activities" ? { ...page, entries: previewActivities(page.entries as AgentActivity[], store.lastUserId(taskId)) ?? [] } : { ...page, activities: previewActivities(page.activities, store.lastUserId(taskId)) };
+});
+ipcMain.handle("workspace:activity-text", (event, taskId: unknown, activityId: unknown) => {
+	if (shutdownStarted) return;
+	if (!senderWindow(event) || typeof taskId !== "string" || typeof activityId !== "string" || !taskId || !activityId || taskId.length > 200 || activityId.length > 400) throw new Error("Invalid activity request.");
+	return workspaceRuntime.store.activityText(taskId, activityId);
 });
 ipcMain.handle("workspace:conversation-find", (event, query: unknown) => {
 	if (shutdownStarted) return;
@@ -1024,21 +1171,32 @@ ipcMain.handle("workspace:clone-project", async (event, url: unknown) => {
 const triageBuild = (): TriageBuild => ({ version: app.getVersion(), ...buildStamp, platform: process.platform, osRelease: release(), arch: process.arch, electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, packaged: app.isPackaged });
 /** Where filed issues and offered pull requests go; PHASEO_TRIAGE_REPOSITORY points them at a test repository. */
 const triageRepository = () => /^[\w.-]+\/[\w.-]+$/.test(process.env.PHASEO_TRIAGE_REPOSITORY ?? "") ? process.env.PHASEO_TRIAGE_REPOSITORY! : triageSourceRepository;
-let triagePreparing: Promise<{ projectId: string }> | undefined;
+const triagePreparing = new Map<string, Promise<{ projectId: string; commit: string; exact: boolean }>>();
+/**
+ * The source at `commit` (main without one) as a triage project. A second request for the same commit while the first
+ * is fetching waits for it rather than fetching again into the same folder. `name` names a new project; the window's
+ * own triage renames it every time, a phone's keeps the name of a checkout the window already made. The commit and
+ * whether it is the exact build always come from this fetch, never from an earlier request into the same folder.
+ */
+function prepareTriageProject(commit: string | undefined, version: string, name: string, rename: boolean) {
+	const key = commit ?? "main";
+	const pending = triagePreparing.get(key) ?? span("triage.prepare", { exact: Boolean(commit) }, async () => {
+		const checkout = await prepareTriageCheckout(path.join(app.getPath("userData"), "triage"), commit);
+		const project = workspaceRuntime.store.addProject(checkout.directory);
+		const named = rename || !project.triage;
+		if (named) project.name = name;
+		project.triage = { version: named ? version : project.triage!.version, commit: checkout.commit, exact: checkout.exact, repository: triageRepository() };
+		workspaceRuntime.store.saveProject(project);
+		return { projectId: project.id, commit: checkout.commit, exact: checkout.exact };
+	}).finally(() => { triagePreparing.delete(key); });
+	triagePreparing.set(key, pending);
+	return pending;
+}
 // Triage: the running build's source as a project, for a Code chat that debugs the app itself.
 ipcMain.handle("workspace:triage-prepare", async (event): Promise<TriagePreparation> => {
 	if (!senderWindow(event) || shutdownStarted) throw new Error("Untrusted workspace request.");
-	// A second request while the first is fetching waits for it rather than fetching again.
-	triagePreparing ??= span("triage.prepare", { exact: Boolean(buildStamp.commit) }, async () => {
-		const checkout = await prepareTriageCheckout(path.join(app.getPath("userData"), "triage"), buildStamp.commit);
-		const project = workspaceRuntime.store.addProject(checkout.directory);
-		const { version } = triageBuild();
-		project.name = `Phaseo ${version} source`;
-		project.triage = { version, commit: checkout.commit, exact: checkout.exact, repository: triageRepository() };
-		workspaceRuntime.store.saveProject(project);
-		return { projectId: project.id };
-	}).finally(() => { triagePreparing = undefined; });
-	const { projectId } = await triagePreparing;
+	const { version } = triageBuild();
+	const { projectId } = await prepareTriageProject(buildStamp.commit, version, `Phaseo ${version} source`, true);
 	const workspace = workspaceRuntime.store.getOverview(); workspaceRuntime.onChange(workspace);
 	const triage = workspaceRuntime.store.getProjects().find(project => project.id === projectId)!.triage!;
 	return { workspace, projectId, build: triageBuild(), triage, playbook: triagePlaybookName() };
@@ -1065,6 +1223,22 @@ ipcMain.handle("workspace:update-project", (event, value: unknown) => {
 	if (!senderWindow(event) || shutdownStarted) throw new Error("Invalid project request.");
 	return workspaceRuntime.updateProject(validateProjectUpdate(value));
 });
+const projectRequestId = (value: unknown) => { if (typeof value !== "string" || !value || value.length > 200) throw new Error("Invalid project request."); return value; };
+ipcMain.handle("workspace:project-folder-state", (event, id: unknown) => {
+	if (!senderWindow(event)) throw new Error("Invalid project request.");
+	return workspaceRuntime.projectFolderState(projectRequestId(id));
+});
+// Choose folder… for a project whose folder is missing; the runtime checks the chosen folder.
+ipcMain.handle("workspace:relink-project", async (event, id: unknown) => {
+	const window = senderWindow(event);
+	if (!window || shutdownStarted) throw new Error("Invalid project request.");
+	const project = workspaceRuntime.store.getProjects().find(value => value.id === projectRequestId(id));
+	if (!project) throw new Error("Project no longer exists.");
+	const parent = path.dirname(project.directory);
+	const result = await dialog.showOpenDialog(window, { properties: ["openDirectory"], title: `Choose the folder for ${project.name}`, buttonLabel: "Choose folder", ...existingFolder(parent) ? { defaultPath: parent } : {} });
+	if (result.canceled || !result.filePaths[0]) return undefined;
+	return workspaceRuntime.relinkProject(project.id, path.resolve(result.filePaths[0]));
+});
 ipcMain.handle("workspace:paste-image", async (event, id: unknown, name: unknown, data: unknown) => {
 	if (!senderWindow(event) || typeof id !== "string" || typeof name !== "string" || name.length > 200 || !(data instanceof Uint8Array) || data.byteLength > 10 * 1024 * 1024 || shutdownStarted) throw new Error("Invalid pasted image.");
 	if (workspaceRuntime.store.getTask(id).archived) throw new Error("Restore this chat before attaching images.");
@@ -1089,7 +1263,8 @@ ipcMain.handle("workspace:choose-attachments", async (event, id: unknown) => {
 	if (result.filePaths.length > 10) throw new Error("Choose up to 10 attachments.");
 	if (shutdownStarted) throw new Error("The workspace is shutting down.");
 	const imported = await Promise.allSettled(result.filePaths.map(filename => workspaceRuntime.attachments.import(id, filename)));
-	return { attachments: imported.flatMap(value => value.status === "fulfilled" ? [value.value] : []), errors: imported.flatMap(value => value.status === "rejected" ? [value.reason instanceof Error ? value.reason.message : "Attachment import failed."] : []) };
+	// A file over the limit goes in as its path where the agent can read it from disk (Code and Plan chats).
+	return sortChosenAttachments(imported, readsLocalFiles(workspaceRuntime.store.getTask(id)));
 });
 ipcMain.handle("workspace:mcp-prompt-attachments", async (event, id: unknown, messages: unknown) => {
  if (!senderWindow(event) || typeof id !== "string") throw Error("Invalid prompt attachment request.");
@@ -1128,10 +1303,10 @@ ipcMain.handle("workspace:save-attachment", async (event, taskId: unknown, id: u
 	return true;
 });
 function harnessInstallations() {
-	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "grok"] as const).map(async harness => {
+	return Promise.all((["codex", "claude", "opencode", "pi", "cursor", "antigravity"] as const).map(async harness => {
 		try {
+			if (harness === "antigravity") return { harness, installed: true, version: await antigravityVersion() };
 			if (harness === "cursor") return { harness, installed: true, version: "SDK 1.0.31" };
-			if (harness === "grok") return { harness, installed: true, version: await harnessVersion(await resolveGrokCommand(), app.getPath("userData")) };
 			if (harness === "opencode") { const command = await resolveOpenCodeCommand(app.getPath("userData")); return { harness, installed: true, version: command.version }; }
 			const command = await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : harness === "pi" ? piEntries : undefined);
 			const version = await harnessVersion(command, app.getPath("userData"));
@@ -1149,7 +1324,8 @@ ipcMain.handle("workspace:installations", async event => {
 // One check of the local agents for the window's pickers and for phones (see connectedHarnesses.ts).
 const connectedLocalHarnesses = cachedConnectedHarnesses({
 	installations: harnessInstallations,
-	authenticated: async harness => (await accountStatus(harness)).authenticated === true,
+	authenticated: async harness => (await accountStatus(harness, undefined, "sign-in")).authenticated === true,
+	signedInProfile: () => Boolean(antigravityProfile()),
 	models: async harness => { workspaceRuntime.assertHarnessAvailable(harness); return await discoverDesktopModels(harness); },
 });
 ipcMain.handle("workspace:connected-harnesses", async (event, force: unknown) => {
@@ -1167,6 +1343,7 @@ ipcMain.handle("workspace:update-harness", async (event, harness: unknown) => {
 	if (!senderWindow(event) || (harness !== "codex" && harness !== "claude" && harness !== "pi")) throw new Error("Invalid harness update request.");
 	if (shutdownStarted) throw new Error("The workspace is shutting down.");
 	if (harnessUpdate) throw new Error("A harness update is already in progress.");
+	if (agentInstaller.busy()) throw new Error("Finish the install on the Welcome page first.");
 	if (modelChecks.has(harness)) throw new Error("Finish this harness's catalog check before updating it.");
 	const accounts = workspaceRuntime.store.getAccounts();
 	if ([...accountChecks.keys()].some(key => key === harness || accounts.some(account => account.id === key && account.harness === harness))) throw new Error("Finish this harness's account check before updating it.");
@@ -1192,6 +1369,58 @@ ipcMain.handle("workspace:harness-update-status", event => {
 	return harnessUpdate?.harness;
 });
 
+// The Welcome page: install and sign in to Claude Code, Codex and Antigravity. Vendor scripts put their CLIs in
+// per-user folders that a running app's PATH lacks, so those are added, and Phaseo's own agy copy lives in user data.
+process.env.PATH = pathWithVendorDirectories(process.env.PATH, vendorInstallDirectories(process.platform, homedir(), process.env));
+setManagedAntigravityDirectory(path.join(app.getPath("userData"), "tools", "antigravity", `${process.platform}-${process.arch}`));
+let antigravityRelease: { at: number; release?: AntigravityRelease } | undefined;
+const agentSetupDeps: AgentSetupDeps = {
+	// Not found (no executable, or no file on a POSIX PATH) is a missing CLI; a version check that fails or times out is not.
+	version: async harness => {
+		const launch = await resolveNativeCommand(harness, harness === "codex" ? "@openai/codex/bin/codex.js" : undefined);
+		if (process.platform !== "win32" && !findExecutableOnPath(harness)) throw new Error(`${vendorCliNames[harness]} is not installed.`);
+		try { return await harnessVersion(launch, app.getPath("userData")); }
+		catch { throw new AgentCheckFailedError(`Phaseo found ${vendorCliNames[harness]} but couldn't check its version. Check again in a moment.`); }
+	},
+	antigravity: () => resolveAntigravityInstallation(),
+	signedIn: async harness => {
+		if (workspaceRuntime.store.getAccounts().some(account => account.harness === harness && account.kind === "native" && account.configured && !account.archived)) return true;
+		// Codex and Claude Code also run on the login already on this computer; Antigravity only on Phaseo profiles.
+		return harness !== "antigravity" && (await accountStatus(harness)).authenticated === true;
+	},
+	// Google's manifest, read at most hourly; a failed read is retried next time.
+	latestAntigravity: async () => {
+		if (antigravityRelease && Date.now() - antigravityRelease.at < 3_600_000) return antigravityRelease.release;
+		const release = await latestAntigravityRelease();
+		antigravityRelease = release ? { at: Date.now(), release } : undefined;
+		return release;
+	},
+	runScript: (harness, signal) => runVendorInstall(harness, { signal, cwd: homedir() }),
+	installManaged: (release, signal, onProgress) => installManagedAntigravity({ directory: managedAntigravityDirectory()!, release, signal, onProgress }),
+	managedVersion: () => { const directory = managedAntigravityDirectory(); return directory ? managedAntigravity(directory)?.version : undefined; },
+};
+const agentInstaller = new AgentInstaller(agentSetupDeps);
+ipcMain.handle("workspace:agent-setup", async event => {
+	if (!senderWindow(event)) throw new Error("Untrusted workspace request.");
+	return agentSetupStates(agentSetupDeps);
+});
+ipcMain.handle("workspace:install-agent", async (event, harness: unknown, action: unknown) => {
+	if (!senderWindow(event) || !isSetupHarness(harness) || (action !== "install" && action !== "update") || (action === "update" && harness !== "antigravity")) throw new Error("Invalid install request.");
+	if (shutdownStarted) throw new Error("The workspace is shutting down.");
+	if (harnessUpdate) throw new Error("Finish the agent update in Settings → Agents first.");
+	await agentInstaller.start(harness, action);
+	// Pickers and phones see the new agent at once, not a minute later.
+	void connectedLocalHarnesses(true).catch(() => {});
+});
+ipcMain.handle("workspace:agent-install-status", event => {
+	if (!senderWindow(event)) throw new Error("Invalid install request.");
+	return agentInstaller.status();
+});
+ipcMain.handle("workspace:cancel-agent-install", event => {
+	if (!senderWindow(event)) throw new Error("Invalid install request.");
+	agentInstaller.cancel();
+});
+
 function getWindowState(window: BrowserWindow) {
 	return {
 		isFocused: window.isFocused(),
@@ -1208,14 +1437,38 @@ function broadcastUpdateState(state: DesktopUpdateState) {
 	for (const window of BrowserWindow.getAllWindows()) window.webContents.send("desktop:update-state", state);
 }
 
-/** The app's own windows, not the separate windows browser tabs pop out into. */
+/** The app's own windows, not the separate windows browser tabs or threads pop out into. */
 const appWindows = new Set<BrowserWindow>();
-function createWindow(): BrowserWindow {
+/** Threads popped out into their own windows (threadWindows.ts). Each loads the app showing just that thread. */
+const threadWindowsFile = () => path.join(app.getPath("userData"), "thread-windows.json");
+const threadWindows = new ThreadWindows({
+	create: (taskId, bounds) => createWindow({ thread: taskId, bounds }),
+	displays: () => screen.getAllDisplays().map(display => display.workArea),
+	load: () => { try { return JSON.parse(readFileSync(threadWindowsFile(), "utf8")) as unknown; } catch { return undefined; } },
+	save: saved => writeFileSync(threadWindowsFile(), JSON.stringify(saved)),
+	changed: ids => { for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send("desktop:thread-windows-changed", ids); },
+});
+/** The first app window, shown and in front. */
+function revealAppWindow(): BrowserWindow {
+	const window = [...appWindows].find(value => !value.isDestroyed()) ?? createWindow();
+	if (window.isMinimized()) window.restore();
+	window.show(); window.focus();
+	return window;
+}
+/** Opens a chat in the first app window, or brings its own window forward when it is popped out. */
+function revealTask(taskId: string | undefined) {
+	if (taskId && threadWindows.has(taskId)) { threadWindows.open(taskId); return; }
+	const window = revealAppWindow();
+	const navigate = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-task", taskId); };
+	if (window.webContents.isLoading()) window.webContents.once("did-finish-load", navigate); else navigate();
+}
+function createWindow(popout?: { thread: string; bounds?: Partial<Electron.Rectangle> }): BrowserWindow {
 	const window = new BrowserWindow({
-		width: 1440,
-		height: 920,
-		minWidth: 1040,
-		minHeight: 680,
+		width: popout ? 820 : 1440,
+		height: popout ? 760 : 920,
+		...popout?.bounds,
+		minWidth: popout ? 480 : 1040,
+		minHeight: popout ? 400 : 680,
 		show: false,
 		backgroundColor: "#101112",
 		icon: applicationIcon,
@@ -1236,7 +1489,8 @@ function createWindow(): BrowserWindow {
 		window.setBackgroundMaterial("mica");
 	}
 
-	appWindows.add(window); window.once("closed", () => appWindows.delete(window));
+	// A popped-out thread needs the app window: closing the last one closes them too.
+	if (!popout) { appWindows.add(window); window.once("closed", () => { appWindows.delete(window); if (![...appWindows].some(value => !value.isDestroyed())) threadWindows.closeAll(); }); }
 	window.webContents.on("render-process-gone", (_event, details) => {
 		if (!shutdownStarted && details.reason !== "clean-exit") appAnalytics?.error(new Error(), "renderer-crash");
 	});
@@ -1244,7 +1498,7 @@ function createWindow(): BrowserWindow {
 	window.on("blur", () => { quitHold.cancel(); broadcastWindowState(window); });
 	window.webContents.on("before-input-event", (event, input) => { if (quitHoldInput(input, window)) event.preventDefault(); });
 	// Closing the last window quits on Windows and Linux, so it asks first like Quit does (Settings → Chat → Quitting).
-	window.on("close", event => { if (process.platform !== "darwin" && !shutdownStarted && BrowserWindow.getAllWindows().filter(value => !value.isDestroyed()).length === 1 && quitGuard.intercept()) event.preventDefault(); });
+	window.on("close", event => { if (!popout && process.platform !== "darwin" && !shutdownStarted && [...appWindows].filter(value => !value.isDestroyed()).length === 1 && quitGuard.intercept()) event.preventDefault(); });
 	window.on("focus", () => broadcastWindowState(window));
 	window.on("maximize", () => broadcastWindowState(window));
 	window.on("unmaximize", () => broadcastWindowState(window));
@@ -1269,10 +1523,13 @@ function createWindow(): BrowserWindow {
 	});
 
 	if (developmentUrl) {
-		void window.loadURL(developmentUrl);
+		const url = new URL(developmentUrl);
+		if (popout) url.searchParams.set("thread", popout.thread);
+		void window.loadURL(url.toString());
 	} else {
-		void window.loadFile(rendererPath);
+		void window.loadFile(rendererPath, popout ? { query: { thread: popout.thread } } : undefined);
 	}
+	if (popout) window.once("ready-to-show", () => window.focus());
 
 	return window;
 }
@@ -1326,6 +1583,22 @@ ipcMain.handle("desktop:get-runtime-info", (event) => senderWindow(event) ? ({
 ipcMain.handle("desktop:get-window-state", (event) => {
 	const window = senderWindow(event);
 	return window ? getWindowState(window) : { isFocused: true, isFullScreen: false, isMaximized: false };
+});
+
+// Pop out: a thread in its own window. Bring back closes that window and opens the thread in the app window.
+ipcMain.handle("desktop:thread-window", (event, action: unknown, taskId: unknown) => {
+	if (!senderWindow(event)) throw new Error("Untrusted window request.");
+	return threadWindowRequest(action, taskId, {
+		windows: threadWindows,
+		taskExists: id => Boolean(workspaceRuntime?.store.getOverview().tasks.some(task => task.id === id)),
+		shuttingDown: () => shutdownStarted,
+		reveal: revealTask,
+		openPage: page => {
+			const window = revealAppWindow();
+			const open = () => { if (!window.isDestroyed()) window.webContents.send("desktop:open-page", page); };
+			if (window.webContents.isLoading()) window.webContents.once("did-finish-load", open); else open();
+		},
+	});
 });
 
 ipcMain.handle("desktop:window-action", (event, action: DesktopWindowAction) => {
@@ -1396,11 +1669,13 @@ ipcMain.handle("desktop:open-external", async (event, url: unknown) => {
 	return true;
 });
 
-app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : "app.phaseo.desktop");
+const desktopId = nightly ? "app.phaseo.desktop.nightly" : "app.phaseo.desktop";
+app.setAppUserModelId(developmentUrl ? "app.phaseo.desktop.dev" : desktopId);
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
+// Opening Phaseo again brings the app window forward, not a popped-out chat's.
 app.on("second-instance", () => {
-	const window = BrowserWindow.getAllWindows()[0];
+	const window = [...appWindows].find(value => !value.isDestroyed());
 	if (window?.isMinimized()) window.restore(); window?.show(); window?.focus();
 });
 
@@ -1426,6 +1701,10 @@ app.whenReady().then(() => {
 	modelCatalogCache = new ModelCatalogCache(path.join(app.getPath("userData"), "cache"), ({ accountId }) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:models-changed", { harness: "phaseo", accountId }); });
 	harnessModelCache = new HarnessModelCache(path.join(app.getPath("userData"), "cache", "harness-models.json"), (harness, accountId) => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:models-changed", { harness, accountId }); });
 	workspaceRuntime = new WorkspaceRuntime(workspaceDirectory, undefined, vault);
+	// MCP sign-ins open in the person's browser, and only for addresses the sign-in found (https, see mcpOAuth.ts).
+	workspaceRuntime.mcpOAuth.open = url => { if (new URL(url).protocol !== "https:" && !/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("The sign-in page must use HTTPS."); return shell.openExternal(url); };
+	const trackerService = new IssueTrackers(workspaceDirectory, { vault: { set: (id, value) => vault.set(id, value), get: id => vault.get(id), remove: id => vault.remove(id) } });
+	issueTrackers = trackerService; workspaceRuntime.issueTrackers = { resolve: url => trackerService.resolve(url) };
 	appAnalytics = createDesktopAnalytics(workspaceDirectory, app.isPackaged);
 	appAnalytics.configure(workspaceRuntime.store.getPreferences().analyticsEnabled);
 	workspaceRuntime.phaseo.background = backgroundCommands();
@@ -1448,6 +1727,19 @@ app.whenReady().then(() => {
 				if (shutdownStarted) throw new Error("The workspace is shutting down.");
 				return (await workspaceRuntime.startWorktreeChat(validateWorktreeChatRequest(request), create)).taskId;
 			}),
+			// The window's Triage a Phaseo bug, at the phone build's commit rather than this app's.
+			triage: input => span("triage.phone", { exact: Boolean(input.build.commit) }, () => startPhoneTriage(() => workspaceRuntime.store.getOverview(), command => workspaceRuntime.command(command), phoneSources, input, {
+				prepare: async build => {
+					if (shutdownStarted) throw new Error("The workspace is shutting down.");
+					const { projectId, commit, exact } = await prepareTriageProject(build.commit, build.version, `Phaseo mobile ${build.version} source`, false);
+					const workspace = workspaceRuntime.store.getOverview(); workspaceRuntime.onChange(workspace);
+					const project = workspaceRuntime.store.getProjects().find(value => value.id === projectId);
+					if (!project?.triage) throw new Error("The source was fetched but its project could not be read.");
+					return { projectId, directory: project.directory, triage: { ...project.triage, commit, exact } };
+				},
+				writePlaybook: (directory, name, content) => writeTriagePlaybook(directory, name, content),
+			})),
+			issueDraft: (chatId, action, draftedAt) => span("triage.issue", { action, phone: true }, () => workspaceRuntime.issueDraftAction(chatId, action, undefined, draftedAt)),
 			models: input => phoneModels(workspaceRuntime.store.getOverview(), phoneSources, input),
 			// A worktree's .git is a file, which existsSync also finds.
 			isRepository: directory => existsSync(path.join(directory, ".git")),
@@ -1492,7 +1784,7 @@ app.whenReady().then(() => {
 	});
 	void phoneService.start().catch(() => {});
 	// Rows are written by a worker on its own connection, so a first read doesn't hold up the app.
-	transcriptScanner = new TranscriptScanner(workspaceRuntime.store, () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:usage-changed"); }, { writer: () => new TranscriptWriter(workspaceRuntime.store.filename) });
+	transcriptScanner = new TranscriptScanner(workspaceRuntime.store, () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:usage-changed"); }, { writer: () => new TranscriptWriter(workspaceRuntime.store.filename), allowed: harness => usageAccess.allowed(harness) });
 	// After the ledger's own start-up work, so a first read of large transcripts doesn't compete with opening the app.
 	setTimeout(() => { if (!shutdownStarted) void transcriptScanner?.scan(true).catch(() => {}); }, 5000).unref?.();
 	// Phaseo turns size compaction and output limits from the cached catalogue; a model not in it gets safe defaults.
@@ -1507,10 +1799,10 @@ app.whenReady().then(() => {
 		const event = { ...(projectId ? { projectId } : {}), repository: view.repository, number: view.number, title: view.title, ...(error ? { error } : {}) };
 		for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:pull-request-guide-finished", event);
 		taskNotifications.guide(Boolean(error), view.number, view.repository, view.title, () => {
-			const window = BrowserWindow.getAllWindows().find(value => !value.isDestroyed());
-			if (!window) return;
-			if (window.isMinimized()) window.restore();
-			window.show(); window.focus(); window.webContents.send("workspace:open-pull-request-guide", event);
+			// The guide opens in the app window: a popped-out chat's window has no Pull requests page.
+			const window = revealAppWindow();
+			const open = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-pull-request-guide", event); };
+			if (window.webContents.isLoading()) window.webContents.once("did-finish-load", open); else open();
 		});
 	};
 	workspaceRuntime.pullRequestGuideTools = {
@@ -1528,7 +1820,7 @@ app.whenReady().then(() => {
 	taskNotifications = new TaskNotifications({
 		focused: () => Boolean(BrowserWindow.getFocusedWindow()), supported: () => Notification.isSupported(),
 		show: (title, body, click) => { const notification = new Notification({ title, body, silent: true }); notification.on("click", click); notification.on("failed", () => {}); notification.show(); return () => { notification.removeAllListeners(); notification.close(); }; },
-		open: taskId => { if (shutdownStarted) return; const window = BrowserWindow.getAllWindows().find(value => !value.isDestroyed()) ?? createWindow(); if (window.isMinimized()) window.restore(); window.show(); window.focus(); const id = taskId && workspaceRuntime.store.getOverview().tasks.some(value => value.id === taskId) ? taskId : undefined; const navigate = () => { if (!window.isDestroyed()) window.webContents.send("workspace:open-task", id); }; if (window.webContents.isLoading()) window.webContents.once("did-finish-load", navigate); else navigate(); },
+		open: taskId => { if (shutdownStarted) return; revealTask(taskId && workspaceRuntime.store.getOverview().tasks.some(value => value.id === taskId) ? taskId : undefined); },
 	}, workspaceRuntime.store.getPreferences());
 	taskNotifications.update(workspaceRuntime.store.getOverview());
 	app.on("browser-window-focus", () => taskNotifications.dismiss());
@@ -1542,12 +1834,38 @@ app.whenReady().then(() => {
 	workspaceRuntime.runProjectScript = (projectId, script) => { terminalService.runScript(projectId, script); };
 	workspaceRuntime.runSetupScript = (projectId, script, taskId) => terminalService.runSetup(projectId, script, taskId);
 	// Usage-limit recovery reads the reset time from the same limits Settings → Usage shows, unless a check is running.
-	workspaceRuntime.usageLimitReset = async (harness, accountId) => {
+	workspaceRuntime.usageLimitReset = async (harness, accountId, model) => {
 		const account = accountId ? workspaceRuntime.store.getAccounts().find(value => value.id === accountId && value.harness === harness && value.kind === "native") : undefined;
-		if (accountChecks.has(accountId ?? harness) || shutdownStarted) return undefined;
-		return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.timeout(30000)));
+		if (accountChecks.has(accountId ?? harness) || shutdownStarted || !usageAccess.allowed(harness)) return undefined;
+		const controller = new AbortController(), untrack = usageAccess.track(harness, controller);
+		try { return limitResetAt(await nativeAccountStatus(harness, account?.configDirectory ?? app.getPath("userData"), account, AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])), Date.now(), model); }
+		catch (error) { if (revokedRead(controller.signal)) return undefined; throw error; }
+		finally { untrack(); }
 	};
 	workspaceRuntime.browserTools = chatId => browserAgent.forChat(chatId);
+	// Your browser: the Phaseo extension in the person's Chrome, Edge or Brave connects to a localhost bridge; paired keys stay in the vault.
+	const userBrowserKeys = "user-browser-keys";
+	browserBridge = new BrowserBridge({
+		load: async () => { try { return JSON.parse(await vault.get(userBrowserKeys)) as PairedBrowser[]; } catch { return []; } },
+		save: async browsers => { if (browsers.length) await vault.set(userBrowserKeys, JSON.stringify(browsers)); else vault.remove(userBrowserKeys); },
+	});
+	const userBrowser = new UserBrowser({ bridge: browserBridge, preferences: () => workspaceRuntime.store.getPreferences().browser.yourBrowser, chatTitle: chatId => { if (chatId === otherAppsChat) return "Other apps"; try { return workspaceRuntime.store.getTask(chatId).title ?? ""; } catch { return ""; } } });
+	userBrowserService = userBrowser;
+	browserBridge.onEvent = (connection, message) => userBrowser.handleEvent(connection, message);
+	browserBridge.onChange = () => { const status = userBrowserStatus(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("desktop:user-browser-status", status); };
+	workspaceRuntime.userBrowserTools = chatId => userBrowser.forChat(chatId);
+	workspaceRuntime.userBrowserPaired = () => browserBridge!.hasPaired();
+	userBrowser.start();
+	// Other apps (Claude Code, Cursor…) may use Your browser as an MCP server at /mcp on the bridge's port, when Settings allows.
+	const apps = otherAppsList = new OtherApps([], {
+		save: list => { void (list.length ? vault.set(otherAppsKey, JSON.stringify(list)) : Promise.resolve(vault.remove(otherAppsKey))).catch(() => undefined); },
+		changed: () => browserBridge?.onChange?.(),
+	});
+	void vault.get(otherAppsKey).then(raw => { if (raw) apps.restore(JSON.parse(raw)); }, () => undefined).catch(() => undefined);
+	browserBridge.onHttp = userBrowserMcpHandler({ tools: () => userBrowser.forChat(otherAppsChat, { handoffWaitMs: otherAppsHandoffWaitMs }), mode: () => workspaceRuntime.store.getPreferences().browser.yourBrowser.otherApps, apps });
+	// The bridge listens once Your browser is chosen, a browser was paired before, or Settings asks for it.
+	const bridge = browserBridge;
+	void (async () => { if (workspaceRuntime.store.getPreferences().browser.agentBrowser !== "builtin" || await bridge.pairedCount()) await bridge.start(); })();
 	browserHost.profiles = { resolve: profile => knownBrowserProfile(workspaceRuntime.store.getPreferences().browser, profile), preferred: () => { const browser = workspaceRuntime.store.getPreferences().browser; return knownBrowserProfile(browser, browser.defaultProfile); } };
 	serveHtmlRenders();
 	workspaceRuntime.htmlPreview = request => htmlPreview(request, htmlRenderUrl(request.html, request.appearance));
@@ -1557,6 +1875,7 @@ app.whenReady().then(() => {
 		missionService.observe(state);
 		phoneService?.overviewChanged(state);
 		taskNotifications.update(state);
+		updateKeepAwake(state.tasks);
 		const overview = state;
 		for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:overview-changed", overview);
 	};

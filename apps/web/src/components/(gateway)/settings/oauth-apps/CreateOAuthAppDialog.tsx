@@ -21,6 +21,7 @@ import OAuthScopeSelector from "./OAuthScopeSelector";
 import { DEFAULT_THIRD_PARTY_OAUTH_SCOPES } from "@/lib/oauth/scopes";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface CreateOAuthAppDialogProps {
 	currentTeamId: string | null;
@@ -99,7 +100,7 @@ export default function CreateOAuthAppDialog({
 
 	const copySecret = () => {
 		if (createdApp?.client_secret) {
-			navigator.clipboard.writeText(createdApp.client_secret);
+			void writeClipboardText(createdApp.client_secret);
 			setCopiedSecret(true);
 			toast.success(t("credits.Client secret copied to clipboard" as never));
 			setTimeout(() => setCopiedSecret(false), 2000);

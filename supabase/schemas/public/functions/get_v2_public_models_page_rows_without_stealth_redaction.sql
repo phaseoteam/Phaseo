@@ -25,6 +25,14 @@ CREATE OR REPLACE FUNCTION public.get_v2_public_models_page_rows_without_stealth
       'retirement_date', model.retired_at,
       'removal_date', model.removal_date
     )
+    -- Preview-only cards describe the model. Active cards retain the
+    -- modalities supported by routes in the requested region and tier.
+    || case when page.payload->>'gateway_status' = 'coming_soon' then
+      jsonb_build_object(
+        'gateway_input_modalities', coalesce(model.input_modalities, array[]::text[]),
+        'gateway_output_modalities', coalesce(model.output_modalities, array[]::text[])
+      )
+    else '{}'::jsonb end
   from public.get_v2_public_models_page_rows_without_lifecycle(p_region, p_service_tier) as page(payload)
   left join lateral (
     select candidate.*

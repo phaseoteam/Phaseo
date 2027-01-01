@@ -14,20 +14,23 @@ CREATE OR REPLACE FUNCTION public.get_public_market_share_timeseries (
   LANGUAGE plpgsql
   STABLE
   SET search_path TO ''
+  SET timezone TO 'UTC'
   AS $function$
 declare
-  v_since timestamptz;
+  v_days integer := case p_time_range
+    when '24h' then 1 when 'today' then 1 when 'week' then 7 when '4w' then 28
+    when 'month' then 30 when 'year' then 365 end;
   v_dimension text := lower(coalesce(p_dimension, 'provider'));
-  v_bucket_size text := lower(coalesce(p_bucket_size, 'day'));
+  v_bucket_size text := p_bucket_size;
+  v_hourly boolean := v_bucket_size = 'hour' or p_time_range = '24h';
+  v_end timestamptz := date_trunc('hour', now()) + interval '1 hour';
+  v_since timestamptz := case when v_hourly and p_time_range <> 'today'
+    then v_end - v_days * interval '24 hours' else (current_date - v_days + 1)::timestamptz end;
 begin
-  case lower(coalesce(p_time_range, 'week'))
-    when '24h' then v_since := now() - interval '24 hours';
-    when 'today' then v_since := date_trunc('day', now());
-    when 'week' then v_since := now() - interval '7 days';
-    when 'month' then v_since := now() - interval '30 days';
-    when 'year' then v_since := now() - interval '1 year';
-    else v_since := now() - interval '1 year';
-  end case;
+  if v_days is null or v_bucket_size is null or v_bucket_size not in ('hour', 'day', 'week', 'month')
+     or (v_hourly and v_days > 7) then
+    raise exception 'Unsupported ranking period or bucket' using errcode = '22023';
+  end if;
 
   return query
   with source_rows as (
@@ -55,7 +58,7 @@ with meters as (
     ) - coalesce(sum(meter.quantity) filter (where meter.meter_key = 'decision_tokens'), 0), 0)::numeric as total_tokens
   from public.v2_public_usage_hourly_meters meter
   join public.reporting_usage_hourly scoped on scoped.rollup_id = meter.rollup_id
-  where v_bucket_size = 'hour' and scoped.bucket_start >= v_since
+  where v_hourly and scoped.bucket_start >= v_since and scoped.bucket_start < v_end
   group by meter.rollup_id
 )
 select
@@ -87,8 +90,8 @@ join public.v2_models model
   and model.status <> 'disabled'
 left join meters on meters.rollup_id = usage.rollup_id
 ) usage
-    where v_bucket_size = 'hour'
-      and usage.bucket_15m >= v_since
+    where v_hourly
+      and usage.bucket_15m >= v_since and usage.bucket_15m < v_end
 
     union all
 
@@ -115,7 +118,7 @@ with meters as (
     ) - coalesce(sum(meter.quantity) filter (where meter.meter_key = 'decision_tokens'), 0), 0)::numeric as total_tokens
   from public.v2_public_usage_daily_meters meter
   join public.reporting_usage_daily scoped on scoped.rollup_id = meter.rollup_id
-  where v_bucket_size <> 'hour' and scoped.usage_date >= (v_since at time zone 'utc')::date
+  where not v_hourly and scoped.usage_date >= v_since::date
   group by meter.rollup_id
 )
 select
@@ -147,8 +150,8 @@ join public.v2_models model
   and model.status <> 'disabled'
 left join meters on meters.rollup_id = usage.rollup_id
 ) usage
-    where v_bucket_size <> 'hour'
-      and usage.day_bucket >= (v_since at time zone 'utc')::date
+    where not v_hourly
+      and usage.day_bucket between v_since::date and current_date
   ),
   grouped as (
     select

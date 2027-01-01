@@ -12,6 +12,21 @@ afterEach(() => {
 });
 
 describe("public reference-data routes", () => {
+	it("reads the whole benchmark directory past the API's thousand-row cap", async () => {
+		const row = (index: number) => ({ benchmark_id: `board-${String(index).padStart(4, "0")}`, name: `Board ${index}`, model_count: 3, higher_is_better: true });
+		const fetch = vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			expect(url.pathname).toContain("/rpc/get_public_read_snapshot");
+			return Response.json(Array.from({ length: 1167 }, (_, index) => row(index)));
+		});
+		vi.stubGlobal("fetch", fetch);
+		const response = await app.request("https://phaseo.app/api/_web/benchmark-directory", {}, env);
+		expect(response.status).toBe(200);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		const { benchmarks } = await response.json() as { benchmarks: Array<{ id: string }> };
+		expect(benchmarks).toHaveLength(1_167);
+		expect(benchmarks.at(-1)?.id).toBe("board-1166");
+	});
 	it("loads bounded AA data for a selected model and major", async () => {
 		const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			expect(String(input)).toContain("/rpc/get_artificial_analysis_public_models");
@@ -63,6 +78,33 @@ describe("public reference-data routes", () => {
 		expect(benchmark.comparison_benchmarks[0].results[0]).toMatchObject({ variant: "high", result_key: "0" });
 		expect(scoreQueries).toHaveLength(1);
 		expect(scoreQueries[0].searchParams.get("results.or")).toContain("effective_to.is.null");
+	});
+
+	it("keeps reported locations separate from inference and storage on provider headers", async () => {
+		const report = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: new Date().toISOString().slice(0, 10) };
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
+			provider_slug: "example", status: "active", metadata: { verified_datacenters: report },
+			default_execution_regions: ["eu"], default_data_regions: ["DE"], data_retention_days: 0,
+			zero_data_retention: true, prompt_training_policy: "no_train",
+		}])));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers/example/header", {}, env);
+		expect(await response.json()).toMatchObject({ provider: {
+			reported_datacenters: report, default_execution_regions: ["eu"], default_data_regions: ["DE"],
+			data_retention_days: 0, zero_data_retention: true, prompt_training_policy: "no_train",
+		} });
+	});
+
+	it("limits planned provider information to public links and supported formats", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => Response.json([{
+			provider_slug: "planned", name: "Planned", status: "not_ready",
+			metadata: { directory_listing: true, api_formats: ["openai.responses", 1], auth_env: "PRIVATE",
+				link: "javascript:unsafe", docs_url: "https://example.org/docs" },
+		}])));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers/planned/header", {}, env);
+		const body = await response.json();
+		expect(body).toMatchObject({ provider: { coming_soon: true, formats: ["openai.responses"],
+			links: { website: null, documentation: "https://example.org/docs" } } });
+		expect(JSON.stringify(body)).not.toContain("PRIVATE");
 	});
 
 	it("keeps retired provider pages addressable and links their successor", async () => {
@@ -244,15 +286,25 @@ describe("public reference-data routes", () => {
 		});
 	});
 
-	it("returns a benchmark detail payload without hidden model results", async () => {
+	it("returns a benchmark detail payload without results for models that are not public", async () => {
+		const lab = { lab_slug: "openai", name: "OpenAI", metadata: { colour: "#000" } };
+		const slugs = ["openai/gpt-test", "openai/hidden", "openai/draft", "openai/future", "openai/stealth"];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("v2_benchmark_results")) return new Response(JSON.stringify([{
-				result_id: "visible", model_slug: "openai/gpt-test", benchmark_id: "mmlu", score: 88, is_self_reported: false,
-			}]), { status: 200 });
-			if (url.includes("v2_models")) return new Response(JSON.stringify([{
-				model_slug: "openai/gpt-test", name: "GPT Test", hidden: false, lab_slug: "openai", lab: { lab_slug: "openai", name: "OpenAI", metadata: { colour: "#000" } },
-			}]), { status: 200 });
+			if (url.includes("v2_benchmark_results")) return new Response(JSON.stringify(slugs.map((model_slug) => ({
+				result_id: model_slug === "openai/gpt-test" ? "visible" : model_slug, model_slug, benchmark_id: "mmlu", score: 88, is_self_reported: false,
+			}))), { status: 200 });
+			if (url.includes("v2_model_provider_routes")) {
+				expect(url).toContain("is_stealth=eq.true");
+				return new Response(JSON.stringify([{ model_slug: "openai/stealth" }]), { status: 200 });
+			}
+			if (url.includes("v2_models")) return new Response(JSON.stringify([
+				{ model_slug: "openai/gpt-test", name: "GPT Test", hidden: false, status: "active", lab_slug: "openai", lab },
+				{ model_slug: "openai/hidden", name: "Hidden", hidden: true, status: "active", lab_slug: "openai", lab },
+				{ model_slug: "openai/draft", name: "Draft", hidden: false, status: "draft", lab_slug: "openai", lab },
+				{ model_slug: "openai/future", name: "Future", hidden: false, status: "active", released_at: "2999-01-01T00:00:00Z", lab_slug: "openai", lab },
+				{ model_slug: "openai/stealth", name: "Stealth", hidden: false, status: "active", lab_slug: "openai", lab },
+			]), { status: 200 });
 			return new Response(JSON.stringify([{
 			benchmark_id: "mmlu",
 			name: "MMLU",
@@ -272,15 +324,44 @@ describe("public reference-data routes", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get("cache-tag")).toContain("web-api-benchmark-mmlu");
-		await expect(response.json()).resolves.toMatchObject({
-			benchmark: {
-				id: "mmlu",
-				results: [{
-					id: "visible",
-					model: { organisation: { organisation_id: "openai" } },
-				}],
-			},
-		});
+		const body = await response.json() as { benchmark: { id: string; results: Array<{ id: string; model: { organisation: { organisation_id: string } } }> } };
+		expect(body.benchmark.id).toBe("mmlu");
+		expect(body.benchmark.results.map((result) => result.id)).toEqual(["visible"]);
+		expect(body.benchmark.results[0].model.organisation.organisation_id).toBe("openai");
+	});
+
+	it("shares a benchmark's results between page loads but checks model visibility live", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		const lab = { lab_slug: "openai", name: "OpenAI", metadata: {} };
+		let hidden = false;
+		const reads = { results: 0, models: 0 };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("v2_benchmark_results")) {
+				reads.results += 1;
+				return Response.json([{ result_id: "r1", model_slug: "openai/gpt-test", benchmark_id: "mmlu", score: 88, is_self_reported: false }]);
+			}
+			if (url.includes("v2_model_provider_routes")) return Response.json([]);
+			if (url.includes("v2_models")) {
+				reads.models += 1;
+				return Response.json([{ model_slug: "openai/gpt-test", name: "GPT Test", hidden, status: "active", lab_slug: "openai", lab }]);
+			}
+			return Response.json([{ benchmark_id: "mmlu", name: "MMLU", category: "Knowledge", ascending_order: false, total_models: 1 }]);
+		}));
+		const results = async () => {
+			const response = await app.request("https://phaseo.app/api/_web/benchmarks/mmlu", {}, env);
+			expect(response.status).toBe(200);
+			return ((await response.json()) as { benchmark: { results: Array<{ id: string }> } }).benchmark.results.map((result) => result.id);
+		};
+
+		expect(await results()).toEqual(["r1"]);
+		hidden = true;
+		expect(await results()).toEqual([]);
+		expect(reads).toEqual({ results: 1, models: 2 });
 	});
 
 	it("reuses the compact database-backed catalogue for country models", async () => {
@@ -299,7 +380,7 @@ describe("public reference-data routes", () => {
 					gateway_execution_regions: ["us"],
 				}]), { status: 200 });
 			}
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify([{
 					model_id: "openai/gpt-test",
 					api_model_id: "gpt-test",

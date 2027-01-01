@@ -9,7 +9,7 @@ import type { Account, ModelFacts, Task } from "../shared/workspace";
 import type { NativeAction } from "../shared/nativeActions";
 import type { AgentCallbacks } from "./agentAdapter";
 import { AgentInputRejectedError } from "./agentAdapter";
-import type { WorkspaceStore } from "./workspaceStore";
+import { recentTurns, type WorkspaceStore } from "./workspaceStore";
 import type { AttachmentContent } from "./attachments";
 import { phaseoConversationMessages } from "./attachmentPrompt";
 import { PhaseoSkills, restoredPhaseoSkill } from "./phaseoSkills";
@@ -20,7 +20,9 @@ import { connectPhaseoMcp } from "./phaseoMcp";
 import type { McpConnection } from "../shared/mcp";
 import { phaseoRequestSettings } from "./phaseoModelOptions";
 import { approvalRule, imageResultsToMessages, phaseoOrchestrationPrompt, runPhaseoTurn } from "./phaseoTurn";
+import { userBrowserApproval } from "../shared/userBrowser";
 import { phaseoAnthropicCache } from "./phaseoCodingAdapter";
+import { messagesSinceClear } from "../shared/contextClear";
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const streamIdleMs = 180_000;
@@ -78,7 +80,7 @@ export async function runPhaseoChat(task: Task, cwd: string, text: string, callb
  } };
  await runPhaseoTurn({
   task, input: requested ? requested.arguments : text, callbacks, signal, store, client, tools, facts: dependencies.facts, steering, streamed,
-  transcript: phaseoConversationMessages(task.messages, text, attachments, requested?.arguments), previous, labels: mcp.labels,
+  transcript: () => phaseoConversationMessages(messagesSinceClear(task.messages), text, attachments, requested?.arguments), followUp: () => phaseoConversationMessages(recentTurns(task).messages, text, attachments, requested?.arguments).slice(-1), previous, labels: mcp.labels,
   context: { ...record(unfinished?.run.context), ...(nativeAction ? { phaseoSkill: { id: nativeAction.id, name: nativeAction.name } } : {}), ...(toolkit?.snapshot().length ? { phaseoModelSkills: toolkit.snapshot() } : {}) },
   overrides: () => ({ ...(nativeAction ? { phaseoSkill: { id: nativeAction.id, name: nativeAction.name } } : {}), ...(toolkit?.snapshot().length ? { phaseoModelSkills: toolkit.snapshot() } : {}) }),
   decorate: result => { const active = toolkit?.snapshot(); return active?.length ? { ...result, run: { ...result.run, context: { ...record(result.run.context), phaseoModelSkills: active } } } : result; },
@@ -92,7 +94,12 @@ export async function runPhaseoChat(task: Task, cwd: string, text: string, callb
    }
    try {
     if (call.name === "load_skill" && toolkit) return await toolkit.review(call);
-    if (orchestrationTools.some(tool => tool.id === call.name)) return { title: threadToolLabel(call.name, call.input), details: JSON.stringify(call.input, null, 2), ask: call.name.startsWith("browser_") || alwaysAskThreadTools.has(call.name) };
+    if (orchestrationTools.some(tool => tool.id === call.name)) {
+     // In the person's browser, an earlier "allow on this site" covers later actions there.
+     const site = await userBrowserApproval(callbacks.threads?.userBrowser, call.name, call.input, rule => rules.has(rule));
+     if (site.approve) return { approve: true };
+     return { title: threadToolLabel(call.name, call.input), details: JSON.stringify(call.input, null, 2), ...(site.always ? { always: site.always } : {}), ask: /^(user_)?browser_/.test(call.name) || alwaysAskThreadTools.has(call.name) };
+    }
     // Chat is for conversation: tools that act on the world ask every time, even with full access, unless the person allowed this one.
     if (mcp.labels[call.name]) return rules.has(`tool:${call.name}`) ? { approve: true } : { title: mcp.labels[call.name], details: JSON.stringify(call.input, null, 2), always: approvalRule(call, "tool"), ask: true };
     throw new Error("This tool is unavailable in Chat.");

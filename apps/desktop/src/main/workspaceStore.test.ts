@@ -7,7 +7,7 @@ import { validateCommand } from "../shared/workspace";
 import { defaultPreferences, defaultWorktreeCleanup } from "../shared/preferences";
 
 // Defaults shared by the saved-preference fixtures.
-const preferenceGroups = { analyticsEnabled: false, chat: defaultPreferences.chat, browser: defaultPreferences.browser, sourceControl: defaultPreferences.sourceControl, threads: defaultPreferences.threads };
+const preferenceGroups = { analyticsEnabled: false, chat: defaultPreferences.chat, browser: defaultPreferences.browser, sourceControl: defaultPreferences.sourceControl, threads: defaultPreferences.threads, usageAccess: defaultPreferences.usageAccess };
 import { localDay, todayPace } from "../shared/usageLedger";
 import { DatabaseSync } from "node:sqlite";
 
@@ -39,29 +39,33 @@ describe("workspace durability", () => {
 			expect(() => validateCommand({ type: "update-task", id: task.id, serviceTier: 42 })).toThrow("Invalid speed");
 		} finally { store.close(); }
 	});
-	it("persists only advertised Grok reasoning choices and clears them when the model changes", () => {
+	it("refuses new Grok CLI chats now that Grok Build replaces it", () => {
 		const store = new WorkspaceStore(":memory:");
 		try {
-			const task = store.apply({ type: "create-task", harness: "grok", model: "default", mode: "plan" });
-			task.nativeModels = [{ id: "native-a", name: "A", default: true, reasoningEfforts: [{ id: "low", description: "Low" }] }, { id: "native-b", name: "B" }]; store.saveTask(task);
-			store.apply({ type: "update-task", id: task.id, reasoningEffort: "low" }); expect(store.getTask(task.id).reasoningEffort).toBe("low");
-			expect(() => store.apply({ type: "update-task", id: task.id, reasoningEffort: "unavailable" })).toThrow("does not offer");
-			expect(store.getTask(task.id).reasoningEffort).toBe("low");
-			store.apply({ type: "update-task", id: task.id, model: "native-b" }); expect(store.getTask(task.id).reasoningEffort).toBeUndefined();
-			expect(() => store.apply({ type: "update-task", id: task.id, reasoningEffort: "low" })).toThrow("does not offer");
+			for (const mode of ["chat", "code", "plan"] as const) expect(() => store.apply({ type: "create-task", harness: "grok", model: "default", mode })).toThrow("Grok CLI is no longer supported");
+			const source = store.apply({ type: "create-task", harness: "codex", model: "default", mode: "code" });
+			expect(() => store.apply({ type: "handoff", id: source.id, harness: "grok", model: "default", mode: "code" })).toThrow("Grok CLI is no longer supported");
+			expect(store.getOverview().tasks).toHaveLength(1);
 		} finally { store.close(); }
 	});
-	it("creates Grok Code/Plan tasks while rejecting unsupported Chat creation and updates", () => {
-		const store = new WorkspaceStore(":memory:");
+	it("keeps an old Grok CLI chat readable after restart and continues it on Grok Build with its conversation", () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-grok-retired-")); const filename = path.join(directory, "workspace.sqlite"); let store = new WorkspaceStore(filename);
 		try {
-			for (const mode of ["code", "plan"] as const) {
-				const task = store.apply({ type: "create-task", harness: "grok", model: "default", mode });
-				expect(task).toMatchObject({ harness: "grok", mode });
-				expect(() => store.apply({ type: "update-task", id: task.id, mode: "chat" })).toThrow("Code and Plan");
-				expect(store.getTask(task.id).mode).toBe(mode);
-			}
-			expect(() => store.apply({ type: "create-task", harness: "grok", model: "default", mode: "chat" })).toThrow("Code and Plan");
-		} finally { store.close(); }
+			// A chat and profile saved before Grok CLI was retired.
+			store.saveAccount({ id: "grok-profile", name: "Personal Grok", harness: "grok", kind: "native", configured: true, configDirectory: directory });
+			const old = store.apply({ type: "create-task", harness: "codex", model: "default", mode: "code" });
+			Object.assign(old, { harness: "grok", accountId: "grok-profile", model: "grok-5-code", title: "Fix the parser", nativeSessionId: "grok-session", status: "completed", messages: [{ id: "m1", role: "user", text: "Fix the parser", createdAt: "2026-11-01T00:00:00Z" }, { id: "m2", role: "assistant", text: "Done.", createdAt: "2026-11-01T00:01:00Z" }] });
+			store.saveTask(old); store.close(); store = new WorkspaceStore(filename);
+			expect(store.getTask(old.id)).toMatchObject({ harness: "grok", title: "Fix the parser", messages: [{ text: "Fix the parser" }, { text: "Done." }] });
+			expect(store.getAccounts().find(account => account.id === "grok-profile")).toMatchObject({ harness: "grok", configured: true });
+			for (const command of [{ type: "send", id: old.id, text: "Again" }, { type: "resume", id: old.id }, { type: "fork", id: old.id }, { type: "update-task", id: old.id, model: "grok-5" }, { type: "rewind", id: old.id, messageId: "m1" }] as const) expect(() => store.apply(command)).toThrow("Continue this chat with Grok Build or another agent.");
+			store.apply({ type: "update-task", id: old.id, title: "Parser fix" }); expect(store.getTask(old.id).title).toBe("Parser fix");
+			store.saveAccount({ id: "grok-build", name: "Grok Build", harness: "cursor", kind: "api", configured: true });
+			const next = store.apply({ type: "handoff", id: old.id, harness: "cursor", accountId: "grok-build", model: "default", mode: "code" });
+			expect(next).toMatchObject({ harness: "cursor", accountId: "grok-build", handoffFrom: "grok", parentId: old.id, messages: [{ text: "Fix the parser" }, { text: "Done." }] });
+			expect(next.nativeSessionId).toBeUndefined();
+			expect(store.getTask(old.id).harness).toBe("grok");
+		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 	it.each([false, true])("retains analytics preference %s after restart", analyticsEnabled => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-analytics-preferences-")); const filename = path.join(directory, "workspace.sqlite"); let store = new WorkspaceStore(filename);
@@ -74,10 +78,10 @@ describe("workspace durability", () => {
 	it("retains notification settings after restart and rejects invalid updates", () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-preferences-")); const filename = path.join(directory, "workspace.sqlite"); let store = new WorkspaceStore(filename);
 		try {
-			expect(store.getPreferences()).toEqual({ notifications: "off", notificationTitles: false, inAppNotifications: true, notificationBadge: true, maxActiveAgents: 32, autoSettleAfterDays: 3, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups });
-			store.savePreferences({ notifications: "attention", notificationTitles: true, inAppNotifications: false, notificationBadge: true, maxActiveAgents: 8, autoSettleAfterDays: null, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups }); store.close(); store = new WorkspaceStore(filename);
-			expect(store.getPreferences()).toEqual({ notifications: "attention", notificationTitles: true, inAppNotifications: false, notificationBadge: true, maxActiveAgents: 8, autoSettleAfterDays: null, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups });
-			expect(() => store.savePreferences({ notifications: "off", notificationTitles: false, inAppNotifications: true, notificationBadge: true, maxActiveAgents: 8, autoSettleAfterDays: 0, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups })).toThrow("Auto-settle");
+			expect(store.getPreferences()).toEqual({ notifications: "off", notificationTitles: false, inAppNotifications: true, notificationBadge: true, maxActiveAgents: 32, autoSettleAfterDays: 3, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, threadGroups: false, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups });
+			store.savePreferences({ notifications: "attention", notificationTitles: true, inAppNotifications: false, notificationBadge: true, maxActiveAgents: 8, autoSettleAfterDays: null, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, threadGroups: false, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups }); store.close(); store = new WorkspaceStore(filename);
+			expect(store.getPreferences()).toEqual({ notifications: "attention", notificationTitles: true, inAppNotifications: false, notificationBadge: true, maxActiveAgents: 8, autoSettleAfterDays: null, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, threadGroups: false, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups });
+			expect(() => store.savePreferences({ notifications: "off", notificationTitles: false, inAppNotifications: true, notificationBadge: true, maxActiveAgents: 8, autoSettleAfterDays: 0, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, threadGroups: false, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups })).toThrow("Auto-settle");
 			expect(() => store.savePreferences({ notifications: ["all"] } as never)).toThrow(); expect(store.getPreferences().notifications).toBe("attention");
 		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
@@ -156,9 +160,10 @@ describe("workspace durability", () => {
 });
 
 describe("IPC validation", () => {
-	it("accepts native Grok profiles and rejects Grok API account creation", () => {
-		expect(() => validateCommand({ type: "add-account", name: "Personal Grok", harness: "grok", kind: "native" })).not.toThrow();
-		expect(() => validateCommand({ type: "add-account", name: "Grok", harness: "grok", kind: "api", apiKey: "fixture" })).toThrow("account type");
+	it("rejects new Grok CLI accounts and accepts Grok Build ones", () => {
+		for (const kind of ["native", "api"]) expect(() => validateCommand({ type: "add-account", name: "Personal Grok", harness: "grok", kind, apiKey: "fixture" })).toThrow("Add a Grok Build account instead");
+		expect(() => validateCommand({ type: "add-account", name: "Grok Build", harness: "cursor", kind: "native" })).not.toThrow();
+		expect(() => validateCommand({ type: "add-account", name: "Grok Build", harness: "cursor", kind: "api", apiKey: "fixture" })).not.toThrow();
 	});
 	it("rejects API credentials embedded in endpoint query strings", () => {
 		expect(() => validateCommand({ type: "add-account", name: "API", harness: "phaseo", kind: "api", apiKey: "secret", endpoint: "https://api.example.test/v1?api_key=secret" })).toThrow("query parameters");
@@ -216,7 +221,47 @@ describe("IPC validation", () => {
 		try {
 			store.close(); const legacy = new DatabaseSync(filename); legacy.prepare("INSERT INTO preferences (id, data) VALUES ('workspace', ?)").run(JSON.stringify({ notifications: "all", notificationTitles: true })); legacy.close();
 			store = new WorkspaceStore(filename);
-			expect(store.getPreferences()).toEqual({ notifications: "all", notificationTitles: true, inAppNotifications: true, notificationBadge: true, maxActiveAgents: 32, autoSettleAfterDays: 3, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups });
+			expect(store.getPreferences()).toEqual({ notifications: "all", notificationTitles: true, inAppNotifications: true, notificationBadge: true, maxActiveAgents: 32, autoSettleAfterDays: 3, autoSettleOnMerge: true, keepPullRequests: false, titleModel: null, openPullRequestsInApp: true, pullRequestMergeMethod: null, diffFilesCollapsed: false, autopilot: false, autopilotModel: null, threadGroups: false, worktreeCleanup: defaultWorktreeCleanup, ...preferenceGroups });
+		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+
+	it("resumes indexed usage batches after rollback and restart and picks up later imports", () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-usage-"));
+		const filename = path.join(directory, "workspace.sqlite");
+		let store = new WorkspaceStore(filename);
+		try {
+			const task = store.apply({ type: "create-task", harness: "codex", model: "default", mode: "code" });
+			delete task.usageTotals;
+			store.saveTask(task);
+			store.saveTask({ ...task, id: "second" });
+			store.close();
+			const db = new DatabaseSync(filename);
+			try { db.exec("DROP INDEX task_missing_usage"); } finally { db.close(); }
+			store = new WorkspaceStore(filename);
+			expect(() => store.batch(() => {
+				expect(store.backfillUsageTotals(2)).toBe(2);
+				throw new Error("undo batch");
+			})).toThrow("undo batch");
+			expect(store.backfillUsageTotals(1)).toBe(1);
+			store.close();
+			store = new WorkspaceStore(filename);
+			expect(store.backfillUsageTotals(25)).toBe(1);
+			expect(store.backfillUsageTotals(25)).toBe(0);
+			expect(store.getTask(task.id).updatedAt).toBe(task.updatedAt);
+
+			const connection = new DatabaseSync(filename);
+			try {
+				expect(connection.prepare("PRAGMA user_version").get()).toMatchObject({ user_version: 4 });
+				const plan = connection.prepare("EXPLAIN QUERY PLAN SELECT id FROM tasks WHERE json_extract(data, '$.usageTotals') IS NULL LIMIT ?").all(25);
+				expect(plan.some(row => String(row.detail).includes("task_missing_usage"))).toBe(true);
+				connection.exec("BEGIN IMMEDIATE");
+				expect(store.backfillUsageTotals(25)).toBe(0);
+				connection.exec("UPDATE tasks SET data = json_set(data, '$.usageTotals', NULL) WHERE id = 'second'; COMMIT");
+			} finally { connection.close(); }
+			store.saveTask({ ...task, id: "imported" });
+			expect(store.backfillUsageTotals(25)).toBe(2);
+			expect(store.getTask("second").usageTotals).toEqual({ tokens: 0, costNanos: 0 });
+			expect(store.backfillUsageTotals(25)).toBe(0);
 		} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 

@@ -70,11 +70,13 @@ const runtime = vi.hoisted(() => {
 			}
 			if (table === "management_keys") {
 				return {
-					select: () => ({
-						eq: () => ({
-							maybeSingle,
-						}),
-					}),
+					select: (columns: string) => {
+						// PostgREST rejects inference-only fields on management_keys.
+						expect(columns.split(",").sort()).toEqual([
+							"created_by", "expires_at", "hash", "id", "scopes", "soft_blocked", "status", "workspace_id",
+						]);
+						return { eq: () => ({ maybeSingle }) };
+					},
 					update: (payload: Record<string, unknown>) => {
 						updatePayloads.push(payload);
 						return {

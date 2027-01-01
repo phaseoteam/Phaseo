@@ -1,3 +1,4 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import { resolveProviderDisplayName } from "@/lib/providers/providerOffers";
 import {
 	Card,
@@ -92,7 +93,7 @@ function groupRulesByType(rules: PricingRule[]): Record<string, PricingRule[]> {
 
 function formatPrice(price: number, unit: string, unitSize: number): string {
 	const perUnit = unitSize > 1 ? `${unitSize} ${unit}s` : unit;
-	return `$${price.toFixed(price < 0.01 ? 4 : 2)} per ${perUnit}`;
+	return `${formatUsdExact(price) ?? "—"} per ${perUnit}`;
 }
 
 function formatPricingMeterLabel(meter: string): string {

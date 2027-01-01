@@ -1,6 +1,11 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useTranslations, useLocale } from "@/i18n/react";
 import { ChevronDown } from "lucide-react";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 type RecordValue = Record<string, unknown>;
 
@@ -72,15 +77,6 @@ function formatPercent(value: number | undefined, locale = "en-GB"): string {
 function formatDecimal(value: number | undefined, locale = "en-GB"): string {
 	if (value === undefined) return "-";
 	return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
-}
-
-function formatUsd(value: string | undefined): string | null {
-	if (!value) return null;
-	const parsed = Number(value);
-	if (!Number.isFinite(parsed)) return `$${value}`;
-	if (parsed === 0) return "$0.00";
-	if (Math.abs(parsed) < 0.01) return `$${parsed.toFixed(8)}`;
-	return `$${parsed.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")}`;
 }
 
 function parseDecisionResult(value: unknown): DecisionResult | null {
@@ -180,7 +176,7 @@ export function getDecisionResponseMetadata(
 	const parsedResult = parseDecisionResult(result);
 	const endToEndMs = parsedResult?.endToEndMs ?? null;
 	return {
-		costLabel: parsedResult ? formatUsd(parsedResult.totalCostUsd) : null,
+		costLabel: parsedResult?.totalCostUsd ? formatUsdCost(parsedResult.totalCostUsd) : null,
 		endToEndDisplay:
 			endToEndMs === null ? null : formatLatency(endToEndMs),
 		endToEndMs,
@@ -420,17 +416,19 @@ function DecisionAnswerView({ answer }: { answer: DecisionAnswer }) {
 function RawResponseFallback({ result }: { result: unknown }) {
 	const tCopy = useTranslations("SettingsUI.chatGaps");
 	return (
-		<details className="w-full max-w-[min(100%,46rem)]">
-			<summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
+		<Collapsible className="w-full max-w-[min(100%,46rem)]">
+			<CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-3 py-1 text-left text-sm font-medium">
 				<span>{tCopy("viewResponse")}</span>
 				<ChevronDown className="size-4 text-muted-foreground" />
-			</summary>
-			<pre className="mt-2 max-h-96 overflow-auto border-l border-border pl-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
-				{result === null || result === undefined
-					? tCopy("noDecision")
-					: JSON.stringify(result, null, 2)}
-			</pre>
-		</details>
+			</CollapsibleTrigger>
+			<CollapsibleContent hiddenUntilFound>
+				<pre className="mt-2 max-h-96 overflow-auto border-l border-border pl-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+					{result === null || result === undefined
+						? tCopy("noDecision")
+						: JSON.stringify(result, null, 2)}
+				</pre>
+			</CollapsibleContent>
+		</Collapsible>
 	);
 }
 

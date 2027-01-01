@@ -1,3 +1,4 @@
+import { reviewProviderEvidence } from "./provider-evidence";
 import type { Env } from "@/env";
 import { emitLogs, telemetryConfig } from "../../../../packages/shared/observability/index.mjs";
 import { notifyPendingProviderModels } from "@/lib/provider-model-notifications";
@@ -7,6 +8,11 @@ export async function handleProviderCatalogScheduledEvent(_event: ScheduledContr
 	const started = Date.now();
 	let failed = 0;
 	let released = 0;
+	const scheduled = new Date(_event.scheduledTime);
+	if (scheduled.getUTCDay() === 1 && scheduled.getUTCHours() === 4 && scheduled.getUTCMinutes() === 15) {
+		executionCtx.waitUntil(reviewProviderEvidence(env, _event.scheduledTime)
+			.catch(() => console.error("provider_evidence_review_failed")));
+	}
 	try {
 		released = await activateDueProviderCatalogReleases(env);
 	} catch (error) {

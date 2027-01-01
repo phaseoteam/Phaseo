@@ -17,12 +17,13 @@ const finish = (undone: boolean) => { const action = current; current = undefine
 
 export const undoLabel = (action: ThreadUndo) => action.count === 1 ? `${action.verb} chat` : `${action.verb} ${action.count} chats`;
 
-export function offerUndo(verb: UndoVerb, undo: () => Promise<unknown>, commit?: () => Promise<unknown>) {
+/** Offers Undo for an action on `count` chats; a batch (a group's or picked chats) is one notice whose Undo reverses all of them. */
+export function offerUndo(verb: UndoVerb, undo: () => Promise<unknown>, commit?: () => Promise<unknown>, count = 1) {
 	const now = Date.now();
 	if (current && current.verb === verb && now - current.at < 5_000) {
 		const earlier = current;
-		current = { verb, count: earlier.count + 1, undo: async () => { await earlier.undo(); await undo(); }, ...(earlier.commit || commit ? { commit: async () => { await earlier.commit?.(); await commit?.(); } } : {}), at: now };
-	} else { if (current) finish(false); current = { verb, count: 1, undo, ...(commit ? { commit } : {}), at: now }; }
+		current = { verb, count: earlier.count + count, undo: async () => { await earlier.undo(); await undo(); }, ...(earlier.commit || commit ? { commit: async () => { await earlier.commit?.(); await commit?.(); } } : {}), at: now };
+	} else { if (current) finish(false); current = { verb, count, undo, ...(commit ? { commit } : {}), at: now }; }
 	if (timer) clearTimeout(timer);
 	timer = setTimeout(() => finish(false), 5_000);
 	emit();
@@ -38,6 +39,8 @@ export function runUndo() {
 }
 
 export const dismissUndo = () => finish(false);
+/** The notice showing now, if any. */
+export const currentUndo = () => current;
 
 export function useThreadUndo() {
 	return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => current);

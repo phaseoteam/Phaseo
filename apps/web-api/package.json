@@ -6,31 +6,30 @@
   "scripts": {
     "dev": "wrangler dev --port 8788",
     "build": "wrangler deploy --dry-run --env=\"\"",
-    "lint": "eslint src && pnpm run typecheck",
+    "lint": "oxlint src && pnpm run typecheck",
     "pretypecheck": "pnpm --filter @phaseo/sdk build && node ../../scripts/generate-provider-catalog-parameters.mjs --check",
     "smoke:production": "node scripts/smoke-production.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+		"@phaseo/model-announcement-cards": "workspace:*",
     "@phaseo/sdk": "workspace:*",
     "@supabase/supabase-js": "^2.106.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "cheerio": "^1.1.2",
     "fast-xml-parser": "^5.12.0",
-    "hono": "^4.12.27",
+    "hono": "^4.13.16",
     "js-yaml": "^4.2.0",
-    "resend": "^6.12.4",
+    "resend": "^6.51.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260523.1",
+    "@cloudflare/workers-types": "^5.20261106.1",
     "@types/node": "^26.1.2",
     "@typescript/native": "catalog:",
-    "eslint": "^10.13.0",
     "typescript": "catalog:",
-    "typescript-eslint": "8.58.1",
     "vitest": "^4.1.7",
     "wrangler": "^4.118.0"
   }

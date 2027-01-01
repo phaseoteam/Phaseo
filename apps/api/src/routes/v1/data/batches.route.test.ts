@@ -179,6 +179,11 @@ vi.mock("@core/batch-credentials", () => ({
 	reloadBatchCredential: vi.fn(async ({ providerId }: { providerId: string }) => ({ key: `test-${providerId}-key`, source: "gateway", byokKeyId: null })),
 }));
 
+vi.mock("@core/anthropic-user-profiles", () => ({
+	anthropicUserProfileHeaders: vi.fn(async ({ providerId, keySource, workspaceId }: { providerId: string; keySource?: string; workspaceId: string }) =>
+		providerId === "anthropic" && keySource === "gateway" ? { "anthropic-user-profile-id": `uprof_for_${workspaceId.replace(/[^A-Za-z0-9]/g, "")}` } : {}),
+}));
+
 vi.mock("@core/async-notifications", () => ({
 	dispatchAsyncWebhookEventInBackground: vi.fn((payload: Record<string, unknown>) => {
 		state.webhookEvents.push(payload);
@@ -267,6 +272,7 @@ vi.mock("@core/batch-jobs", () => ({
 				meta,
 				nextReconcileAt: "2026-06-17T10:00:00.000Z",
 				reconcileAttempts: index + 1,
+				reconcileLockedBy: "route-test-worker",
 				updatedAt: "2026-06-17T10:00:00.000Z",
 				createdAt: "2026-06-17T09:59:00.000Z",
 			};
@@ -1320,6 +1326,9 @@ describe("batchRoutes", () => {
 				},
 			],
 		});
+		// Gateway-key Anthropic batches carry the workspace's user profile; other providers never do.
+		expect(state.fetchCalls[1]?.headers["anthropic-user-profile-id"]).toBe("uprof_for_wsbatchtest");
+		expect(state.fetchCalls[0]?.headers["anthropic-user-profile-id"]).toBeUndefined();
 		expect(state.fetchCalls[1]?.bodyJson).toMatchObject({
 			requests: [
 				{
@@ -1478,7 +1487,23 @@ describe("batchRoutes", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it("routes requests batches from row-level models without requiring a top-level model", async () => {
+	it.each(["opus", "sonnet"])("rejects Claude %s 5.6 batch output over 128K before dispatch", async family => {
+		const { batchRoutes } = await import("./batches");
+		const response = await batchRoutes.request("https://example.com/", {
+			method: "POST", headers: { "content-type": "application/json" },
+			body: JSON.stringify({ requests: [{ custom_id: "too-large", body: {
+				model: "anthropic/claude-" + family + "-5.6", max_tokens: 128001,
+				messages: [{ role: "user", content: "Hello" }],
+			} }] }),
+		});
+		expect(response.status).toBe(400);
+		expect(state.fetchCalls).toHaveLength(0);
+	});
+	it.each([
+		["anthropic/claude-haiku-4.5", "claude-haiku-4-5-20251001"],
+		["anthropic/claude-opus-5.6", "claude-opus-5-6"],
+		["anthropic/claude-sonnet-5.6", "claude-sonnet-5-6"],
+	])("routes requests batches from row-level model %s without requiring a top-level model", async (model, native) => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1514,7 +1539,8 @@ describe("batchRoutes", () => {
 					{
 						custom_id: "anthropic-row-1",
 						body: {
-							model: "anthropic/claude-haiku-4.5",
+							model,
+							...(native.endsWith("-5-6") ? { thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "error" } } } : {}),
 							max_tokens: 8,
 							messages: [{ role: "user", content: "Reply OK." }],
 						},
@@ -1532,12 +1558,13 @@ describe("batchRoutes", () => {
 		expect(state.fetchCalls.map((call) => `${call.method} ${call.url}`)).toEqual([
 			"POST https://api.anthropic.com/v1/messages/batches",
 		]);
+		expect(state.fetchCalls[0]?.headers?.["anthropic-beta"]).toBe(native.endsWith("-5-6") ? "thinking-binding-controls-2026-08-01" : undefined);
 		expect(state.fetchCalls[0]?.bodyJson).toMatchObject({
 			requests: [
 				{
 					custom_id: "anthropic-row-1",
 					params: {
-						model: "claude-haiku-4-5-20251001",
+						model: native,
 					},
 				},
 			],
@@ -2312,6 +2339,7 @@ describe("batchRoutes", () => {
 		]);
 		expect(state.reconciliationUpdates).toEqual([
 			{
+				claim: expect.objectContaining({ batchId: publicBatchId, reconcileLockedBy: "route-test-worker", reconcileAttempts: 1 }),
 				workspaceId: "ws_batch_test",
 				batchId: publicBatchId,
 				nextReconcileAt: null,

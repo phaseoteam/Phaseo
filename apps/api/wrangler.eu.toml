@@ -1,7 +1,9 @@
 # Regional provider-routing deployment. This uses a Workers placement hint;
 # it does not provide guaranteed EU data residency without Regional Services.
 name = "phaseo-gateway-eu"
-main = "src/index.ts"
+main = "dist/gateway/eu/index.js"
+no_bundle = true
+find_additional_modules = true
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "web_socket_auto_reply_to_close", "nodejs_als"]
 workers_dev = false
@@ -9,6 +11,15 @@ preview_urls = false
 
 [version_metadata]
 binding = "CF_VERSION_METADATA"
+
+[build]
+command = "node scripts/build-gateway.mjs eu"
+watch_dir = ["src", "scripts/build-gateway.mjs", "../../packages/shared/observability"]
+
+[[rules]]
+type = "ESModule"
+globs = ["chunks/*.js"]
+fallthrough = false
 
 [vars]
 GOOGLE_VERTEX_PROJECT_NUMBER = "916177560808"
@@ -43,6 +54,7 @@ GATEWAY_PUBLIC_BASE_URL = "https://eu.api.phaseo.app"
 MODEL_DISCOVERY_ENABLED = "false"
 VIDEO_RECONCILIATION_ENABLED = "false"
 BATCH_RECONCILIATION_ENABLED = "false"
+RESPONSE_RECONCILIATION_ENABLED = "false"
 # Broadcast: requests served here are sent to the workspace's destinations
 # through BROADCAST_QUEUE, which phaseo-gateway consumes. This worker has no
 # I/O log bucket, so an event too large for a queue message goes to the
@@ -103,3 +115,13 @@ script_name = "phaseo-gateway"
 name = "SPEND_LIMITS"
 class_name = "SpendLimitDurableObject"
 script_name = "phaseo-gateway"
+
+# Weighted per-credential budget for the management API (routes/v1/control/request-budget.ts).
+# Requests draw 1-10 units each and are refused over budget. Set CONTROL_API_RATE_LIMIT_MODE to "shadow" or "off" to stop refusing.
+[[ratelimits]]
+name = "CONTROL_API_RATE_LIMITER"
+namespace_id = "41004"
+
+[ratelimits.simple]
+limit = 200
+period = 60

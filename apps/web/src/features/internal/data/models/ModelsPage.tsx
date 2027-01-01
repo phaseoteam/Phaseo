@@ -1,7 +1,10 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 import { Link } from "@/i18n/navigation";
 import { useSearch } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "@/i18n/react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { adminCatalogListQuery } from "../catalog.functions";
 
 const PAGE_SIZE = 100;
@@ -41,16 +44,16 @@ export default function ModelsPage() {
 			</div>
 			<form className="flex flex-col gap-3 sm:flex-row" action={`/${locale}/internal/data/models`} method="get">
 				{attention ? <input type="hidden" name="attention" value={attention} /> : null}
-				<input
+				<Input
 					name="q"
 					aria-label={t("searchModelsPlaceholder")}
 					defaultValue={queryText}
 					placeholder={t("searchModelsPlaceholder")}
-					className="w-full rounded-md border px-3 py-2 text-sm sm:max-w-md"
+					className="h-9 sm:max-w-md"
 				/>
-				<button type="submit" className="rounded-md border px-3 py-2 text-sm">
+				<Button type="submit" variant="outline" className="h-9">
 					{t("search")}
-				</button>
+				</Button>
 			</form>
 			<nav aria-label={t("modelFilters")} className="flex flex-wrap gap-2 text-sm">
 				{[{ value: "", label: t("allModels") }, { value: "hidden", label: t("hidden") }, { value: "missing-organisation", label: t("missingOrganisation") }].map((filter) => {
@@ -60,7 +63,7 @@ export default function ModelsPage() {
 					return <Link key={filter.value} href={`?${query}`} aria-current={(attention ?? "") === filter.value ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-md border px-3 ${(attention ?? "") === filter.value ? "bg-muted font-medium" : "hover:bg-muted/40"}`}>{filter.label}</Link>;
 				})}
 			</nav>
-			{!rows.length ? <div className="rounded-lg border border-dashed px-4 py-12 text-center"><p className="font-medium">{t("noModels")}</p><p className="mt-1 text-sm text-muted-foreground">{t("tryDifferentSearch")}</p><Link href="/internal/data/models" className="mt-4 inline-flex min-h-11 items-center text-sm underline">{t("clearSearchFilters")}</Link></div> : null}
+			{!rows.length ? <Empty className="rounded-xl border border-dashed border-border/80 p-8"><EmptyHeader><EmptyTitle>{t("noModels")}</EmptyTitle><EmptyDescription>{t("tryDifferentSearch")}</EmptyDescription></EmptyHeader><EmptyContent><Link href="/internal/data/models" className="inline-flex min-h-11 items-center text-sm underline">{t("clearSearchFilters")}</Link></EmptyContent></Empty> : null}
 			<div className="grid gap-2 2xl:grid-cols-2">
 				{rows.map((row: any) => (
 					<Link

@@ -24,14 +24,14 @@ describe("the models a phone can start a chat with", () => {
 		const result = await phoneModels(app.overview(), app.sources, { mode: "chat" });
 		expect(result.agents?.find(agent => agent.harness === "claude")).toEqual({ harness: "claude", name: "Claude Code", source: "local", models: [], error: "Not signed in on the computer." });
 	});
-	it("offers Grok only in Code and Plan, and leaves out the agents a project turns off", async () => {
+	it("never offers the retired Grok CLI, and leaves out the agents a project turns off", async () => {
 		const app = fakePhoneHost();
 		app.agents.local = ["codex", "claude", "grok"];
 		app.projects[0]!.settings = { disabledHarnesses: ["claude"] };
 		const harnesses = async (input: Parameters<typeof phoneModels>[2]) => (await phoneModels(app.overview(), app.sources, input)).agents?.map(agent => agent.harness);
 		expect(await harnesses({ mode: "chat" })).toEqual(["phaseo", "codex", "claude"]);
-		expect(await harnesses({ mode: "code" })).toEqual(["phaseo", "codex", "claude", "grok"]);
-		expect(await harnesses({ mode: "plan", projectId: "p1" })).toEqual(["phaseo", "codex", "grok"]);
+		expect(await harnesses({ mode: "code" })).toEqual(["phaseo", "codex", "claude"]);
+		expect(await harnesses({ mode: "plan", projectId: "p1" })).toEqual(["phaseo", "codex"]);
 	});
 	it("leaves Phaseo out without a usable account", async () => {
 		const app = fakePhoneHost();
@@ -111,7 +111,7 @@ describe("a model the phone picks", () => {
 	it("refuses an agent that isn't listed", async () => {
 		const app = fakePhoneHost();
 		await expect(phoneNewChat(app.overview(), app.sources, { text: "x", mode: "code", harness: "pi", model: "m" })).rejects.toThrow("isn't available");
-		await expect(phoneNewChat(app.overview(), app.sources, { text: "x", mode: "chat", harness: "grok", model: "grok-5-code" })).rejects.toThrow("isn't available");
+		await expect(phoneNewChat(app.overview(), app.sources, { text: "x", mode: "code", harness: "grok", model: "grok-5-code" })).rejects.toThrow("isn't available");
 		await expect(phoneNewChat(app.overview(), app.sources, { text: "x", mode: "chat", harness: "phaseo", accountId: "other", model: "phaseo/test" })).rejects.toThrow("isn't available");
 	});
 	it("applies the model and effort, dropping the default model's own settings", async () => {
@@ -143,8 +143,8 @@ describe("a model the phone picks", () => {
 
 describe("connected local agents", () => {
 	const probe = (calls: string[]) => ({
-		installations: async () => [{ harness: "codex" as const, installed: true }, { harness: "claude" as const, installed: true }, { harness: "pi" as const, installed: true }, { harness: "grok" as const, installed: false }],
-		authenticated: async (harness: "codex" | "claude" | "grok") => { calls.push(harness); if (harness === "claude") throw new Error("timed out"); return true; },
+		installations: async () => [{ harness: "codex" as const, installed: true }, { harness: "claude" as const, installed: true }, { harness: "pi" as const, installed: true }, { harness: "opencode" as const, installed: false }],
+		authenticated: async (harness: "codex" | "claude") => { calls.push(harness); if (harness === "claude") throw new Error("timed out"); return true; },
 		models: async () => { calls.push("pi"); return []; },
 	});
 	it("are installed and signed in, or list models; a failed check counts as not connected", async () => {

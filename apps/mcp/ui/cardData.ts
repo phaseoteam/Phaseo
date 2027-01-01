@@ -20,6 +20,7 @@ export type Credits = {
   reservedNanos: number;
   availableNanos: number;
   thirtyDayUsageNanos: number | null;
+  thirtyDaySpendNanos?: number | null;
   thirtyDayRequests: number;
 };
 

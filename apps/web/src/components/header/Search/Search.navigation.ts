@@ -1,4 +1,4 @@
-import { getSettingsSidebar } from "@/components/(gateway)/settings/Sidebar.config";
+import { getSettingsSections } from "@/components/(gateway)/settings/Sidebar.config";
 import type { PaletteItem } from "./Search.types";
 
 export type GlobalNavigationItem = PaletteItem & { href: string };
@@ -9,6 +9,7 @@ export type SearchCapabilities = {
 	classifiers: boolean;
 	workloadIdentity: boolean;
 	slackAgent: boolean;
+	accountSessions: boolean;
 	enterprise: boolean;
 	webhooks: boolean;
 	video: boolean;
@@ -22,6 +23,7 @@ export const DEFAULT_SEARCH_CAPABILITIES: SearchCapabilities = {
 	classifiers: false,
 	workloadIdentity: false,
 	slackAgent: false,
+	accountSessions: false,
 	enterprise: false,
 	webhooks: false,
 	video: false,
@@ -35,6 +37,7 @@ const GATED_DESTINATIONS: ReadonlyArray<[string, keyof SearchCapabilities]> = [
 	["/settings/classifiers", "classifiers"],
 	["/settings/trusted-workloads", "workloadIdentity"],
 	["/settings/slack", "slackAgent"],
+	["/settings/account/sessions", "accountSessions"],
 	["/settings/workspaces/enterprise", "enterprise"],
 	["/settings/webhooks", "webhooks"],
 	["/chat/video", "video"],
@@ -64,6 +67,7 @@ const CURATED_NAVIGATION_ITEMS: readonly GlobalNavigationItem[] = [
 	{ id: "nav-providers", title: "API Providers", subtitle: "Browse gateway and inference providers", href: "/api-providers", keywords: ["providers", "inference", "gateway providers"], shortcut: ["G", "P"] },
 	{ id: "nav-organisations", title: "Labs", subtitle: "Browse AI model creators", href: "/organisations", keywords: ["companies", "labs", "organizations", "organisations"] },
 	{ id: "nav-benchmarks", title: "Benchmarks", subtitle: "Explore model evaluation results", href: "/benchmarks", keywords: ["evals", "scores", "leaderboards"], shortcut: ["G", "B"] },
+	{ id: "nav-benchmark-publishers", title: "Benchmark Publishers", subtitle: "Browse who publishes each leaderboard", href: "/benchmarks/publishers", keywords: ["publishers", "leaderboards", "evals"] },
 	{ id: "nav-families", title: "Model Families", subtitle: "Browse related model families", href: "/families", keywords: ["families", "model series"] },
 	{ id: "nav-countries", title: "Countries", subtitle: "Explore models and labs by country", href: "/countries", keywords: ["regions", "geography"] },
 	{ id: "nav-plans", title: "Subscription Plans", subtitle: "Compare consumer AI subscriptions", href: "/subscription-plans", keywords: ["plans", "subscriptions", "chatgpt plus"] },
@@ -120,6 +124,7 @@ const CURATED_NAVIGATION_ITEMS: readonly GlobalNavigationItem[] = [
 	{ id: "nav-settings-webhooks", title: "Webhooks", subtitle: "Manage event webhooks", href: "/settings/webhooks", keywords: ["events", "callbacks", "notifications"] },
 
 	{ id: "nav-help", title: "Help Centre", subtitle: "Find help and support articles", href: "/help", keywords: ["support", "guides", "questions"] },
+	{ id: "nav-learn", title: "Learn", subtitle: "Short courses on using Phaseo", href: "/learn", keywords: ["courses", "tutorial", "lessons", "guide"] },
 	{ id: "nav-blog", title: "Blog", subtitle: "Read Phaseo articles", href: "/blog", keywords: ["articles", "news"] },
 	{ id: "nav-announcements", title: "Announcements", subtitle: "Read product announcements", href: "/announcements", keywords: ["news", "releases"] },
 	{ id: "nav-methodology", title: "Methodology", subtitle: "Learn how Phaseo evaluates AI systems", href: "/methodology", keywords: ["methods", "evaluation", "research"] },
@@ -130,11 +135,14 @@ const CURATED_NAVIGATION_ITEMS: readonly GlobalNavigationItem[] = [
 ];
 
 // Derive settings pages from the sidebar so new subpages remain discoverable.
-const settingsPages: GlobalNavigationItem[] = getSettingsSidebar({ showOAuthApps: true, showAutoRouting: true, showClassifiers: true, showWorkloadIdentity: true, showSlackAgent: true }).flatMap((group) =>
-	group.items.filter((item) => !item.disabled && !item.external).flatMap((item) => [
-		{ id: `nav-${item.href.slice(1).replaceAll("/", "-")}`, title: item.label, href: item.href, subtitle: `${group.scope === "personal" ? "Account" : "Workspace"} settings`, keywords: ["settings", item.label] },
-		...(item.children ?? []).map((child) => ({ id: `nav-${child.href.slice(1).replaceAll("/", "-")}`, title: `${item.label}: ${child.label}`, href: child.href, subtitle: `${group.scope === "personal" ? "Account" : "Workspace"} settings`, keywords: ["settings", item.label, child.label] })),
-	]),
+const settingsPages: GlobalNavigationItem[] = getSettingsSections({ showOAuthApps: true, showAutoRouting: true, showClassifiers: true, showWorkloadIdentity: true, showSlackAgent: true, showAccountSessions: true }).flatMap((section) =>
+	section.groups.flatMap((group) => group.items.map((item) => ({
+		id: `nav-${item.href.slice(1).replaceAll("/", "-")}`,
+		title: item.label,
+		href: item.href,
+		subtitle: `${section.label} settings`,
+		keywords: ["settings", section.label, ...(group.heading ? [group.heading] : []), item.label],
+	}))),
 );
 
 const additionalPages: Array<[string, string]> = [
@@ -173,6 +181,7 @@ const additionalPages: Array<[string, string]> = [
 	["/games", "Games"],
 	["/redeem", "Redeem Credits"],
 	["/settings/account/privacy", "Account Privacy"],
+	["/settings/account/sessions", "Signed-in Sessions"],
 	["/settings/credits/onboarding", "Set Up Billing"],
 	["/settings/guardrails/new", "Create Guardrail"],
 	["/settings/classifiers/new", "Create Classifier"],

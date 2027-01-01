@@ -1,3 +1,4 @@
+import { formatUsageUsdAxis, formatUsdExact } from "@phaseo/app-kit/format";
 import {
 	Fragment,
 	type KeyboardEvent,
@@ -89,6 +90,7 @@ import {
 } from "@/lib/providers/providerOffers";
 import { cn } from "@/lib/utils";
 import { ServiceTierBadge } from "@/components/(data)/model/pricing/ServiceTierBadge";
+import { getProviderServiceTierLabel } from "@/components/(data)/model/pricing/providerServiceTierLabel";
 import {
 	getPricingHistoryTimestamps,
 	pricingHistoryToCsv,
@@ -112,7 +114,6 @@ import {
 	dispatchProviderInspectorOpen,
 	subscribeProviderInspector,
 } from "@/components/(data)/model/pricing/providerInspectorSync";
-import { MONEY_LOCALE } from "@/lib/displayPreferences";
 import ModelChartShareButton from "@/components/(data)/model/share/ModelChartShareButton";
 import type { ChartShareRenderSize } from "@/components/share/ChartShareButton";
 import { fromShareDate, readSharedChartState, toShareDate } from "@/lib/share/chartShare";
@@ -155,6 +156,8 @@ type EffectiveRow = {
 	color: string;
 	pricingPlan: string;
 	availablePlans: string[];
+	/** Provider-specific tier names, e.g. { priority: "Highspeed" }. */
+	tierLabels: Record<string, string> | null;
 	isExternal: boolean;
 	effectiveUsageEligible: boolean;
 	inputPricePer1M: number | null;
@@ -206,17 +209,11 @@ function formatTokenCount(value: number, formatCount: (count: number) => string)
 	return formatCount(Math.round(value));
 }
 
-function formatUsdValue(value: number | null, locale: string, freeLabel: string): string {
+/** A listed or weighted price per million tokens to six decimals, as before: "$2.50", "$0.01049"; zero is the Free label. */
+function formatUsdValue(value: number | null, freeLabel: string): string {
 	if (value == null || !Number.isFinite(value)) return "--";
 	if (value === 0) return freeLabel;
-	return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 6 }).format(value);
-}
-
-function formatAxisUsd(value: number, locale: string): string {
-	if (!Number.isFinite(value)) return "--";
-	if (Math.abs(value) >= 100) return formatUsdValue(Math.round(value), locale, "0");
-	if (Math.abs(value) >= 10) return formatUsdValue(Number(value.toFixed(1)), locale, "0");
-	return formatUsdValue(Number(value.toFixed(2)), locale, "0");
+	return formatUsdExact(Number(value.toFixed(6))) ?? "--";
 }
 
 function formatTimestampLabel(timestamp: string, locale: string, includeTime = false): string {
@@ -499,6 +496,11 @@ function formatPricingPlanLabel(plan: string, tx: PricingCopyTranslator): string
 	return key ? tx(key as never) : plan;
 }
 
+/** A row belongs to one provider, so it can use that provider's own tier name. */
+export function formatRowPlanLabel(row: Pick<EffectiveRow, "pricingPlan" | "tierLabels">, tx: PricingCopyTranslator): string {
+	return getProviderServiceTierLabel(row.tierLabels, row.pricingPlan) ?? formatPricingPlanLabel(row.pricingPlan, tx);
+}
+
 function PricingLineTypeIcon({ plan, color }: { plan: string; color: string }) {
 	return (
 		<svg width="24" height="8" viewBox="0 0 24 8" aria-hidden="true" focusable="false">
@@ -516,11 +518,11 @@ function PricingLineTypeIcon({ plan, color }: { plan: string; color: string }) {
 	);
 }
 
-function PricingTierLabel({ providerName, plan }: { providerName: string; plan: string }) {
+function PricingTierLabel({ providerName, plan, label }: { providerName: string; plan: string; label?: string | null }) {
 	return (
 		<span className="inline-flex items-center gap-2.5 whitespace-nowrap text-foreground max-sm:whitespace-normal">
 			<span>{providerName}</span>
-			<ServiceTierBadge plan={plan} />
+			<ServiceTierBadge plan={plan} label={label} />
 		</span>
 	);
 }
@@ -645,7 +647,7 @@ function buildPricingHistoryState(args: {
 	const seriesByProviderPlan = new Map<string, string>();
 	const lineDasharrayBySeries = new Map<string, string | undefined>();
 	for (const row of args.rows) {
-		const seriesLabel = `${row.providerName} (${formatPricingPlanLabel(row.pricingPlan, args.tx)})`;
+		const seriesLabel = `${row.providerName} (${formatRowPlanLabel(row, args.tx)})`;
 		providerNameBySeries.set(row.seriesKey, seriesLabel);
 		chartConfig[row.seriesKey] = { label: seriesLabel, color: row.color };
 		rulesBySeries.set(row.seriesKey, []);
@@ -744,7 +746,7 @@ function PricingHistoryChart({
 }) {
 	const locale = useLocale();
 	const tx = useTranslations();
-	const formatUsd = (value: number | null) => formatUsdValue(value, locale, tx("Common.ui.chatSettings.free"));
+	const formatUsd = (value: number | null) => formatUsdValue(value, tx("Common.ui.chatSettings.free"));
 	return (
 		<ChartContainer
 			config={state.chartConfig}
@@ -755,7 +757,7 @@ function PricingHistoryChart({
 			<LineChart data={state.chartData} margin={{ top: 12, right: 16, bottom: 4, left: 4 }}>
 				<CartesianGrid vertical={false} className="stroke-muted/70" />
 				<XAxis dataKey="timestamp" tickFormatter={(value) => formatTimestampLabel(String(value), locale, range === "7d")} tickLine={false} axisLine={false} minTickGap={42} />
-				<YAxis tickFormatter={(value) => formatAxisUsd(Number(value), locale)} width={72} tickLine={false} axisLine={false} />
+				<YAxis tickFormatter={(value) => formatUsageUsdAxis(Number(value))} width={72} tickLine={false} axisLine={false} />
 				<RechartsTooltip
 					isAnimationActive={false}
 					content={({ active, payload, label }) => {
@@ -840,7 +842,7 @@ export default function PricingInsights({
 	const t = useTranslations("Catalogue.modelDetail.pricing");
 	const tx = useTranslations();
 	const locale = useLocale();
-	const formatUsd = (value: number | null) => formatUsdValue(value, locale, tx("Common.ui.chatSettings.free"));
+	const formatUsd = (value: number | null) => formatUsdValue(value, tx("Common.ui.chatSettings.free"));
 	const formatPercent = (value: number | null) => formatPercentValue(value, locale);
 	const formatLocalizedMeterLabel = (meter: string) => {
 		const key = `meters.${meter}`;
@@ -878,8 +880,6 @@ export default function PricingInsights({
 		: undefined;
 	const effectivePricingViewportRef = useRef<HTMLDivElement>(null);
 	const pricingHistoryShareRef = useRef<HTMLDivElement>(null);
-	const [effectivePricingTableOverflows, setEffectivePricingTableOverflows] =
-		useState(false);
 
 	// A shared chart link carries the view, meter and range it was shared with.
 	useEffect(() => {
@@ -902,9 +902,10 @@ export default function PricingInsights({
 		if (!viewport) return;
 
 		const updateOverflow = () => {
-			setEffectivePricingTableOverflows(
-				viewport.scrollWidth > viewport.clientWidth + 1,
-			);
+			// A data attribute, not state: re-rendering this section on every resize made resizes
+			// (and the model page's side chat sliding in) stutter.
+			const scrollArea = viewport.closest<HTMLElement>("[data-slot=\"scroll-area\"]");
+			if (scrollArea) scrollArea.dataset.overflows = String(viewport.scrollWidth > viewport.clientWidth + 1);
 		};
 		const observer = new ResizeObserver(updateOverflow);
 		observer.observe(viewport);
@@ -1092,6 +1093,7 @@ export default function PricingInsights({
 				color: pricingProviderColours.get(providerId) ?? "oklch(0.58 0.19 255)",
 				pricingPlan: selectedProviderPlan,
 				availablePlans: providerPlans,
+				tierLabels: provider.provider.service_tier_labels ?? null,
 				isExternal: normalizeGatewayStatusValue(provider.provider.status) === "external",
 				effectiveUsageEligible: observedUsageWithTokens !== null,
 				inputPricePer1M:
@@ -1417,7 +1419,7 @@ export default function PricingInsights({
 						<h3 className="text-sm font-semibold text-foreground">{t("historyTitle")}</h3>
 						<Tooltip delayDuration={120}>
 							<TooltipTrigger asChild>
-								<button type="button" className="rounded-full text-muted-foreground hover:text-foreground" aria-label={t("aboutTooltip")}>
+								<button type="button" className="rounded-md text-muted-foreground hover:text-foreground" aria-label={t("aboutTooltip")}>
 									<Info className="size-3.5" />
 								</button>
 							</TooltipTrigger>
@@ -1461,22 +1463,28 @@ export default function PricingInsights({
 						</SelectContent>
 					</Select>
 					<div className="ml-auto flex flex-wrap items-center gap-1.5 max-sm:w-full">
-						<div className="inline-flex h-8 rounded-md border bg-background p-0.5 max-sm:h-10 max-sm:flex-1" aria-label={t("historyRange")}>
-							{RANGE_OPTIONS.map((range) => (
+						<div role="group" className="inline-flex h-8 rounded-md border bg-background p-0.5 max-sm:h-10 max-sm:flex-1" aria-label={t("historyRange")}>
+							{RANGE_OPTIONS.map((range) => {
+								const longLabel = range === "7d" ? t("ranges.week") : range === "30d" ? t("ranges.month") : range === "90d" ? t("ranges.quarter") : range === "1y" ? t("ranges.year") : t("all");
+								const shortLabel = range === "7d" ? t("rangesShort.week") : range === "30d" ? t("rangesShort.month") : range === "90d" ? t("rangesShort.quarter") : range === "1y" ? t("rangesShort.year") : t("all");
+								return (
 								<button
 									key={range}
 									type="button"
-									aria-label={range === "7d" ? t("ranges.week") : range === "30d" ? t("ranges.month") : range === "90d" ? t("ranges.quarter") : range === "1y" ? t("ranges.year") : t("all")}
-									title={range === "7d" ? t("ranges.week") : range === "30d" ? t("ranges.month") : range === "90d" ? t("ranges.quarter") : range === "1y" ? t("ranges.year") : t("all")}
+									// The visible abbreviation comes first, so speech input can say "1W" (WCAG 2.5.3).
+									aria-label={shortLabel === longLabel ? undefined : `${shortLabel}, ${longLabel}`}
+									aria-pressed={!customPricingRange && pricingRange === range}
+									title={longLabel}
 									onClick={() => {
 										setCustomPricingRange(undefined);
 										setPricingRange(range);
 									}}
 									className={cn("rounded-[5px] px-2 text-xs font-medium transition-colors max-sm:flex-1", !customPricingRange && pricingRange === range ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
 								>
-									{range === "7d" ? t("rangesShort.week") : range === "30d" ? t("rangesShort.month") : range === "90d" ? t("rangesShort.quarter") : range === "1y" ? t("rangesShort.year") : t("all")}
+									{shortLabel}
 								</button>
-							))}
+								);
+							})}
 						</div>
 						<Popover
 							open={openCalendarSurface === (expanded ? "expanded" : "base")}
@@ -1604,15 +1612,8 @@ export default function PricingInsights({
 				<div className="mx-4 mb-4 overflow-hidden rounded-lg border bg-background sm:mx-5 sm:mb-5">
 				<ScrollArea
 					className={cn(
-						"w-full",
-						effectivePricingTableOverflows
-							? "[&_[data-orientation=horizontal]]:h-2 [&_[data-orientation=horizontal]]:border-t-0 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90"
-							: "[&_[data-orientation=horizontal]]:hidden",
-					)}
+						"w-full", "data-[overflows=true]:[&_[data-orientation=horizontal]]:h-2 data-[overflows=true]:[&_[data-orientation=horizontal]]:border-t-0 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors data-[overflows=true]:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 data-[overflows=true]:[&_[data-slot=scroll-area-viewport]]:pb-1.5 not-data-[overflows=true]:[&_[data-orientation=horizontal]]:hidden")}
 					scrollBarOrientation="horizontal"
-					viewportClassName={
-						effectivePricingTableOverflows ? "pb-1.5" : undefined
-					}
 					viewportRef={effectivePricingViewportRef}
 				>
 					<Table className={cn("sm:min-w-[1040px]", MOBILE_TABLE_BLOCK)} wrapInContainer={false}>
@@ -1706,7 +1707,7 @@ export default function PricingInsights({
 													toggleSeries(row);
 												}}
 												aria-pressed={isMainSeriesVisible}
-												aria-label={t("seriesVisibility", { action: formatAction(isMainSeriesVisible), provider: row.providerName, plan: formatPricingPlanLabel(row.pricingPlan, tx) })}
+												aria-label={t("seriesVisibility", { action: formatAction(isMainSeriesVisible), provider: row.providerName, plan: formatRowPlanLabel(row, tx) })}
 											className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !isMainSeriesVisible && "opacity-35")}
 											>
 												<PricingLineTypeIcon plan={row.pricingPlan} color={row.color} />
@@ -1734,7 +1735,7 @@ export default function PricingInsights({
 																{row.providerName}
 															</span>
 														</Link>
-										<ServiceTierBadge plan={row.pricingPlan} />
+										<ServiceTierBadge plan={row.pricingPlan} label={getProviderServiceTierLabel(row.tierLabels, row.pricingPlan)} />
 										{row.isExternal ? <ExternalProviderBadge /> : null}
 										{additionalTierRows.length > 0 ? <Button
 											type="button"
@@ -1817,10 +1818,10 @@ export default function PricingInsights({
 										>
 						<TableCell className={cn("px-3 py-1.5", MOBILE_NAME_CELL)}>
 						<div className="flex items-center gap-2">
-											<button type="button" disabled={!canToggleTierSeries} onClick={(event) => { event.stopPropagation(); toggleSeries(tierRow); }} aria-pressed={canToggleTierSeries ? isTierVisible : undefined} aria-label={canToggleTierSeries ? t("seriesVisibility", { action: formatAction(isTierVisible), provider: row.providerName, plan: formatPricingPlanLabel(tierRow.pricingPlan, tx) }) : t("tierUnavailable", { provider: row.providerName, plan: formatPricingPlanLabel(tierRow.pricingPlan, tx) })} className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !canToggleTierSeries && "cursor-not-allowed opacity-35", canToggleTierSeries && !isTierVisible && "opacity-45")}>
+											<button type="button" disabled={!canToggleTierSeries} onClick={(event) => { event.stopPropagation(); toggleSeries(tierRow); }} aria-pressed={canToggleTierSeries ? isTierVisible : undefined} aria-label={canToggleTierSeries ? t("seriesVisibility", { action: formatAction(isTierVisible), provider: row.providerName, plan: formatRowPlanLabel(tierRow, tx) }) : t("tierUnavailable", { provider: row.providerName, plan: formatRowPlanLabel(tierRow, tx) })} className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !canToggleTierSeries && "cursor-not-allowed opacity-35", canToggleTierSeries && !isTierVisible && "opacity-45")}>
 									<PricingLineTypeIcon plan={tierRow.pricingPlan} color={tierRow.color} />
 								</button>
-								<PricingTierLabel providerName={row.providerName} plan={tierRow.pricingPlan} />
+								<PricingTierLabel providerName={row.providerName} plan={tierRow.pricingPlan} label={getProviderServiceTierLabel(tierRow.tierLabels, tierRow.pricingPlan)} />
 							</div>
 						</TableCell>
 										<TableCell data-label={t("table.effectiveIn")} className={cn("px-3 py-1.5 text-left font-medium tabular-nums text-foreground", MOBILE_STAT_CELL)}>{formatUsd(tierRow.inputPricePer1M)}</TableCell>
@@ -1895,7 +1896,7 @@ export default function PricingInsights({
 													<span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" />
 												) : null}
 												<span className="inline-flex items-center gap-2 font-medium">
-							<button type="button" onClick={(event) => { event.stopPropagation(); toggleSeries(row); }} aria-pressed={isMainSeriesVisible} aria-label={t("seriesVisibility", { action: formatAction(isMainSeriesVisible), provider: row.providerName, plan: formatPricingPlanLabel(row.pricingPlan, tx) })} className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !isMainSeriesVisible && "opacity-35")}>
+							<button type="button" onClick={(event) => { event.stopPropagation(); toggleSeries(row); }} aria-pressed={isMainSeriesVisible} aria-label={t("seriesVisibility", { action: formatAction(isMainSeriesVisible), provider: row.providerName, plan: formatRowPlanLabel(row, tx) })} className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !isMainSeriesVisible && "opacity-35")}>
 								<PricingLineTypeIcon plan={row.pricingPlan} color={row.color} />
 											</button>
 											<span className="inline-flex items-center gap-2.5">
@@ -1906,7 +1907,7 @@ export default function PricingInsights({
 												</span>
 												{row.providerName}
 											</span>
-										<ServiceTierBadge plan={row.pricingPlan} />
+										<ServiceTierBadge plan={row.pricingPlan} label={getProviderServiceTierLabel(row.tierLabels, row.pricingPlan)} />
 										{row.isExternal ? <ExternalProviderBadge /> : null}
 							{additionalTierRows.length > 0 ? <Button type="button" variant="ghost" size="icon" onClick={(event) => { event.stopPropagation(); toggleProviderExpanded(row.providerId); }} aria-expanded={isExpanded} aria-label={isExpanded ? t("collapseTier", { provider: row.providerName }) : t("expandTier", { provider: row.providerName })} className="size-7 shrink-0 rounded-md text-muted-foreground aria-expanded:!bg-transparent aria-expanded:text-muted-foreground hover:text-foreground hover:aria-expanded:!bg-transparent">
 														<ChevronDown className={cn("size-3.5 transition-transform", !isExpanded && "-rotate-90")} />
@@ -1939,10 +1940,10 @@ export default function PricingInsights({
 												>
 							<TableCell>
 								<div className="flex items-center gap-2">
-															<button type="button" disabled={!canToggleTierSeries} onClick={(event) => { event.stopPropagation(); toggleSeries(tierRow); }} aria-pressed={canToggleTierSeries ? isTierVisible : undefined} aria-label={canToggleTierSeries ? t("seriesVisibility", { action: formatAction(isTierVisible), provider: row.providerName, plan: formatPricingPlanLabel(tierRow.pricingPlan, tx) }) : t("tierUnavailable", { provider: row.providerName, plan: formatPricingPlanLabel(tierRow.pricingPlan, tx) })} className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !canToggleTierSeries && "cursor-not-allowed opacity-35", canToggleTierSeries && !isTierVisible && "opacity-45")}>
+															<button type="button" disabled={!canToggleTierSeries} onClick={(event) => { event.stopPropagation(); toggleSeries(tierRow); }} aria-pressed={canToggleTierSeries ? isTierVisible : undefined} aria-label={canToggleTierSeries ? t("seriesVisibility", { action: formatAction(isTierVisible), provider: row.providerName, plan: formatRowPlanLabel(tierRow, tx) }) : t("tierUnavailable", { provider: row.providerName, plan: formatRowPlanLabel(tierRow, tx) })} className={cn("grid size-7 shrink-0 place-items-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", !canToggleTierSeries && "cursor-not-allowed opacity-35", canToggleTierSeries && !isTierVisible && "opacity-45")}>
 										<PricingLineTypeIcon plan={tierRow.pricingPlan} color={tierRow.color} />
 									</button>
-									<PricingTierLabel providerName={row.providerName} plan={tierRow.pricingPlan} />
+									<PricingTierLabel providerName={row.providerName} plan={tierRow.pricingPlan} label={getProviderServiceTierLabel(tierRow.tierLabels, tierRow.pricingPlan)} />
 								</div>
 							</TableCell>
 												<TableCell className="text-left font-medium tabular-nums">{formatUsd(tierRow.inputPricePer1M)}</TableCell>

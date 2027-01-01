@@ -12,6 +12,7 @@ import { ensureWorkspaceStripeWallet } from "@/lib/server/activeTeamStripe";
 import type { createClient } from "@/utils/supabase/server";
 import { setActiveWorkspaceCookie } from "@/utils/workspaceCookie";
 import { shouldRedirectToOnboardingAfterLogin } from "@/lib/auth/post-login-onboarding";
+import { shouldSendSignupWelcome } from "./post-login-welcome";
 import { resolvePostLoginDestination } from "@/lib/auth/post-login-landing";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -94,6 +95,21 @@ async function sendSignupWelcomeNotification(args: {
 			createdAtIso: args.createdAtIso,
 		},
 	});
+}
+
+/** Whether the workspace is restricted; null when the lookup failed, which never blocks the login itself. */
+async function isWorkspaceRestricted(supabaseAdmin: ReturnType<typeof createAdminClient>, workspaceId: string): Promise<boolean | null> {
+	try {
+		const { data, error } = await supabaseAdmin.from("workspaces").select("restricted_at").eq("id", workspaceId).maybeSingle();
+		if (error || !data) {
+			console.warn("[post-login] workspace restriction lookup failed; skipping the welcome email", { workspaceId, error: error?.message ?? "not_found" });
+			return null;
+		}
+		return Boolean(data.restricted_at);
+	} catch (error) {
+		console.warn("[post-login] workspace restriction lookup failed; skipping the welcome email", { workspaceId, error: String(error) });
+		return null;
+	}
 }
 
 async function sendSignupDiscordWebhook(args: {
@@ -419,8 +435,9 @@ export async function finalizePostLogin(
 
 	if (provisionedTeam.createdPersonalTeam) {
 		const notificationTasks: Promise<unknown>[] = [];
+		const workspaceRestricted = await isWorkspaceRestricted(supabaseAdmin, workspaceId);
 
-		if (user.email) {
+		if (user.email && shouldSendSignupWelcome({ createdPersonalTeam: true, email: user.email, workspaceRestricted })) {
 			notificationTasks.push(
 				sendSignupWelcomeNotification({
 					email: user.email,

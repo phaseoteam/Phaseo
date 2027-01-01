@@ -3,6 +3,19 @@ import type { MonitorModelData } from "@/lib/fetchers/models/table-view/getMonit
 import { mapRawToModelCard, summarizeMonitorRowsForModel } from "./getAllModels";
 
 describe("mapRawToModelCard", () => {
+    it("preserves lifecycle dates from the compact catalogue feed", () => {
+        const model = mapRawToModelCard({
+            model_id: "google/lyria-4",
+            name: "Lyria 4",
+            organisation_id: "google",
+            release_date: "2026-12-15T00:00:00Z",
+            announcement_date: null,
+        });
+
+        expect(model.release_date).toBe("2026-12-15T00:00:00Z");
+        expect(model.primary_date).toBe("2026-12-15T00:00:00Z");
+    });
+
     it("preserves V2 gateway monitor rows for page-level status aggregation", () => {
         const gatewayMonitorRows = [
             {
@@ -145,5 +158,14 @@ describe("summarizeMonitorRowsForModel", () => {
 		expect(summary.popularity_tokens_week).toBe(250);
 		expect(summary.throughput_week).toBe(55);
 		expect(summary.latency_week).toBe(900);
+	});
+	it("keeps a provider active when a callable route sits next to a coming-soon one", () => {
+		const rows = [
+			{ endpoint: "text.generate", gatewayStatus: "deranked", provider: { id: "provider-a", name: "Provider A" } },
+			{ endpoint: "decisions.make", gatewayStatus: "coming_soon", provider: { id: "provider-a", name: "Provider A" } },
+		] as MonitorModelData[];
+		const summary = summarizeMonitorRowsForModel(rows);
+		expect(summary.gateway_provider_count).toBe(1);
+		expect(summary.gateway_active_provider_count).toBe(1);
 	});
 });

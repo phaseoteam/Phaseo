@@ -15,7 +15,7 @@ Read current settings before changing anything, and confirm with the user before
 `GET /v1/notifications/settings` and `PATCH /v1/notifications/settings` (owner or admin, with the matching settings scope) hold:
 
 - `low_balance_email`: `enabled`, `threshold_usd`
-- `auto_top_up`: `enabled`, `balance_threshold_nanos`, `amount_nanos`, `payment_method_id`
+- `auto_top_up`: `enabled`, `balance_threshold_nanos`, `amount_nanos`, `payment_method_id`. The API can only turn it off (`enabled: false`). Turning it on or changing it needs a code from the person's authenticator app, so it is done in Settings, Credits; the API returns `403 confirmation_required`.
 - `email_preferences`
 
 For an in-app check, compare `available_nanos` from `GET /v1/credits` with your own threshold. Phaseo's documented spend controls are key limits and workspace budgets, which reject requests with `429 key_limit_exceeded` once reached; set them up with `phaseo-guardrails`.

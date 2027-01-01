@@ -371,6 +371,8 @@ describe("async webhook dispatch", () => {
 	});
 
 	it("uses managed endpoint secrets and retries due webhook deliveries", async () => {
+		// Scanned in order: video, batch, then response jobs (none).
+		listAsyncOperationsMock.mockResolvedValue([]);
 		listAsyncOperationsMock.mockResolvedValueOnce([]).mockResolvedValueOnce([
 			batchRecord({
 				meta: {
@@ -515,5 +517,162 @@ describe("async webhook dispatch", () => {
 
 		expect(delivered).toBe(false);
 		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
+describe("background response webhook dispatch", () => {
+	function responseRecord(overrides: Record<string, unknown> = {}, meta: Record<string, unknown> = {}) {
+		return {
+			workspaceId: "ws_1",
+			kind: "response",
+			internalId: "req_resp_1",
+			requestId: "req_resp_1",
+			sessionId: null,
+			appId: null,
+			provider: "openai",
+			nativeId: "resp_native_1",
+			model: "openai/gpt-6.2-sol",
+			status: "completed",
+			billedAt: "2026-06-17T16:00:00.000Z",
+			createdAt: "2026-06-17T15:00:00.000Z",
+			updatedAt: "2026-06-17T16:00:00.000Z",
+			meta: {
+				completionWindow: "2h",
+				keySource: "gateway",
+				costNanos: 4_000_000,
+				charged: true,
+				webhook: { endpointId: "we_1", events: [] },
+				...meta,
+			},
+			...overrides,
+		};
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-06-17T16:00:00.000Z"));
+		getAsyncOperationMock.mockReset();
+		listAsyncOperationsMock.mockReset();
+		patchAsyncOperationMetaMock.mockReset();
+		claimAsyncWebhookDeliveryMock.mockReset().mockResolvedValue(true);
+		releaseAsyncWebhookDeliveryClaimMock.mockReset().mockResolvedValue(true);
+		getWebhookEndpointSigningConfigMock.mockReset().mockResolvedValue({
+			id: "we_1",
+			url: "https://receiver.test/webhooks/responses",
+			secret: "whsec_test_secret",
+			events: ["response.completed", "response.failed", "response.cancelled", "response.status_changed", "video.completed"],
+		});
+		vi.stubGlobal("fetch", vi.fn());
+	});
+
+	it("sends response.completed for an incomplete response with the endpoint's events when none were given", async () => {
+		getAsyncOperationMock.mockResolvedValue(responseRecord({ status: "incomplete" }));
+		vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+		const delivered = await dispatchAsyncWebhookEvent({
+			workspaceId: "ws_1",
+			kind: "response",
+			internalId: "req_resp_1",
+			phase: "completed",
+			baseUrl: "https://gateway.test",
+		});
+
+		expect(delivered).toBe(true);
+		const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+		expect(url).toBe("https://receiver.test/webhooks/responses");
+		const headers = init?.headers as Record<string, string>;
+		expect(headers["x-phaseo-event-type"]).toBe("response.completed");
+		expect(headers["x-phaseo-delivery-key"]).toBe("response.completed");
+		expect(headers["x-phaseo-signature"]).toBe(await expectedSignature("whsec_test_secret", "1781712000", String(init?.body)));
+		const payload = JSON.parse(String(init?.body));
+		expect(payload).toMatchObject({
+			id: "evt_response_req_resp_1_response_completed",
+			type: "response.completed",
+			delivery: { key: "response.completed", attempt: 1, max_attempts: 4 },
+			data: {
+				id: "req_resp_1",
+				object: "response",
+				kind: "response",
+				status: "incomplete",
+				lifecycle_status: "completed",
+				polling_url: "https://gateway.test/v1/responses/req_resp_1",
+			},
+		});
+		expect(claimAsyncWebhookDeliveryMock).toHaveBeenCalledWith(expect.objectContaining({
+			kind: "response",
+			deliveryKey: "response.completed",
+			eventType: "response.completed",
+		}));
+		expect(patchAsyncOperationMetaMock).toHaveBeenCalledWith(expect.objectContaining({
+			kind: "response",
+			metaPatch: expect.objectContaining({ webhookDeliveries: { "response.completed": "2026-06-17T16:00:00.000Z" } }),
+		}));
+	});
+
+	it("sends a status change with the previous and current status", async () => {
+		getAsyncOperationMock.mockResolvedValue(responseRecord({ status: "in_progress", billedAt: null }));
+		vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+		await dispatchAsyncWebhookEvent({
+			workspaceId: "ws_1",
+			kind: "response",
+			internalId: "req_resp_1",
+			phase: "status_changed",
+			previousStatus: "queued",
+			currentStatus: "in_progress",
+			deliveryKey: "response.status_changed:queued:in_progress",
+		});
+
+		const payload = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+		expect(payload).toMatchObject({
+			type: "response.status_changed",
+			delivery: { key: "response.status_changed:queued:in_progress" },
+			status_change: { previous_status: "queued", status: "in_progress" },
+			data: { status: "in_progress", lifecycle_status: "running" },
+		});
+	});
+
+	it("sends only the events the request subscribed to", async () => {
+		getAsyncOperationMock.mockResolvedValue(responseRecord({ status: "failed" }, {
+			webhook: { endpointId: "we_1", events: ["response.completed"] },
+		}));
+
+		expect(await dispatchAsyncWebhookEvent({ workspaceId: "ws_1", kind: "response", internalId: "req_resp_1", phase: "failed" })).toBe(false);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(claimAsyncWebhookDeliveryMock).not.toHaveBeenCalled();
+	});
+
+	it("never sends an event twice", async () => {
+		getAsyncOperationMock.mockResolvedValue(responseRecord({ status: "cancelled" }, {
+			webhookDeliveries: { "response.cancelled": "2026-06-17T15:59:00.000Z" },
+		}));
+
+		expect(await dispatchAsyncWebhookEvent({ workspaceId: "ws_1", kind: "response", internalId: "req_resp_1", phase: "cancelled" })).toBe(false);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it("retries due response deliveries from the outbox scan", async () => {
+		listAsyncOperationsMock.mockImplementation(async (args: any) => args.kind === "response" ? [responseRecord({}, {
+			webhookRetryQueue: {
+				"response.completed": {
+					deliveryKey: "response.completed",
+					eventType: "response.completed",
+					phase: "completed",
+					attemptCount: 1,
+					nextRetryAt: "2026-06-17T15:59:00.000Z",
+				},
+			},
+		})] : []);
+		getAsyncOperationMock.mockImplementation(async () => (await listAsyncOperationsMock({ kind: "response" }))[0]);
+		vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+		const summary = await runAsyncWebhookRetriesJob({ limitPerKind: 10, maxDeliveries: 10 });
+
+		expect(listAsyncOperationsMock).toHaveBeenCalledWith(expect.objectContaining({ kind: "response" }));
+		expect(summary.deliveriesRetried).toBe(1);
+		expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toMatchObject({
+			type: "response.completed",
+			delivery: { key: "response.completed", attempt: 2 },
+		});
 	});
 });

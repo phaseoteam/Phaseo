@@ -1,5 +1,5 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useTranslations } from "@/i18n/react";
-import { Card } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type {
 	ModelBenchmarkHighlight,
@@ -12,6 +12,8 @@ import { isArtificialAnalysisBenchmark, isArtificialAnalysisProgressIndex, type 
 import { isEpochCapabilitiesIndex, selectEpochLeaderboardEntries } from "@/lib/benchmarks/epoch";
 import { ArtificialAnalysisBenchmarks } from "./ArtificialAnalysisBenchmarks";
 import { EpochCapabilitiesIndex } from "./EpochCapabilitiesIndex";
+import { ModelBenchmarkProfile } from "./ModelBenchmarkProfile";
+import type { ProfileRow } from "@/lib/benchmarks/boardResults";
 
 type Props = {
 	highlightCards: ModelBenchmarkHighlight[];
@@ -23,6 +25,8 @@ type Props = {
 	modelId?: string;
 	modelName?: string;
 	mode?: "summary" | "full";
+	/** Every result with server-side ranks; when present it replaces the highlight grid. */
+	profile?: ProfileRow[];
 };
 
 export default function ModelBenchmarks({
@@ -34,6 +38,7 @@ export default function ModelBenchmarks({
 	modelId,
 	modelName,
 	mode = "full",
+	profile = [],
 }: Props) {
 	const t = useTranslations("Catalogue.models.detail.benchmarkGrid");
 	const showFull = mode === "full";
@@ -46,10 +51,21 @@ export default function ModelBenchmarks({
 	const otherBenchmarks = otherHighlights.length ? (
 		<ModelBenchmarksGrid highlights={otherHighlights} />
 	) : (
-		<Card className="border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-			{t("noHighlights")}
-		</Card>
+		<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+			<EmptyHeader>
+				<EmptyDescription>{t("noHighlights")}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	);
+
+	if (profile.length) {
+		// Each publisher's dashboard sits in that publisher's section of the profile.
+		const charts = [
+			...(hasArtificialAnalysis ? [{ publisher: "Artificial Analysis", content: <ArtificialAnalysisBenchmarks highlights={highlightCards} results={benchmarkResults} rankSummaries={rankSummaries} loadRankings modelId={modelId} modelName={modelName} /> }] : []),
+			...(hasEpochCapabilitiesIndex ? [{ publisher: "Epoch AI", content: <EpochCapabilitiesIndex highlights={highlightCards} ranking={epochRanking ? { ...epochRanking, entries: selectEpochLeaderboardEntries(epochRanking.entries, modelId) } : undefined} modelId={modelId} /> }] : []),
+		];
+		return <ModelBenchmarkProfile rows={profile} charts={charts} modelId={modelId} />;
+	}
 
 	return (
 		<div className="space-y-8">

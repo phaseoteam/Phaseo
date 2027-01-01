@@ -1,4 +1,5 @@
-import { fetchSubscriptionPlansForModels } from "@/models/subscriptions";
+import { digestValidatedPayload } from "@/cache/digestPayload";
+import { mergeOrderedPlanLists, sharedSubscriptionCatalogue } from "@/models/subscriptions";
 import { PUBLIC_DATA_POLICY_CACHE } from "@/cache/catalogue";
 import { Hono } from "hono";
 import { getDataClient } from "@/data/supabase";
@@ -6,7 +7,7 @@ import type { Env } from "@/env";
 import { withPublicCache } from "@/http/cache";
 import { composeComparisonModels, type ComparisonSources } from "@/models/compare";
 import { composeCompareView } from "@/models/compare-view";
-import { fetchModelPricingSources } from "@/models/pricing";
+import { sharedModelPricingSources } from "@/models/pricing";
 import { composeCompareActivity, composeCompareUsage } from "@/models/compare-usage";
 import { composeComparePeers, type PeerBoardSource } from "@/models/compare-peers";
 import { composeComparePairs } from "@/models/compare-pairs";
@@ -136,30 +137,35 @@ publicCompareRouter.get("/compare/pairs", async (c) => {
 /** Every source row the selection and view endpoints compose, read in one batch. */
 async function loadCompareSources(env: Env, modelIds: string[]): Promise<ComparisonSources> {
 	const client = getDataClient(env);
-	const [modelsResult, linksResult, detailsResult, benchmarkResults, modelPlansResult, pricing] = await Promise.all([
+	const [modelsResult, linksResult, detailsResult, benchmarkResults, planRows, pricing] = await Promise.all([
 		client.from("v2_models").select("model_slug,name,lab_slug,description,status,previous_model_slug,announced_at,released_at,deprecated_at,retired_at,license,input_modalities,output_modalities,metadata,lab:v2_labs!v2_models_lab_slug_fkey(lab_slug,name,country_code,metadata)").in("model_slug", modelIds).eq("hidden", false),
 		// Links and arbitrary legacy detail rows do not have V2 tables yet.
-		client.from("v2_model_links").select("model_id:model_slug,url,platform:link_kind,kind:link_kind").in("model_slug", modelIds),
+		client.from("v2_model_links").select("model_id:model_slug,url,platform:link_kind,kind:link_kind").in("model_slug", modelIds).order("sort_order"),
 		client.from("v2_model_details").select("model_id:model_slug,detail_name,detail_value").in("model_slug", modelIds),
-		client.from("v2_benchmark_results").select("result_id,model_slug,benchmark_id,score,is_self_reported,other_info,source_link,rank,benchmark:v2_benchmarks!v2_benchmark_results_benchmark_id_fkey(benchmark_id,name,category,link,ascending_order,benchmark_type)").or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`).in("model_slug", modelIds),
-		fetchSubscriptionPlansForModels(client, modelIds).then((data) => ({ data, error: null })),
-		fetchModelPricingSources(env, modelIds),
+		// One request per model: scraped leaderboards give a model hundreds of results, and a single
+		// request for several models would hit the row cap and silently drop some.
+		Promise.all(modelIds.map((modelId) => digestValidatedPayload(env, "compare_benchmarks", { model_slug: modelId }, async () => {
+			const { data, error } = await client.from("v2_benchmark_results").select("result_id,model_slug,benchmark_id,score,is_self_reported,other_info,source_link,rank,source_id,effort,harness,config,benchmark:v2_benchmarks!v2_benchmark_results_benchmark_id_fkey(benchmark_id,name,category,link,ascending_order,benchmark_type)").or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`).eq("model_slug", modelId);
+			if (error) throw error;
+			return data ?? [];
+		}))).then((results) => results.flat()),
+		Promise.all(modelIds.map((id) => sharedSubscriptionCatalogue(env, undefined, id))).then(mergeOrderedPlanLists),
+		sharedModelPricingSources(env, modelIds),
 	]);
 	if (modelsResult.error) throw modelsResult.error;
 	if (linksResult.error) throw linksResult.error;
 	if (detailsResult.error) throw detailsResult.error;
-	if (benchmarkResults.error) throw benchmarkResults.error;
-	if (modelPlansResult.error) throw modelPlansResult.error;
 	const linksByModel = new Map<string, Array<Record<string, unknown>>>();
 	for (const row of linksResult.data ?? []) linksByModel.set(row.model_id, [...(linksByModel.get(row.model_id) ?? []), row]);
 	const detailsByModel = new Map<string, Array<Record<string, unknown>>>();
 	for (const row of detailsResult.data ?? []) detailsByModel.set(row.model_id, [...(detailsByModel.get(row.model_id) ?? []), row]);
 	const benchmarksByModel = new Map<string, Array<Record<string, unknown>>>();
-	for (const row of benchmarkResults.data ?? []) {
+	for (const row of benchmarkResults) {
 		const benchmark = Array.isArray(row.benchmark) ? row.benchmark[0] : row.benchmark;
 		benchmarksByModel.set(row.model_slug, [...(benchmarksByModel.get(row.model_slug) ?? []), {
 			id: row.result_id, benchmark_id: row.benchmark_id, score: row.score, is_self_reported: row.is_self_reported,
 			other_info: row.other_info, source_link: row.source_link, rank: row.rank,
+			source_id: row.source_id ?? null, effort: row.effort ?? null, harness: row.harness ?? null, config: row.config ?? null,
 			benchmark: benchmark ? { id: benchmark.benchmark_id, name: benchmark.name, category: benchmark.category, link: benchmark.link, ascending_order: benchmark.ascending_order, type: benchmark.benchmark_type } : null,
 		}]);
 	}
@@ -175,12 +181,11 @@ async function loadCompareSources(env: Env, modelIds: string[]): Promise<Compari
 			benchmark_results: benchmarksByModel.get(row.model_slug) ?? [],
 		};
 	});
-	const planRows = modelPlansResult.data;
 	return {
 		models: comparisonModelRows as Array<Record<string, unknown>>,
 		providerRows: pricing.providerRows,
 		pricingRows: pricing.pricingRows,
-		modelPlans: (modelPlansResult.data ?? []).flatMap((plan) => (plan.models ?? []).map((row: Record<string, unknown>) => ({ ...row, plan_uuid: plan.plan_uuid, model_id: row.model_id }))) as Array<Record<string, unknown>>,
+		modelPlans: planRows.flatMap((plan) => (plan.models ?? []).map((row: Record<string, unknown>) => ({ ...row, plan_uuid: plan.plan_uuid, model_id: row.model_id }))) as Array<Record<string, unknown>>,
 		plans: planRows as Array<Record<string, unknown>>,
 	};
 }

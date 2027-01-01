@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
     group: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) && 'production-release' || format('ci-{0}-{1}', github.workflow, github.ref) }}
-    cancel-in-progress: false
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
     NODE_VERSION: 22
@@ -49,7 +49,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   package-manager-cache: false
@@ -91,7 +91,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: 24
                   registry-url: https://registry.npmjs.org
@@ -141,7 +141,7 @@ jobs:
               if: steps.cli-npm-release.outputs.should_publish == 'true'
               shell: bash
               run: |
-                  mapfile -t artifacts < <(find cli-package -maxdepth 1 -type f -name '*.tgz' -print)
+                  mapfile -t artifacts < <(find ./cli-package -maxdepth 1 -type f -name '*.tgz' -print)
                   if [[ ${#artifacts[@]} -ne 1 ]]; then
                     echo "::error::Expected exactly one CLI package artifact, found ${#artifacts[@]}"
                     exit 1
@@ -161,7 +161,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   registry-url: https://registry.npmjs.org
@@ -238,8 +238,14 @@ jobs:
                   node supabase/tests/rankings-distributions.test.mjs
                   node supabase/tests/decisions-rankings.test.mjs
                   node --test supabase/tests/models-page-cheapest-provider-pricing.test.mjs
+                  node supabase/tests/models-page-payload-snapshot.test.mjs
                   node supabase/tests/benchmark-direction-default.test.mjs
                   node supabase/tests/pricing-promotion-budgets.test.mjs
+                  node supabase/tests/provider-service-tier-labels.test.mjs
+                  node --test supabase/tests/benchmark-sources.test.mjs
+                  node --test supabase/tests/benchmark-reader-functions.test.mjs
+                  pnpm exec tsx --test "scripts/benchmark-sources/**/*.test.ts"
+                  node supabase/tests/async-job-turnaround.test.mjs
                   node scripts/tests/workspace-provisioning.mjs
                   pnpm exec tsx apps/web/scripts/catalogue/enumSnapshot.test.ts
                   pnpm exec tsx --test scripts/model-status-rules.test.ts
@@ -255,6 +261,9 @@ jobs:
             - name: Test the shared app-kit package
               run: pnpm --filter @phaseo/app-kit test
 
+            - name: Run mobile Jest tests
+              run: pnpm --filter @phaseo/mobile test --runInBand
+
     check-paths:
         name: Check changed paths
         runs-on: ubuntu-latest
@@ -264,7 +273,9 @@ jobs:
         outputs:
             migrations-changed: ${{ steps.filter.outputs.migrations }}
         steps:
+            # paths-filter reads PR files through the API and uses Git for other events.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              if: github.event_name != 'pull_request'
 
             - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
               id: filter
@@ -411,7 +422,20 @@ jobs:
     openapi-lint:
         name: OpenAPI lint
         runs-on: ubuntu-latest
-        needs: repository-checks
+        # This required check also covers jobs without individual branch rules.
+        needs: [repository-checks, gateway-source, sdk-gen, validate-openapi]
+        if: ${{ !cancelled() }}
+        steps:
+            - name: Require repository, gateway, SDK generation and OpenAPI checks
+              run: |
+                  test "${{ needs.repository-checks.result }}" = success
+                  test "${{ needs.gateway-source.result }}" = success
+                  test "${{ needs.sdk-gen.result }}" = success
+                  test "${{ needs.validate-openapi.result }}" = success
+
+    validate-openapi:
+        name: Validate OpenAPI spec and SDK versions
+        runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -422,7 +446,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
                   registry-url: https://registry.npmjs.org
@@ -431,7 +455,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo install --frozen-lockfile
 
             - name: Validate SDK version literals
               run: pnpm run sdk:check-version-literals
@@ -439,11 +463,46 @@ jobs:
             - name: Lint OpenAPI spec
               run: pnpm run openapi:lint
 
+    gateway-source:
+        name: Gateway source ${{ matrix.shard }}/4
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4]
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+            - name: Setup pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+              with:
+                  version: 10.33.0
+                  run_install: false
+                  standalone: true
+
+            - name: Setup Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+              with:
+                  node-version: 24
+
+            - name: Restore lockfile (guard setup-node cache mutation)
+              run: git checkout -- pnpm-lock.yaml
+
+            - name: Install dependencies
+              # Connect tests load the desktop client and its ws dependency.
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/gateway-api..." --filter "@phaseo/desktop..." install --frozen-lockfile
+
+            - name: Run offline gateway tests
+              env:
+                  ROUTING_COST_SIM: "1"
+                  ROUTING_V10_SIM: "1"
+              run: pnpm --filter @phaseo/gateway-api exec vitest run src/ --shard=${{ matrix.shard }}/4 --maxWorkers=2 --reporter=dot
+
     apps:
         name: Apps ${{ matrix.app }}
         runs-on: ubuntu-latest
-        needs: openapi-lint
         strategy:
+            fail-fast: false
             matrix:
                 app: [api, docs, web, web-api, mcp, slack]
         steps:
@@ -456,7 +515,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -470,7 +529,6 @@ jobs:
               if: matrix.app == 'api'
               run: |
                   pnpm run validate:api
-                  pnpm --filter @phaseo/gateway-api exec vitest run src/executors/_shared/text-generate/openai-compat/__tests__/execute.test.ts
                   pnpm --filter @phaseo/gateway-api simulate:providers:test
                   cd apps/api && pnpm exec tsx scripts/pricing-simulator-cli.ts
 
@@ -486,6 +544,8 @@ jobs:
                   pnpm --filter @phaseo/web test:i18n:ui-audit
                   # The build generates src/routeTree.gen.ts, which the typecheck needs.
                   pnpm --filter @phaseo/web build
+                  # Fails when the JavaScript every page preloads grows past its budget.
+                  pnpm --filter @phaseo/web check:root-bundle
                   pnpm --filter @phaseo/web typecheck
                   pnpm --filter @phaseo/web lint
                   # The whole web unit suite (about a minute).
@@ -515,7 +575,6 @@ jobs:
     api-aimock:
         name: API AIMock matrix
         runs-on: ubuntu-latest
-        needs: openapi-lint
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -527,7 +586,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: 24
 
@@ -535,7 +594,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/gateway-api..." install --frozen-lockfile
 
             - name: Run AIMock gateway matrix
               run: pnpm --filter @phaseo/gateway-api test:aimock
@@ -543,7 +602,6 @@ jobs:
     devtools:
         name: Devtools build
         runs-on: ubuntu-latest
-        needs: openapi-lint
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -554,7 +612,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -562,7 +620,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/devtools-core..." --filter "@phaseo/devtools-viewer..." install --frozen-lockfile
 
             - name: Build devtools packages
               run: |
@@ -572,7 +630,6 @@ jobs:
     sdk-gen:
         name: Generate SDKs
         runs-on: ubuntu-latest
-        needs: openapi-lint
         strategy:
             fail-fast: false
             matrix:
@@ -597,8 +654,6 @@ jobs:
                       name: Generate Rust SDK
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-              with:
-                  fetch-depth: 0
 
             - name: Setup pnpm
               uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -607,7 +662,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -615,7 +670,7 @@ jobs:
               run: git checkout -- pnpm-lock.yaml
 
             - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
+              run: corepack pnpm --filter phaseo-monorepo --filter "@phaseo/oapi-cli..." install --frozen-lockfile
 
             # --- ACTUAL GENERATION ---
             - name: Generate ${{ matrix.sdk }} SDK
@@ -660,7 +715,6 @@ jobs:
     packages:
         name: Build & test SDK packages
         runs-on: ubuntu-latest
-        needs: sdk-gen
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -682,7 +736,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -704,7 +758,6 @@ jobs:
     cli:
         name: CLI package
         runs-on: ubuntu-latest
-        needs: sdk-gen
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
               with:
@@ -718,7 +771,7 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -734,7 +787,6 @@ jobs:
     sdk-lifecycle-tests:
         name: SDK lifecycle tests (${{ matrix.sdk }})
         runs-on: ubuntu-latest
-        needs: sdk-gen
         strategy:
             fail-fast: false
             matrix:
@@ -750,19 +802,16 @@ jobs:
                   standalone: true
 
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
             - name: Restore lockfile (guard setup-node cache mutation)
               run: git checkout -- pnpm-lock.yaml
 
-            - name: Install dependencies
-              run: corepack pnpm install --frozen-lockfile
-
             - name: Setup Go
               if: matrix.sdk == 'go'
-              uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+              uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
               with:
                   go-version: "1.23"
 
@@ -774,11 +823,12 @@ jobs:
 
             - name: Setup Java
               if: matrix.sdk == 'java'
-              uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
               with:
                   distribution: "temurin"
                   java-version: "17"
                   cache: "maven"
+                  cache-dependency-path: packages/sdk/sdk-java/pom.xml
 
             - name: Setup PHP
               if: matrix.sdk == 'php'
@@ -788,7 +838,7 @@ jobs:
 
             - name: Setup Ruby
               if: matrix.sdk == 'ruby'
-              uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+              uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
               with:
                   ruby-version: "4.0"
 
@@ -811,12 +861,14 @@ jobs:
         runs-on: ubuntu-latest
         needs:
             - apps
+            - openapi-lint
             - check-paths
             - migrate-production
         if: >-
             always() &&
             github.ref == 'refs/heads/main' &&
             needs.apps.result == 'success' &&
+            needs.openapi-lint.result == 'success' &&
             needs.check-paths.result == 'success' &&
             (github.event_name == 'push' ||
             (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
@@ -858,7 +910,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
 
@@ -920,13 +972,14 @@ jobs:
               if: steps.web-changes.outputs.deploy == 'true'
               shell: bash
               env:
-                  POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+                  # Set to 'true' once PostHog trusts this repository's OIDC token (hog ci setup).
+                  POSTHOG_SOURCE_MAPS_ENABLED: ${{ vars.POSTHOG_SOURCE_MAPS_ENABLED }}
               run: |
-                  if [ -n "$POSTHOG_CLI_API_KEY" ]; then
+                  if [ "$POSTHOG_SOURCE_MAPS_ENABLED" = "true" ]; then
                     echo "enabled=true" >> "$GITHUB_OUTPUT"
                   else
                     echo "enabled=false" >> "$GITHUB_OUTPUT"
-                    echo "::notice::Private PostHog source-map uploads are disabled: POSTHOG_CLI_API_KEY is not configured."
+                    echo "::notice::Private PostHog source-map uploads are disabled: the POSTHOG_SOURCE_MAPS_ENABLED variable is not 'true'."
                   fi
 
             # PUBLIC_* settings are inlined into the bundle at build time. The GitHub
@@ -995,20 +1048,35 @@ jobs:
 
             - name: Upload private web source maps
               if: steps.web-changes.outputs.deploy == 'true' && steps.web-source-maps.outputs.enabled == 'true'
-              uses: PostHog/upload-source-maps@991172e085213c222c61d2ba6a0b9e57c81e5066 # v2
+              uses: PostHog/upload-source-maps@742c5aad95d8e6393f7df012ff28e24b25e6a905 # v3.0.1
               with:
                   directory: apps/web/dist
                   project-id: '81404'
-                  api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
                   host: https://eu.posthog.com
                   release-name: phaseo-web
                   release-version: ${{ github.sha }}
                   delete-after-upload: 'true'
-                  cli-version: '0.19.3'
+                  # hog signs in with this job's OIDC token (needs id-token: write), so no PostHog key is stored.
+                  hog-version: '1.0.1'
+                  hog-sha256: b59a68bbd28a4e05f0ee9e482376534d6dbba922ee4d2b903d140a9ac8a6f6bb
 
             - name: Remove public source maps
               if: always() && steps.web-changes.outputs.deploy == 'true'
               run: node --input-type=module -e "import { removeSourceMaps } from './observability/grafana/build-web.mjs'; await removeSourceMaps('apps/web/dist/client');"
+
+            # Infisical prod /common is the source of truth for the web Worker's Stripe secrets.
+            # Loaded after the build so nothing from /common is inlined into the bundle.
+            - name: Load web Worker secrets from Infisical
+              if: steps.web-changes.outputs.deploy == 'true'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /common
+                  include-imports: false
+                  recursive: false
 
             # "run deploy": a bare "pnpm deploy" is pnpm's own deploy command, not the script.
             - name: Deploy web Worker to Cloudflare
@@ -1026,13 +1094,45 @@ jobs:
                     echo "::error::Missing required Cloudflare deploy secret(s): ${missing[*]}"
                     exit 1
                   fi
+                  # Production Stripe must be live. Refuse to deploy with a missing or test-mode key
+                  # rather than let checkout open in a Stripe sandbox.
+                  case "${STRIPE_SECRET_KEY:-}" in
+                    sk_live_*|rk_live_*) ;;
+                    "") echo "::error::STRIPE_SECRET_KEY is missing from Infisical prod /common. Stripe names loaded: $(env | cut -d= -f1 | grep -i stripe | tr '\n' ' ')"; exit 1 ;;
+                    *) echo "::error::STRIPE_SECRET_KEY in Infisical prod /common is not a live key (sk_live_/rk_live_)."; exit 1 ;;
+                  esac
+                  case "${STRIPE_WEBHOOK_SECRET:-}" in
+                    whsec_*) ;;
+                    *) echo "::error::STRIPE_WEBHOOK_SECRET in Infisical prod /common is missing or not a whsec_ signing secret."; exit 1 ;;
+                  esac
+                  # Admin sandbox checkout (optional): the test-mode pair in /common, set on the Worker under
+                  # separate STRIPE_SANDBOX_* names that live checkout never reads.
+                  sandbox_key="${STRIPE_SANDBOX_SECRET_KEY:-${TEST_STRIPE_SECRET_KEY:-}}"
+                  sandbox_webhook="${STRIPE_SANDBOX_WEBHOOK_SECRET:-${TEST_STRIPE_WEBHOOK_SECRET:-}}"
+                  case "$sandbox_key" in
+                    sk_test_*|rk_test_*) ;;
+                    "") ;;
+                    *) echo "::error::The Stripe sandbox key in Infisical prod /common is not a test-mode key (sk_test_/rk_test_)."; exit 1 ;;
+                  esac
+                  if [ -n "$sandbox_key" ] && [[ "$sandbox_webhook" == whsec_* ]]; then
+                    export STRIPE_SANDBOX_SECRET_KEY="$sandbox_key" STRIPE_SANDBOX_WEBHOOK_SECRET="$sandbox_webhook"
+                  else
+                    # Overwrite, not unset: an unset secret would keep a previously deployed value live.
+                    export STRIPE_SANDBOX_SECRET_KEY=disabled STRIPE_SANDBOX_WEBHOOK_SECRET=disabled
+                    echo "::warning::Admin Stripe sandbox checkout is off: Infisical prod /common needs STRIPE_SANDBOX_SECRET_KEY (sk_test_) and STRIPE_SANDBOX_WEBHOOK_SECRET (whsec_). Stripe names loaded: $(env | cut -d= -f1 | grep -i stripe | sort | tr '\n' ' ')"
+                  fi
+                  secrets_file=$(mktemp)
+                  trap 'rm -f "$secrets_file"' EXIT
+                  node -e 'const e = process.env; require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ STRIPE_SECRET_KEY: e.STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: e.STRIPE_WEBHOOK_SECRET, STRIPE_SANDBOX_SECRET_KEY: e.STRIPE_SANDBOX_SECRET_KEY, STRIPE_SANDBOX_WEBHOOK_SECRET: e.STRIPE_SANDBOX_WEBHOOK_SECRET }))' "$secrets_file"
                   # The commit in the deployment message lets the next run skip unchanged deploys.
                   # Runtime vars for code that reads an env object (auth redirect origin,
                   # Stripe checkout URLs), which build-time inlining of process.env.X does
                   # not reach. Without them auth assumed development and sent OAuth and
                   # email links to localhost. Set here, not in wrangler.jsonc, so local
                   # `vite dev` keeps its localhost defaults.
+                  # --secrets-file sets the Stripe secrets on the new version; other secrets carry over.
                   pnpm --filter @phaseo/web run deploy --message "$GITHUB_SHA" \
+                      --secrets-file "$secrets_file" \
                       --var NODE_ENV:production \
                       --var PUBLIC_WEBSITE_URL:https://phaseo.app \
                       --var WEBSITE_URL:https://phaseo.app
@@ -1078,6 +1178,28 @@ jobs:
                     cat wrangler.toml
                     exit 1
                   fi
+
+            - name: Load Mistral NON_ZDR key from Infisical
+              if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /provider-keys
+                  secret-name: MISTRAL_NON_ZDR_API_KEY
+
+            - name: Load Mistral ZDR key from Infisical
+              if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /provider-keys
+                  secret-name: MISTRAL_ZDR_API_KEY
 
             - name: Load EmpirioLabs provider key from Infisical
               if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
@@ -1134,7 +1256,26 @@ jobs:
                   secret-path: /provider-keys
                   secret-name: REFLECTION_API_KEY
 
-            - name: Load SiliconFlow provider key from Infisical
+            # GATEWAY_PROVIDER_KEYS: one Worker secret for every provider key without a binding of its own
+            # (the gateway is at Cloudflare's binding limit). The whole /provider-keys path goes to a file,
+            # not the environment, so no other key changes how the deploy scripts behave. The builder keeps
+            # only the names in apps/api/src/runtime/provider-key-names.json; names not in Infisical are
+            # skipped, and with none set nothing is exported, so the Worker keeps its current secret.
+            - name: Load provider keys path from Infisical
+              if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /provider-keys
+                  include-imports: false
+                  recursive: false
+                  export-type: file
+                  file-output-path: /.provider-keys.env
+
+            - name: Load ANTHROPIC_API_KEY for global model discovery
               if: matrix.target == 'api'
               uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
               with:
@@ -1142,8 +1283,25 @@ jobs:
                   identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
                   project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
                   env-slug: prod
-                  secret-path: /operations
-                  secret-name: SILICONFLOW_API_KEY
+                  secret-path: /gateway
+                  secret-name: ANTHROPIC_API_KEY
+
+            - name: Load MODEL_API_KEY for global model discovery
+              if: matrix.target == 'api'
+              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+              with:
+                  method: oidc
+                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+                  env-slug: prod
+                  secret-path: /gateway
+                  secret-name: MODEL_API_KEY
+
+            - name: Build GATEWAY_PROVIDER_KEYS
+              if: matrix.target == 'api' || matrix.target == 'api-eu' || matrix.target == 'api-us'
+              shell: bash
+              # The global Worker also bundles the keys that used to be its own secrets (provider-key-names.global.json).
+              run: node apps/api/scripts/build-provider-key-bundle.mjs "$GITHUB_WORKSPACE/.provider-keys.env" --target "${{ matrix.target == 'api' && 'global' || 'regional' }}" ${{ matrix.target == 'api' && '--discovery' || '' }}
 
             - name: Load global Cloudflare runtime token from Infisical
               if: matrix.target == 'api'
@@ -1166,17 +1324,6 @@ jobs:
                   env-slug: prod
                   secret-path: /operations
                   secret-name: CLOUDFLARE_ACCOUNT_ID
-
-            - name: Load global OpenRouter key from Infisical
-              if: matrix.target == 'api'
-              uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
-              with:
-                  method: oidc
-                  identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
-                  project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
-                  env-slug: prod
-                  secret-path: /provider-keys
-                  secret-name: OPENROUTER_API_KEY
 
             - name: Load public model discovery webhook from Infisical
               if: matrix.target == 'api' || matrix.target == 'web-api'
@@ -1306,7 +1453,6 @@ jobs:
     agent-sdk-tests:
         name: Agent SDK tests (${{ matrix.sdk }})
         runs-on: ubuntu-latest
-        needs: sdk-gen
         strategy:
             fail-fast: false
             matrix:
@@ -1320,12 +1466,13 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: ${{ env.NODE_VERSION }}
             - name: Restore lockfile (guard setup-node cache mutation)
               run: git checkout -- pnpm-lock.yaml
             - name: Install dependencies
+              if: matrix.sdk == 'ts'
               run: corepack pnpm install --frozen-lockfile
             - name: Setup Python
               if: matrix.sdk == 'py'
@@ -1339,7 +1486,7 @@ jobs:
                   python -m pip install -e packages/sdk/sdk-py -e packages/sdk/agent-sdk-py
             - name: Setup Go
               if: matrix.sdk == 'go'
-              uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+              uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
               with:
                   go-version: "1.24"
             - name: Setup .NET
@@ -1354,13 +1501,13 @@ jobs:
                   php-version: "8.2"
             - name: Setup Java
               if: matrix.sdk == 'java'
-              uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
               with:
                   distribution: temurin
                   java-version: "17"
             - name: Setup Ruby
               if: matrix.sdk == 'ruby'
-              uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+              uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
               with:
                   ruby-version: "4.0"
             - name: Setup Rust
@@ -1376,6 +1523,7 @@ jobs:
             group: sdk-release-publish
             cancel-in-progress: false
         needs:
+            - openapi-lint
             - sdk-gen
             - packages
             - sdk-lifecycle-tests
@@ -1394,7 +1542,7 @@ jobs:
 
             - name: Create GitHub App token (Phaseo Bot)
               id: app-token
-              uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+              uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
               with:
                   client-id: ${{ secrets.PHASEO_APP_CLIENT_ID }}
                   private-key: ${{ secrets.PHASEO_APP_PRIVATE_KEY }}
@@ -1406,7 +1554,7 @@ jobs:
                   run_install: false
                   standalone: true
             - name: Setup Node.js
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
               with:
                   node-version: 24
                   registry-url: https://registry.npmjs.org

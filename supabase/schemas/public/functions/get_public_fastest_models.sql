@@ -16,17 +16,28 @@ CREATE OR REPLACE FUNCTION public.get_public_fastest_models (
   STABLE
   SET search_path TO ''
   AS $function$
-  select performance.*
-  from public.get_public_model_performance(
-    greatest(1, least(coalesce(p_days, 30), 365)) * 24,
-    0
-  ) performance
-  where (performance.median_throughput is not null
-     or performance.median_latency_ms is not null)
-    -- Decision-only models are ranked on the Decisions page.
-    and performance.model_id not in (select decision.model_slug from public.public_decision_only_models() decision)
-  order by performance.requests desc
-  limit greatest(1, least(coalesce(p_limit, 20), 100));
+  -- Require three public requests per route and a positive median for each board.
+  with eligible as (
+    select performance.*
+    from public.get_public_model_performance(
+      greatest(1, least(coalesce(p_days, 30), 365)) * 24,
+      3
+    ) performance
+    where performance.model_id not in (
+      select decision.model_slug from public.public_decision_only_models() decision
+    )
+  ), bounds as (
+    select greatest(1, least(coalesce(p_limit, 20), 100)) as per_metric
+  )
+  -- Return routes that qualify for both boards only once.
+  (select * from eligible where median_throughput > 0
+   order by median_throughput desc, requests desc, model_id, provider
+   limit (select per_metric from bounds))
+  union
+  (select * from eligible where median_latency_ms > 0
+   order by median_latency_ms, requests desc, model_id, provider
+   limit (select per_metric from bounds))
+  order by requests desc, model_id, provider;
 $function$;
 
 GRANT EXECUTE ON FUNCTION "public"."get_public_fastest_models"(integer, integer) TO "service_role";

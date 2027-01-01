@@ -368,6 +368,8 @@ describe("batch-jobs metadata", () => {
 		expect(jobs[0]).toMatchObject({
 			workspaceId: "team_1",
 			batchId: "batch_pending",
+			reconcileLockedBy: "worker-1",
+			reconcileAttempts: 1,
 			status: "pending",
 			provider: "openai",
 		});

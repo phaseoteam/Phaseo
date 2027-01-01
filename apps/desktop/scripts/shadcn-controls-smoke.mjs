@@ -33,9 +33,13 @@ app.whenReady().then(async () => {
     let modelRefreshDelay = 0;
     // Phaseo catalogs carry per-model settings as option descriptors.
     const options = [{ id: "reasoning", label: "Reasoning", type: "select", options: [{ id: "low", label: "Low", description: "Quick", isDefault: true }, { id: "high", label: "High", description: "Thorough" }] }, { id: "fastMode", label: "Fast mode", type: "boolean", default: false }];
-    // Local Codex, Claude and Grok logins on the test machine stay out of this audit: no runtime is connected until Phaseo is.
+    // Local Codex and Claude logins on the test machine stay out of this audit: no runtime is connected until Phaseo is.
     ipcMain.removeHandler("workspace:account-status");
     ipcMain.handle("workspace:account-status", () => ({ checkedAt: new Date().toISOString(), authenticated: false, ordinaryUsageAllowed: false, usage: [] }));
+    ipcMain.removeHandler("workspace:connected-harnesses");
+    ipcMain.handle("workspace:connected-harnesses", () => []);
+    ipcMain.removeHandler("workspace:agent-setup");
+    ipcMain.handle("workspace:agent-setup", () => ["claude", "codex", "antigravity"].map(harness => ({ harness, installed: false, signedIn: false })));
     ipcMain.removeHandler("workspace:models");
     ipcMain.handle("workspace:models", async () => { modelReads++; if (modelRefreshDelay) await new Promise(resolve => setTimeout(resolve, modelRefreshDelay)); if (modelRefreshFailure) throw Error('Owned model refresh failure'); return Array.from({ length: 1000 }, (_, index) => ({ id: `owned-model-${index}`, name: `Owned model ${index}`, organisationId: index === 999 ? "openai" : "anthropic", organisationName: index === 999 ? "OpenAI" : "Anthropic", releaseDate: index === 999 ? now : "2020-01-01", default: index === 0, options })); });
     owner.webContents.on("console-message", event => { if (event.level === "error") console.error("RENDERER_ERROR", event.message); });
@@ -147,8 +151,11 @@ app.whenReady().then(async () => {
       await wait("!document.querySelector('[data-slot=popover-content]')&&document.activeElement?.getAttribute('aria-label')==='Choose model'");
     }
     owner.setSize(1440, 920);
-    // Without a connected runtime a new chat asks to sign in; an API connection from Settings unlocks Phaseo's catalog.
+    // Without a connected runtime a new chat opens the Welcome page; skipping it leaves the sign-in card, and an API connection from Settings unlocks Phaseo's catalog.
     await run("window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,bubbles:true}))");
+    const skipWelcome = "window.__auditButton('Skip for now',document.querySelector('.welcome-page'))";
+    await wait(`Boolean(document.querySelector('.welcome-page'))&&Boolean(${skipWelcome})&&!document.querySelector('main [aria-label=Message]')`);
+    await run(`${skipWelcome}.click()`);
     await wait("Boolean(window.__auditButton('Continue with GitHub'))&&!document.querySelector('main [aria-label=Message]')");
     await run("window.__auditButton('Connect in Settings').click()");
     await wait("Boolean(document.querySelector('form[aria-label=\"Add account\"]'))&&document.querySelector('nav[aria-label=\"Settings sections\"] [aria-current=page]')?.textContent==='Accounts'");
@@ -188,7 +195,10 @@ app.whenReady().then(async () => {
     await run(`window.__auditType(${popup}.querySelector('[role=combobox]'),'owned model 999')`);
     await wait(`${items}[0]?.textContent.includes('Owned model 999')`);
     await run(`${items}[0].click()`);
-    await wait(`!${popup}&&document.querySelector('main form [aria-label="Choose model"]').textContent.includes('Owned model 999')`);
+    // A click keeps the picker open for the model's settings; Escape closes it.
+    await wait(`Boolean(${popup})&&document.querySelector('main form [aria-label="Choose model"]').textContent.includes('Owned model 999')`);
+    key("Escape");
+    await wait(`!${popup}`);
     await run("window.__auditModelSetting('Reasoning','High')");
     await run("window.__auditModelSetting('Fast mode','Fast')");
     await wait("window.__auditModelSettings()==='High'&&Boolean(document.querySelector('main form button[aria-label=\"Choose model\"] [aria-label=\"Fast\"]'))");
@@ -228,7 +238,9 @@ app.whenReady().then(async () => {
     await wait(`${items}[0]?.textContent.trim().startsWith('Anthropic: Owned model 0')`);
     await run(`${items}[0].click()`);
     // The button names the effort after the model, so compare the model name alone.
-    await wait(`!${popup}&&window.__auditModelName()==='Owned model 0'`);
+    await wait(`window.__auditModelName()==='Owned model 0'`);
+    key("Escape");
+    await wait(`!${popup}`);
     await run("window.__auditType(document.querySelector('main [aria-label=Message]'),'Keep my first message')");
     await wait("!document.querySelector('main form [aria-label=Send]').disabled");
     await run("document.querySelector('main form [aria-label=Send]').click()");
@@ -251,6 +263,8 @@ app.whenReady().then(async () => {
     await wait("Array.from(document.querySelectorAll('#model-picker-list [role=option]')).some(option=>option.textContent.includes('Owned model 999'))");
     await run("Array.from(document.querySelectorAll('#model-picker-list [role=option]')).find(option=>option.textContent.includes('Owned model 999')).click()");
     await wait("JSON.parse(localStorage.getItem('phaseo.desktop.modelPreferences')).defaultSelection?.model==='owned-model-999'");
+    key("Escape");
+    await wait(`!${popup}`);
     await run("window.__auditCloseSettings()");
     await run("window.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,bubbles:true}))");
     await wait("window.__auditChatTitle()===undefined&&window.__auditModelName()==='Owned model 999'");

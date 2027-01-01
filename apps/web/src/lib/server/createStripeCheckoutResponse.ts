@@ -14,6 +14,12 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { normaliseCountryCode } from "@/lib/countryCodes";
 import { isValidTopUpAmountPence, TOP_UP_CURRENCY } from "@/lib/server/topUpValidation";
 import { CREDIT_TOPUP_METADATA } from "@/lib/server/creditTopups";
+import { WORKSPACE_RESTRICTED_PURCHASE_MESSAGE } from "@/lib/server/workspaceRestriction";
+import { englishCheckoutLanguage, resolveCheckoutLanguage } from "@/lib/server/checkoutLanguage";
+import { assessPurchase } from "@/lib/server/purchaseRisk/assess";
+import { checkActionStepUp } from "@/lib/server/stepUp/actionStepUp";
+import type { ClientRiskSignals } from "@/lib/server/purchaseRisk/requestContext";
+import { createClient } from "@/utils/supabase/server";
 
 type CheckoutKind = "oneoff" | "pay_and_save" | "save_only";
 type CheckoutStartedNotificationKind =
@@ -27,6 +33,13 @@ type CreateStripeCheckoutResponseArgs = {
 	originHeader: string | null;
 	refererHeader: string | null;
 	requestedWorkspaceId?: string;
+	/** The buyer's Accept-Language header; picks the Checkout language and product copy. */
+	acceptLanguage?: string | null;
+	/** The buyer's request and browser signals, for the purchase risk score. */
+	request?: Request | null;
+	riskSignals?: ClientRiskSignals | null;
+	/** Set when retrying after "Confirm it's you": the assessment that asked for it. */
+	riskAssessmentId?: unknown;
 	/**
 	 * A top-up request from the API or CLI (credit_topup_requests). Bills that request's
 	 * workspace instead of the active one, tags the PaymentIntent so the webhook can mark the
@@ -101,21 +114,30 @@ export async function createStripeCheckoutResponse(
 		requestedWorkspaceId,
 		topUpRequest,
 	} = args;
+	// API/CLI top-up sessions are idempotent per request, so their params must not depend on the
+	// browser that opens them: those stay English.
+	const checkoutLanguage = topUpRequest ? englishCheckoutLanguage() : resolveCheckoutLanguage(args.acceptLanguage);
+	const checkoutCopy = checkoutLanguage.copy;
+	const checkoutLocale = checkoutLanguage.stripeLocale ? { locale: checkoutLanguage.stripeLocale } : {};
 	const configuredBaseUrl = resolveConfiguredStripeCheckoutBaseUrl(process.env);
 	if (process.env.NODE_ENV === "production" && !configuredBaseUrl) {
 		return Response.json({ error: "Checkout redirect base URL is not configured" }, { status: 503 });
 	}
 	const allowRequestHeaderFallback = process.env.NODE_ENV !== "production";
-	const {
-		workspaceId,
-		customerId,
-		userId,
-		userEmail,
-		userDisplayName,
-	} = await requireActiveWorkspaceStripeCustomer({
-		createIfMissing: true,
-		...(topUpRequest ? { workspaceId: topUpRequest.workspaceId } : {}),
-	});
+	let stripeCustomer: Awaited<ReturnType<typeof requireActiveWorkspaceStripeCustomer>>;
+	try {
+		stripeCustomer = await requireActiveWorkspaceStripeCustomer({
+			createIfMissing: true,
+			refuseRestricted: true,
+			...(topUpRequest ? { workspaceId: topUpRequest.workspaceId } : {}),
+		});
+	} catch (error) {
+		if (error instanceof Error && error.message === "workspace_restricted") {
+			return Response.json({ error: "workspace_restricted", message: WORKSPACE_RESTRICTED_PURCHASE_MESSAGE }, { status: 403 });
+		}
+		throw error;
+	}
+	const { workspaceId, customerId, userId, userEmail, userDisplayName } = stripeCustomer;
 	const firstName = deriveFirstName(userDisplayName);
 	const rateLimit = await createAdminClient().rpc("consume_checkout_rate_limit", {
 		p_workspace_id: workspaceId,
@@ -147,6 +169,29 @@ export async function createStripeCheckoutResponse(
 		if (error) {
 			return Response.json({ error: "Could not confirm purchase location" }, { status: 503 });
 		}
+	}
+
+	// A purchase from the dialog: does it look like the account's owner? If not, "Confirm it's
+	// you" first. (API and CLI top-up requests are confirmed by a workspace admin from an email.)
+	if (!topUpRequest && kind !== "save_only" && isValidTopUpAmountPence(amountPence)) {
+		const risk = await assessPurchase({
+			supabase: await createClient(),
+			userId,
+			workspaceId,
+			flow: "checkout",
+			amountCents: amountPence,
+			purchaseCountry: countryCode,
+			request: args.request ?? null,
+			clientSignals: args.riskSignals,
+			cardCreatedAt: null,
+			assessmentId: args.riskAssessmentId,
+		});
+		if (risk.ok === false) return Response.json(risk.body, { status: risk.status });
+	}
+	// Saving a card without buying: "Confirm it's you" first when settings ask before card changes.
+	if (!topUpRequest && kind === "save_only") {
+		const required = await checkActionStepUp({ supabase: await createClient(), userId, workspaceId, action: "payment_methods" });
+		if (required) return Response.json(required, { status: 403 });
 	}
 
 	const { successUrl, cancelUrl } = buildStripeCheckoutRedirectUrls({
@@ -182,7 +227,11 @@ export async function createStripeCheckoutResponse(
 
 		const session = await stripe.checkout.sessions.create({
 			mode: "payment",
-			payment_method_types: ["card", "link"],
+			// English buyers get locale "en", so USD shows as "$26.25", not "US$26.25" on en-GB browsers.
+			...checkoutLocale,
+			// Top-ups are charged in TOP_UP_CURRENCY only; the webhook credits no other currency.
+			adaptive_pricing: { enabled: false },
+			allowed_payment_method_types: ["card", "link"],
 			payment_method_options: {
 				card: {
 					request_three_d_secure: "automatic",
@@ -195,7 +244,7 @@ export async function createStripeCheckoutResponse(
 					price_data: {
 						currency: TOP_UP_CURRENCY,
 						unit_amount: amountPence,
-						product_data: { name: "AI Credits top-up (one-off)" },
+						product_data: { name: checkoutCopy.productName, description: checkoutCopy.oneOffDescription },
 					},
 				},
 			],
@@ -263,7 +312,11 @@ export async function createStripeCheckoutResponse(
 
 		const session = await stripe.checkout.sessions.create({
 			mode: "payment",
-			payment_method_types: ["card", "link"],
+			// English buyers get locale "en", so USD shows as "$26.25", not "US$26.25" on en-GB browsers.
+			...checkoutLocale,
+			// Top-ups are charged in TOP_UP_CURRENCY only; the webhook credits no other currency.
+			adaptive_pricing: { enabled: false },
+			allowed_payment_method_types: ["card", "link"],
 			payment_method_options: {
 				card: { request_three_d_secure: "automatic" },
 			},
@@ -274,7 +327,7 @@ export async function createStripeCheckoutResponse(
 					price_data: {
 						currency: TOP_UP_CURRENCY,
 						unit_amount: amountPence,
-						product_data: { name: "AI Credits top-up (save card)" },
+						product_data: { name: checkoutCopy.productName, description: checkoutCopy.saveCardDescription },
 					},
 				},
 			],
@@ -339,7 +392,8 @@ export async function createStripeCheckoutResponse(
 		console.log(`creating setup session (save_only) customerId=${customerId}`);
 		const session = await stripe.checkout.sessions.create({
 			mode: "setup",
-			payment_method_types: ["card", "link"],
+			...checkoutLocale,
+			allowed_payment_method_types: ["card", "link"],
 			customer: customerId,
 			success_url: successUrl,
 			cancel_url: cancelUrl,

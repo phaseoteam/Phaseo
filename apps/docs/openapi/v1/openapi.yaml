@@ -24,7 +24,6 @@ paths:
           description: EU regional provider routing (text only)
         - url: https://us.api.phaseo.app/v1
           description: US regional provider routing (text only)
-      x-beta: true
       tags:
         - Gateway
       operationId: listModels
@@ -329,7 +328,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /models/{author}/{slug}/endpoints:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listModelEndpoints
@@ -458,7 +456,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /models/me:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listTeamModels
@@ -645,7 +642,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /providers:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listProviders
@@ -705,7 +701,6 @@ paths:
                     type: string
   /generations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getGeneration
@@ -759,6 +754,8 @@ paths:
       operationId: createChatCompletion
       summary: Create chat completion
       description: Creates a completion for the chat message.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -783,6 +780,10 @@ paths:
         '200':
           description: Chat completion response
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -807,6 +808,8 @@ paths:
       operationId: createResponse
       summary: Create response
       description: Creates a response using the Responses API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -831,6 +834,10 @@ paths:
         '200':
           description: Response
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -847,6 +854,102 @@ paths:
                 $ref: '#/components/schemas/ResponsesResponse'
         '429':
           $ref: '#/components/responses/UpstreamRateLimited'
+  /responses/{response_id}:
+    get:
+      tags:
+        - Gateway
+      operationId: getResponse
+      summary: Retrieve background response
+      description: >-
+        Returns a response created with `background: true`, with its current
+        status. While it is queued or in progress, output is empty and usage is
+        null; once finished it has the same shape as a synchronous response.
+        Only background responses created in the caller's workspace can be
+        retrieved.
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: >-
+            The Phaseo response ID returned when the background response was
+            created.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Background response
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No background response with this ID in your workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The provider could not be reached; the job is unaffected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /responses/{response_id}/cancel:
+    post:
+      tags:
+        - Gateway
+      operationId: cancelResponse
+      summary: Cancel background response
+      description: >-
+        Cancels a response created with `background: true` and returns it with
+        its current status. A job that has already finished is returned
+        unchanged. Usage before the job stopped is charged.
+      parameters:
+        - name: response_id
+          in: path
+          required: true
+          description: >-
+            The Phaseo response ID returned when the background response was
+            created.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Background response
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/PublicRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsesResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No background response with this ID in your workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: The provider could not be reached; the job is unaffected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /async/{kind}/{id}/ws:
     get:
       x-beta: true
@@ -931,6 +1034,8 @@ paths:
       operationId: createAnthropicMessage
       summary: Create message
       description: Creates a message using the Anthropic Messages API.
+      parameters:
+        - $ref: '#/components/parameters/MoonshotNonce'
       requestBody:
         required: true
         content:
@@ -957,6 +1062,10 @@ paths:
         '200':
           description: Message response
           headers:
+            Msh-Request-Signature:
+              $ref: '#/components/headers/MoonshotSignature'
+            Msh-Request-Timestamp:
+              $ref: '#/components/headers/MoonshotTimestamp'
             x-request-id:
               $ref: '#/components/headers/PublicRequestId'
             X-Phaseo-Requested-Model:
@@ -976,7 +1085,6 @@ paths:
                 type: string
   /embeddings:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createEmbedding
@@ -995,9 +1103,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingsResponse'
+  /embeddings/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listEmbeddingModels
+      summary: List embedding models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /moderations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createModeration
@@ -1018,7 +1152,6 @@ paths:
                 $ref: '#/components/schemas/ModerationsResponse'
   /rerank:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createRerank
@@ -1063,7 +1196,6 @@ paths:
                 $ref: '#/components/schemas/DecisionCreateResponse'
   /extractions:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createExtraction
@@ -1086,9 +1218,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExtractionResponse'
+  /rerank/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listRerankModels
+      summary: List rerank models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/speech:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createSpeech
@@ -1108,9 +1266,35 @@ paths:
               schema:
                 type: string
                 format: binary
+  /audio/speech/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listSpeechModels
+      summary: List speech models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
   /audio/transcriptions:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createTranscription
@@ -1129,9 +1313,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AudioTranscriptionResponse'
+  /audio/transcriptions/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listTranscriptionModels
+      summary: List transcription models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /audio/transcriptions/models/{author}/{slug}:
+    get:
+      tags:
+        - Gateway
+      operationId: getTranscriptionModel
+      summary: Get a transcription model
+      description: >-
+        Returns one model as this API serves it. An alias resolves to its Phaseo model id.
+      parameters:
+        - name: author
+          in: path
+          required: true
+          description: Model author or organisation segment.
+          schema:
+            type: string
+        - name: slug
+          in: path
+          required: true
+          description: Model slug segment.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModel'
+        '404':
+          description: The model does not exist or does not serve this API.
   /audio/translations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createTranslation
@@ -1183,6 +1423,34 @@ paths:
                 instructions:
                   type: string
                   maxLength: 4000
+                thinking_level:
+                  type: string
+                  description: >-
+                    Google thinking models only. `google/gemini-4-live` accepts
+                    `minimal` (its fast default), `low`, `medium` and `high`;
+                    `google/gemini-3.8-live-extended-thinking` accepts `low`,
+                    `medium` and `high`.
+                  enum:
+                    - minimal
+                    - low
+                    - medium
+                    - high
+                translation:
+                  type: object
+                  additionalProperties: false
+                  description: >-
+                    Required for Live Translate models such as
+                    `google/gemini-4-live-translate`, and rejected for other
+                    models.
+                  required:
+                    - target_language_code
+                  properties:
+                    target_language_code:
+                      type: string
+                      description: BCP-47 code of the language to speak, for example `es` or `pt-BR`.
+                    echo_target_language:
+                      type: boolean
+                      description: Also speak input that is already in the target language.
                 source:
                   type: string
                   enum:
@@ -1251,9 +1519,14 @@ paths:
       summary: Create GPT Live session
       description: >-
         Creates a metered GPT Live voice session, which delegates reasoning to a
-        Responses backend model, and returns relay connection details. Function
-        tools run on your client: the relay forwards each `function_call` and
-        accepts its `function_call_output` followed by `response.create`.
+        Responses backend model. With the default WebSocket transport it returns
+        relay connection details, and function tools run on your client: the
+        relay forwards each `function_call` and accepts its
+        `function_call_output` followed by `response.create`. With the WebRTC
+        transport, send your peer connection's SDP offer and apply the SDP
+        answer that comes back; audio then goes directly to OpenAI, and standby
+        is available. Function tool results then go to `POST
+        /v1/live/sessions/{session_id}/function_call_output`.
       requestBody:
         required: true
         content:
@@ -1273,6 +1546,8 @@ paths:
                   type: string
                   enum:
                     - openai/gpt-live-1
+                    - openai/gpt-live-1.1
+                    - openai/gpt-live-1.2
                 provider:
                   type: string
                   enum:
@@ -1399,6 +1674,53 @@ paths:
                     parallel_tool_calls:
                       type: boolean
                       default: true
+                transport:
+                  type: object
+                  description: >-
+                    How the client connects. `websocket` (the default) uses the
+                    Phaseo relay. `webrtc` takes your peer connection's SDP
+                    offer, at most 64 KB, and returns the SDP answer.
+                  additionalProperties: false
+                  required:
+                    - type
+                  properties:
+                    type:
+                      type: string
+                      default: websocket
+                      enum:
+                        - websocket
+                        - webrtc
+                    sdp:
+                      type: string
+                      maxLength: 65536
+                      description: The SDP offer from `RTCPeerConnection`, after ICE gathering.
+                wake_policy:
+                  type: object
+                  description: >-
+                    WebRTC only. Waits for speech before inference starts and
+                    bills the waiting time at the lower standby rate.
+                  additionalProperties: false
+                  required:
+                    - type
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - speech
+                    vad_threshold:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                      description: >-
+                        How much evidence of speech wakes the session, from 0 to
+                        1. The default is 0.5.
+                idle_timeout_s:
+                  type: integer
+                  minimum: 5
+                  maximum: 60
+                  description: >-
+                    WebRTC only. Returns to standby after this many seconds
+                    without speech. Needs `wake_policy`.
       responses:
         '201':
           description: GPT Live session created
@@ -1447,9 +1769,138 @@ paths:
                         type: string
                       url:
                         type: string
+                  transport:
+                    type: object
+                    description: >-
+                      WebRTC sessions only: the SDP answer to apply with
+                      `setRemoteDescription`.
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - webrtc
+                      sdp:
+                        type: string
                   billing:
                     type: object
                     additionalProperties: true
+  /live/sessions/{session_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getLiveSession
+      summary: Get GPT Live session
+      description: >-
+        Returns a GPT Live session's status, standby state and Phaseo warnings,
+        and the `session.ended` event with the bill once the session has ended.
+        WebRTC clients read Phaseo's events here, because they can't use
+        OpenAI's data channel.
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: GPT Live session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveSessionStatus'
+  /live/sessions/{session_id}/close:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: closeLiveSession
+      summary: End GPT Live WebRTC session
+      description: >-
+        Ends a WebRTC session through Phaseo, for clients whose data channel
+        isn't open. The final bill follows on `GET
+        /v1/live/sessions/{session_id}`.
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: GPT Live session ending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveSessionStatus'
+  /live/sessions/{session_id}/function_call_output:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: sendLiveFunctionCallOutput
+      summary: Send GPT Live function result
+      description: >-
+        Returns a function tool's result for a WebRTC session. The browser's
+        data channel can't send tool events, so your server sends each output
+        here and Phaseo passes it to the call. Phaseo accepts an output only
+        for a call the backend made, once per call. By default it then asks
+        the backend for its reply; set `create_response` to false on every
+        output but the last when the backend made several calls at once.
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - call_id
+                - output
+              properties:
+                call_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: The `call_id` of the backend's `function_call` item.
+                output:
+                  type: string
+                  maxLength: 65536
+                  description: The function's result, at most 64 KB.
+                create_response:
+                  type: boolean
+                  default: true
+                  description: >-
+                    Ask the backend for its reply after this output. Set it to
+                    false while more outputs for the same turn are coming.
+      responses:
+        '202':
+          description: Output sent to the call
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - accepted
+                  call_id:
+                    type: string
+                  response_requested:
+                    type: boolean
+        '404':
+          description: No such session, or the backend made no call with this `call_id`
+        '409':
+          description: >-
+            The call already has an output, the session has ended, or Phaseo
+            is reconnecting to the call and the request can be retried
   /audio/realtime/sessions/{session_id}/relay:
     get:
       x-beta: true
@@ -1670,7 +2121,6 @@ paths:
                     additionalProperties: true
   /images/generations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createImage
@@ -1694,7 +2144,6 @@ paths:
                 type: string
   /images/edits:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createImageEdit
@@ -1718,6 +2167,102 @@ paths:
             text/event-stream:
               schema:
                 type: string
+  /images/models:
+    get:
+      tags:
+        - Gateway
+      operationId: listImageModels
+      summary: List image models
+      description: >-
+        Returns the models usable on this API, with each provider's pricing, limits, supported parameters, and input and output modalities. Model ids are Phaseo model ids.
+      parameters:
+        - name: params
+          in: query
+          required: false
+          description: >-
+            Optional supported-parameter filter. Repeat the parameter or pass a comma-separated list. Only providers that support at least one of the listed parameters are returned.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Model list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndpointModelsResponse'
+  /3d:
+    post:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: createThreeD
+      summary: Generate a 3D asset
+      description: Submit a prompt or reference image. Poll the job until it completes, then request a download link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreeDGenerationRequest'
+      responses:
+        '202':
+          description: Accepted for generation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+  /3d/{job_id}:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDJob
+      summary: Get a 3D job
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current job status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDJob'
+        '404':
+          description: Job unavailable in this workspace
+  /3d/{job_id}/content:
+    get:
+      x-beta: true
+      tags:
+        - Gateway
+      operationId: getThreeDContent
+      summary: Get a signed GLB download link
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Short-lived link. Download without sending your Phaseo key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreeDContent'
+        '404':
+          description: Job unavailable in this workspace
+        '409':
+          description: Asset is not ready
+        '410':
+          description: Asset has expired
   /videos:
     get:
       x-beta: true
@@ -1966,7 +2511,6 @@ paths:
                     type: integer
   /ocr:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createOcr
@@ -2010,7 +2554,6 @@ paths:
                 $ref: '#/components/schemas/ParseResponse'
   /music/generate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: generateMusic
@@ -2033,7 +2576,6 @@ paths:
                 $ref: '#/components/schemas/MusicGenerateResponse'
   /music/generate/{music_id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMusicGeneration
@@ -2067,7 +2609,10 @@ paths:
         Compatibility alias for `/batches/files`. Uploads a file for batch
         processing and returns the upstream file metadata. Pass `model` so
         Phaseo can infer the upstream provider. Defaults to OpenAI for legacy
-        clients that omit both `model` and `provider`.
+        clients that omit both `model` and `provider`. For OpenAI audio or
+        video understanding, upload with purpose `user_data`; the workspace
+        upload limit is 20 MiB including the multipart envelope. For Kimi, set
+        provider=moonshotai and purpose image or video. Use ms:// followed by the returned file ID.
       parameters:
         - name: model
           in: query
@@ -2086,6 +2631,7 @@ paths:
               - groq
               - together
               - mistral
+              - moonshotai
         - name: x-ai-stats-provider
           in: header
           required: false
@@ -2169,6 +2715,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: File not found or not owned by the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Gateway
+      operationId: deleteUserDataFile
+      summary: Delete a user data file
+      description: Deletes an OpenAI user_data file owned by the authenticated workspace.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: File deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
         '404':
           description: File not found or not owned by the workspace
           content:
@@ -2745,7 +3321,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /analytics:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getActivityAlias
@@ -2858,7 +3433,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /analytics/export:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: exportAnalyticsCsv
@@ -2938,7 +3512,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /credits:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getCredits
@@ -2982,7 +3555,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /credits/topups:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createCreditTopup
@@ -3072,7 +3644,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /credits/topups/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getCreditTopup
@@ -3129,7 +3700,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /key:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getCurrentApiKey
@@ -3164,7 +3734,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listApiKeys
@@ -3228,7 +3797,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createApiKey
@@ -3275,7 +3843,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getApiKey
@@ -3316,7 +3883,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateApiKey
@@ -3367,7 +3933,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteApiKey
@@ -3409,7 +3974,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys/{id}/rotate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: rotateApiKey
@@ -3445,7 +4009,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /keys/{id}/invalidate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: invalidateApiKeyCache
@@ -4025,7 +4588,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/settings:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspaceNotificationSettings
@@ -4048,22 +4610,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       security: []
       tags:
         - Gateway
       operationId: updateWorkspaceNotificationSettings
       summary: Update workspace notification settings
       description: >-
-        Updates one or more durable notification-policy sections. Turning on auto
-        top-up, or changing its amount, threshold or payment method, needs
-        `billing:write`, an existing saved payment method identifier and verified
-        two-factor authentication, and apps that use Sign in with Phaseo can't
-        do it. Turning it off needs only `settings:write`. An existing auto
-        top-up configuration may be updated without repeating the MFA
-        acknowledgement. The two-factor bypass (`mfa_bypass_acknowledged` and
-        `mfa_bypass_phrase`) can only be accepted in Settings; the API rejects
-        it. Payment collection remains an interactive account flow.
+        Updates one or more durable notification-policy sections. Auto top-up
+        can only be turned off here, which needs `settings:write`. Turning it
+        on, or changing its amount, threshold or payment method, needs a code
+        from the person's authenticator app, so it is done in Settings, Credits:
+        the API returns `403` with `confirmation_required`. The two-factor
+        bypass fields (`mfa_bypass_acknowledged` and `mfa_bypass_phrase`) are
+        rejected. Payment collection remains an interactive account flow.
       requestBody:
         required: true
         content:
@@ -4085,7 +4644,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /apps:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceApps
@@ -4122,7 +4680,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /apps/{id}:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceApp
@@ -4158,7 +4715,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /apps/{id}/merge:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: mergeWorkspaceApp
@@ -4195,7 +4751,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /logs:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGatewayRequestLogs
@@ -4279,7 +4834,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /logs/{requestId}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getGatewayRequestLog
@@ -4679,7 +5233,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /byok:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listProviderCredentials
@@ -4719,7 +5272,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createProviderCredential
@@ -4748,7 +5300,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /byok/reorder:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: reorderProviderCredentials
@@ -4782,7 +5333,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getProviderCredential
@@ -4804,7 +5354,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateProviderCredential
@@ -4832,7 +5381,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteProviderCredential
@@ -4984,7 +5532,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /budgets:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceBudgets
@@ -5006,7 +5553,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspaceBudget
@@ -5040,7 +5586,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspaceBudget
@@ -5062,7 +5607,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceBudget
@@ -5088,7 +5632,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspaceBudget
@@ -5109,7 +5652,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /department-budgets:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listDepartmentBudgets
@@ -5140,7 +5682,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createDepartmentBudget
@@ -5179,7 +5720,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getDepartmentBudget
@@ -5199,7 +5739,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDepartmentBudget
@@ -5225,7 +5764,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteDepartmentBudget
@@ -5395,7 +5933,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/policies:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listRateLimitPolicies
@@ -5436,7 +5973,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createRateLimitPolicy
@@ -5475,7 +6011,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getRateLimitPolicy
@@ -5498,7 +6033,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateRateLimitPolicy
@@ -5529,7 +6063,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteRateLimitPolicy
@@ -5553,7 +6086,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/assignments:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listRateLimitAssignments
@@ -5608,7 +6140,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createRateLimitAssignment
@@ -5647,7 +6178,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getRateLimitAssignment
@@ -5670,7 +6200,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateRateLimitAssignment
@@ -5699,7 +6228,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteRateLimitAssignment
@@ -5723,7 +6251,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /spend-rules:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSpendRules
@@ -5746,7 +6273,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createSpendRule
@@ -5785,7 +6311,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getSpendRule
@@ -5805,7 +6330,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateSpendRule
@@ -5834,7 +6358,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteSpendRule
@@ -5865,7 +6388,6 @@ paths:
           type: string
           format: uuid
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testSpendRule
@@ -5898,7 +6420,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: previewSpendRule
@@ -5930,7 +6451,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSpendRuleHistory
@@ -5972,7 +6492,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /spend-blocks:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSpendBlocks
@@ -6022,7 +6541,6 @@ paths:
           type: string
           format: uuid
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: liftSpendBlock
@@ -6239,7 +6757,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceNotificationDestinations
@@ -6262,7 +6779,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspaceNotificationDestination
@@ -6292,7 +6808,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/{id}:
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspaceNotificationDestination
@@ -6322,7 +6837,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testWorkspaceNotificationDestinationConfig
@@ -6351,7 +6865,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/{id}/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testWorkspaceNotificationDestination
@@ -6379,7 +6892,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/destinations/{id}/rotate-secret:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: rotateWorkspaceNotificationDestinationSecret
@@ -6411,7 +6923,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/routes:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceNotificationRoutes
@@ -6434,7 +6945,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /notifications/routes/{eventKind}:
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceNotificationRoute
@@ -6467,7 +6977,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data-contribution:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getDataContributionSettings
@@ -6491,7 +7000,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data-contribution/consent:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDataContributionConsent
@@ -6520,7 +7028,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data-contribution/classifiers:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createDataContributionClassifier
@@ -6551,7 +7058,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/DataContributionClassifierId'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDataContributionClassifier
@@ -6579,7 +7085,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteDataContributionClassifier
@@ -6602,7 +7107,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /oauth-clients:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listOAuthClients
@@ -6624,7 +7128,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createOAuthClient
@@ -6656,7 +7159,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/OAuthClientId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getOAuthClient
@@ -6678,7 +7180,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateOAuthClient
@@ -6706,7 +7207,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteOAuthClient
@@ -6727,7 +7227,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /oauth-clients/{client_id}/regenerate-secret:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: regenerateOAuthClientSecret
@@ -6928,7 +7427,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGuardrails
@@ -6951,7 +7449,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createGuardrail
@@ -6980,7 +7477,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/GuardrailId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getGuardrail
@@ -7002,7 +7498,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateGuardrail
@@ -7028,7 +7523,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteGuardrail
@@ -7051,7 +7545,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/GuardrailId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGuardrailKeys
@@ -7071,7 +7564,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: replaceGuardrailKeys
@@ -7098,7 +7590,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/keys/add:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: addGuardrailKeys
@@ -7127,7 +7618,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/keys/remove:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeGuardrailKeys
@@ -7156,7 +7646,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/members:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listGuardrailMembers
@@ -7181,7 +7670,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/members/add:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: addGuardrailMembers
@@ -7210,7 +7698,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /guardrails/{id}/members/remove:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeGuardrailMembers
@@ -7239,7 +7726,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /management-keys:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listManagementKeys
@@ -7270,7 +7756,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createManagementKey
@@ -7319,7 +7804,6 @@ paths:
           type: string
           format: uuid
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getManagementKey
@@ -7353,7 +7837,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateManagementKey
@@ -7399,7 +7882,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteManagementKey
@@ -7434,7 +7916,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /activity:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getActivity
@@ -7506,7 +7987,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /audit-events:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceAuditEvents
@@ -7572,7 +8052,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaces
@@ -7616,7 +8095,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspace
@@ -7657,7 +8135,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspace
@@ -7696,7 +8173,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspace
@@ -7747,7 +8223,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspace
@@ -7795,7 +8270,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceMembers
@@ -7826,7 +8300,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members/add:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: addWorkspaceMembers
@@ -7883,7 +8356,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members/remove:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeWorkspaceMembers
@@ -7927,7 +8399,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/members/{user_id}:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceMemberRole
@@ -7982,7 +8453,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/invites:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceInvites
@@ -8014,7 +8484,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createWorkspaceInvite
@@ -8057,7 +8526,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/invites/{invite_id}:
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteWorkspaceInvite
@@ -8093,7 +8561,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/join-requests:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listWorkspaceJoinRequests
@@ -8135,7 +8602,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/join-requests/{request_id}/approve:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: approveWorkspaceJoinRequest
@@ -8173,7 +8639,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /workspaces/{id}/join-requests/{request_id}/reject:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: rejectWorkspaceJoinRequest
@@ -8209,7 +8674,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/logging-policy:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getObservabilityLoggingPolicy
@@ -8231,7 +8695,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateObservabilityLoggingPolicy
@@ -8264,7 +8727,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listObservabilityDestinations
@@ -8295,7 +8757,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createObservabilityDestination
@@ -8336,7 +8797,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/{id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getObservabilityDestination
@@ -8364,7 +8824,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateObservabilityDestination
@@ -8404,7 +8863,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteObservabilityDestination
@@ -8433,7 +8891,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /organisations:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listOrganisations
@@ -8502,7 +8959,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /pricing/models:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPricingModels
@@ -8531,7 +8987,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /pricing/calculate:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: calculatePricing
@@ -8591,7 +9046,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /health/providers/{provider_id}/derank:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getProviderDerankStatus
@@ -8660,7 +9114,6 @@ paths:
   /health:
     get:
       servers: *ref_0
-      x-beta: true
       tags:
         - Gateway
       operationId: getHealth
@@ -8874,7 +9327,6 @@ paths:
                     type: integer
   /music/generations:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: generateMusicAlias
@@ -8895,7 +9347,6 @@ paths:
                 $ref: '#/components/schemas/MusicGenerateResponse'
   /music/generations/{music_id}:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMusicGenerationAlias
@@ -9398,7 +9849,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /data/models:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listDataModels
@@ -9530,7 +9980,6 @@ paths:
                     type: string
   /presets:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPresets
@@ -9565,7 +10014,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createPreset
@@ -9600,7 +10048,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /presets/publisher:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getPresetPublisher
@@ -9614,7 +10061,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/PresetPublisherResponse'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: updatePresetPublisher
@@ -9651,7 +10097,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PresetId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getPreset
@@ -9671,7 +10116,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updatePreset
@@ -9711,7 +10155,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deletePreset
@@ -9746,7 +10189,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PresetId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPresetVersions
@@ -9768,7 +10210,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: publishPresetVersion
@@ -9811,7 +10252,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/PresetId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listPresetLabels
@@ -9837,7 +10277,6 @@ paths:
       - $ref: '#/components/parameters/PresetId'
       - $ref: '#/components/parameters/PresetLabel'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: setPresetLabel
@@ -9881,7 +10320,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deletePresetLabel
@@ -9918,7 +10356,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /presets/{id}/fork:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: forkPreset
@@ -9961,7 +10398,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /presets/{id}/upstream:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: applyPresetUpstreamVersion
@@ -10004,7 +10440,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /settings:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getWorkspaceSettings
@@ -10026,7 +10461,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateWorkspaceSettings
@@ -10061,7 +10495,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/dynamic-routes:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listDynamicRoutes
@@ -10092,7 +10525,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: createDynamicRoute
@@ -10127,7 +10559,6 @@ paths:
     parameters:
       - $ref: '#/components/parameters/DynamicRouteId'
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getDynamicRoute
@@ -10149,7 +10580,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateDynamicRoute
@@ -10183,7 +10613,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: deleteDynamicRoute
@@ -10219,7 +10648,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/dynamic-routes/{id}/keys:
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: replaceDynamicRouteKeys
@@ -10262,7 +10690,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/dynamic-routes/{id}/versions/{version}/deploy:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: deployDynamicRouteVersion
@@ -10294,7 +10721,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /endpoints:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listEndpoints
@@ -10311,7 +10737,6 @@ paths:
                 $ref: '#/components/schemas/EndpointCatalogueResponse'
   /me:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMe
@@ -10341,7 +10766,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /me/profile:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getMyProfile
@@ -10369,7 +10793,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: updateMyProfile
@@ -10414,7 +10837,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /me/authorized-apps:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listAuthorizedApps
@@ -10443,7 +10865,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /me/authorized-apps/{id}:
     patch:
-      x-beta: true
       tags:
         - Gateway
       operationId: reduceAuthorizedAppScopes
@@ -10486,7 +10907,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: revokeAuthorizedApp
@@ -10518,7 +10938,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /invites/accept:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: acceptWorkspaceInvite
@@ -10567,7 +10986,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /invites/requests:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listMyJoinRequests
@@ -10608,7 +11026,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/tier:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: getRateLimitTier
@@ -10639,7 +11056,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /rate-limits/tier/raise:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: raiseRateLimitTier
@@ -10736,7 +11152,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /routing/successor/replacements:
     get:
-      x-beta: true
       tags:
         - Gateway
       operationId: listSuccessorReplacements
@@ -10759,7 +11174,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
-      x-beta: true
       tags:
         - Gateway
       operationId: saveSuccessorReplacement
@@ -10796,7 +11210,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      x-beta: true
       tags:
         - Gateway
       operationId: removeSuccessorReplacement
@@ -10838,7 +11251,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testObservabilityDestinationConfig
@@ -10876,7 +11288,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/{id}/test:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: testObservabilityDestination
@@ -10908,7 +11319,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /observability/destinations/{id}/sample:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: sendObservabilityDestinationSample
@@ -10940,7 +11350,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
   /security/report-leaked-key:
     post:
-      x-beta: true
       tags:
         - Gateway
       operationId: reportLeakedKey
@@ -11005,6 +11414,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   headers:
+    MoonshotSignature:
+      description: Kimi acceptance signature when the direct Moonshot route receives a nonce.
+      schema:
+        type: string
+    MoonshotTimestamp:
+      description: Kimi acceptance time in Unix milliseconds.
+      schema:
+        type: string
     PublicRequestId:
       description: >-
         Server-generated public request identifier. For inference requests, this
@@ -11062,6 +11479,12 @@ components:
       schema:
         type: string
   parameters:
+    MoonshotNonce:
+      name: X-Msh-Request-Nonce
+      in: header
+      description: Send a fresh UUID to request a signature from the direct Moonshot route.
+      schema:
+        type: string
     DataContributionClassifierId:
       name: id
       in: path
@@ -11174,6 +11597,52 @@ components:
         type: string
         format: uuid
   schemas:
+    LiveSessionStatus:
+      type: object
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+        session_id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        transport:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+                - websocket
+                - webrtc
+        standby:
+          type: boolean
+          nullable: true
+          description: >-
+            True while a WebRTC session is in standby. Null when it isn't known
+            or the session has ended.
+        warnings:
+          type: array
+          description: The `session.warning` events sent during the session.
+          items:
+            type: object
+            additionalProperties: true
+        ended:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: >-
+            The `session.ended` event once the session has ended, otherwise
+            null.
+        billing:
+          type: object
+          additionalProperties: true
     MeResponse:
       type: object
       required:
@@ -11691,6 +12160,13 @@ components:
           type: boolean
           nullable: true
           description: Restrict routing to providers that support zero data retention.
+        require_trusted_execution:
+          type: boolean
+          nullable: true
+          description: >-
+            Restrict routing to provider routes that run requests in a
+            hardware-attested trusted execution environment. Returns 403
+            trusted_execution_unavailable when the model has none.
         data_collection:
           type: string
           nullable: true
@@ -11701,6 +12177,9 @@ components:
             - allow
             - deny
         zdr:
+          type: boolean
+          nullable: true
+        tee:
           type: boolean
           nullable: true
         enforce_distillable_text:
@@ -11875,6 +12354,20 @@ components:
               type: string
             cache_ttl:
               type: string
+        scaledown:
+          type: object
+          description: Options for ScaleDown Compress. The final user message is the prompt; preceding messages are the context to compress. Output-token limits are unsupported, so use Chat Completions or Responses without a limit.
+          properties:
+            rate:
+              description: 'Compression rate: auto (the default), or a fraction strictly between 0 and 1 representing the tokens to remove.'
+              oneOf:
+                - type: string
+                  enum: [auto]
+                - type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 1
+                  exclusiveMaximum: true
     Provider:
       type: object
       properties:
@@ -12899,7 +13392,7 @@ components:
               nullable: true
             - type: array
               items:
-                $ref: '#/components/schemas/MessageContentPart'
+                $ref: '#/components/schemas/ChatInputContentPart'
         name:
           type: string
         tool_calls:
@@ -13043,6 +13536,14 @@ components:
           type: string
         data:
           type: string
+    ChatInputContentPart:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentPart'
+        - $ref: '#/components/schemas/ChatInputImagePart'
+        - $ref: '#/components/schemas/AudioContentPart'
+        - $ref: '#/components/schemas/ChatInputVideoPart'
+        - $ref: '#/components/schemas/FileContentPart'
+        - $ref: '#/components/schemas/ToolCallContentPart'
     MessageContentPart:
       oneOf:
         - $ref: '#/components/schemas/TextContentPart'
@@ -13098,6 +13599,32 @@ components:
           $ref: '#/components/schemas/CacheControl'
         prompt_cache_breakpoint:
           $ref: '#/components/schemas/PromptCacheBreakpoint'
+    ChatInputImagePart:
+      type: object
+      required:
+        - type
+        - image_url
+      properties:
+        type:
+          type: string
+          enum:
+            - image_url
+        image_url:
+          oneOf:
+            - type: string
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                detail:
+                  type: string
+                  enum:
+                    - auto
+                    - low
+                    - high
+                    - original
     ImageContentPart:
       type: object
       required:
@@ -13189,6 +13716,28 @@ components:
                 - ogg
                 - pcm16
                 - pcm24
+    ChatInputVideoPart:
+      type: object
+      required:
+        - type
+        - video_url
+      properties:
+        type:
+          type: string
+          enum:
+            - input_video
+            - video_url
+        video_url:
+          oneOf:
+            - type: string
+              format: uri
+            - type: object
+              required:
+                - url
+              properties:
+                url:
+                  type: string
+                  format: uri
     VideoContentPart:
       type: object
       required:
@@ -13327,6 +13876,14 @@ components:
                 - parallel
                 - perplexity
                 - tinyfish
+                - deepseek
+            mode:
+              type: string
+              description: >
+                How the engine searches. Exa: lite, auto (default), deep-lite, deep,
+                agent-minimal or agent-low. Parallel: turbo, fast, basic, advanced
+                (default), task-lite or task-base. Perplexity: standard (default) or
+                fast. Other engines take no mode. Set on the tool only.
             max_results:
               type: integer
               minimum: 1
@@ -13342,6 +13899,13 @@ components:
             include_highlights:
               type: boolean
           additionalProperties: false
+        mode:
+          type: string
+          description: >
+            How the engine searches. Exa: lite, auto (default), deep-lite, deep,
+            agent-minimal or agent-low. Parallel: turbo, fast, basic, advanced
+            (default), task-lite or task-base. Perplexity: standard (default) or
+            fast. Other engines take no mode. Set on the tool only.
         max_results:
           type: integer
           minimum: 1
@@ -13356,6 +13920,7 @@ components:
             - parallel
             - perplexity
             - tinyfish
+            - deepseek
         language:
           type: string
         page:
@@ -13433,6 +13998,14 @@ components:
             - parallel
             - perplexity
             - tinyfish
+            - deepseek
+        mode:
+          type: string
+          description: >
+            How the engine searches. Exa: lite, auto (default), deep-lite, deep,
+            agent-minimal or agent-low. Parallel: turbo, fast, basic, advanced
+            (default), task-lite or task-base. Perplexity: standard (default) or
+            fast. Other engines take no mode. Set on the tool only.
         max_results:
           type: integer
           minimum: 1
@@ -13480,6 +14053,7 @@ components:
             - exa
             - firecrawl
             - parallel
+            - deepseek
         max_uses:
           type: integer
           minimum: 1
@@ -13564,6 +14138,28 @@ components:
         - $ref: '#/components/schemas/FusionToolDefinition'
         - $ref: '#/components/schemas/SearchModelsToolDefinition'
         - $ref: '#/components/schemas/OpenAIWebSearchToolDefinition'
+    ResponsesTool:
+      oneOf:
+        - $ref: '#/components/schemas/TextGenerateTool'
+        - $ref: '#/components/schemas/OpenAIVideoReadToolDefinition'
+        - $ref: '#/components/schemas/OpenAIClockToolDefinition'
+    OpenAIVideoReadToolDefinition:
+      type: object
+      required: [type, execution]
+      properties:
+        type:
+          type: string
+          enum: [video_read]
+        execution:
+          type: string
+          enum: [server, client]
+    OpenAIClockToolDefinition:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [clock]
     SubagentToolDefinition:
       type: object
       required:
@@ -13740,6 +14336,25 @@ components:
         max_tokens:
           type: integer
           minimum: 0
+    ResponsesReasoningConfig:
+      allOf:
+        - $ref: '#/components/schemas/OpenAIReasoningConfig'
+        - type: object
+          properties:
+            experimental:
+              type: object
+              description: Persistent reasoning for GPT-6.3 Astra. Requires the clock tool and cannot be combined with reasoning effort or truncation.
+              additionalProperties: false
+              required: [persistent]
+              properties:
+                persistent:
+                  type: object
+                  additionalProperties: false
+                  required: [deadline]
+                  properties:
+                    deadline:
+                      type: string
+                      enum: [24h]
     ImageConfig:
       type: object
       properties:
@@ -13936,6 +14551,90 @@ components:
                 user: '#/components/schemas/AnthropicMessage'
                 assistant: '#/components/schemas/AnthropicMessage'
                 system: '#/components/schemas/AnthropicSystemMessage'
+        mcp_servers:
+          type: array
+          description: HTTPS MCP servers for direct Claude Opus 5.6 and Sonnet 5.6 requests.
+          minItems: 1
+          items:
+            type: object
+            required: [type, name, url]
+            properties:
+              type:
+                type: string
+                enum: [url]
+              name:
+                type: string
+                pattern: '^[a-zA-Z0-9_-]+$'
+              url:
+                type: string
+                format: uri
+                pattern: '^[Hh][Tt][Tt][Pp][Ss]://'
+              authorization_token:
+                type: string
+                minLength: 1
+                writeOnly: true
+            additionalProperties: false
+        thinking:
+          type: object
+          required: [type]
+          properties:
+            type:
+              type: string
+              enum: [adaptive, enabled, disabled, between_tools]
+            display:
+              type: string
+              enum: [summarized, omitted, titles]
+            block_binding:
+              type: object
+              required: [prefix_mismatch_behavior]
+              properties:
+                prefix_mismatch_behavior:
+                  type: string
+                  enum: [error, drop_block]
+            budget_tokens:
+              type: integer
+              minimum: 1024
+        output_format:
+          type: object
+          description: Legacy JSON schema format. Prefer output_config.format.
+          required: [type, schema]
+          properties:
+            type:
+              type: string
+              enum: [json_schema]
+            schema:
+              type: object
+              additionalProperties: true
+        output_config:
+          type: object
+          description: Reasoning effort and JSON schema for the response.
+          properties:
+            effort:
+              type: string
+              enum: [low, medium, high, xhigh, max]
+            task_budget:
+              type: object
+              required: [type, total]
+              properties:
+                type:
+                  type: string
+                  enum: [tokens]
+                total:
+                  type: integer
+                  minimum: 20000
+                remaining:
+                  type: integer
+            format:
+              type: object
+              nullable: true
+              required: [type, schema]
+              properties:
+                type:
+                  type: string
+                  enum: [json_schema]
+                schema:
+                  type: object
+                  additionalProperties: true
         max_tokens:
           type: integer
           minimum: 1
@@ -13968,8 +14667,25 @@ components:
           description: |
             Anthropic-compatible tools plus gateway-managed server tools.
           items:
-            oneOf:
+            anyOf:
               - $ref: '#/components/schemas/AnthropicTool'
+              - type: object
+                required: [type]
+                properties:
+                  type:
+                    type: string
+                    enum: [computer_toolset_20260801, text_editor_20250728, code_execution_20260521, advisor_20260301, mcp_toolset]
+                  name:
+                    type: string
+                  model:
+                    type: string
+                  mcp_server_name:
+                    type: string
+                  tools:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnthropicTool'
+                additionalProperties: true
               - $ref: '#/components/schemas/GatewayDatetimeToolDefinition'
               - $ref: '#/components/schemas/GatewayWebSearchToolDefinition'
               - $ref: '#/components/schemas/GatewayWebFetchToolDefinition'
@@ -14073,6 +14789,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AnthropicContentBlock'
+        input_transformations:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              path:
+                type: string
+              reason:
+                type: string
+        stop_details:
+          type: object
+          additionalProperties: true
         stop_reason:
           type: string
         stop_sequence:
@@ -14130,7 +14860,26 @@ components:
             - type: string
             - type: array
               items:
-                $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                oneOf:
+                  - $ref: '#/components/schemas/AnthropicSystemTextBlock'
+                  - type: object
+                    required: [type, tool]
+                    properties:
+                      type:
+                        type: string
+                        enum: [tool_addition, tool_removal]
+                      tool:
+                        type: object
+                        required: [type]
+                        properties:
+                          type:
+                            type: string
+                            enum: [tool_reference, tool_definition]
+                          name:
+                            type: string
+                          definition:
+                            type: object
+                            additionalProperties: true
         output_config:
           type: object
           description: >-
@@ -14177,6 +14926,28 @@ components:
             - image
             - tool_use
             - tool_result
+            - thinking
+            - redacted_thinking
+            - server_tool_use
+            - mcp_tool_listing
+            - mcp_tool_use
+            - mcp_tool_result
+            - advisor_tool_result
+            - advisor_redacted_result
+            - code_execution_tool_result
+            - document
+        thinking:
+          type: string
+        signature:
+          type: string
+        data:
+          type: string
+        mcp_server_name:
+          type: string
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnthropicTool'
         text:
           type: string
         cache_control:
@@ -14201,7 +14972,15 @@ components:
         tool_use_id:
           type: string
         content:
-          type: string
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+            - type: object
+              additionalProperties: true
+      additionalProperties: true
     AnthropicTool:
       type: object
       required:
@@ -14216,8 +14995,11 @@ components:
             tool. Ignored when routed to other providers.
         description:
           type: string
+        strict:
+          type: boolean
         input_schema:
           type: object
+          additionalProperties: true
     AnthropicUsage:
       type: object
       properties:
@@ -14286,6 +15068,69 @@ components:
             - type: object
         background:
           type: boolean
+          description: >-
+            Runs the request in the background: the reply returns at once with
+            status queued and the response ID used to retrieve or cancel it.
+            Requires stream to be false or unset. Not available to workspaces
+            that require zero data retention. Credit holds are estimates, not
+            spending caps; actual usage is settled when the job finishes and
+            can exceed the hold, for example when video is read repeatedly.
+        background_options:
+          type: object
+          description: >-
+            Options for a background request on OpenAI. Setting any of them
+            routes the request only to OpenAI.
+          additionalProperties: false
+          properties:
+            completion_window:
+              type: string
+              description: >-
+                How soon OpenAI aims to finish the job. soonest (the default) is
+                billed at Standard prices; 2h is billed 30% and 8h 40% below
+                Standard, on openai/gpt-6.3-astra, openai/gpt-6.2-astra, openai/gpt-6.2-sol,
+                openai/gpt-6.1-terra and openai/gpt-6-luna only. 2h and 8h
+                require stream false and service_tier flex, unset, auto, default
+                or standard; background true is implied.
+              enum:
+                - soonest
+                - 2h
+                - 8h
+            continuation_id:
+              type: string
+              minLength: 1
+              maxLength: 256
+              description: >-
+                Identifies a run of related background requests. Reuse it, with
+                the same model and completion window, on follow-up requests for
+                higher queue priority.
+        webhook:
+          type: object
+          description: >-
+            Webhook notifications for a background response. Requires
+            background true and stream false or unset; otherwise the request
+            returns 400 validation_error.
+          required:
+            - endpoint_id
+          additionalProperties: false
+          properties:
+            endpoint_id:
+              type: string
+              description: >-
+                An active webhook endpoint in your workspace. An unknown or
+                inactive endpoint returns 400 validation_error with reason
+                response_webhook_endpoint_not_found_or_inactive.
+            events:
+              type: array
+              description: >-
+                Events to send: response.status_changed, response.completed
+                (also sent for incomplete responses), response.failed and
+                response.cancelled. Generic job.* events and bare phases such as
+                completed are also accepted. When omitted, the endpoint's
+                subscribed events are used; new endpoints are not subscribed to
+                response.* events, so list them here or add them to the
+                endpoint.
+              items:
+                type: string
         include:
           type: array
           items:
@@ -14314,7 +15159,7 @@ components:
             previous_response_id or conversation return 400 unsupported_param.
             Send the full conversation in input.
         reasoning:
-          $ref: '#/components/schemas/OpenAIReasoningConfig'
+          $ref: '#/components/schemas/ResponsesReasoningConfig'
         service_tier:
           type: string
           nullable: true
@@ -14361,7 +15206,7 @@ components:
             Built-in gateway server tools are `gateway:datetime`,
             `gateway:web_search`, and `gateway:web_fetch`.
           items:
-            $ref: '#/components/schemas/TextGenerateTool'
+            $ref: '#/components/schemas/ResponsesTool'
         top_p:
           type: number
           minimum: 0
@@ -14423,6 +15268,9 @@ components:
       properties:
         id:
           type: string
+          description: >-
+            The Phaseo response ID. For a background response, use it to
+            retrieve or cancel the response.
         object:
           type: string
         created:
@@ -14436,15 +15284,33 @@ components:
         nativeResponseId:
           type: string
           nullable: true
+          description: The provider's own ID for this response.
+        background:
+          type: boolean
+          description: True for a response created with background true.
         status:
           type: string
+          description: >-
+            Response status. queued and in_progress apply only to background
+            responses; while a background response has one of them, output is
+            empty and usage is null. cancelled means a background response was
+            cancelled.
           enum:
+            - queued
+            - in_progress
             - completed
             - failed
             - incomplete
+            - cancelled
         finish_reason:
           type: string
           nullable: true
+        incomplete_details:
+          type: object
+          nullable: true
+          properties:
+            reason:
+              type: string
         meta:
           type: object
           additionalProperties: true
@@ -14478,14 +15344,61 @@ components:
         type:
           type: string
         usage:
-          $ref: '#/components/schemas/Usage'
+          allOf:
+            - $ref: '#/components/schemas/Usage'
+          nullable: true
     ResponsesInputItem:
       type: object
-      description: Responses API input item.
+      description: >-
+        Responses API input item. GPT-6.3 Astra accepts input_audio with a
+        file_id or audio_url data URL, and input_video_reference with execution
+        server and file_id or execution client and video_id. A video reference
+        requires a video_read tool with matching execution.
       properties:
         type:
           type: string
         id:
+          type: string
+        file_id:
+          type: string
+        audio_url:
+          type: string
+        execution:
+          type: string
+          enum: [server, client]
+        video_id:
+          type: string
+        call_id:
+          type: string
+        status:
+          type: string
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+            - type: array
+              items:
+                type: object
+                additionalProperties: true
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
         role:
           type: string
@@ -14516,16 +15429,21 @@ components:
             On a reasoning item, a raw provider signature, such as a Claude
             thinking signature or a Gemini thought signature. Requires format.
         format:
-          type: string
           description: >-
             On a reasoning item, the provider format of signature or
-            encrypted_content.
-          enum:
-            - anthropic-claude-v1
-            - openai-responses-v1
-            - azure-openai-responses-v1
-            - xai-responses-v1
-            - google-gemini-v1
+            encrypted_content. For raw PCM audio, specifies its type and sample rate.
+          oneOf:
+            - type: string
+              enum: [anthropic-claude-v1, openai-responses-v1, azure-openai-responses-v1, xai-responses-v1, google-gemini-v1, subquadratic-v1]
+            - type: object
+              properties:
+                type:
+                  type: string
+                  enum: [audio/pcm]
+                sample_rate:
+                  type: integer
+                  minimum: 8000
+                  maximum: 48000
     ResponsesOutputItem:
       type: object
       description: Responses API output item.
@@ -14551,6 +15469,37 @@ components:
           items:
             $ref: '#/components/schemas/ResponsesReasoningSummaryPart'
         encrypted_content:
+          type: string
+        status:
+          type: string
+        execution:
+          type: string
+          enum: [server, client]
+        video_id:
+          type: string
+        start_seconds:
+          type: number
+        end_seconds:
+          type: number
+        modalities:
+          type: array
+          items:
+            type: string
+        frames:
+          type: object
+          additionalProperties: true
+        compression:
+          type: number
+        output:
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+        deadline:
+          type: string
+        current_time:
+          type: string
+        reason:
           type: string
     ResponsesReasoningSummaryPart:
       type: object
@@ -15091,7 +16040,7 @@ components:
         input:
           type: string
           maxLength: 16384
-          description: Source text. May be empty when images are supplied.
+          description: Source text. May be empty when images or documents are supplied.
         fields:
           type: object
           minProperties: 1
@@ -15107,6 +16056,15 @@ components:
             decoded.
           items:
             $ref: '#/components/schemas/ExtractionImage'
+        documents:
+          type: array
+          maxItems: 4
+          description: >-
+            Embedded PDF documents; 4 MiB each. Images and rendered PDF pages
+            together may not exceed 4, and images and documents share the 8 MiB
+            decoded limit.
+          items:
+            $ref: '#/components/schemas/ExtractionDocument'
         reference_date:
           type: string
           format: date
@@ -15128,6 +16086,21 @@ components:
           type: string
           maxLength: 5592408
           description: Base64-encoded image bytes, without a data URL prefix.
+    ExtractionDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - content_type
+        - base64
+      properties:
+        content_type:
+          type: string
+          enum:
+            - application/pdf
+        base64:
+          type: string
+          maxLength: 5592408
+          description: Base64-encoded PDF bytes, without a data URL prefix.
     ExtractionField:
       oneOf:
         - $ref: '#/components/schemas/ExtractionTextField'
@@ -15376,8 +16349,8 @@ components:
           description: Provider-reported aggregate input tokens across all passes.
         output_tokens:
           type: integer
-          enum:
-            - 0
+          minimum: 0
+          description: Provider-reported output tokens for decoded field values. Output tokens are not billed.
         total_tokens:
           type: integer
           minimum: 0
@@ -15411,9 +16384,10 @@ components:
           $ref: '#/components/schemas/ModelFallbacks'
         input:
           description: >-
-            Text evidence or user messages containing text and inline images.
-            Audio and video are Phaseo extensions for supporting models; OpenAI
-            Decisions routes do not support these extensions.
+            Text evidence or user messages containing text, images, audio, video,
+            or PDF files. PDF input is supported by Google AI Studio Decisions
+            routes; use input_file with an inline application/pdf data URL or a
+            public HTTPS URL. OpenAI Decisions routes do not support PDF input.
           oneOf:
             - type: string
               maxLength: 10485760
@@ -15430,6 +16404,7 @@ components:
               - $ref: '#/components/schemas/OpenAIDecisionChoiceQuestion'
               - $ref: '#/components/schemas/OpenAIDecisionScoreQuestion'
               - $ref: '#/components/schemas/DecisionBoxQuestion'
+              - $ref: '#/components/schemas/DecisionLocateQuestion'
         provider_options:
           $ref: '#/components/schemas/DecisionProviderOptions'
         safety_identifier:
@@ -15484,6 +16459,30 @@ components:
         instructions:
           type: string
           maxLength: 1048576
+    DecisionLocateQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Finds the parts of the input that match a description and returns them
+        as verbatim spans. Requires string input with no images, audio or video,
+        and a route that supports locate, such as Perplexity Decider V1.3.
+      properties:
+        type:
+          type: string
+          enum:
+            - locate
+        name:
+          type: string
+          maxLength: 1048576
+        instructions:
+          type: string
+          maxLength: 1048576
+          description: >-
+            What to find, as a short label such as "email address" or an
+            instruction such as "Extract the city where the job is located."
     DecisionInputMessage:
       type: object
       required:
@@ -15510,6 +16509,7 @@ components:
                   - $ref: '#/components/schemas/DecisionInputImage'
                   - $ref: '#/components/schemas/DecisionInputAudio'
                   - $ref: '#/components/schemas/DecisionInputVideo'
+                  - $ref: '#/components/schemas/DecisionInputFile'
     DecisionInputAudio:
       type: object
       required:
@@ -15585,6 +16585,45 @@ components:
                   maxLength: 25165824
                   pattern: >-
                     ^(https://|data:video/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/]+={0,2}$)
+    DecisionInputFile:
+      description: >-
+        PDF input for Google AI Studio Decisions routes. Supply exactly one of
+        file_data as an application/pdf base64 data URL or file_url as a public
+        HTTPS URL. Inline PDF data is limited to 50 MiB per request. Uploaded
+        file IDs are not supported.
+      oneOf:
+        - $ref: '#/components/schemas/DecisionInputFileData'
+        - $ref: '#/components/schemas/DecisionInputFileUrl'
+    DecisionInputFileData:
+      type: object
+      required:
+        - type
+        - file_data
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_data:
+          type: string
+          maxLength: 73400320
+          pattern: ^data:application/pdf;base64,[A-Za-z0-9+/]+={0,2}$
+    DecisionInputFileUrl:
+      type: object
+      required:
+        - type
+        - file_url
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - input_file
+        file_url:
+          type: string
+          maxLength: 4096
+          pattern: ^https://\S+$
     DecisionInputText:
       type: object
       required:
@@ -15749,22 +16788,42 @@ components:
               - $ref: '#/components/schemas/DecisionChoiceQuestion'
               - $ref: '#/components/schemas/DecisionScoreQuestion'
               - $ref: '#/components/schemas/LegacyDecisionBoxQuestion'
+              - $ref: '#/components/schemas/LegacyDecisionLocateQuestion'
+              - $ref: '#/components/schemas/DecisionTextQuestion'
+              - $ref: '#/components/schemas/DecisionNumberQuestion'
+              - $ref: '#/components/schemas/DecisionDateQuestion'
+              - $ref: '#/components/schemas/DecisionSpansQuestion'
+              - $ref: '#/components/schemas/DecisionBoxesQuestion'
+              - $ref: '#/components/schemas/DecisionRankingQuestion'
         provider_options:
           $ref: '#/components/schemas/DecisionProviderOptions'
         images:
           type: array
-          maxItems: 4
+          maxItems: 32
           description: >-
-            Embedded images for vision-capable decision models. Clef accepts
-            PNG, JPEG, or WebP; remote URLs are unsupported. Maximum 4 MiB and
-            16 megapixels per image, 8 MiB decoded total, and 13 MiB per request
-            body.
+            Embedded images for vision-capable decision models. Limits vary by
+            model. Clef 2 accepts up to 32 PNG, JPEG, or WebP images, with 16 MiB
+            decoded total and a 25 MiB serialized upstream request body. Clef and Clef Flash accept
+            up to four images, 4 MiB and 16 megapixels per image, 8 MiB decoded
+            total, and a 13 MiB serialized upstream request body. Clef Omni accepts
+            up to four images, 4 MiB per image and 8 MiB decoded total, and a 37 MiB
+            serialized upstream request body. Remote URLs are unsupported.
           items:
             oneOf:
               - type: string
                 pattern: >-
                   ^[Dd][Aa][Tt][Aa]:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$
               - $ref: '#/components/schemas/DecisionImage'
+        audio:
+          type: array
+          minItems: 1
+          maxItems: 8
+          description: >-
+            Audio clips as base64 data URLs in WAV, MP3, FLAC, M4A or OGG, for routes whose model hears audio, such as Liquid d1.2. Remote URLs are unsupported. When no route for the model hears audio, the clips are ignored.
+          items:
+            type: string
+            pattern: >-
+              ^[Dd][Aa][Tt][Aa]:[Aa][Uu][Dd][Ii][Oo]/([Ww][Aa][Vv]|[Xx]-[Ww][Aa][Vv]|[Ww][Aa][Vv][Ee]|[Mm][Pp]3|[Mm][Pp][Ee][Gg]|[Ff][Ll][Aa][Cc]|[Mm]4[Aa]|[Mm][Pp]4|[Oo][Gg][Gg]);base64,[A-Za-z0-9+/]+={0,2}$
         meta:
           type: boolean
           default: false
@@ -15793,6 +16852,164 @@ components:
             - box
         instructions:
           $ref: '#/components/schemas/DecisionInstructions'
+    LegacyDecisionLocateQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Finds the parts of state that match a description and returns them as
+        verbatim spans. Requires a string state with no images, and a route that
+        supports locate, such as Perplexity Decider V1.3. No criteria.
+      properties:
+        type:
+          type: string
+          enum:
+            - locate
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 50000
+          description: >-
+            What to find, as a short label such as "email address" or an
+            instruction such as "Extract the city where the job is located."
+    DecisionTextQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Reads a text value from the state and returns it with its span, or null
+        when it is not found. Typed-answer routes only, such as Liquid d1.2.
+      properties:
+        type:
+          type: string
+          enum:
+            - text
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+    DecisionDateQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Reads a date from the state and returns it in ISO 8601 with its span, or
+        null when it is not found. Typed-answer routes only, such as Liquid
+        d1.2.
+      properties:
+        type:
+          type: string
+          enum:
+            - date
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+    DecisionNumberQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Reads a number from the state with its unit and span, or null when it is
+        not found. With range, returns an estimate (the median) and its p10 to
+        p90 interval instead. Typed-answer routes only, such as Liquid d1.2.
+      properties:
+        type:
+          type: string
+          enum:
+            - number
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Unit the value is read or estimated in.
+        range:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+          description: Lowest and highest value of the estimate, low first.
+        step:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: >-
+            Spacing of the estimated values. It must divide high minus low, and
+            needs range.
+    DecisionSpansQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Finds every passage of a kind in the state, such as each piece of
+        personal data, with its position. Typed-answer routes only, such as
+        Liquid d1.2.
+      properties:
+        type:
+          type: string
+          enum:
+            - spans
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+    DecisionBoxesQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+      additionalProperties: false
+      description: >-
+        Returns a box around every instance of an object in the one image, with
+        the count. Typed-answer routes only, such as Liquid d1.2.
+      properties:
+        type:
+          type: string
+          enum:
+            - boxes
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+        max:
+          type: integer
+          minimum: 1
+          maximum: 16
+          description: Most instances to return, from 1 to 16.
+    DecisionRankingQuestion:
+      type: object
+      required:
+        - type
+        - instructions
+        - criteria
+      additionalProperties: false
+      description: >-
+        Orders the options, best first, or returns only the best top_k. Models
+        whose routes return a probability for each choice option answer it;
+        others return 400. The answer lists the ranked option keys and the
+        probability that each option is the best one.
+      properties:
+        type:
+          type: string
+          enum:
+            - ranking
+        instructions:
+          $ref: '#/components/schemas/DecisionInstructions'
+        criteria:
+          type: object
+          minProperties: 2
+          additionalProperties:
+            type: string
+            nullable: true
+        top_k:
+          type: integer
+          minimum: 1
+          description: Returns only the best top_k options. At most the number of criteria.
     DecisionImage:
       type: object
       required:
@@ -15847,6 +17064,10 @@ components:
           additionalProperties:
             type: string
             nullable: true
+        multiple:
+          type: boolean
+          description: >-
+            Returns every option that applies, each with its own probability, instead of one choice. Routes that support it, such as Liquid d1.2, are preferred; other routes answer with one choice.
     DecisionScoreQuestion:
       type: object
       required:
@@ -15900,6 +17121,7 @@ components:
               - $ref: '#/components/schemas/DecisionScoreAnswer'
               - $ref: '#/components/schemas/DecisionRefusalAnswer'
               - $ref: '#/components/schemas/DecisionBoxAnswer'
+              - $ref: '#/components/schemas/DecisionLocateAnswer'
         usage:
           $ref: '#/components/schemas/DecisionsUsage'
         request_id:
@@ -15960,6 +17182,49 @@ components:
           type: number
           minimum: 0
           maximum: 1
+    DecisionLocateAnswer:
+      type: object
+      required:
+        - type
+        - name
+        - spans
+      properties:
+        type:
+          type: string
+          enum:
+            - locate
+        name:
+          type: string
+          nullable: true
+        spans:
+          type: array
+          description: The matching parts of the input. Empty when nothing matches.
+          items:
+            $ref: '#/components/schemas/DecisionLocateSpan'
+    DecisionLocateSpan:
+      type: object
+      required:
+        - start
+        - end
+        - text
+        - score
+      properties:
+        start:
+          type: integer
+          minimum: 0
+          description: >-
+            Offset of the first character of the span, counted in Unicode code
+            points from the start of the input.
+        end:
+          type: integer
+          minimum: 0
+          description: Offset just after the last character of the span (exclusive).
+        text:
+          type: string
+          description: The span, copied verbatim from the input.
+        score:
+          type: number
+          description: How certain the model is that the span matches. Higher is more certain.
     DecisionPredicateAnswer:
       type: object
       required:
@@ -16427,6 +17692,15 @@ components:
           maxItems: 4
           items:
             type: string
+        transcript_mode:
+          type: string
+          description: >-
+            Cohere Transcribe models only. verbatim keeps the speech as spoken;
+            clean removes filler words and false starts, and needs Cohere
+            Transcribe 2.
+          enum:
+            - verbatim
+            - clean
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
     AudioTranscriptionResponse:
@@ -16691,6 +17965,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Image'
+    ThreeDView:
+      type: object
+      required:
+        - role
+        - url
+      properties:
+        role:
+          type: string
+          enum:
+            - back_view
+            - left_view
+            - right_view
+        url:
+          type: string
+          description: Public HTTPS or base64 PNG or JPEG data URL.
+    ThreeDGenerationRequest:
+      type: object
+      description: Supply exactly one of prompt and image_url. Additional views require image_url.
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          example: tencent/hy-3d-3.6
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        image_url:
+          type: string
+          description: Public HTTPS or base64 PNG or JPEG data URL, up to 4 MiB per image.
+        images:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: Use each view role at most once.
+          items:
+            $ref: '#/components/schemas/ThreeDView'
+        face_count:
+          type: integer
+          minimum: 3000
+          maximum: 1500000
+        enable_pbr:
+          type: boolean
+        output_format:
+          type: string
+          enum:
+            - glb
+    ThreeDJob:
+      type: object
+      required:
+        - id
+        - model
+        - status
+      properties:
+        id:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - in_progress
+            - completed
+            - failed
+            - expired
+        expires_at:
+          type: string
+          description: Artifact expiry in UTC, when known.
+        error:
+          type: string
+    ThreeDContent:
+      type: object
+      required:
+        - url
+        - format
+      properties:
+        url:
+          type: string
+          description: Short-lived HTTPS download URL. Do not send credentials.
+        format:
+          type: string
+          enum:
+            - glb
     VideoGenerationRequest:
       type: object
       required:
@@ -17290,6 +18649,14 @@ components:
       properties:
         id:
           type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -17322,6 +18689,14 @@ components:
           type: array
           items:
             type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
         supported_params:
           type: array
           items:
@@ -17335,6 +18710,8 @@ components:
           $ref: '#/components/schemas/SupportedParameterDetails'
         supported_parameters_detail:
           $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
         providers:
           type: array
           items:
@@ -17352,6 +18729,139 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VideoModelCapability'
+    EndpointModelProvider:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, coming_soon, inactive]
+        routable:
+          type: boolean
+        endpoints:
+          type: array
+          description: Public paths this model serves on this API.
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: Compatibility alias for supported_params.
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        pricing:
+          type: object
+          description: This provider's price per meter on this API.
+          additionalProperties: true
+    EndpointModel:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Phaseo model id. Same as `model`.
+        model:
+          type: string
+        object:
+          type: string
+          example: model
+        name:
+          type: string
+        organization:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              nullable: true
+        status:
+          type: string
+          nullable: true
+        endpoints:
+          type: array
+          description: Public paths this model serves on this API.
+          items:
+            type: string
+        input_modalities:
+          type: array
+          items:
+            type: string
+        output_modalities:
+          type: array
+          items:
+            type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+        limits:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+              nullable: true
+            output_tokens:
+              type: integer
+              nullable: true
+        supported_params:
+          type: array
+          items:
+            type: string
+        supported_parameters:
+          type: array
+          description: Compatibility alias for supported_params.
+          items:
+            type: string
+        supported_params_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        supported_parameters_detail:
+          $ref: '#/components/schemas/SupportedParameterDetails'
+        parameter_specs:
+          $ref: '#/components/schemas/ParameterSpecs'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModelProvider'
+        pricing:
+          type: object
+          description: The lowest price per meter across the listed providers.
+          additionalProperties: true
+    EndpointModelsResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          example: list
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndpointModel'
     BatchModelProviderCapability:
       type: object
       properties:
@@ -17682,6 +19192,11 @@ components:
           type: object
           additionalProperties: true
     MusicGenerateRequest:
+      description: >-
+        Generate music with supported provider models. Google Lyria 4 accepts
+        text prompts and optional instrumental audio references, and can return
+        MP3 by default or WAV when format is wav. Use prompt text to guide song
+        duration. Multi-turn editing and stem editing are not exposed.
       type: object
       required:
         - model
@@ -17701,6 +19216,33 @@ components:
             - wav
             - ogg
             - aac
+          description: >-
+            Google Lyria 4 supports mp3 (default) and wav. Other models may
+            support a different subset.
+        input_audio:
+          type: object
+          description: >-
+            Optional instrumental audio reference for google/lyria-4. Provide
+            either base64 data (or an audio data URL) or a publicly accessible
+            URL. Other providers do not accept this field.
+          properties:
+            data:
+              type: string
+              description: Base64-encoded audio or an audio/* base64 data URL.
+            url:
+              type: string
+              format: uri
+              description: URL to an instrumental audio reference.
+            format:
+              type: string
+              enum:
+                - wav
+                - mp3
+                - flac
+                - m4a
+                - ogg
+              default: wav
+          additionalProperties: false
         provider:
           $ref: '#/components/schemas/ProviderRoutingOptions'
         suno:
@@ -17803,6 +19345,9 @@ components:
           format: uri
         audio_base64:
           type: string
+        audio_mime_type:
+          type: string
+          description: MIME type of the generated audio payload when provided by the provider.
         result:
           description: Provider result metadata normalized by Phaseo.
         output:
@@ -20913,6 +22458,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: "With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only."
         io_logging_enabled:
           type: boolean
           nullable: true
@@ -20986,6 +22539,12 @@ components:
           type: boolean
         privacy_zdr_only:
           type: boolean
+        privacy_enable_safety_retention:
+          type: boolean
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does. Apps that sign in with Phaseo can only set this to false."
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          description: "With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only. Apps that sign in with Phaseo can only set this to false."
         io_logging_enabled:
           type: boolean
         io_logging_include_provider_payloads:
@@ -21051,6 +22610,12 @@ components:
             maxLength: 128
         allowFallbacks:
           type: boolean
+        requireTrustedExecution:
+          type: boolean
+          description: >-
+            Route matching requests only to provider routes that run in a
+            hardware-attested trusted execution environment. Requests cannot
+            turn it off.
       additionalProperties: false
     DynamicRouteCondition:
       type: object
@@ -21930,9 +23495,15 @@ components:
               type: integer
               example: 14000000000
             thirty_day_usage:
+              description: Signed net wallet movement in nanos, including top-ups and refunds.
               type: integer
               nullable: true
               example: -250000000
+            thirty_day_spend_nanos:
+              type: integer
+              nullable: true
+              description: Credits charged in the last 30 days in USD nanos, excluding top-ups and refunds. Null if unavailable.
+              example: 250000000
             thirty_day_requests:
               type: integer
               example: 1250
@@ -22280,6 +23851,7 @@ components:
         - routable
         - status
         - status_reason
+        - trusted_execution
         - modalities
         - capabilities
         - routing
@@ -22339,6 +23911,12 @@ components:
             - inactive
         status_reason:
           $ref: '#/components/schemas/GatewayProviderAvailabilityReason'
+        trusted_execution:
+          type: boolean
+          description: >-
+            Whether this route runs requests in a hardware-attested trusted
+            execution environment, so it can serve requests that set
+            provider.require_trusted_execution.
         modalities:
           $ref: '#/components/schemas/GatewayModalities'
         capabilities:
@@ -27951,6 +29529,10 @@ components:
         - batch.failed
         - batch.cancelled
         - batch.expired
+        - response.status_changed
+        - response.completed
+        - response.failed
+        - response.cancelled
     WebhookEndpointInput:
       type: object
       properties:
@@ -28188,6 +29770,12 @@ components:
         privacyZdrOnly:
           type: boolean
           nullable: true
+        privacyEnableSafetyRetention:
+          type: boolean
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
+        privacyZdrAllowSafetyRetention:
+          type: boolean
+          description: "With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only."
         providerRestrictionMode:
           type: string
           enum:
@@ -28275,6 +29863,14 @@ components:
         privacy_zdr_only:
           type: boolean
           nullable: true
+        privacy_enable_safety_retention:
+          type: boolean
+          nullable: true
+          description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
+        privacy_zdr_allow_safety_retention:
+          type: boolean
+          nullable: true
+          description: "With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only."
         provider_restriction_mode:
           type: string
           nullable: true
@@ -28386,6 +29982,14 @@ components:
             privacy_zdr_only:
               type: boolean
               nullable: true
+            privacy_enable_safety_retention:
+              type: boolean
+              nullable: true
+              description: "Whether routes whose provider keeps prompts only for abuse and safety checks, for a stated time, and never trains on them (data policy tier `safety`) may be used. Defaults to true. Turning off prompt logging does not exclude these routes; this setting does."
+            privacy_zdr_allow_safety_retention:
+              type: boolean
+              nullable: true
+              description: "With zero data retention required by the workspace or a guardrail, whether routes with a confirmed `safety` data policy may also be used. Defaults to false. Has no effect while safety retention is not allowed. A request that itself sets `provider.require_zero_data_retention` still gets zero data retention routes only."
             provider_restriction_mode:
               type: string
               nullable: true
@@ -29256,6 +30860,7 @@ components:
         - google/imagen-4.0-preview
         - google/lyria-3-clip-preview
         - google/lyria-3-pro-preview
+        - google/lyria-4
         - google/veo-3.1
         - google/veo-3.1-fast
         - google/veo-3.1-fast-preview

@@ -175,7 +175,7 @@ export default function GuardrailAssignmentsPanel(props: Props) {
 
 	if (!props.guardrails.length) {
 		return (
-			<Empty className="rounded-md border border-dashed border-border/80 p-8">
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 				<EmptyHeader>
 					<EmptyMedia variant="icon">
 						<Shield className="h-5 w-5" />

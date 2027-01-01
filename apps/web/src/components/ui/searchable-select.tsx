@@ -1,6 +1,6 @@
 import { useTranslations } from "@/i18n/react";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ export function SearchableSelect({
 	disabled = false,
 	placeholder,
 	allowCustom = false,
+	validateCustom,
 	showScrollbar = false,
 	triggerClassName,
 }: {
@@ -44,6 +45,7 @@ export function SearchableSelect({
 	disabled?: boolean;
 	placeholder?: string;
 	allowCustom?: boolean;
+	validateCustom?: (value: string) => boolean;
 	showScrollbar?: boolean;
 	triggerClassName?: string;
 }) {
@@ -51,7 +53,8 @@ export function SearchableSelect({
 	const resolvedPlaceholder = placeholder ?? t("searchableSelectCopy.select");
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
-	const selected = options.find((option) => option.value === value);
+	const popupId = useId();
+	const selected =options.find((option) => option.value === value);
 	const choose = (next: string) => {
 		onValueChange(next);
 		setOpen(false);
@@ -80,7 +83,7 @@ export function SearchableSelect({
 						</span>
 					</CommandItem>
 				))}
-				{allowCustom && query.trim() && !options.some((option) => option.value === query.trim()) ? (
+				{allowCustom && query.trim() && (!validateCustom || validateCustom(query.trim())) && !options.some((option) => option.value === query.trim()) ? (
 					<CommandItem value={query.trim()} onSelect={() => choose(query.trim())}>
 						{t("searchableSelectCopy.useValue", { value: query.trim() })}
 					</CommandItem>
@@ -105,6 +108,7 @@ export function SearchableSelect({
 					role="combobox"
 					aria-label={label}
 					aria-expanded={open}
+					aria-controls={open ? popupId : undefined}
 					disabled={disabled}
 					className={cn("min-h-11 w-full justify-between font-normal", triggerClassName)}
 				>
@@ -117,7 +121,7 @@ export function SearchableSelect({
 					<ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent align="start" className="w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] gap-0 p-1">
+			<PopoverContent id={popupId} align="start" className="w-[var(--anchor-width)] max-w-[calc(100vw-2rem)] gap-0 p-1">
 				<Command
 					filter={(optionValue, search, keywords) => {
 						const text = [optionValue, ...(keywords ?? [])].join(" ").toLowerCase();

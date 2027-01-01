@@ -13,6 +13,14 @@
 //        enterprise  120  billing_mode = 'invoice'
 //        override    any  unexpired row in public.workspace_rate_limit_overrides
 //
+// Free-model allowance: a workspace with no paid top-up (promo credit does not
+// count) gets unpaidFreeRequestsPerDay (default 50) free-model requests per
+// user per day; the first paid top-up lifts it to the tier's allowance
+// (default 1,500). Invoiced workspaces are never limited this way. The
+// publisher marks such workspaces `unpaid`; a missing key is the `new` tier,
+// which never has a paid top-up, so it is unpaid too. Setting
+// unpaidFreeRequestsPerDay to the full allowance turns this off.
+//
 // Self-serve raises (public.workspace_rate_limit_raises): a workspace owner
 // can move a standard workspace to trusted for a limited time, if it meets the
 // selfServeRaise thresholds (a paid top-up, some paid spend, a minimum age, and
@@ -45,6 +53,8 @@ export type CustomerTier = (typeof CUSTOMER_TIERS)[number];
 type TierLimits = { requestsPerMinute: number; freeRequestsPerDay?: number };
 export type CustomerRateLimitLadder = {
 	freeRequestsPerDay: number;
+	/** Free-model requests per user per day while the workspace has no paid top-up. */
+	unpaidFreeRequestsPerDay: number;
 	tiers: {
 		new: TierLimits;
 		standard: TierLimits & { minAgeDays: number };
@@ -62,6 +72,7 @@ export type CustomerRateLimitLadder = {
 
 export const DEFAULT_CUSTOMER_RATE_LIMIT_LADDER: CustomerRateLimitLadder = Object.freeze({
 	freeRequestsPerDay: 1500,
+	unpaidFreeRequestsPerDay: 50,
 	tiers: {
 		new: { requestsPerMinute: 10 },
 		standard: { requestsPerMinute: 25, minAgeDays: 7 },
@@ -92,9 +103,21 @@ export type PublishedCustomerTier = {
 	override?: { requestsPerMinute?: number; freeRequestsPerDay?: number; expiresAt?: number };
 	/** An active self-serve raise to a higher tier; applied only while raises are enabled. */
 	raise?: { tier: CustomerTier; expiresAt: number };
+	/**
+	 * The workspace has no paid top-up, so its free-model allowance is the
+	 * ladder's unpaidFreeRequestsPerDay. Absent on values published before this
+	 * field existed; those workspaces are re-published with it when unpaid.
+	 */
+	unpaid?: true;
 };
 
-export type ResolvedCustomerLimits = CustomerLimits & { tier: CustomerTier | "override" };
+export type ResolvedCustomerLimits = CustomerLimits & {
+	tier: CustomerTier | "override";
+	/** The free-model allowance is the reduced one for workspaces with no paid top-up. */
+	unpaid: boolean;
+	/** What a first paid top-up lifts the free-model allowance to, when it is unpaid. */
+	paidFreeRequestsPerDay: number;
+};
 
 export function customerTierKey(workspaceId: string): string {
 	return `customer-quota:v2:${workspaceId}`;
@@ -121,9 +144,9 @@ export function parseCustomerRateLimitLadder(raw: string | undefined | null): Cu
 	try { parsed = JSON.parse(raw); } catch { invalid("json"); }
 	if (!isRecord(parsed)) invalid("root");
 	for (const [key, value] of Object.entries(parsed)) {
-		if (key === "freeRequestsPerDay") {
+		if (key === "freeRequestsPerDay" || key === "unpaidFreeRequestsPerDay") {
 			if (!isLimit(value)) invalid(key);
-			ladder.freeRequestsPerDay = value;
+			ladder[key] = value;
 		} else if (key === "tiers") {
 			if (!isRecord(value)) invalid(key);
 			for (const [tier, fields] of Object.entries(value)) {
@@ -195,6 +218,8 @@ export function classifyCustomerTier(inputs: CustomerRateLimitInputs, ladder: Cu
 /** The KV value for one workspace. Expired overrides are omitted. */
 export function publishedCustomerTier(inputs: CustomerRateLimitInputs, ladder: CustomerRateLimitLadder, now: number): PublishedCustomerTier {
 	const published: PublishedCustomerTier = { tier: classifyCustomerTier(inputs, ladder, now) };
+	// Trusted already requires paid spend, and invoiced workspaces are never reduced.
+	if ((published.tier === "new" || published.tier === "standard") && inputs.has_paid_top_up !== true) published.unpaid = true;
 	const expiresAt = inputs.override_expires_at ? Date.parse(inputs.override_expires_at) : undefined;
 	const active = expiresAt === undefined || (Number.isFinite(expiresAt) && expiresAt > now);
 	const requestsPerMinute = isLimit(inputs.override_requests_per_minute) ? inputs.override_requests_per_minute : undefined;
@@ -220,6 +245,7 @@ function tierRank(tier: CustomerTier): number {
 
 export function isPublishedCustomerTier(value: unknown): value is PublishedCustomerTier {
 	if (!isRecord(value) || !(CUSTOMER_TIERS as readonly unknown[]).includes(value.tier)) return false;
+	if (value.unpaid !== undefined && value.unpaid !== true) return false;
 	if (value.override === undefined) return isPublishedRaise(value.raise);
 	const override = value.override;
 	return isRecord(override) &&
@@ -235,8 +261,9 @@ function isPublishedRaise(raise: unknown): boolean {
 }
 
 /**
- * Limits for a workspace; a missing publication means the `new` tier. An
- * active self-serve raise lifts the tier only when `raisesEnabled`.
+ * Limits for a workspace; a missing publication means the `new` tier, which
+ * has no paid top-up. An active self-serve raise lifts the tier only when
+ * `raisesEnabled`. A free-model override wins over the unpaid allowance.
  */
 export function resolveCustomerLimits(
 	published: PublishedCustomerTier | null | undefined,
@@ -248,10 +275,15 @@ export function resolveCustomerLimits(
 	const raised = options.raisesEnabled && raise && raise.expiresAt > now && tierRank(raise.tier) > tierRank(published.tier);
 	const tier = raised ? raise.tier : published?.tier ?? "new";
 	const base = ladder.tiers[tier];
+	const paidFreeRequestsPerDay = base.freeRequestsPerDay ?? ladder.freeRequestsPerDay;
+	// Only reduce: tuning the unpaid allowance above the paid one leaves it unchanged.
+	const unpaid = (published == null || published.unpaid === true) && ladder.unpaidFreeRequestsPerDay < paidFreeRequestsPerDay;
 	const resolved: ResolvedCustomerLimits = {
 		tier,
 		requestsPerMinute: base.requestsPerMinute,
-		freeRequestsPerDay: base.freeRequestsPerDay ?? ladder.freeRequestsPerDay,
+		freeRequestsPerDay: unpaid ? ladder.unpaidFreeRequestsPerDay : paidFreeRequestsPerDay,
+		unpaid,
+		paidFreeRequestsPerDay,
 	};
 	const override = published?.override;
 	if (override && (override.expiresAt === undefined || override.expiresAt > now)) {
@@ -259,7 +291,10 @@ export function resolveCustomerLimits(
 			resolved.requestsPerMinute = override.requestsPerMinute;
 			resolved.tier = "override";
 		}
-		if (override.freeRequestsPerDay !== undefined) resolved.freeRequestsPerDay = override.freeRequestsPerDay;
+		if (override.freeRequestsPerDay !== undefined) {
+			resolved.freeRequestsPerDay = override.freeRequestsPerDay;
+			resolved.unpaid = false;
+		}
 	}
 	return resolved;
 }

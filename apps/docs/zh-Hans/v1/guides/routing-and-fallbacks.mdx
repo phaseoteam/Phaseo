@@ -88,7 +88,7 @@ flowchart TD
 - 条目可以是模型 ID、[带提供商限定的 ID](./provider-qualified-models) 或 `@support` 这样的预设。
 - 每次尝试都会作为独立请求进行验证（端点、参数、工作区模型、护栏、预设、价格、BYOK）。无法处理该请求的回退会被跳过并记录；它永远不会替代你本来会收到的错误。与已经进行过的尝试完全相同的尝试也会被跳过。
 
-**日志和计费。** 每次尝试都是一个独立请求，有自己的用量记录，计费方式与没有回退时相同。响应中的 `model` 字段指明给出回答的模型，其路由跟踪会列出主请求 ID、回退顺序和之前的每次尝试。
+**日志和计费。** 每次尝试都是一个独立请求，有自己的用量记录，计费方式与没有回退时相同。失败的尝试不收费，所以你只需为给出回答的那次尝试付费，价格按处理它的模型和提供商计算。响应中的 `model` 字段指明给出回答的模型，其路由跟踪会列出主请求 ID、回退顺序和之前的每次尝试。
 
 **流式、视频和音乐。** 流只会在第一个字节之前回退；之后的错误会在流中返回。视频和音乐只会在提交任务时回退。
 
@@ -130,6 +130,15 @@ Multipart 端点接受重复的 `models` 字段、`models[]` 字段，或一个 
 | [区域路由](./regional-routing) | 请求或工作区 | 把执行或数据保留在某个区域内。 |
 | 动态路由 | **设置 -> 路由** | 按密钥设置的规则：见下文。 |
 | BYOK 回退 | **设置 -> BYOK** | 失败的 BYOK 请求是否可以改用 Phaseo 额度重试。 |
+
+<span id="require-trusted-execution"></span>
+### 要求可信执行
+
+将 `provider.require_trusted_execution` 设为 `true`，请求就只会在经硬件证明的可信执行环境（TEE）中运行的提供商路由上执行，例如 Venice 的端到端加密路由。也接受简写 `tee: true`。
+
+`GET /v1/models/{author}/{slug}/endpoints` 列出的每条路由都有一个 `trusted_execution` 字段，表示它是否符合条件。如果模型没有任何符合条件的路由，请求会在调用任何提供商之前以 `403 trusted_execution_unavailable` 失败，原因为 `no_trusted_execution_provider`，并带有 `unmet_requirements.trusted_execution: true`。这类请求的响应永远不会存入响应缓存。
+
+要对某个 API 密钥的所有请求强制要求，请通过 `/v1/routing/dynamic-routes` API，在绑定到该密钥的动态路由的操作中设置 `requireTrustedExecution: true`。请求无法将其关闭。
 
 <span id="attach-routing-rules-to-api-keys"></span>
 ### 为 API 密钥关联路由规则

@@ -15,7 +15,9 @@ import {
 	markBatchJobBilled,
 	setBatchJobStatus,
 	type BatchJobMeta,
+	type BatchJobRecord,
 } from "@core/batch-jobs";
+import { buildBatchJobFact, recordAsyncJobFact, resolveAsyncJobModelSlug } from "@core/async-job-facts";
 import {
 	resolveBatchPricingModelCandidates,
 	resolveBatchPricingProviderCandidates,
@@ -973,6 +975,27 @@ async function computeBatchSettlement(meta: BatchJobMeta, status: string, worksp
 	};
 }
 
+async function recordBatchJobFact(record: BatchJobRecord, status: string, observedAtMs: number): Promise<void> {
+	if (!record.meta) return;
+	try {
+		const provider = normalizeText(record.meta.provider) ?? normalizeText(record.provider);
+		const modelSlug = provider ? await resolveAsyncJobModelSlug(provider, record.meta.model ?? record.model) : null;
+		await recordAsyncJobFact(buildBatchJobFact({
+			record,
+			status,
+			observedAtMs: Number.isFinite(observedAtMs) ? observedAtMs : Date.now(),
+			modelSlug,
+		}));
+	} catch (error) {
+		console.error("async_job_fact_record_failed", {
+			workspaceId: record.workspaceId,
+			kind: "batch",
+			internalId: record.batchId,
+			error: error instanceof Error ? error.message : String(error),
+		});
+	}
+}
+
 export async function finalizeBatchJob(args: FinalizeBatchJobArgs): Promise<FinalizeBatchJobResult> {
 	const record = await getBatchJobRecord(args.workspaceId, args.batchId);
 	const currentStatus = normalizeBatchStatus(record?.status);
@@ -1015,6 +1038,11 @@ export async function finalizeBatchJob(args: FinalizeBatchJobArgs): Promise<Fina
 		? {}
 		: { durationMs: generationMs, generationMs };
 	const alreadyBilled = await isBatchJobBilled(args.workspaceId, args.batchId);
+	if (!alreadyBilled) {
+		// Time to result, once per job: the fact's unique key ignores a billing retry's second write,
+		// and finalizedAt (the observed completion) is kept from the first finalization.
+		await recordBatchJobFact(record, status, finalizedAtMs);
+	}
 	if (alreadyBilled) {
 		await setBatchJobStatus(args.workspaceId, args.batchId, status, {
 			...completionTimingPatch,

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Message, QueuedMessage, Task } from "../shared/workspace";
+import { contextClearedSummary, contextClearedText, isContextCleared } from "../shared/contextClear";
 
 /**
  * Rewinds a chat in place to just before one of the person's messages ("Edit from here"): that message and
@@ -32,6 +33,25 @@ export function rewindConversation(task: Task, messageId: string): Message {
 	task.questions = task.questions?.filter(request => request.responseMode !== "message");
 	if (task.autopilot) { task.autopilot.handback = undefined; task.autopilot.stalls = undefined; }
 	return message;
+}
+
+/**
+ * /clear: drops the agent's session so the next message starts a fresh one, and marks the place in the chat. Unlike a
+ * rewind nothing is removed and nothing is handed over: the new session sees only what comes after the marker (see
+ * messagesSinceClear), for every harness. The context meter starts again from the marker too.
+ */
+export function clearConversationContext(task: Task, now = new Date()): Message {
+	if (task.status === "running" || task.status === "waiting") throw new Error("Stop this chat before clearing its context.");
+	if (task.archived) throw new Error("Restore this chat before clearing its context.");
+	if (!task.messages.length || isContextCleared(task.messages.at(-1)!)) throw new Error("This chat's context is already clear.");
+	const marker: Message = { id: randomUUID(), role: "user", text: contextClearedText, notice: { kind: "context-cleared", summary: contextClearedSummary, outcome: "updated" }, createdAt: now.toISOString() };
+	task.messages.push(marker);
+	task.nativeSessionId = undefined; task.nativeForkFrom = undefined; task.handoffFrom = undefined;
+	task.error = undefined; task.approvals = []; task.forms = [];
+	// Questions answered by message belonged to the old session.
+	task.questions = task.questions?.filter(request => request.responseMode !== "message");
+	if (task.autopilot) { task.autopilot.handback = undefined; task.autopilot.stalls = undefined; }
+	return marker;
 }
 
 /** The removed message queued to send again (Regenerate), under a new id: its old steps are gone. */

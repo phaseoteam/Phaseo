@@ -193,15 +193,28 @@ export function isResponseCacheEligible(args: {
 	 * own require_zero_data_retention), so the response is never stored or served from the cache.
 	 */
 	zeroDataRetention?: boolean;
+	/**
+	 * The request requires a trusted execution environment (provider.require_trusted_execution):
+	 * its output stays out of the gateway cache, which is outside the enclave.
+	 */
+	trustedExecution?: boolean;
+	/** A background submission: the answer is a queued handle for one job, never reusable. */
+	background?: boolean;
 }): { eligible: boolean; reason: string } {
 	if (!RESPONSE_CACHE_ELIGIBLE_ENDPOINTS.has(args.endpoint)) {
 		return { eligible: false, reason: "unsupported_endpoint" };
+	}
+	if (args.background) {
+		return { eligible: false, reason: "background_request" };
 	}
 	if (args.neverStoreContent) {
 		return { eligible: false, reason: "content_storage_disabled" };
 	}
 	if (args.zeroDataRetention) {
 		return { eligible: false, reason: "zero_data_retention" };
+	}
+	if (args.trustedExecution) {
+		return { eligible: false, reason: "trusted_execution" };
 	}
 	if (args.stream) {
 		return { eligible: false, reason: "streaming_request" };

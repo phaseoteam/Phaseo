@@ -73,7 +73,6 @@ function buildOperations(
 		if ((item as Record<string, unknown>)["x-internal"] === true) {
 			continue;
 		}
-		const sharedParameters = (item.parameters ?? []) as OpenAPIV3.ParameterObject[];
 		for (const method of ["get", "post", "put", "patch", "delete"] as const) {
 			const operation = item[method];
 			if (
@@ -91,8 +90,8 @@ function buildOperations(
 			);
 			const tag = operation.tags?.[0] ?? defaultTag;
 			const params = buildParams(
-				sharedParameters,
-				(operation.parameters ?? []) as OpenAPIV3.ParameterObject[],
+				[...(item.parameters ?? []), ...(operation.parameters ?? [])],
+				doc.components?.parameters,
 				diagnostics,
 				path
 			);
@@ -120,15 +119,49 @@ function buildOperations(
 	return operations;
 }
 
+function resolveParameterRef(
+	ref: string,
+	components: OpenAPIV3.ComponentsObject["parameters"]
+): OpenAPIV3.ParameterObject | undefined {
+	// loadOpenApi resolves file references. Direct buildIR callers can pass local components.
+	const prefix = "#/components/parameters/";
+	const seen = new Set<string>();
+	while (ref.startsWith(prefix) && !seen.has(ref)) {
+		seen.add(ref);
+		const key = ref.slice(prefix.length);
+		if (!components || !Object.hasOwn(components, key)) return undefined;
+		const param = components[key];
+		if (!("$ref" in param)) return param;
+		ref = param.$ref;
+	}
+	return undefined;
+}
+
 function buildParams(
-	pathParams: OpenAPIV3.ParameterObject[],
-	operationParams: OpenAPIV3.ParameterObject[],
+	parameters: Array<OpenAPIV3.ParameterObject | OpenAPIV3.ReferenceObject>,
+	components: OpenAPIV3.ComponentsObject["parameters"],
 	diagnostics: DiagnosticCollector,
 	path: string
 ): IRParam[] {
 	const params: IRParam[] = [];
-	const merged = [...pathParams, ...operationParams];
-	for (const param of merged) {
+	// OpenAPI operation parameters replace inherited definitions by (name, in).
+	const merged = new Map<string, OpenAPIV3.ParameterObject>();
+	for (let param of parameters) {
+		if ("$ref" in param) {
+			const resolved = resolveParameterRef(param.$ref, components);
+			if (!resolved) {
+				diagnostics.error(
+					"parameter.ref.unresolved",
+					`Cannot resolve parameter reference "${param.$ref}".`,
+					`#/paths/${path}/parameters`
+				);
+				continue;
+			}
+			param = resolved;
+		}
+		merged.set(`${param.in}:${param.name}`, param);
+	}
+	for (const param of merged.values()) {
 		const location = param.in;
 		if (location !== "path" && location !== "query" && location !== "header" && location !== "cookie") {
 			diagnostics.warn(

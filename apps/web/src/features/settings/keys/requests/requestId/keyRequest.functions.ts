@@ -82,6 +82,8 @@ async function decide(id: string, action: "approve" | "deny", body: Record<strin
 		});
 		return { ok: true, status: result.status };
 	} catch (error) {
+		// "Confirm it's you" goes to the browser as a refusal the dialog handles (actionMiddleware).
+		if (error instanceof WebApiError && error.stepUp) throw error;
 		if (error instanceof WebApiError) return { ok: false, error: error.code ?? `http_${error.status}` };
 		throw error;
 	}

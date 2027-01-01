@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { IdentityAddonSummary } from "@/lib/billing/identityAddon";
 import { MONEY_LOCALE } from "@/lib/displayPreferences";
+import { fetchWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Props = {
 	workspaceId: string;
@@ -54,7 +55,7 @@ export default function EnterpriseSubscriptionCard({ workspaceId }: Props) {
 	async function openPortal() {
 		setWorking(true);
 		try {
-			const result = await responseJson<{ url: string }>(await fetch("/api/stripe/billing-portal", {
+			const result = await responseJson<{ url: string }>(await fetchWithStepUp("/api/stripe/billing-portal", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ workspaceId, returnUrl: window.location.href }),

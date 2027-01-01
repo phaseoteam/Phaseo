@@ -248,8 +248,12 @@ function extractVideoOutput(json: any): Array<{ index: number; uri: string | nul
 export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
 	const ir = args.ir as IRVideoGenerationRequest;
 	const bytePlus = args.providerId.toLowerCase() === "byteplus";
-	const model = args.providerModelSlug || ir.model || "seedance-1-5-pro";
-	const seconds = parseDurationSeconds(ir);
+	const upstreamModel = args.providerModelSlug || ir.model || "seedance-1-5-pro";
+	const flash = bytePlus && upstreamModel === "dreamina-seedance-2-6-flash-261215";
+	const standard = bytePlus && upstreamModel === "dreamina-seedance-2-6-261215";
+	const seedance26 = flash || standard;
+	const model = flash ? "bytedance/seedance-2.6-flash" : standard ? "bytedance/seedance-2.6" : upstreamModel;
+	const seconds = parseDurationSeconds(ir) ?? (seedance26 ? 5 : undefined);
 	const size = normalizeSeedanceResolution(resolveVideoSize({ size: ir.size, resolution: ir.resolution }));
 	const quality = ir.quality ?? null;
 	const bytedanceConfig = extractBytedanceConfig((ir.rawRequest ?? {}) as Record<string, any>);
@@ -289,7 +293,24 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				: bindings.BYTEDANCE_SEED_API_KEY || bindings.BYTEPLUS_API_KEY || bindings.ARK_API_KEY;
 		},
 	);
-	const requestObject = buildSeedanceRequest(ir, model);
+	const requestObject = buildSeedanceRequest(ir, upstreamModel);
+	if (seedance26) {
+		const resolutions = flash ? ["480p", "720p", "1080p"] : ["720p", "1080p"];
+		if (!seconds || !Number.isInteger(seconds) || seconds < 4 || seconds > 30 ||
+			!resolutions.includes(size ?? "720p") ||
+			(frameRateForPricing != null && frameRateForPricing !== 24) ||
+			inputVideoSeconds > 30 || (ir.sampleCount ?? ir.numberOfVideos ?? 1) !== 1) {
+			return { kind: "completed", terminal: true, localClientError: true,
+				bill: { cost_cents: 0, currency: "USD" },
+				upstream: Response.json({ error: { type: "invalid_request_error", message: `Seedance 2.6${flash ? " Flash" : ""} requires one 4-30 second output at ${resolutions.join(" or ")}, 24 fps and at most 30 seconds of video input.` } }, { status: 400 }) };
+		}
+		requestObject.duration = seconds;
+		requestObject.resolution = size ?? "720p";
+		for (const part of requestObject.content) {
+			if (part.type === "video_url") part.role = "reference_video";
+			if (part.type === "audio_url") part.role = "reference_audio";
+		}
+	}
 	const requestBody = JSON.stringify(requestObject);
 	const mappedRequest = (args.meta.echoUpstreamRequest || args.meta.returnUpstreamRequest)
 		? requestBody
@@ -311,13 +332,14 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 			seconds: seconds ?? null,
 			pricingCard: args.pricingCard,
 			requestOptions: buildVideoPricingRequestOptions({
-				size,
+				size: size ?? (seedance26 ? "720p" : undefined),
 				resolution: ir.resolution,
 				aspect_ratio: aspectRatioForPricing,
 				quality,
 				seconds: seconds ?? undefined,
 				input_video_count: inputVideoCount,
-				input_video_seconds: inputVideoSeconds,
+				// Reserve the maximum reference length. BytePlus reports actual completion tokens.
+				input_video_seconds: seedance26 && inputVideoCount ? 30 : inputVideoSeconds,
 				frame_rate: frameRateForPricing,
 			}),
 			isByok: keyInfo.source === "byok",
@@ -504,7 +526,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 				appId: args.meta.appId ?? null,
 				model,
 				seconds: seconds ?? null,
-				resolution: size ?? null,
+				resolution: size ?? (seedance26 ? "720p" : null),
 				aspectRatio: aspectRatioForPricing ?? null,
 				quality,
 				inputVideoCount,

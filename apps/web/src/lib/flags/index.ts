@@ -13,6 +13,7 @@ import {
 	MODEL_SUCCESSOR_REDIRECT_GATE,
 	WORKLOAD_IDENTITY_GATE,
 	SLACK_AGENT_GATE,
+	ACCOUNT_SESSIONS_GATE,
 	PRESET_EXPERIMENTS_GATE,
 	SAML_SSO_GATE,
 	CATALOGUE_GAMES_PREVIEW_GATE,
@@ -56,12 +57,16 @@ export const batchApiFlag = statsigGate(BATCH_API_GATE);
 
 export const gatewayIoLoggingFlag = statsigGate(GATEWAY_IO_LOGGING_GATE);
 
-export async function webhookSettingsEnabled(): Promise<boolean> {
+async function gateOrAdmin(gate: () => Promise<boolean>, admin = isAdminViewer()): Promise<boolean> {
 	const [gateEnabled, isAdmin] = await Promise.all([
-		batchApiFlag().catch(() => false),
-		isAdminViewer().catch(() => false),
+		gate().catch(() => false),
+		admin.catch(() => false),
 	]);
 	return gateEnabled || isAdmin;
+}
+
+export async function webhookSettingsEnabled(): Promise<boolean> {
+	return gateOrAdmin(batchApiFlag);
 }
 
 export const autoRoutingFlag = statsigGate(AUTO_ROUTING_GATE);
@@ -78,16 +83,32 @@ export const workloadIdentityFlag = statsigGate(WORKLOAD_IDENTITY_GATE, identify
 
 export const slackAgentFlag = statsigGate(SLACK_AGENT_GATE);
 
+export const accountSessionsFlag = statsigGate(ACCOUNT_SESSIONS_GATE);
+
+/**
+ * Settings → Account → Sessions, recording which browser each session uses, the new sign-in email
+ * and signing out other sessions when two-step sign-in is removed. A failed check is a no.
+ */
+export async function accountSessionsEnabled(): Promise<boolean> {
+	return accountSessionsFlag().catch(() => false);
+}
+
 /**
  * Settings → Slack stays hidden until the hosted Slack app exists. Phaseo admins
  * see it anyway, to test with their own Slack app; web-api still checks roles.
  */
 export async function slackAgentSettingsEnabled(): Promise<boolean> {
-	const [gateEnabled, isAdmin] = await Promise.all([
-		slackAgentFlag().catch(() => false),
-		isAdminViewer().catch(() => false),
+	return gateOrAdmin(slackAgentFlag);
+}
+
+/** Share the role lookup only within this sidebar load. */
+export async function settingsSidebarIntegrationFlags() {
+	const admin = isAdminViewer();
+	const [showWebhooks, showSlackAgent] = await Promise.all([
+		gateOrAdmin(batchApiFlag, admin),
+		gateOrAdmin(slackAgentFlag, admin),
 	]);
-	return gateEnabled || isAdmin;
+	return { showWebhooks, showSlackAgent };
 }
 
 export const presetExperimentsFlag = statsigGate(PRESET_EXPERIMENTS_GATE);
@@ -103,6 +124,10 @@ export const videoApiFlag = flag<boolean>({
 	key: VIDEO_API_GATE,
 	decide: () => true,
 });
+
+// The Video API itself is still gated per workspace (the gateway checks the
+// same gate on /v1/videos), so Settings → Feature Preview reads this one.
+export const videoApiAccessFlag = statsigGate(VIDEO_API_GATE);
 
 export const realtimeVoiceFlag = flag<boolean>({
 	key: REALTIME_VOICE_GATE,

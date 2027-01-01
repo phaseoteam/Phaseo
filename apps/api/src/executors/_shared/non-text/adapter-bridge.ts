@@ -43,6 +43,7 @@ import * as openaiAudioTranslation from "@providers/openai/endpoints/audio-trans
 import * as openaiVideo from "@providers/openai/endpoints/video";
 import * as mistralOcr from "@providers/mistral/endpoints/ocr";
 import * as cohereParse from "@providers/cohere/endpoints/parse";
+import * as cohereAudioTranscription from "@providers/cohere/endpoints/audio-transcription";
 import * as mistralAudioSpeech from "@providers/mistral/endpoints/audio-speech";
 import * as mistralAudioTranscription from "@providers/mistral/endpoints/audio-transcription";
 import * as elevenLabsAudioSpeech from "@providers/elevenlabs/endpoints/audio-speech";
@@ -60,6 +61,7 @@ import * as xAiImagesEdit from "@providers/x-ai/endpoints/images-edit";
 import * as metaAudioTranscription from "@providers/meta/endpoints/audio-transcription";
 import * as deepinfraAudioSpeech from "@providers/deepinfra/endpoints/audio-speech";
 import * as friendliAudioTranscription from "@providers/friendli/audio-transcription";
+import * as moss from "@providers/mosi/audio";
 import * as stepfunAudioSpeech from "@providers/stepfun/audio-speech";
 import * as stepfunImages from "@providers/stepfun/images";
 import * as fireworksImages from "@providers/fireworks/images";
@@ -281,6 +283,7 @@ function irToAdapterBody(endpoint: NonTextEndpoint, ir: ExecutorExecuteArgs["ir"
 				config: {
 					deepinfra: raw.config?.deepinfra,
 					stepfun: raw.config?.stepfun,
+					mosi: raw.config?.mosi,
 					elevenlabs: (request.vendor as any)?.elevenlabs,
 					minimax: (request.vendor as any)?.minimax ?? raw.config?.minimax,
 					// xAI language (config.xai.language, also spelled config["x-ai"]).
@@ -311,6 +314,7 @@ function irToAdapterBody(endpoint: NonTextEndpoint, ir: ExecutorExecuteArgs["ir"
 				diarize: request.diarize,
 				enable_diarization: request.enableDiarization ?? request.diarize,
 				output_content: request.outputContent,
+				transcript_mode: request.transcriptMode,
 				session_id: request.sessionId,
 				context_bias: request.contextBias,
 				include: request.include,
@@ -686,6 +690,7 @@ async function executeProviderEndpoint(
 			}
 			return openaiImagesEdits.exec(providerArgs);
 		case "audio.speech":
+			if (providerId === "mosi") return moss.speech(providerArgs);
 			if (providerId === "stepfun") return stepfunAudioSpeech.exec(providerArgs);
 			if (providerId === "deepinfra") {
 				return deepinfraAudioSpeech.exec(providerArgs);
@@ -696,7 +701,7 @@ async function executeProviderEndpoint(
 			if (providerId === "elevenlabs") {
 				return elevenLabsAudioSpeech.exec(providerArgs);
 			}
-			if (providerId === "mistral") {
+			if (providerId === "mistral" || providerId === "mistral-zdr") {
 				return mistralAudioSpeech.exec(providerArgs);
 			}
 			if (providerId === "xiaomi") {
@@ -711,7 +716,9 @@ async function executeProviderEndpoint(
 			return openaiAudioSpeech.exec(providerArgs);
 		case "audio.transcription":
 			if (providerId === "friendli") return friendliAudioTranscription.exec(providerArgs);
+			if (providerId === "mosi") return moss.transcribe(providerArgs);
 			if (providerId === "stepfun") return stepfunAudioTranscription.exec(providerArgs);
+			if (providerId === "cohere") return cohereAudioTranscription.exec(providerArgs);
 			if (providerId === "meta") {
 				return metaAudioTranscription.exec(providerArgs);
 			}
@@ -721,7 +728,7 @@ async function executeProviderEndpoint(
 			if (isXAiProvider(providerId)) {
 				return xAiAudioTranscription.exec(providerArgs);
 			}
-			if (providerId === "mistral") {
+			if (providerId === "mistral" || providerId === "mistral-zdr") {
 				return mistralAudioTranscription.exec(providerArgs);
 			}
 			if (providerId === "elevenlabs") {
@@ -742,7 +749,7 @@ async function executeProviderEndpoint(
 			}
 			return openaiVideo.exec(providerArgs);
 		case "ocr":
-			if (providerId !== "mistral") {
+			if (providerId !== "mistral" && providerId !== "mistral-zdr") {
 				throw new Error(`non_text_provider_not_supported_${providerId}_${endpoint}`);
 			}
 			return mistralOcr.exec(providerArgs);

@@ -202,6 +202,7 @@ export function genAiOperation(endpoint: Endpoint): string {
 		case "audio.translations":
 		case "audio.realtime":
 		case "video.generation":
+		case "3d.generate":
 		case "music.generate":
 		case "ocr":
 		case "parse":

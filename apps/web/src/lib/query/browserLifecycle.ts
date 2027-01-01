@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { clearAccountQueryCache } from "./invalidation";
 import { webQueryKeys } from "./queryKeys";
 import { observeChatStorageIdentity } from "@/lib/chat/userStorage";
+import { clearModelTryDraft } from "@/lib/chat/modelTryDraft";
 import { clearChatAuthDraft } from "@/components/(chat)/chatAuthDraft";
 
 /** Leave focus state derived from document visibility; throttle notifications only. */
@@ -43,7 +44,10 @@ export function listenForQuerySession(
 			.findAll({ queryKey: [...webQueryKeys.account.all(), "scope"] })
 			.some((query) => query.queryKey[3] !== (nextUserId ?? "anonymous"));
 		const previousUserId = userId;
-		if (event === "SIGNED_OUT" || (previousUserId && previousUserId !== nextUserId)) clearChatAuthDraft();
+		if (event === "SIGNED_OUT" || (previousUserId && previousUserId !== nextUserId)) {
+			clearChatAuthDraft();
+			clearModelTryDraft();
+		}
 		const identityChanged = previousUserId !== undefined && previousUserId !== nextUserId;
 		userId = nextUserId;
 		if (changing || !(identityChanged || hasStaleScope || event === "SIGNED_OUT")) return;

@@ -58,6 +58,8 @@ export const scenarioSchema = z.object({
   retainRequests: z.boolean().default(true),
   maxRequests: z.number().int().positive().max(10_000_000).default(200_000),
   healthFeedbackDelayMs: ms.default(0),
+  // Optional client-provided output ceilings. Independent of actual completions.
+  requestCaps: z.array(z.object({ atMs: ms, maxTokens: positive.int() }).strict()).default([]),
   healthBackend: z.enum(["legacy-kv", "coordinated"]).default("legacy-kv"),
   cacheOutages: z.array(z.object({ fromMs: ms, untilMs: positive, reads: z.boolean().default(true), writes: z.boolean().default(true) }).strict()).default([]),
   localCacheResetMs: z.array(ms).default([]),

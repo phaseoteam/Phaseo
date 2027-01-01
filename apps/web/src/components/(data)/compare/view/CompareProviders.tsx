@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useState } from "react";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
@@ -134,7 +135,7 @@ export function CompareProviders({ models }: { models: CompareViewModel[] }) {
 					) : null}
 				</CompareGrid>
 			) : (
-				<p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">{t("noRoutesAny")}</p>
+				<Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{t("noRoutesAny")}</EmptyDescription></EmptyHeader></Empty>
 			)}
 			{lines.length > SHOWN_PROVIDERS ? (
 				<button

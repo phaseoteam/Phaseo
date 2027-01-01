@@ -77,7 +77,8 @@ function safeCompareHex(actualHex: string, expectedHex: string): boolean {
 
 export function computeAsyncWebhookSignature(secret: string, timestamp: string, body: string | Uint8Array): string {
   return createHmac("sha256", secret)
-    .update(`${timestamp}.${bodyToString(body)}`)
+    .update(`${timestamp}.`)
+    .update(bodyToString(body))
     .digest("hex");
 }
 

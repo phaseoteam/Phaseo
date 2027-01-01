@@ -36,14 +36,19 @@ class AnalyticsResponse(TypedDict):
 
 class AnthropicContentBlock(TypedDict):
 	cache_control: NotRequired[CacheControl]
-	content: NotRequired[str]
+	content: NotRequired[Union[str, List[OcrResponse], OcrResponse]]
+	data: NotRequired[str]
 	id: NotRequired[str]
 	input: NotRequired[Dict[str, Any]]
+	mcp_server_name: NotRequired[str]
 	name: NotRequired[str]
+	signature: NotRequired[str]
 	source: NotRequired[Dict[str, Any]]
 	text: NotRequired[str]
+	thinking: NotRequired[str]
 	tool_use_id: NotRequired[str]
-	type: NotRequired[Literal["text", "image", "tool_use", "tool_result"]]
+	tools: NotRequired[List[AnthropicTool]]
+	type: NotRequired[Literal["text", "image", "tool_use", "tool_result", "thinking", "redacted_thinking", "server_tool_use", "mcp_tool_listing", "mcp_tool_use", "mcp_tool_result", "advisor_tool_result", "advisor_redacted_result", "code_execution_tool_result", "document"]]
 
 class AnthropicMessage(TypedDict):
 	content: Union[str, List[AnthropicContentBlock]]
@@ -55,11 +60,14 @@ class AnthropicMessagesRequest(TypedDict):
 	debug: NotRequired[DebugOptions]
 	echo_upstream_request: NotRequired[bool]
 	max_tokens: int
+	mcp_servers: NotRequired[List[Dict[str, Any]]]
 	messages: List[Union[AnthropicMessage, AnthropicSystemMessage]]
 	meta: NotRequired[bool]
 	metadata: NotRequired[OcrResponse]
 	model: str
 	models: NotRequired[List[str]]
+	output_config: NotRequired[Dict[str, Any]]
+	output_format: NotRequired[Dict[str, Any]]
 	plugins: NotRequired[List[Union[WebSearchPlugin, WebFetchPlugin, ResponseHealingPlugin]]]
 	prompt: NotRequired[PromptTemplateReference]
 	prompt_cache_key: NotRequired[Optional[str]]
@@ -72,8 +80,9 @@ class AnthropicMessagesRequest(TypedDict):
 	stream: NotRequired[bool]
 	system: NotRequired[Union[str, List[Dict[str, Any]]]]
 	temperature: NotRequired[float]
+	thinking: NotRequired[Dict[str, Any]]
 	tool_choice: NotRequired[Union[Dict[str, Any], str]]
-	tools: NotRequired[List[Union[AnthropicTool, GatewayDatetimeToolDefinition, GatewayWebSearchToolDefinition, GatewayWebFetchToolDefinition, SubagentToolDefinition, FusionToolDefinition, SearchModelsToolDefinition]]]
+	tools: NotRequired[List[Union[AnthropicTool, Dict[str, Any], GatewayDatetimeToolDefinition, GatewayWebSearchToolDefinition, GatewayWebFetchToolDefinition, SubagentToolDefinition, FusionToolDefinition, SearchModelsToolDefinition]]]
 	top_k: NotRequired[int]
 	top_p: NotRequired[float]
 	usage: NotRequired[bool]
@@ -83,15 +92,17 @@ class AnthropicMessagesResponse(TypedDict):
 	content: NotRequired[List[AnthropicContentBlock]]
 	context_management: NotRequired[Dict[str, Any]]
 	id: NotRequired[str]
+	input_transformations: NotRequired[List[Dict[str, Any]]]
 	model: NotRequired[str]
 	role: NotRequired[Literal["assistant"]]
+	stop_details: NotRequired[OcrResponse]
 	stop_reason: NotRequired[str]
 	stop_sequence: NotRequired[str]
 	type: NotRequired[str]
 	usage: NotRequired[AnthropicUsage]
 
 class AnthropicSystemMessage(TypedDict):
-	content: Union[str, List[AnthropicSystemTextBlock]]
+	content: Union[str, List[Union[AnthropicSystemTextBlock, Dict[str, Any]]]]
 	output_config: NotRequired[Dict[str, Any]]
 	role: Literal["system"]
 
@@ -103,8 +114,9 @@ class AnthropicSystemTextBlock(TypedDict):
 AnthropicTool = TypedDict("AnthropicTool", {
 	"async": NotRequired[bool],
 	"description": NotRequired[str],
-	"input_schema": NotRequired[Dict[str, Any]],
+	"input_schema": NotRequired["OcrResponse"],
 	"name": str,
+	"strict": NotRequired[bool],
 })
 
 class AnthropicUsage(TypedDict):
@@ -326,6 +338,7 @@ class AudioTranscriptionRequest(TypedDict):
 	model: str
 	models: NotRequired[List[str]]
 	provider: NotRequired[ProviderRoutingOptions]
+	transcript_mode: NotRequired[Literal["verbatim", "clean"]]
 
 class AudioTranscriptionResponse(TypedDict):
 	text: NotRequired[str]
@@ -630,10 +643,20 @@ class ChatImageOutputPart(TypedDict):
 	mime_type: NotRequired[str]
 	type: Literal["image_url"]
 
+ChatInputContentPart = Union["TextContentPart", "ChatInputImagePart", "AudioContentPart", "ChatInputVideoPart", "FileContentPart", "ToolCallContentPart"]
+
+class ChatInputImagePart(TypedDict):
+	image_url: Union[str, Dict[str, Any]]
+	type: Literal["image_url"]
+
+class ChatInputVideoPart(TypedDict):
+	type: Literal["input_video", "video_url"]
+	video_url: Union[str, Dict[str, Any]]
+
 class ChatMessage(TypedDict):
 	audio: NotRequired[Optional[Dict[str, Any]]]
 	audios: NotRequired[List[ChatAudioOutputPart]]
-	content: NotRequired[Union[Optional[str], List[Union[TextContentPart, Dict[str, Any], AudioContentPart, VideoContentPart, FileContentPart, ToolCallContentPart]]]]
+	content: NotRequired[Union[Optional[str], List[Union[TextContentPart, ChatInputImagePart, AudioContentPart, ChatInputVideoPart, FileContentPart, ToolCallContentPart]]]]
 	images: NotRequired[List[ChatImageOutputPart]]
 	name: NotRequired[str]
 	reasoning: NotRequired[str]
@@ -885,6 +908,11 @@ class DecisionBoxAnswer(TypedDict):
 	name: Optional[str]
 	type: Literal["box"]
 
+class DecisionBoxesQuestion(TypedDict):
+	instructions: Union[str, OcrResponse, List[Any]]
+	max: NotRequired[int]
+	type: Literal["boxes"]
+
 class DecisionBoxQuestion(TypedDict):
 	instructions: str
 	name: NotRequired[str]
@@ -900,11 +928,16 @@ class DecisionChoiceAnswer(TypedDict):
 class DecisionChoiceQuestion(TypedDict):
 	criteria: Dict[str, Any]
 	instructions: Union[str, OcrResponse, List[Any]]
+	multiple: NotRequired[bool]
 	type: Literal["choice"]
 
 DecisionCreateRequest = Union["OpenAIDecisionsRequest", Dict[str, Any]]
 
 DecisionCreateResponse = Union["OpenAIDecisionsResponse", Dict[str, Any]]
+
+class DecisionDateQuestion(TypedDict):
+	instructions: Union[str, OcrResponse, List[Any]]
+	type: Literal["date"]
 
 class DecisionImage(TypedDict):
 	base64: str
@@ -914,13 +947,23 @@ class DecisionInputAudio(TypedDict):
 	input_audio: DecisionAudioSource
 	type: Literal["input_audio"]
 
+DecisionInputFile = Union["DecisionInputFileData", "DecisionInputFileUrl"]
+
+class DecisionInputFileData(TypedDict):
+	file_data: str
+	type: Literal["input_file"]
+
+class DecisionInputFileUrl(TypedDict):
+	file_url: str
+	type: Literal["input_file"]
+
 class DecisionInputImage(TypedDict):
 	detail: NotRequired[Optional[Literal["low", "high", "auto", "original"]]]
 	image_url: str
 	type: Literal["input_image"]
 
 class DecisionInputMessage(TypedDict):
-	content: Union[str, List[Union[DecisionInputText, DecisionInputImage, DecisionInputAudio, DecisionInputVideo]]]
+	content: Union[str, List[Union[DecisionInputText, DecisionInputImage, DecisionInputAudio, DecisionInputVideo, Union[DecisionInputFileData, DecisionInputFileUrl]]]]
 	role: Literal["user"]
 	type: NotRequired[Literal["message"]]
 
@@ -934,10 +977,33 @@ class DecisionInputVideo(TypedDict):
 
 DecisionInstructions = Union[str, "OcrResponse", List[Any]]
 
+class DecisionLocateAnswer(TypedDict):
+	name: Optional[str]
+	spans: List[DecisionLocateSpan]
+	type: Literal["locate"]
+
+class DecisionLocateQuestion(TypedDict):
+	instructions: str
+	name: NotRequired[str]
+	type: Literal["locate"]
+
+class DecisionLocateSpan(TypedDict):
+	end: int
+	score: float
+	start: int
+	text: str
+
 class DecisionNoulQuestion(TypedDict):
 	criteria: NotRequired[Dict[str, Any]]
 	instructions: Union[str, OcrResponse, List[Any]]
 	type: Literal["noul"]
+
+class DecisionNumberQuestion(TypedDict):
+	instructions: Union[str, OcrResponse, List[Any]]
+	range: NotRequired[List[float]]
+	step: NotRequired[float]
+	type: Literal["number"]
+	unit: NotRequired[str]
 
 class DecisionPredicateAnswer(TypedDict):
 	name: Optional[str]
@@ -951,6 +1017,12 @@ class DecisionPredicateQuestion(TypedDict):
 
 class DecisionProviderOptions(TypedDict):
 	typesafe: NotRequired[Dict[str, Any]]
+
+class DecisionRankingQuestion(TypedDict):
+	criteria: Dict[str, Any]
+	instructions: Union[str, OcrResponse, List[Any]]
+	top_k: NotRequired[int]
+	type: Literal["ranking"]
 
 class DecisionRefusalAnswer(TypedDict):
 	name: Optional[str]
@@ -968,7 +1040,12 @@ class DecisionScoreQuestion(TypedDict):
 	instructions: Union[str, OcrResponse, List[Any]]
 	type: Literal["score"]
 
+class DecisionSpansQuestion(TypedDict):
+	instructions: Union[str, OcrResponse, List[Any]]
+	type: Literal["spans"]
+
 class DecisionsRequest(TypedDict):
+	audio: NotRequired[List[str]]
 	debug: NotRequired[DebugOptions]
 	echo_upstream_request: NotRequired[bool]
 	images: NotRequired[List[Union[str, DecisionImage]]]
@@ -995,6 +1072,10 @@ class DecisionsUsage(TypedDict):
 	output_tokens: NotRequired[int]
 	output_tokens_details: NotRequired[Dict[str, Any]]
 	total_tokens: NotRequired[int]
+
+class DecisionTextQuestion(TypedDict):
+	instructions: Union[str, OcrResponse, List[Any]]
+	type: Literal["text"]
 
 class DeletedResponse(TypedDict):
 	deleted: Literal[true]
@@ -1057,6 +1138,7 @@ class DynamicRouteAction(TypedDict):
 	providerIgnore: NotRequired[List[str]]
 	providerOnly: NotRequired[List[str]]
 	providerOrder: NotRequired[List[str]]
+	requireTrustedExecution: NotRequired[bool]
 	routingMode: NotRequired[Literal["balanced", "price", "latency", "throughput"]]
 
 class DynamicRouteCondition(TypedDict):
@@ -1171,6 +1253,46 @@ class EndpointCatalogueResponse(TypedDict):
 	ok: Literal[true]
 	sample_models: List[str]
 
+class EndpointModel(TypedDict):
+	endpoints: NotRequired[List[str]]
+	id: NotRequired[str]
+	input_modalities: NotRequired[List[str]]
+	input_types: NotRequired[List[str]]
+	limits: NotRequired[Dict[str, Any]]
+	model: NotRequired[str]
+	name: NotRequired[str]
+	object: NotRequired[str]
+	organization: NotRequired[Optional[Dict[str, Any]]]
+	output_modalities: NotRequired[List[str]]
+	output_types: NotRequired[List[str]]
+	parameter_specs: NotRequired[ParameterSpecs]
+	pricing: NotRequired[OcrResponse]
+	providers: NotRequired[List[EndpointModelProvider]]
+	status: NotRequired[Optional[str]]
+	supported_parameters: NotRequired[List[str]]
+	supported_parameters_detail: NotRequired[SupportedParameterDetails]
+	supported_params: NotRequired[List[str]]
+	supported_params_detail: NotRequired[SupportedParameterDetails]
+
+class EndpointModelProvider(TypedDict):
+	endpoints: NotRequired[List[str]]
+	id: NotRequired[str]
+	input_modalities: NotRequired[List[str]]
+	name: NotRequired[Optional[str]]
+	output_modalities: NotRequired[List[str]]
+	parameter_specs: NotRequired[ParameterSpecs]
+	pricing: NotRequired[OcrResponse]
+	routable: NotRequired[bool]
+	status: NotRequired[Literal["active", "coming_soon", "inactive"]]
+	supported_parameters: NotRequired[List[str]]
+	supported_parameters_detail: NotRequired[SupportedParameterDetails]
+	supported_params: NotRequired[List[str]]
+	supported_params_detail: NotRequired[SupportedParameterDetails]
+
+class EndpointModelsResponse(TypedDict):
+	data: NotRequired[List[EndpointModel]]
+	object: NotRequired[str]
+
 class ErrorFailureSampleItem(TypedDict):
 	provider: NotRequired[Optional[str]]
 	retryable: NotRequired[Optional[bool]]
@@ -1251,6 +1373,10 @@ class ExtractionDatetimeField(TypedDict):
 	instructions: NotRequired[str]
 	type: Literal["datetime"]
 
+class ExtractionDocument(TypedDict):
+	base64: str
+	content_type: Literal["application/pdf"]
+
 class ExtractionDurationField(TypedDict):
 	decimals: NotRequired[int]
 	instructions: NotRequired[str]
@@ -1289,6 +1415,7 @@ class ExtractionNumberField(TypedDict):
 	unit: NotRequired[str]
 
 class ExtractionRequest(TypedDict):
+	documents: NotRequired[List[ExtractionDocument]]
 	fields: Dict[str, Any]
 	images: NotRequired[List[ExtractionImage]]
 	input: str
@@ -1317,7 +1444,7 @@ class ExtractionTimeField(TypedDict):
 
 class ExtractionUsage(TypedDict):
 	input_tokens: int
-	output_tokens: Literal[0]
+	output_tokens: int
 	total_tokens: int
 
 class FileContentPart(TypedDict):
@@ -1566,11 +1693,12 @@ class GatewayWebFetchToolDefinition(TypedDict):
 	type: Literal["phaseo:web_fetch", "gateway:web_fetch"]
 
 class GatewayWebSearchToolDefinition(TypedDict):
-	engine: NotRequired[Literal["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish"]]
+	engine: NotRequired[Literal["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish", "deepseek"]]
 	include_highlights: NotRequired[bool]
 	include_text: NotRequired[bool]
 	language: NotRequired[str]
 	max_results: NotRequired[int]
+	mode: NotRequired[str]
 	page: NotRequired[int]
 	parameters: NotRequired[Dict[str, Any]]
 	type: Literal["phaseo:web_search", "gateway:web_search"]
@@ -1613,6 +1741,8 @@ class Guardrail(TypedDict):
 	privacy_enable_free_may_train: NotRequired[Optional[bool]]
 	privacy_enable_input_output_logging: NotRequired[Optional[bool]]
 	privacy_enable_paid_may_train: NotRequired[Optional[bool]]
+	privacy_enable_safety_retention: NotRequired[Optional[bool]]
+	privacy_zdr_allow_safety_retention: NotRequired[Optional[bool]]
 	privacy_zdr_only: NotRequired[Optional[bool]]
 	prompt_injection_action: NotRequired[Optional[Literal["flag", "block"]]]
 	prompt_injection_enabled: NotRequired[Optional[bool]]
@@ -1635,6 +1765,8 @@ class GuardrailCreateRequest(TypedDict):
 	privacyEnableFreeMayTrain: NotRequired[Optional[bool]]
 	privacyEnableInputOutputLogging: NotRequired[Optional[bool]]
 	privacyEnablePaidMayTrain: NotRequired[Optional[bool]]
+	privacyEnableSafetyRetention: NotRequired[bool]
+	privacyZdrAllowSafetyRetention: NotRequired[bool]
 	privacyZdrOnly: NotRequired[Optional[bool]]
 	promptInjectionAction: NotRequired[Literal["flag", "block"]]
 	promptInjectionEnabled: NotRequired[bool]
@@ -1703,6 +1835,8 @@ class GuardrailPolicyInput(TypedDict):
 	privacyEnableFreeMayTrain: NotRequired[Optional[bool]]
 	privacyEnableInputOutputLogging: NotRequired[Optional[bool]]
 	privacyEnablePaidMayTrain: NotRequired[Optional[bool]]
+	privacyEnableSafetyRetention: NotRequired[bool]
+	privacyZdrAllowSafetyRetention: NotRequired[bool]
 	privacyZdrOnly: NotRequired[Optional[bool]]
 	promptInjectionAction: NotRequired[Literal["flag", "block"]]
 	promptInjectionEnabled: NotRequired[bool]
@@ -1729,6 +1863,8 @@ class GuardrailUpdateRequest(TypedDict):
 	privacyEnableFreeMayTrain: NotRequired[Optional[bool]]
 	privacyEnableInputOutputLogging: NotRequired[Optional[bool]]
 	privacyEnablePaidMayTrain: NotRequired[Optional[bool]]
+	privacyEnableSafetyRetention: NotRequired[bool]
+	privacyZdrAllowSafetyRetention: NotRequired[bool]
 	privacyZdrOnly: NotRequired[Optional[bool]]
 	promptInjectionAction: NotRequired[Literal["flag", "block"]]
 	promptInjectionEnabled: NotRequired[bool]
@@ -1835,7 +1971,7 @@ class KeyInvalidateResponse(TypedDict):
 	message: str
 	ok: Literal[true]
 
-KnownModelId = Literal["ai21/jamba-1.5-large", "ai21/jamba-1.5-mini", "ai21/jamba-large-1.5", "ai21/jamba-mini-1.5", "aion-labs/aion-2.0", "aion-labs/aion-3.0", "aion-labs/aion-3.0-mini", "aion-labs/aion-rp-llama-3.1-8b", "allenai/molmo-2-8b", "amazon/nova-2-lite", "amazon/nova-lite-1.0", "amazon/nova-micro-1.0", "amazon/nova-premier", "amazon/nova-pro-1.0", "anthropic/claude-3-haiku", "anthropic/claude-3.5-haiku", "anthropic/claude-3.7-sonnet", "anthropic/claude-fable-5", "anthropic/claude-fable-5.1", "anthropic/claude-haiku-4.5", "anthropic/claude-opus-4", "anthropic/claude-opus-4.1", "anthropic/claude-opus-4.5", "anthropic/claude-opus-4.6", "anthropic/claude-opus-4.7", "anthropic/claude-opus-4.8", "anthropic/claude-opus-5", "anthropic/claude-sonnet-4", "anthropic/claude-sonnet-4.5", "anthropic/claude-sonnet-4.6", "anthropic/claude-sonnet-5", "arcee-ai/trinity-large", "arcee-ai/trinity-large-thinking", "arcee-ai/trinity-mini", "baai/bge-m3", "baai/bge-reranker-v2-m3", "baidu/cobuddy", "baidu/ernie-4.5-0.3b", "baidu/ernie-4.5-21b-a3b", "baidu/ernie-4.5-300b-a47b", "baidu/ernie-4.5-turbo", "baidu/ernie-4.5-vl-28b-a3b", "baidu/ernie-4.5-vl-424b-a47b", "baidu/ernie-5.0", "baidu/ernie-5.1", "baidu/ernie-x1.1", "black-forest-labs/flux-1-dev", "black-forest-labs/flux-1-kontext-max", "black-forest-labs/flux-1-kontext-pro", "black-forest-labs/flux-1-schnell", "black-forest-labs/flux-1.1-pro", "black-forest-labs/flux-1.1-pro-ultra", "black-forest-labs/flux-2-dev", "black-forest-labs/flux-2-flex", "black-forest-labs/flux-2-klein-4b", "black-forest-labs/flux-2-klein-9b", "black-forest-labs/flux-2-max", "black-forest-labs/flux-2-pro", "black-forest-labs/flux-3-video", "bytedance/seed-1.6", "bytedance/seed-1.6-2025-06-15", "bytedance/seed-1.6-2025-09-15", "bytedance/seed-1.6-2025-10-15", "bytedance/seed-1.6-250915", "bytedance/seed-1.6-flash", "bytedance/seed-1.6-flash-2025-06-15", "bytedance/seed-1.6-flash-2025-07-15", "bytedance/seed-1.6-flash-2025-08-28", "bytedance/seed-1.6-flash-250715", "bytedance/seed-1.8", "bytedance/seed-1.8-2025-12-28", "bytedance/seed-2.0-code-preview-2026-02-15", "bytedance/seed-2.0-lite", "bytedance/seed-2.0-lite-2026-04-28", "bytedance/seed-2.0-lite-260428", "bytedance/seed-2.0-mini", "bytedance/seed-2.0-mini-2026-04-28", "bytedance/seed-2.0-mini-260428", "bytedance/seed-2.0-pro", "bytedance/seed-2.1-turbo", "bytedance/seed-oss-36b-instruct", "bytedance/seed-translation", "bytedance/seedance-1.5-pro", "bytedance/seedance-2.0", "bytedance/seedance-2.0-fast", "bytedance/seedance-2.0-mini-260615", "bytedance/seedream-5.0-pro", "bytedance/ui-tars-1.5-7b", "cohere/command-a", "cohere/command-r", "cohere/command-r-7b", "cohere/command-r-plus", "cohere/command-r7b", "cohere/embed-english-v3", "cohere/embed-multilingual-v3", "cohere/embed-v4", "cohere/parse-v5.0", "cohere/rerank-v3.5", "cohere/rerank-v4.0-fast", "cohere/rerank-v4.0-pro", "crofai/greg-1-mini", "crofai/greg-2-super", "crofai/greg-2-ultra", "crofai/greg-rp", "deepseek/deepseek-ocr", "deepseek/deepseek-ocr-2", "deepseek/deepseek-r1", "deepseek/deepseek-r1-0528", "deepseek/deepseek-r1-2025-05-28", "deepseek/deepseek-r1-distill-llama-70b", "deepseek/deepseek-r1-turbo", "deepseek/deepseek-v3", "deepseek/deepseek-v3-0324", "deepseek/deepseek-v3-2025-03-24", "deepseek/deepseek-v3-turbo", "deepseek/deepseek-v3.1", "deepseek/deepseek-v3.1-terminus", "deepseek/deepseek-v3.2", "deepseek/deepseek-v3.2-exp", "deepseek/deepseek-v4-flash", "deepseek/deepseek-v4-flash-0731", "deepseek/deepseek-v4-flash-vision-exp", "deepseek/deepseek-v4-pro", "deepseek/deepseek-v4-pro-0813", "deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-beta", "deepseek/deepseek-v4.1-flash-preview", "early-access/ea-29b-a4b", "eleven-labs/eleven-flash-v2", "eleven-labs/eleven-flash-v2.5", "eleven-labs/eleven-multilingual-v2", "eleven-labs/eleven-turbo-v2", "eleven-labs/eleven-turbo-v2.5", "eleven-labs/eleven-v3", "eleven-labs/eleven-v4", "eleven-labs/eleven-v4-turbo", "eleven-labs/music", "eleven-labs/scribe-v2", "essential-ai/rnj-1", "google/embeddinggemma-300m", "google/gemini-2.5-flash", "google/gemini-2.5-flash-image", "google/gemini-2.5-flash-lite", "google/gemini-2.5-pro", "google/gemini-3-flash-preview", "google/gemini-3-pro-image", "google/gemini-3.1-flash-image", "google/gemini-3.1-flash-lite", "google/gemini-3.1-flash-lite-image", "google/gemini-3.1-flash-live-preview", "google/gemini-3.1-flash-tts-preview", "google/gemini-3.1-pro-preview", "google/gemini-3.1-pro-preview-customtools", "google/gemini-3.5-flash", "google/gemini-3.5-flash-lite", "google/gemini-3.5-transcribe", "google/gemini-3.6-flash", "google/gemini-3.7-flash", "google/gemini-3.8-flash", "google/gemini-embedding-001", "google/gemini-embedding-2", "google/gemini-robotics-er-2-preview", "google/gemma-3-12b", "google/gemma-3-27b", "google/gemma-3-27b-it", "google/gemma-3-4b", "google/gemma-4-12b", "google/gemma-4-26b-a4b", "google/gemma-4-26b-a4b-it", "google/gemma-4-26b-a4b:free", "google/gemma-4-31b", "google/gemma-4-31b-it", "google/gemma-4-31b:free", "google/imagen-4.0-preview", "google/lyria-3-clip-preview", "google/lyria-3-pro-preview", "google/veo-3.1", "google/veo-3.1-fast", "google/veo-3.1-fast-preview", "google/veo-3.1-lite-preview", "google/veo-3.1-preview", "hexgrad/kokoro-82m", "ibm/granite-4.1-8b", "ibm/granite-4.2-30b", "ibm/granite-4.2-3b", "ibm/granite-4.2-8b", "inception/mercury-2", "inception/mercury-2.5", "inception/mercury-edit-2", "inclusionai/ling-2.6-1t", "inclusionai/ling-2.6-flash", "inclusionai/ling-3.0-flash", "inclusionai/ling-3.0-flash-fin", "inclusionai/ling-3.0-flash-sante", "inclusionai/ling-3.0-flash-vl", "inclusionai/ling-flash-2.0", "inclusionai/ring-2.6-1t", "inclusionai/ring-flash-2.0", "inflection/inflection-3-pi", "inflection/inflection-3-productivity", "jetbrains/mellum2-12b-a2.5b", "kwaipilot/kat-coder-air-v2.5", "kwaipilot/kat-coder-pro", "kwaipilot/kat-coder-pro-v2", "kwaipilot/kat-coder-pro-v2.5", "lightricks/ltx-2.3-fast", "lightricks/ltx-2.3-pro", "lightricks/ltx-2.5-fast", "lightricks/ltx-2.5-pro", "liquid-ai/lfm-2-24b-a2b", "liquid-ai/lfm-2.5-8b-a1b", "ltx-2-3-fast", "ltx-2-3-pro", "ltx-2-5-fast", "ltx-2-5-pro", "medaibase/antangelmed", "meituan/longcat-2.0", "meituan/longcat-flash-lite", "meta/llama-3.1-70b", "meta/llama-3.1-8b", "meta/llama-3.2-3b", "meta/llama-3.3-70b", "meta/llama-3.3-70b-instruct", "meta/llama-4-maverick", "meta/llama-4-scout", "meta/llama-guard-4-12b", "meta/llama-prompt-guard-2-22m", "meta/llama-prompt-guard-2-86m", "meta/muse-glimmer-30b", "meta/muse-image-1.0", "meta/muse-spark-1.2", "meta/muse-spark-1.2-contributor", "meta/muse-spark-1.3", "meta/muse-spark-1.3-contributor", "meta/muse-voice-transcribe-1.0", "microsoft/phi-4", "microsoft/wizardlm-2-8x22b", "mindai/macaron-v1-tall", "mindai/macaron-v1-venti", "minimax/h3", "minimax/hailuo-02", "minimax/hailuo-2.3", "minimax/hailuo-2.3-fast", "minimax/image-01", "minimax/m2-her", "minimax/minimax-m1-80k", "minimax/minimax-m2", "minimax/minimax-m2-her", "minimax/minimax-m2.1", "minimax/minimax-m2.5", "minimax/minimax-m2.5-highspeed", "minimax/minimax-m2.7", "minimax/minimax-m3", "minimax/music-2.6", "minimax/music-3.0", "minimax/speech-2.6-hd", "minimax/speech-2.6-turbo", "minimax/speech-2.8-hd", "minimax/speech-2.8-turbo", "minimax/speech-2.8:free", "mistral/codestral", "mistral/codestral-embed", "mistral/devstral-2", "mistral/devstral-2.0", "mistral/devstral-medium-1.0", "mistral/devstral-small-1.1", "mistral/leanstral-1.5:free", "mistral/magistral-medium-1.2", "mistral/magistral-small-1.2", "mistral/ministral-3-14b", "mistral/ministral-3-3b", "mistral/ministral-3-8b", "mistral/ministral-3.0-14b", "mistral/ministral-3.0-3b", "mistral/ministral-3.0-8b", "mistral/mistral-embed", "mistral/mistral-large-2.0", "mistral/mistral-large-2.1", "mistral/mistral-large-3", "mistral/mistral-large-3.0", "mistral/mistral-medium-3.0", "mistral/mistral-medium-3.1", "mistral/mistral-medium-3.5", "mistral/mistral-moderation-2", "mistral/mistral-nemo", "mistral/mistral-nemo-12b", "mistral/mistral-nemo-2407", "mistral/mistral-small-24b-2501", "mistral/mistral-small-3.2", "mistral/mistral-small-3.2-24b-instruct", "mistral/mistral-small-4", "mistral/ocr-3", "mistral/ocr-4", "mistral/ocr-4.1", "mistral/pixtral-large", "mistral/voxtral-mini", "mistral/voxtral-mini-transcribe-2", "mistral/voxtral-small", "moonshotai/kimi-k2", "moonshotai/kimi-k2-0905", "moonshotai/kimi-k2-2025-07-11", "moonshotai/kimi-k2-thinking", "moonshotai/kimi-k2.5", "moonshotai/kimi-k2.6", "moonshotai/kimi-k2.7-code", "moonshotai/kimi-k2.7-code-highspeed", "moonshotai/kimi-k3", "moonshotai/kimi-k3-fast", "morph/morph-compactor", "morph/morph-v3-fast", "morph/morph-v3-large", "morph/morph-warp-grep-v2.1", "nex-agi/deepseek-v3.1-nex-n1", "nous/hermes-3-llama-3.1-405b", "nous/hermes-3-llama-3.1-70b", "nous/hermes-4-405b", "nousresearch/hermes-3-llama-3.1-70b", "nousresearch/hermes-4-405b", "nvidia/nemotron-3-nano-30b-a3b", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning", "nvidia/nemotron-nano-12b-v2-vl", "nvidia/nemotron-nano-9b-v2", "nvidia/nvidia-nemotron-3-nano-30b-a3b", "nvidia/nvidia-nemotron-nano-12b-v2-vl", "nvidia/riva-tts-de-de", "nvidia/riva-tts-en-us", "nvidia/riva-tts-es-es", "nvidia/riva-tts-it-it", "openai/babbage-002", "openai/chat-latest", "openai/chatgpt-4o", "openai/davinci-002", "openai/gpt-3.5-turbo-0613", "openai/gpt-3.5-turbo-16k", "openai/gpt-3.5-turbo-2023-03-21", "openai/gpt-3.5-turbo-2023-11-06", "openai/gpt-4", "openai/gpt-4-2023-06-13", "openai/gpt-4.1", "openai/gpt-4.1-mini", "openai/gpt-4.1-nano", "openai/gpt-4o", "openai/gpt-4o-2024-05-13", "openai/gpt-4o-2024-08-06", "openai/gpt-4o-2024-11-20", "openai/gpt-4o-mini", "openai/gpt-4o-mini-transcribe", "openai/gpt-4o-mini-tts", "openai/gpt-4o-transcribe", "openai/gpt-5", "openai/gpt-5-mini", "openai/gpt-5-nano", "openai/gpt-5-pro", "openai/gpt-5.1", "openai/gpt-5.2", "openai/gpt-5.2-codex", "openai/gpt-5.2-pro", "openai/gpt-5.3-codex", "openai/gpt-5.4", "openai/gpt-5.4-mini", "openai/gpt-5.4-nano", "openai/gpt-5.4-pro", "openai/gpt-5.5", "openai/gpt-5.5-pro", "openai/gpt-5.6-luna", "openai/gpt-5.6-luna-pro", "openai/gpt-5.6-sol", "openai/gpt-5.6-sol-pro", "openai/gpt-5.6-terra", "openai/gpt-5.6-terra-pro", "openai/gpt-6-astra", "openai/gpt-6-astra-pro", "openai/gpt-image-1", "openai/gpt-image-1-mini", "openai/gpt-image-1.5", "openai/gpt-image-2", "openai/gpt-image-2.5-flare", "openai/gpt-image-2.5-sunburst", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-120b", "openai/gpt-oss-safeguard-20b", "openai/gpt-realtime", "openai/gpt-realtime-1.5", "openai/gpt-realtime-2", "openai/gpt-realtime-2.1", "openai/gpt-realtime-2.1-mini", "openai/gpt-transcribe", "openai/o1", "openai/o1-mini", "openai/o1-pro", "openai/o3", "openai/o3-mini", "openai/o3-pro", "openai/o4-mini", "openai/omni-moderation", "openai/sora-2", "openai/sora-2-pro", "openai/text-embedding-3-large", "openai/text-embedding-3-small", "openai/text-embedding-ada-002", "openai/whisper-1", "openai/whisper-large-v3", "openai/whisper-large-v3-turbo", "opencompass/compassjudger-1-32b-instruct", "perplexity/pplx-embed-v1-0.6b", "perplexity/pplx-embed-v1-4b", "phaseo/auto", "phaseo/free", "poolside/laguna-m.1:free", "poolside/laguna-s-2.1:free", "poolside/laguna-xs-2.1:free", "qwen/qvq-max", "qwen/qwen-flash", "qwen/qwen-flash-character", "qwen/qwen-image", "qwen/qwen-image-edit", "qwen/qwen-image-edit-2025-10-30", "qwen/qwen-image-edit-2025-12-15", "qwen/qwen-image-edit-max", "qwen/qwen-image-max", "qwen/qwen-image-plus", "qwen/qwen-max", "qwen/qwen-mt-flash", "qwen/qwen-mt-lite", "qwen/qwen-mt-plus", "qwen/qwen-mt-turbo", "qwen/qwen-plus-2025-01-25", "qwen/qwen-plus-2025-04-28", "qwen/qwen-plus-2025-07-14", "qwen/qwen-plus-2025-07-28", "qwen/qwen-plus-2025-09-11", "qwen/qwen-plus-2025-12-01", "qwen/qwen-plus-character", "qwen/qwen-turbo-2024-11-01", "qwen/qwen-turbo-2025-04-28", "qwen/qwen-vl-max-2025-04-08", "qwen/qwen-vl-max-2025-08-13", "qwen/qwen-vl-plus-2025-01-25", "qwen/qwen-vl-plus-2025-05-07", "qwen/qwen-vl-plus-2025-08-15", "qwen/qwen2.5-14b", "qwen/qwen2.5-14b-1m", "qwen/qwen2.5-32b", "qwen/qwen2.5-72b", "qwen/qwen2.5-7b", "qwen/qwen2.5-7b-1m", "qwen/qwen2.5-coder-7b", "qwen/qwen2.5-vl-32b", "qwen/qwen2.5-vl-32b-instruct", "qwen/qwen2.5-vl-72b", "qwen/qwen2.5-vl-72b-instruct", "qwen/qwen2.5-vl-7b", "qwen/qwen3-0.6b", "qwen/qwen3-1.7b", "qwen/qwen3-14b", "qwen/qwen3-235b-a22b", "qwen/qwen3-235b-a22b-2507", "qwen/qwen3-235b-a22b-instruct-2507", "qwen/qwen3-235b-a22b-thinking-2507", "qwen/qwen3-30b-a3b", "qwen/qwen3-30b-a3b-2507", "qwen/qwen3-30b-a3b-instruct-2507", "qwen/qwen3-30b-a3b-thinking-2507", "qwen/qwen3-32b", "qwen/qwen3-4b", "qwen/qwen3-8b", "qwen/qwen3-asr-0.6b", "qwen/qwen3-asr-1.7b", "qwen/qwen3-coder", "qwen/qwen3-coder-30b-a3b", "qwen/qwen3-coder-480b-a35b", "qwen/qwen3-coder-flash", "qwen/qwen3-coder-next", "qwen/qwen3-coder-plus-2025-07-22", "qwen/qwen3-coder-plus-2025-09-23", "qwen/qwen3-embedding-0.6b", "qwen/qwen3-embedding-4b", "qwen/qwen3-embedding-8b", "qwen/qwen3-max", "qwen/qwen3-max-2025-09-23", "qwen/qwen3-max-2026-01-23", "qwen/qwen3-max-preview", "qwen/qwen3-max-thinking", "qwen/qwen3-next-80b", "qwen/qwen3-next-80b-a3b", "qwen/qwen3-next-80b-a3b-instruct", "qwen/qwen3-next-80b-a3b-thinking", "qwen/qwen3-omni-30b-a3b", "qwen/qwen3-omni-30b-a3b-thinking", "qwen/qwen3-reranker", "qwen/qwen3-reranker-0.6b", "qwen/qwen3-reranker-4b", "qwen/qwen3-reranker-8b", "qwen/qwen3-tts", "qwen/qwen3-tts-voicedesign", "qwen/qwen3-vl-235b-a22b", "qwen/qwen3-vl-235b-a22b-instruct", "qwen/qwen3-vl-235b-a22b-thinking", "qwen/qwen3-vl-30b-a3b", "qwen/qwen3-vl-30b-a3b-instruct", "qwen/qwen3-vl-30b-a3b-thinking", "qwen/qwen3-vl-32b-instruct", "qwen/qwen3-vl-32b-thinking", "qwen/qwen3-vl-8b", "qwen/qwen3-vl-8b-instruct", "qwen/qwen3-vl-8b-thinking", "qwen/qwen3-vl-flash-2025-10-15", "qwen/qwen3-vl-flash-2026-01-22", "qwen/qwen3-vl-plus-2025-09-23", "qwen/qwen3-vl-plus-2025-12-19", "qwen/qwen3.5-122b-a10b", "qwen/qwen3.5-27b", "qwen/qwen3.5-35b-a3b", "qwen/qwen3.5-397b-a17b", "qwen/qwen3.5-9b", "qwen/qwen3.5-flash", "qwen/qwen3.5-livetranslate-flash-realtime-2026-05-19", "qwen/qwen3.5-plus", "qwen/qwen3.5-plus-2026-02-15", "qwen/qwen3.5-plus-2026-04-20", "qwen/qwen3.6-27b", "qwen/qwen3.6-35b-a3b", "qwen/qwen3.6-flash", "qwen/qwen3.6-max-preview", "qwen/qwen3.6-plus", "qwen/qwen3.7-max", "qwen/qwen3.7-max-2026-05-17", "qwen/qwen3.7-plus", "qwen/qwen3.7-plus-2026-05-26", "qwen/qwen3.8-2.4t-a95b", "qwen/qwen3.8-27b", "qwen/qwen3.8-flash", "qwen/qwen3.8-max", "qwen/qwen3.8-max-0902", "qwen/qwq-32b", "qwen/qwq-plus", "qwen/text-embedding-v3", "qwen/text-embedding-v4", "qwen/wan2.7-t2v", "qwen/wan3.0-video", "qwen/wan3.0-video-prime", "reka-edge", "reka-edge-2603", "reka-flash", "reka-flash-research", "reka/reka-edge", "reka/reka-edge-2603", "reka/reka-flash", "reka/reka-flash-research", "relace/relace-rank", "relace/relace-search", "sakana/fugu-ultra", "sakana/namazu", "spacex-ai/grok-4.20", "spacex-ai/grok-4.20-multi-agent-beta", "spacex-ai/grok-4.20-multi-agent-beta-0309", "spacex-ai/grok-4.3", "spacex-ai/grok-4.5", "spacex-ai/grok-4.6", "spacex-ai/grok-build-0.1", "spacex-ai/grok-imagine-image", "spacex-ai/grok-imagine-image-2.0", "spacex-ai/grok-imagine-video", "spacex-ai/grok-imagine-video-1.5", "spacex-ai/grok-transcribe", "spacex-ai/grok-tts", "spacex-ai/grok-voice-think-fast-2.0", "stability-ai/stable-diffusion-xl-base-1.0", "stepfun/step-1-32k", "stepfun/step-1-8k", "stepfun/step-1o-audio", "stepfun/step-1o-turbo-vision", "stepfun/step-1o-vision-32k", "stepfun/step-1v-32k", "stepfun/step-1v-8k", "stepfun/step-1x-edit", "stepfun/step-1x-medium", "stepfun/step-2-16k", "stepfun/step-2-16k-exp", "stepfun/step-2-mini", "stepfun/step-2x-large", "stepfun/step-3", "stepfun/step-3.5-flash", "stepfun/step-3.7-flash", "stepfun/step-asr", "stepfun/step-asr-1.1-stream", "stepfun/step-audio-2", "stepfun/step-audio-r1.1", "stepfun/step-image-edit-2", "stepfun/step-r1-v-mini", "stepfun/step-tts-2", "stepfun/step-tts-mini", "stepfun/stepaudio-2-asr-pro", "stepfun/stepaudio-2.5-asr", "stepfun/stepaudio-2.5-tts", "tencent/hunyuan-a13b-instruct", "tencent/hy3", "tencent/hy3-preview", "tencent/hy3:free", "tencent/hy4-preview", "thedrummer/cydonia-24b-v4.1", "thedrummer/skyfall-36b-v2", "thinking-machines/inkling", "thinking-machines/inkling-small", "upstage/document-ocr", "upstage/document-parse", "upstage/solar-embedding-1-large-passage", "upstage/solar-embedding-1-large-query", "upstage/solar-embedding-2-passage", "upstage/solar-embedding-2-query", "upstage/solar-mini", "upstage/solar-pro-2", "upstage/solar-pro-3", "upstage/solar-pro-4", "venice/gemma-4-uncensored", "venice/venice-role-play-uncensored", "venice/venice-uncensored-1.2", "voyage/rerank-1", "voyage/rerank-2", "voyage/rerank-2-lite", "voyage/rerank-2.5", "voyage/rerank-2.5-lite", "voyage/rerank-lite-1", "voyage/voyage-01", "voyage/voyage-02", "voyage/voyage-2", "voyage/voyage-3", "voyage/voyage-3-large", "voyage/voyage-3-lite", "voyage/voyage-3.5", "voyage/voyage-3.5-lite", "voyage/voyage-4", "voyage/voyage-4-large", "voyage/voyage-4-lite", "voyage/voyage-code-2", "voyage/voyage-code-3", "voyage/voyage-code-4", "voyage/voyage-context-3", "voyage/voyage-finance-2", "voyage/voyage-large-2", "voyage/voyage-large-2-instruct", "voyage/voyage-law-2", "voyage/voyage-lite-01", "voyage/voyage-lite-01-instruct", "voyage/voyage-lite-02-instruct", "voyage/voyage-multilingual-2", "voyage/voyage-multimodal-3", "voyage/voyage-multimodal-3.5", "x-ai/grok-voice-think-fast-2.0", "xiaomi/mimo-v2.5", "xiaomi/mimo-v2.5-asr", "xiaomi/mimo-v2.5-pro", "xiaomi/mimo-v2.5-pro-ultraspeed", "xiaomi/mimo-v2.5-tts-voiceclone:free", "xiaomi/mimo-v2.5-tts-voicedesign:free", "xiaomi/mimo-v2.5-tts:free", "z-ai/autoglm-phone-9b-multilingual", "z-ai/glm-4-32b", "z-ai/glm-4.5", "z-ai/glm-4.5-air", "z-ai/glm-4.5-air-x", "z-ai/glm-4.5-x", "z-ai/glm-4.5v", "z-ai/glm-4.6", "z-ai/glm-4.6v", "z-ai/glm-4.6v-flash", "z-ai/glm-4.7", "z-ai/glm-4.7-flash", "z-ai/glm-4.7-flash-heretic", "z-ai/glm-5", "z-ai/glm-5-turbo", "z-ai/glm-5.1", "z-ai/glm-5.2", "z-ai/glm-5.3", "z-ai/glm-5.3-flash", "z-ai/glm-5v-turbo", "zai-org/glm-4.5-air", "zai/glm-5"]
+KnownModelId = Literal["ai21/jamba-1.5-large", "ai21/jamba-1.5-mini", "ai21/jamba-large-1.5", "ai21/jamba-mini-1.5", "aion-labs/aion-2.0", "aion-labs/aion-3.0", "aion-labs/aion-3.0-mini", "aion-labs/aion-rp-llama-3.1-8b", "allenai/molmo-2-8b", "amazon/nova-2-lite", "amazon/nova-lite-1.0", "amazon/nova-micro-1.0", "amazon/nova-premier", "amazon/nova-pro-1.0", "anthropic/claude-3-haiku", "anthropic/claude-3.5-haiku", "anthropic/claude-3.7-sonnet", "anthropic/claude-fable-5", "anthropic/claude-fable-5.1", "anthropic/claude-haiku-4.5", "anthropic/claude-opus-4", "anthropic/claude-opus-4.1", "anthropic/claude-opus-4.5", "anthropic/claude-opus-4.6", "anthropic/claude-opus-4.7", "anthropic/claude-opus-4.8", "anthropic/claude-opus-5", "anthropic/claude-sonnet-4", "anthropic/claude-sonnet-4.5", "anthropic/claude-sonnet-4.6", "anthropic/claude-sonnet-5", "arcee-ai/trinity-large", "arcee-ai/trinity-large-thinking", "arcee-ai/trinity-mini", "baai/bge-m3", "baai/bge-reranker-v2-m3", "baidu/cobuddy", "baidu/ernie-4.5-0.3b", "baidu/ernie-4.5-21b-a3b", "baidu/ernie-4.5-300b-a47b", "baidu/ernie-4.5-turbo", "baidu/ernie-4.5-vl-28b-a3b", "baidu/ernie-4.5-vl-424b-a47b", "baidu/ernie-5.0", "baidu/ernie-5.1", "baidu/ernie-x1.1", "black-forest-labs/flux-1-dev", "black-forest-labs/flux-1-kontext-max", "black-forest-labs/flux-1-kontext-pro", "black-forest-labs/flux-1-schnell", "black-forest-labs/flux-1.1-pro", "black-forest-labs/flux-1.1-pro-ultra", "black-forest-labs/flux-2-dev", "black-forest-labs/flux-2-flex", "black-forest-labs/flux-2-klein-4b", "black-forest-labs/flux-2-klein-9b", "black-forest-labs/flux-2-max", "black-forest-labs/flux-2-pro", "black-forest-labs/flux-3-video", "bytedance/seed-1.6", "bytedance/seed-1.6-2025-06-15", "bytedance/seed-1.6-2025-09-15", "bytedance/seed-1.6-2025-10-15", "bytedance/seed-1.6-250915", "bytedance/seed-1.6-flash", "bytedance/seed-1.6-flash-2025-06-15", "bytedance/seed-1.6-flash-2025-07-15", "bytedance/seed-1.6-flash-2025-08-28", "bytedance/seed-1.6-flash-250715", "bytedance/seed-1.8", "bytedance/seed-1.8-2025-12-28", "bytedance/seed-2.0-code-preview-2026-02-15", "bytedance/seed-2.0-lite", "bytedance/seed-2.0-lite-2026-04-28", "bytedance/seed-2.0-lite-260428", "bytedance/seed-2.0-mini", "bytedance/seed-2.0-mini-2026-04-28", "bytedance/seed-2.0-mini-260428", "bytedance/seed-2.0-pro", "bytedance/seed-2.1-turbo", "bytedance/seed-oss-36b-instruct", "bytedance/seed-translation", "bytedance/seedance-1.5-pro", "bytedance/seedance-2.0", "bytedance/seedance-2.0-fast", "bytedance/seedance-2.0-mini-260615", "bytedance/seedream-5.0-pro", "bytedance/ui-tars-1.5-7b", "cohere/command-a", "cohere/command-r", "cohere/command-r-7b", "cohere/command-r-plus", "cohere/command-r7b", "cohere/embed-english-v3", "cohere/embed-multilingual-v3", "cohere/embed-v4", "cohere/parse-v5.0", "cohere/rerank-v3.5", "cohere/rerank-v4.0-fast", "cohere/rerank-v4.0-pro", "crofai/greg-1-mini", "crofai/greg-2-super", "crofai/greg-2-ultra", "crofai/greg-rp", "deepseek/deepseek-ocr", "deepseek/deepseek-ocr-2", "deepseek/deepseek-r1", "deepseek/deepseek-r1-0528", "deepseek/deepseek-r1-2025-05-28", "deepseek/deepseek-r1-distill-llama-70b", "deepseek/deepseek-r1-turbo", "deepseek/deepseek-v3", "deepseek/deepseek-v3-0324", "deepseek/deepseek-v3-2025-03-24", "deepseek/deepseek-v3-turbo", "deepseek/deepseek-v3.1", "deepseek/deepseek-v3.1-terminus", "deepseek/deepseek-v3.2", "deepseek/deepseek-v3.2-exp", "deepseek/deepseek-v4-flash", "deepseek/deepseek-v4-flash-0731", "deepseek/deepseek-v4-flash-vision-exp", "deepseek/deepseek-v4-pro", "deepseek/deepseek-v4-pro-0813", "deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-beta", "deepseek/deepseek-v4.1-flash-preview", "early-access/ea-29b-a4b", "eleven-labs/eleven-flash-v2", "eleven-labs/eleven-flash-v2.5", "eleven-labs/eleven-multilingual-v2", "eleven-labs/eleven-turbo-v2", "eleven-labs/eleven-turbo-v2.5", "eleven-labs/eleven-v3", "eleven-labs/eleven-v4", "eleven-labs/eleven-v4-turbo", "eleven-labs/music", "eleven-labs/scribe-v2", "essential-ai/rnj-1", "google/embeddinggemma-300m", "google/gemini-2.5-flash", "google/gemini-2.5-flash-image", "google/gemini-2.5-flash-lite", "google/gemini-2.5-pro", "google/gemini-3-flash-preview", "google/gemini-3-pro-image", "google/gemini-3.1-flash-image", "google/gemini-3.1-flash-lite", "google/gemini-3.1-flash-lite-image", "google/gemini-3.1-flash-live-preview", "google/gemini-3.1-flash-tts-preview", "google/gemini-3.1-pro-preview", "google/gemini-3.1-pro-preview-customtools", "google/gemini-3.5-flash", "google/gemini-3.5-flash-lite", "google/gemini-3.5-transcribe", "google/gemini-3.6-flash", "google/gemini-3.7-flash", "google/gemini-3.8-flash", "google/gemini-embedding-001", "google/gemini-embedding-2", "google/gemini-robotics-er-2-preview", "google/gemma-3-12b", "google/gemma-3-27b", "google/gemma-3-27b-it", "google/gemma-3-4b", "google/gemma-4-12b", "google/gemma-4-26b-a4b", "google/gemma-4-26b-a4b-it", "google/gemma-4-26b-a4b:free", "google/gemma-4-31b", "google/gemma-4-31b-it", "google/gemma-4-31b:free", "google/imagen-4.0-preview", "google/lyria-3-clip-preview", "google/lyria-3-pro-preview", "google/lyria-4", "google/veo-3.1", "google/veo-3.1-fast", "google/veo-3.1-fast-preview", "google/veo-3.1-lite-preview", "google/veo-3.1-preview", "hexgrad/kokoro-82m", "ibm/granite-4.1-8b", "ibm/granite-4.2-30b", "ibm/granite-4.2-3b", "ibm/granite-4.2-8b", "inception/mercury-2", "inception/mercury-2.5", "inception/mercury-edit-2", "inclusionai/ling-2.6-1t", "inclusionai/ling-2.6-flash", "inclusionai/ling-3.0-flash", "inclusionai/ling-3.0-flash-fin", "inclusionai/ling-3.0-flash-sante", "inclusionai/ling-3.0-flash-vl", "inclusionai/ling-flash-2.0", "inclusionai/ring-2.6-1t", "inclusionai/ring-flash-2.0", "inflection/inflection-3-pi", "inflection/inflection-3-productivity", "jetbrains/mellum2-12b-a2.5b", "kwaipilot/kat-coder-air-v2.5", "kwaipilot/kat-coder-pro", "kwaipilot/kat-coder-pro-v2", "kwaipilot/kat-coder-pro-v2.5", "lightricks/ltx-2.3-fast", "lightricks/ltx-2.3-pro", "lightricks/ltx-2.5-fast", "lightricks/ltx-2.5-pro", "liquid-ai/lfm-2-24b-a2b", "liquid-ai/lfm-2.5-8b-a1b", "ltx-2-3-fast", "ltx-2-3-pro", "ltx-2-5-fast", "ltx-2-5-pro", "medaibase/antangelmed", "meituan/longcat-2.0", "meituan/longcat-flash-lite", "meta/llama-3.1-70b", "meta/llama-3.1-8b", "meta/llama-3.2-3b", "meta/llama-3.3-70b", "meta/llama-3.3-70b-instruct", "meta/llama-4-maverick", "meta/llama-4-scout", "meta/llama-guard-4-12b", "meta/llama-prompt-guard-2-22m", "meta/llama-prompt-guard-2-86m", "meta/muse-glimmer-30b", "meta/muse-image-1.0", "meta/muse-spark-1.2", "meta/muse-spark-1.2-contributor", "meta/muse-spark-1.3", "meta/muse-spark-1.3-contributor", "meta/muse-voice-transcribe-1.0", "microsoft/phi-4", "microsoft/wizardlm-2-8x22b", "mindai/macaron-v1-tall", "mindai/macaron-v1-venti", "minimax/h3", "minimax/hailuo-02", "minimax/hailuo-2.3", "minimax/hailuo-2.3-fast", "minimax/image-01", "minimax/m2-her", "minimax/minimax-m1-80k", "minimax/minimax-m2", "minimax/minimax-m2-her", "minimax/minimax-m2.1", "minimax/minimax-m2.5", "minimax/minimax-m2.5-highspeed", "minimax/minimax-m2.7", "minimax/minimax-m3", "minimax/music-2.6", "minimax/music-3.0", "minimax/speech-2.6-hd", "minimax/speech-2.6-turbo", "minimax/speech-2.8-hd", "minimax/speech-2.8-turbo", "minimax/speech-2.8:free", "mistral/codestral", "mistral/codestral-embed", "mistral/devstral-2", "mistral/devstral-2.0", "mistral/devstral-medium-1.0", "mistral/devstral-small-1.1", "mistral/leanstral-1.5:free", "mistral/magistral-medium-1.2", "mistral/magistral-small-1.2", "mistral/ministral-3-14b", "mistral/ministral-3-3b", "mistral/ministral-3-8b", "mistral/ministral-3.0-14b", "mistral/ministral-3.0-3b", "mistral/ministral-3.0-8b", "mistral/mistral-embed", "mistral/mistral-large-2.0", "mistral/mistral-large-2.1", "mistral/mistral-large-3", "mistral/mistral-large-3.0", "mistral/mistral-medium-3.0", "mistral/mistral-medium-3.1", "mistral/mistral-medium-3.5", "mistral/mistral-moderation-2", "mistral/mistral-nemo", "mistral/mistral-nemo-12b", "mistral/mistral-nemo-2407", "mistral/mistral-small-24b-2501", "mistral/mistral-small-3.2", "mistral/mistral-small-3.2-24b-instruct", "mistral/mistral-small-4", "mistral/ocr-3", "mistral/ocr-4", "mistral/ocr-4.1", "mistral/pixtral-large", "mistral/voxtral-mini", "mistral/voxtral-mini-transcribe-2", "mistral/voxtral-small", "moonshotai/kimi-k2", "moonshotai/kimi-k2-0905", "moonshotai/kimi-k2-2025-07-11", "moonshotai/kimi-k2-thinking", "moonshotai/kimi-k2.5", "moonshotai/kimi-k2.6", "moonshotai/kimi-k2.7-code", "moonshotai/kimi-k2.7-code-highspeed", "moonshotai/kimi-k3", "moonshotai/kimi-k3-fast", "morph/morph-compactor", "morph/morph-v3-fast", "morph/morph-v3-large", "morph/morph-warp-grep-v2.1", "nex-agi/deepseek-v3.1-nex-n1", "nous/hermes-3-llama-3.1-405b", "nous/hermes-3-llama-3.1-70b", "nous/hermes-4-405b", "nousresearch/hermes-3-llama-3.1-70b", "nousresearch/hermes-4-405b", "nvidia/nemotron-3-nano-30b-a3b", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning", "nvidia/nemotron-nano-12b-v2-vl", "nvidia/nemotron-nano-9b-v2", "nvidia/nvidia-nemotron-3-nano-30b-a3b", "nvidia/nvidia-nemotron-nano-12b-v2-vl", "nvidia/riva-tts-de-de", "nvidia/riva-tts-en-us", "nvidia/riva-tts-es-es", "nvidia/riva-tts-it-it", "openai/babbage-002", "openai/chat-latest", "openai/chatgpt-4o", "openai/davinci-002", "openai/gpt-3.5-turbo-0613", "openai/gpt-3.5-turbo-16k", "openai/gpt-3.5-turbo-2023-03-21", "openai/gpt-3.5-turbo-2023-11-06", "openai/gpt-4", "openai/gpt-4-2023-06-13", "openai/gpt-4.1", "openai/gpt-4.1-mini", "openai/gpt-4.1-nano", "openai/gpt-4o", "openai/gpt-4o-2024-05-13", "openai/gpt-4o-2024-08-06", "openai/gpt-4o-2024-11-20", "openai/gpt-4o-mini", "openai/gpt-4o-mini-transcribe", "openai/gpt-4o-mini-tts", "openai/gpt-4o-transcribe", "openai/gpt-5", "openai/gpt-5-mini", "openai/gpt-5-nano", "openai/gpt-5-pro", "openai/gpt-5.1", "openai/gpt-5.2", "openai/gpt-5.2-codex", "openai/gpt-5.2-pro", "openai/gpt-5.3-codex", "openai/gpt-5.4", "openai/gpt-5.4-mini", "openai/gpt-5.4-nano", "openai/gpt-5.4-pro", "openai/gpt-5.5", "openai/gpt-5.5-pro", "openai/gpt-5.6-luna", "openai/gpt-5.6-luna-pro", "openai/gpt-5.6-sol", "openai/gpt-5.6-sol-pro", "openai/gpt-5.6-terra", "openai/gpt-5.6-terra-pro", "openai/gpt-6-astra", "openai/gpt-6-astra-pro", "openai/gpt-image-1", "openai/gpt-image-1-mini", "openai/gpt-image-1.5", "openai/gpt-image-2", "openai/gpt-image-2.5-flare", "openai/gpt-image-2.5-sunburst", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-120b", "openai/gpt-oss-safeguard-20b", "openai/gpt-realtime", "openai/gpt-realtime-1.5", "openai/gpt-realtime-2", "openai/gpt-realtime-2.1", "openai/gpt-realtime-2.1-mini", "openai/gpt-transcribe", "openai/o1", "openai/o1-mini", "openai/o1-pro", "openai/o3", "openai/o3-mini", "openai/o3-pro", "openai/o4-mini", "openai/omni-moderation", "openai/sora-2", "openai/sora-2-pro", "openai/text-embedding-3-large", "openai/text-embedding-3-small", "openai/text-embedding-ada-002", "openai/whisper-1", "openai/whisper-large-v3", "openai/whisper-large-v3-turbo", "opencompass/compassjudger-1-32b-instruct", "perplexity/pplx-embed-v1-0.6b", "perplexity/pplx-embed-v1-4b", "phaseo/auto", "phaseo/free", "poolside/laguna-m.1:free", "poolside/laguna-s-2.1:free", "poolside/laguna-xs-2.1:free", "qwen/qvq-max", "qwen/qwen-flash", "qwen/qwen-flash-character", "qwen/qwen-image", "qwen/qwen-image-edit", "qwen/qwen-image-edit-2025-10-30", "qwen/qwen-image-edit-2025-12-15", "qwen/qwen-image-edit-max", "qwen/qwen-image-max", "qwen/qwen-image-plus", "qwen/qwen-max", "qwen/qwen-mt-flash", "qwen/qwen-mt-lite", "qwen/qwen-mt-plus", "qwen/qwen-mt-turbo", "qwen/qwen-plus-2025-01-25", "qwen/qwen-plus-2025-04-28", "qwen/qwen-plus-2025-07-14", "qwen/qwen-plus-2025-07-28", "qwen/qwen-plus-2025-09-11", "qwen/qwen-plus-2025-12-01", "qwen/qwen-plus-character", "qwen/qwen-turbo-2024-11-01", "qwen/qwen-turbo-2025-04-28", "qwen/qwen-vl-max-2025-04-08", "qwen/qwen-vl-max-2025-08-13", "qwen/qwen-vl-plus-2025-01-25", "qwen/qwen-vl-plus-2025-05-07", "qwen/qwen-vl-plus-2025-08-15", "qwen/qwen2.5-14b", "qwen/qwen2.5-14b-1m", "qwen/qwen2.5-32b", "qwen/qwen2.5-72b", "qwen/qwen2.5-7b", "qwen/qwen2.5-7b-1m", "qwen/qwen2.5-coder-7b", "qwen/qwen2.5-vl-32b", "qwen/qwen2.5-vl-32b-instruct", "qwen/qwen2.5-vl-72b", "qwen/qwen2.5-vl-72b-instruct", "qwen/qwen2.5-vl-7b", "qwen/qwen3-0.6b", "qwen/qwen3-1.7b", "qwen/qwen3-14b", "qwen/qwen3-235b-a22b", "qwen/qwen3-235b-a22b-2507", "qwen/qwen3-235b-a22b-instruct-2507", "qwen/qwen3-235b-a22b-thinking-2507", "qwen/qwen3-30b-a3b", "qwen/qwen3-30b-a3b-2507", "qwen/qwen3-30b-a3b-instruct-2507", "qwen/qwen3-30b-a3b-thinking-2507", "qwen/qwen3-32b", "qwen/qwen3-4b", "qwen/qwen3-8b", "qwen/qwen3-asr-0.6b", "qwen/qwen3-asr-1.7b", "qwen/qwen3-coder", "qwen/qwen3-coder-30b-a3b", "qwen/qwen3-coder-480b-a35b", "qwen/qwen3-coder-flash", "qwen/qwen3-coder-next", "qwen/qwen3-coder-plus-2025-07-22", "qwen/qwen3-coder-plus-2025-09-23", "qwen/qwen3-embedding-0.6b", "qwen/qwen3-embedding-4b", "qwen/qwen3-embedding-8b", "qwen/qwen3-max", "qwen/qwen3-max-2025-09-23", "qwen/qwen3-max-2026-01-23", "qwen/qwen3-max-preview", "qwen/qwen3-max-thinking", "qwen/qwen3-next-80b", "qwen/qwen3-next-80b-a3b", "qwen/qwen3-next-80b-a3b-instruct", "qwen/qwen3-next-80b-a3b-thinking", "qwen/qwen3-omni-30b-a3b", "qwen/qwen3-omni-30b-a3b-thinking", "qwen/qwen3-reranker", "qwen/qwen3-reranker-0.6b", "qwen/qwen3-reranker-4b", "qwen/qwen3-reranker-8b", "qwen/qwen3-tts", "qwen/qwen3-tts-voicedesign", "qwen/qwen3-vl-235b-a22b", "qwen/qwen3-vl-235b-a22b-instruct", "qwen/qwen3-vl-235b-a22b-thinking", "qwen/qwen3-vl-30b-a3b", "qwen/qwen3-vl-30b-a3b-instruct", "qwen/qwen3-vl-30b-a3b-thinking", "qwen/qwen3-vl-32b-instruct", "qwen/qwen3-vl-32b-thinking", "qwen/qwen3-vl-8b", "qwen/qwen3-vl-8b-instruct", "qwen/qwen3-vl-8b-thinking", "qwen/qwen3-vl-flash-2025-10-15", "qwen/qwen3-vl-flash-2026-01-22", "qwen/qwen3-vl-plus-2025-09-23", "qwen/qwen3-vl-plus-2025-12-19", "qwen/qwen3.5-122b-a10b", "qwen/qwen3.5-27b", "qwen/qwen3.5-35b-a3b", "qwen/qwen3.5-397b-a17b", "qwen/qwen3.5-9b", "qwen/qwen3.5-flash", "qwen/qwen3.5-livetranslate-flash-realtime-2026-05-19", "qwen/qwen3.5-plus", "qwen/qwen3.5-plus-2026-02-15", "qwen/qwen3.5-plus-2026-04-20", "qwen/qwen3.6-27b", "qwen/qwen3.6-35b-a3b", "qwen/qwen3.6-flash", "qwen/qwen3.6-max-preview", "qwen/qwen3.6-plus", "qwen/qwen3.7-max", "qwen/qwen3.7-max-2026-05-17", "qwen/qwen3.7-plus", "qwen/qwen3.7-plus-2026-05-26", "qwen/qwen3.8-2.4t-a95b", "qwen/qwen3.8-27b", "qwen/qwen3.8-flash", "qwen/qwen3.8-max", "qwen/qwen3.8-max-0902", "qwen/qwq-32b", "qwen/qwq-plus", "qwen/text-embedding-v3", "qwen/text-embedding-v4", "qwen/wan2.7-t2v", "qwen/wan3.0-video", "qwen/wan3.0-video-prime", "reka-edge", "reka-edge-2603", "reka-flash", "reka-flash-research", "reka/reka-edge", "reka/reka-edge-2603", "reka/reka-flash", "reka/reka-flash-research", "relace/relace-rank", "relace/relace-search", "sakana/fugu-ultra", "sakana/namazu", "spacex-ai/grok-4.20", "spacex-ai/grok-4.20-multi-agent-beta", "spacex-ai/grok-4.20-multi-agent-beta-0309", "spacex-ai/grok-4.3", "spacex-ai/grok-4.5", "spacex-ai/grok-4.6", "spacex-ai/grok-build-0.1", "spacex-ai/grok-imagine-image", "spacex-ai/grok-imagine-image-2.0", "spacex-ai/grok-imagine-video", "spacex-ai/grok-imagine-video-1.5", "spacex-ai/grok-transcribe", "spacex-ai/grok-tts", "spacex-ai/grok-voice-think-fast-2.0", "stability-ai/stable-diffusion-xl-base-1.0", "stepfun/step-1-32k", "stepfun/step-1-8k", "stepfun/step-1o-audio", "stepfun/step-1o-turbo-vision", "stepfun/step-1o-vision-32k", "stepfun/step-1v-32k", "stepfun/step-1v-8k", "stepfun/step-1x-edit", "stepfun/step-1x-medium", "stepfun/step-2-16k", "stepfun/step-2-16k-exp", "stepfun/step-2-mini", "stepfun/step-2x-large", "stepfun/step-3", "stepfun/step-3.5-flash", "stepfun/step-3.7-flash", "stepfun/step-asr", "stepfun/step-asr-1.1-stream", "stepfun/step-audio-2", "stepfun/step-audio-r1.1", "stepfun/step-image-edit-2", "stepfun/step-r1-v-mini", "stepfun/step-tts-2", "stepfun/step-tts-mini", "stepfun/stepaudio-2-asr-pro", "stepfun/stepaudio-2.5-asr", "stepfun/stepaudio-2.5-tts", "tencent/hunyuan-a13b-instruct", "tencent/hy3", "tencent/hy3-preview", "tencent/hy3:free", "tencent/hy4-preview", "thedrummer/cydonia-24b-v4.1", "thedrummer/skyfall-36b-v2", "thinking-machines/inkling", "thinking-machines/inkling-small", "upstage/document-ocr", "upstage/document-parse", "upstage/solar-embedding-1-large-passage", "upstage/solar-embedding-1-large-query", "upstage/solar-embedding-2-passage", "upstage/solar-embedding-2-query", "upstage/solar-mini", "upstage/solar-pro-2", "upstage/solar-pro-3", "upstage/solar-pro-4", "venice/gemma-4-uncensored", "venice/venice-role-play-uncensored", "venice/venice-uncensored-1.2", "voyage/rerank-1", "voyage/rerank-2", "voyage/rerank-2-lite", "voyage/rerank-2.5", "voyage/rerank-2.5-lite", "voyage/rerank-lite-1", "voyage/voyage-01", "voyage/voyage-02", "voyage/voyage-2", "voyage/voyage-3", "voyage/voyage-3-large", "voyage/voyage-3-lite", "voyage/voyage-3.5", "voyage/voyage-3.5-lite", "voyage/voyage-4", "voyage/voyage-4-large", "voyage/voyage-4-lite", "voyage/voyage-code-2", "voyage/voyage-code-3", "voyage/voyage-code-4", "voyage/voyage-context-3", "voyage/voyage-finance-2", "voyage/voyage-large-2", "voyage/voyage-large-2-instruct", "voyage/voyage-law-2", "voyage/voyage-lite-01", "voyage/voyage-lite-01-instruct", "voyage/voyage-lite-02-instruct", "voyage/voyage-multilingual-2", "voyage/voyage-multimodal-3", "voyage/voyage-multimodal-3.5", "x-ai/grok-voice-think-fast-2.0", "xiaomi/mimo-v2.5", "xiaomi/mimo-v2.5-asr", "xiaomi/mimo-v2.5-pro", "xiaomi/mimo-v2.5-pro-ultraspeed", "xiaomi/mimo-v2.5-tts-voiceclone:free", "xiaomi/mimo-v2.5-tts-voicedesign:free", "xiaomi/mimo-v2.5-tts:free", "z-ai/autoglm-phone-9b-multilingual", "z-ai/glm-4-32b", "z-ai/glm-4.5", "z-ai/glm-4.5-air", "z-ai/glm-4.5-air-x", "z-ai/glm-4.5-x", "z-ai/glm-4.5v", "z-ai/glm-4.6", "z-ai/glm-4.6v", "z-ai/glm-4.6v-flash", "z-ai/glm-4.7", "z-ai/glm-4.7-flash", "z-ai/glm-4.7-flash-heretic", "z-ai/glm-5", "z-ai/glm-5-turbo", "z-ai/glm-5.1", "z-ai/glm-5.2", "z-ai/glm-5.3", "z-ai/glm-5.3-flash", "z-ai/glm-5v-turbo", "zai-org/glm-4.5-air", "zai/glm-5"]
 
 class LeakedKeyReportRequest(TypedDict):
 	comment: NotRequired[str]
@@ -1851,7 +1987,12 @@ class LegacyDecisionBoxQuestion(TypedDict):
 	instructions: Union[str, OcrResponse, List[Any]]
 	type: Literal["box"]
 
+class LegacyDecisionLocateQuestion(TypedDict):
+	instructions: str
+	type: Literal["locate"]
+
 class LegacyDecisionsRequest(TypedDict):
+	audio: NotRequired[List[str]]
 	debug: NotRequired[DebugOptions]
 	echo_upstream_request: NotRequired[bool]
 	images: NotRequired[List[Union[str, DecisionImage]]]
@@ -1875,6 +2016,18 @@ class LegacyDecisionsResponse(TypedDict):
 class ListFilesResponse(TypedDict):
 	data: NotRequired[List[FileResponse]]
 	object: NotRequired[str]
+
+class LiveSessionStatus(TypedDict):
+	billing: NotRequired[OcrResponse]
+	ended: NotRequired[Optional[OcrResponse]]
+	expires_at: NotRequired[Optional[str]]
+	id: NotRequired[str]
+	model: NotRequired[str]
+	session_id: NotRequired[str]
+	standby: NotRequired[Optional[bool]]
+	status: NotRequired[str]
+	transport: NotRequired[Dict[str, Any]]
+	warnings: NotRequired[List[OcrResponse]]
 
 class ManagementKeyCollectionResponse(TypedDict):
 	data: List[ManagementKeyRuntime]
@@ -2031,6 +2184,7 @@ class ModelEndpointCapability(TypedDict):
 	routing: Dict[str, Any]
 	status: Literal["active", "coming_soon", "inactive"]
 	status_reason: Literal["active", "preview_only", "gated", "access_limited", "region_limited", "project_limited", "paused", "soft_blocked", "deranked", "deranked_lvl1", "deranked_lvl2", "deranked_lvl3", "internal_testing", "scheduled", "coming_soon", "provider_disabled", "model_disabled", "capability_disabled", "provider_not_ready", "provider_inactive", "inactive", "retired"]
+	trusted_execution: bool
 
 class ModelEndpointsResponse(TypedDict):
 	availability_mode: Literal["active", "all"]
@@ -2127,6 +2281,7 @@ class MusicGenerateRequest(TypedDict):
 	echo_upstream_request: NotRequired[bool]
 	elevenlabs: NotRequired[Dict[str, Any]]
 	format: NotRequired[Literal["mp3", "wav", "ogg", "aac"]]
+	input_audio: NotRequired[Dict[str, Any]]
 	model: str
 	models: NotRequired[List[str]]
 	prompt: NotRequired[str]
@@ -2135,6 +2290,7 @@ class MusicGenerateRequest(TypedDict):
 
 class MusicGenerateResponse(TypedDict):
 	audio_base64: NotRequired[str]
+	audio_mime_type: NotRequired[str]
 	audio_url: NotRequired[str]
 	id: str
 	model: str
@@ -2370,6 +2526,9 @@ class OcrRequest(TypedDict):
 class OcrResponse(TypedDict):
 	pass
 
+class OpenAIClockToolDefinition(TypedDict):
+	type: Literal["clock"]
+
 class OpenAIDecisionChoiceQuestion(TypedDict):
 	choices: List[Dict[str, Any]]
 	instructions: str
@@ -2392,12 +2551,12 @@ class OpenAIDecisionsRequest(TypedDict):
 	models: NotRequired[List[str]]
 	provider: NotRequired[ProviderRoutingOptions]
 	provider_options: NotRequired[DecisionProviderOptions]
-	questions: List[Union[DecisionPredicateQuestion, OpenAIDecisionChoiceQuestion, OpenAIDecisionScoreQuestion, DecisionBoxQuestion]]
+	questions: List[Union[DecisionPredicateQuestion, OpenAIDecisionChoiceQuestion, OpenAIDecisionScoreQuestion, DecisionBoxQuestion, DecisionLocateQuestion]]
 	routing: NotRequired[ProviderRoutingOptions]
 	safety_identifier: NotRequired[Optional[str]]
 
 class OpenAIDecisionsResponse(TypedDict):
-	answers: List[Union[DecisionPredicateAnswer, DecisionChoiceAnswer, DecisionScoreAnswer, DecisionRefusalAnswer, DecisionBoxAnswer]]
+	answers: List[Union[DecisionPredicateAnswer, DecisionChoiceAnswer, DecisionScoreAnswer, DecisionRefusalAnswer, DecisionBoxAnswer, DecisionLocateAnswer]]
 	meta: NotRequired[OcrResponse]
 	model: str
 	request_id: NotRequired[Optional[str]]
@@ -2419,6 +2578,10 @@ class OpenAIReasoningConfig(TypedDict):
 	max_tokens: NotRequired[int]
 	mode: NotRequired[Literal["standard", "pro"]]
 	summary: NotRequired[Literal["auto", "concise", "detailed"]]
+
+class OpenAIVideoReadToolDefinition(TypedDict):
+	execution: Literal["server", "client"]
+	type: Literal["video_read"]
 
 class OpenAIWebSearchToolDefinition(TypedDict):
 	filters: NotRequired[Dict[str, Any]]
@@ -2874,6 +3037,7 @@ class ProviderOptions(TypedDict):
 	anthropic: NotRequired[Dict[str, Any]]
 	google: NotRequired[Dict[str, Any]]
 	openai: NotRequired[Dict[str, Any]]
+	scaledown: NotRequired[Dict[str, Any]]
 	xai: NotRequired[Dict[str, Any]]
 
 class ProviderRoutingOptions(TypedDict):
@@ -2889,10 +3053,12 @@ class ProviderRoutingOptions(TypedDict):
 	preferred_min_throughput: NotRequired[Union[float, Dict[str, Any]]]
 	quantizations: NotRequired[Optional[List[str]]]
 	require_parameters: NotRequired[Optional[bool]]
+	require_trusted_execution: NotRequired[Optional[bool]]
 	require_zero_data_retention: NotRequired[Optional[bool]]
 	required_data_region: NotRequired[Optional[str]]
 	required_execution_region: NotRequired[Optional[str]]
 	sort: NotRequired[Union[str, OcrResponse]]
+	tee: NotRequired[Optional[bool]]
 	zdr: NotRequired[Optional[bool]]
 
 class ProvisioningKey(TypedDict):
@@ -3038,14 +3204,29 @@ class ResponseHealingPlugin(TypedDict):
 	mode: NotRequired[Literal["safe", "strict"]]
 
 class ResponsesInputItem(TypedDict):
+	audio_url: NotRequired[str]
+	call_id: NotRequired[str]
+	compression: NotRequired[float]
 	content: NotRequired[Union[str, List[Dict[str, Any]], Dict[str, Any]]]
+	current_time: NotRequired[str]
+	deadline: NotRequired[str]
 	encrypted_content: NotRequired[str]
-	format: NotRequired[Literal["anthropic-claude-v1", "openai-responses-v1", "azure-openai-responses-v1", "xai-responses-v1", "google-gemini-v1"]]
+	end_seconds: NotRequired[float]
+	execution: NotRequired[Literal["server", "client"]]
+	file_id: NotRequired[str]
+	format: NotRequired[Union[Literal["anthropic-claude-v1", "openai-responses-v1", "azure-openai-responses-v1", "xai-responses-v1", "google-gemini-v1", "subquadratic-v1"], Dict[str, Any]]]
+	frames: NotRequired[OcrResponse]
 	id: NotRequired[str]
+	modalities: NotRequired[List[str]]
+	output: NotRequired[Union[str, OcrResponse, List[OcrResponse]]]
+	reason: NotRequired[str]
 	role: NotRequired[Literal["user", "assistant", "system", "developer"]]
 	signature: NotRequired[str]
+	start_seconds: NotRequired[float]
+	status: NotRequired[str]
 	summary: NotRequired[List[ResponsesReasoningSummaryPart]]
 	type: NotRequired[str]
+	video_id: NotRequired[str]
 
 class ResponsesOutputAudioPart(TypedDict):
 	audio_url: NotRequired[Dict[str, Any]]
@@ -3065,18 +3246,38 @@ class ResponsesOutputImagePart(TypedDict):
 class ResponsesOutputItem(TypedDict):
 	arguments: NotRequired[str]
 	call_id: NotRequired[str]
+	compression: NotRequired[float]
 	content: NotRequired[List[Union[ResponsesOutputTextPart, ResponsesReasoningTextPart, ResponsesOutputImagePart, ResponsesOutputAudioPart]]]
+	current_time: NotRequired[str]
+	deadline: NotRequired[str]
 	encrypted_content: NotRequired[str]
+	end_seconds: NotRequired[float]
+	execution: NotRequired[Literal["server", "client"]]
+	frames: NotRequired[OcrResponse]
 	id: NotRequired[str]
+	modalities: NotRequired[List[str]]
 	name: NotRequired[str]
+	output: NotRequired[Union[str, OcrResponse]]
+	reason: NotRequired[str]
 	role: NotRequired[str]
+	start_seconds: NotRequired[float]
+	status: NotRequired[str]
 	summary: NotRequired[List[ResponsesReasoningSummaryPart]]
 	type: NotRequired[str]
+	video_id: NotRequired[str]
 
 class ResponsesOutputTextPart(TypedDict):
 	annotations: NotRequired[List[Dict[str, Any]]]
 	text: str
 	type: Literal["output_text"]
+
+class ResponsesReasoningConfig(TypedDict):
+	effort: NotRequired[Optional[Literal["none", "instant", "minimal", "low", "medium", "high", "xhigh", "max"]]]
+	enabled: NotRequired[bool]
+	experimental: NotRequired[Dict[str, Any]]
+	max_tokens: NotRequired[int]
+	mode: NotRequired[Literal["standard", "pro"]]
+	summary: NotRequired[Literal["auto", "concise", "detailed"]]
 
 class ResponsesReasoningSummaryPart(TypedDict):
 	text: str
@@ -3088,6 +3289,7 @@ class ResponsesReasoningTextPart(TypedDict):
 
 class ResponsesRequest(TypedDict):
 	background: NotRequired[bool]
+	background_options: NotRequired[Dict[str, Any]]
 	cache_control: NotRequired[CacheControl]
 	debug: NotRequired[DebugOptions]
 	echo_upstream_request: NotRequired[bool]
@@ -3110,7 +3312,7 @@ class ResponsesRequest(TypedDict):
 	prompt_cache_retention: NotRequired[Literal["in_memory", "24h"]]
 	provider: NotRequired[ProviderRoutingOptions]
 	provider_options: NotRequired[ProviderOptions]
-	reasoning: NotRequired[OpenAIReasoningConfig]
+	reasoning: NotRequired[ResponsesReasoningConfig]
 	safety_identifier: NotRequired[Optional[str]]
 	service_tier: NotRequired[Optional[Literal["standard", "default", "fast", "ultrafast", "priority", "flex", "batch", "auto", "scale"]]]
 	session_id: NotRequired[str]
@@ -3119,13 +3321,15 @@ class ResponsesRequest(TypedDict):
 	temperature: NotRequired[float]
 	text: NotRequired[Dict[str, Any]]
 	tool_choice: NotRequired[Union[Literal["auto", "none", "required", "phaseo:datetime", "phaseo:web_search", "phaseo:web_fetch", "phaseo:subagent", "phaseo:fusion", "phaseo:search_models", "gateway:datetime", "gateway:web_search", "gateway:web_fetch"], Dict[str, Any]]]
-	tools: NotRequired[List[Union[FunctionToolDefinition, GatewayDatetimeToolDefinition, GatewayWebSearchToolDefinition, GatewayWebFetchToolDefinition, SubagentToolDefinition, FusionToolDefinition, SearchModelsToolDefinition, OpenAIWebSearchToolDefinition]]]
+	tools: NotRequired[List[Union[Union[FunctionToolDefinition, GatewayDatetimeToolDefinition, GatewayWebSearchToolDefinition, GatewayWebFetchToolDefinition, SubagentToolDefinition, FusionToolDefinition, SearchModelsToolDefinition, OpenAIWebSearchToolDefinition], OpenAIVideoReadToolDefinition, OpenAIClockToolDefinition]]]
 	top_p: NotRequired[float]
 	truncation: NotRequired[Literal["auto", "disabled"]]
 	usage: NotRequired[bool]
 	user: NotRequired[str]
+	webhook: NotRequired[Dict[str, Any]]
 
 class ResponsesResponse(TypedDict):
+	background: NotRequired[bool]
 	content: NotRequired[List[Dict[str, Any]]]
 	cost_cents: NotRequired[int]
 	cost_nanos: NotRequired[float]
@@ -3133,6 +3337,7 @@ class ResponsesResponse(TypedDict):
 	currency: NotRequired[str]
 	finish_reason: NotRequired[Optional[str]]
 	id: NotRequired[str]
+	incomplete_details: NotRequired[Optional[Dict[str, Any]]]
 	meta: NotRequired[OcrResponse]
 	model: NotRequired[str]
 	nativeResponseId: NotRequired[Optional[str]]
@@ -3143,10 +3348,12 @@ class ResponsesResponse(TypedDict):
 	provider: NotRequired[str]
 	provider_id: NotRequired[str]
 	role: NotRequired[str]
-	status: NotRequired[Literal["completed", "failed", "incomplete"]]
+	status: NotRequired[Literal["queued", "in_progress", "completed", "failed", "incomplete", "cancelled"]]
 	stop_reason: NotRequired[str]
 	type: NotRequired[str]
-	usage: NotRequired[Usage]
+	usage: NotRequired[Optional[Usage]]
+
+ResponsesTool = Union[Union["FunctionToolDefinition", "GatewayDatetimeToolDefinition", "GatewayWebSearchToolDefinition", "GatewayWebFetchToolDefinition", "SubagentToolDefinition", "FusionToolDefinition", "SearchModelsToolDefinition", "OpenAIWebSearchToolDefinition"], "OpenAIVideoReadToolDefinition", "OpenAIClockToolDefinition"]
 
 class SearchModelsToolDefinition(TypedDict):
 	parameters: NotRequired[Dict[str, Any]]
@@ -3433,6 +3640,30 @@ class TextModerationInput(TypedDict):
 
 TextToolChoice = Union[Literal["auto", "none", "required", "phaseo:datetime", "phaseo:web_search", "phaseo:web_fetch", "phaseo:subagent", "phaseo:fusion", "phaseo:search_models", "gateway:datetime", "gateway:web_search", "gateway:web_fetch"], Dict[str, Any]]
 
+class ThreeDContent(TypedDict):
+	format: Literal["glb"]
+	url: str
+
+class ThreeDGenerationRequest(TypedDict):
+	enable_pbr: NotRequired[bool]
+	face_count: NotRequired[int]
+	image_url: NotRequired[str]
+	images: NotRequired[List[ThreeDView]]
+	model: str
+	output_format: NotRequired[Literal["glb"]]
+	prompt: NotRequired[str]
+
+class ThreeDJob(TypedDict):
+	error: NotRequired[str]
+	expires_at: NotRequired[str]
+	id: str
+	model: str
+	status: Literal["queued", "in_progress", "completed", "failed", "expired"]
+
+class ThreeDView(TypedDict):
+	role: Literal["back_view", "left_view", "right_view"]
+	url: str
+
 class ToolCall(TypedDict):
 	function: Dict[str, Any]
 	id: str
@@ -3575,10 +3806,13 @@ class VideoListResponse(TypedDict):
 	object: NotRequired[str]
 
 class VideoModelCapability(TypedDict):
+	input_modalities: NotRequired[List[str]]
 	input_types: NotRequired[List[str]]
 	model: NotRequired[str]
 	name: NotRequired[str]
+	output_modalities: NotRequired[List[str]]
 	output_types: NotRequired[List[str]]
+	parameter_specs: NotRequired[ParameterSpecs]
 	pricing: NotRequired[OcrResponse]
 	providers: NotRequired[List[VideoModelProviderCapability]]
 	status: NotRequired[str]
@@ -3589,6 +3823,8 @@ class VideoModelCapability(TypedDict):
 
 class VideoModelProviderCapability(TypedDict):
 	id: NotRequired[str]
+	input_modalities: NotRequired[List[str]]
+	output_modalities: NotRequired[List[str]]
 	parameter_specs: NotRequired[ParameterSpecs]
 	supported_parameters: NotRequired[List[str]]
 	supported_parameters_detail: NotRequired[SupportedParameterDetails]
@@ -3614,7 +3850,7 @@ class WebFetchPlugin(TypedDict):
 	allowed_domains: NotRequired[List[str]]
 	blocked_domains: NotRequired[List[str]]
 	enabled: NotRequired[bool]
-	engine: NotRequired[Literal["auto", "native", "direct", "exa", "firecrawl", "parallel"]]
+	engine: NotRequired[Literal["auto", "native", "direct", "exa", "firecrawl", "parallel", "deepseek"]]
 	id: Literal["web-fetch"]
 	max_content_tokens: NotRequired[int]
 	max_uses: NotRequired[int]
@@ -3623,7 +3859,7 @@ class WebhookEndpoint(TypedDict):
 	createdAt: NotRequired[Optional[str]]
 	createdBy: NotRequired[Optional[str]]
 	deletedAt: NotRequired[Optional[str]]
-	events: List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]
+	events: List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]
 	hasSecret: bool
 	id: str
 	name: str
@@ -3633,7 +3869,7 @@ class WebhookEndpoint(TypedDict):
 	workspaceId: str
 
 class WebhookEndpointCreateRequest(TypedDict):
-	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]]
+	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]]
 	name: NotRequired[str]
 	url: str
 
@@ -3642,10 +3878,10 @@ class WebhookEndpointDeleteResponse(TypedDict):
 	id: str
 	object: Literal["webhook_endpoint"]
 
-WebhookEndpointEvent = Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]
+WebhookEndpointEvent = Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]
 
 class WebhookEndpointInput(TypedDict):
-	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]]
+	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]]
 	name: NotRequired[str]
 	url: NotRequired[str]
 
@@ -3675,19 +3911,20 @@ class WebhookEndpointTestResponse(TypedDict):
 	status_code: Optional[int]
 
 class WebhookEndpointUpdateRequest(TypedDict):
-	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired"]]]
+	events: NotRequired[List[Literal["job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired", "video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired", "batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired", "response.status_changed", "response.completed", "response.failed", "response.cancelled"]]]
 	name: NotRequired[str]
 	status: NotRequired[Literal["active", "disabled"]]
 	url: NotRequired[str]
 
 class WebSearchPlugin(TypedDict):
 	enabled: NotRequired[bool]
-	engine: NotRequired[Literal["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish"]]
+	engine: NotRequired[Literal["auto", "native", "exa", "firecrawl", "parallel", "perplexity", "tinyfish", "deepseek"]]
 	exclude_domains: NotRequired[List[str]]
 	id: Literal["web"]
 	include_domains: NotRequired[List[str]]
 	max_results: NotRequired[int]
 	max_uses: NotRequired[int]
+	mode: NotRequired[str]
 	search_context_size: NotRequired[Literal["low", "medium", "high"]]
 
 class WorkloadIdentityPolicy(TypedDict):
@@ -4253,6 +4490,8 @@ class WorkspaceSettings(TypedDict):
 	privacy_enable_free_may_train: NotRequired[Optional[bool]]
 	privacy_enable_input_output_logging: NotRequired[Optional[bool]]
 	privacy_enable_paid_may_train: NotRequired[Optional[bool]]
+	privacy_enable_safety_retention: NotRequired[Optional[bool]]
+	privacy_zdr_allow_safety_retention: NotRequired[Optional[bool]]
 	privacy_zdr_only: NotRequired[Optional[bool]]
 	provider_restriction_enforce_allowed: NotRequired[Optional[bool]]
 	provider_restriction_mode: NotRequired[Optional[Any]]
@@ -4280,6 +4519,8 @@ class WorkspaceSettingsUpdateRequest(TypedDict):
 	privacy_enable_free_may_train: NotRequired[bool]
 	privacy_enable_input_output_logging: NotRequired[bool]
 	privacy_enable_paid_may_train: NotRequired[bool]
+	privacy_enable_safety_retention: NotRequired[bool]
+	privacy_zdr_allow_safety_retention: NotRequired[bool]
 	privacy_zdr_only: NotRequired[bool]
 	provider_restriction_enforce_allowed: NotRequired[bool]
 	provider_restriction_mode: NotRequired[Literal["none", "allowlist", "blocklist"]]
@@ -4328,4 +4569,4 @@ class WorkspaceUpdateRequest(TypedDict):
 	name: NotRequired[str]
 	slug: NotRequired[str]
 
-models___all__ = ["ActivityEntry", "ActivityResponse", "AnalyticsAccessTokenRequiredResponse", "AnalyticsNotImplementedResponse", "AnalyticsResponse", "AnthropicContentBlock", "AnthropicMessage", "AnthropicMessagesRequest", "AnthropicMessagesResponse", "AnthropicSystemMessage", "AnthropicSystemTextBlock", "AnthropicTool", "AnthropicUsage", "ApiKey", "ApiKeyCreateRequest", "ApiKeyIpAllowlist", "ApiKeyLimitBucket", "ApiKeyLimitInputBucket", "ApiKeyLimitInputWindows", "ApiKeyLimitWindows", "ApiKeyListResponse", "ApiKeyResponse", "ApiKeyRotateRequest", "ApiKeyRotateResponse", "ApiKeyScopeValue", "ApiKeyStorageLocations", "ApiKeyUpdateRequest", "ApiKeyUsageBucket", "ApiKeyUsageWindows", "ApiKeyWithValue", "ApiKeyWithValueResponse", "AsyncJobWebSocketClientEvent", "AsyncJobWebSocketServerEvent", "AsyncJobWebSocketUpgradeRequiredResponse", "AsyncWebhookDeliveryAttempt", "AsyncWebhookDeliverySummary", "AsyncWebhookPublicState", "AudioContentPart", "AudioSpeechRequest", "AudioTranscriptionRequest", "AudioTranscriptionResponse", "AudioTranslationRequest", "AudioTranslationResponse", "AuthorizedApp", "AuthorizedAppListResponse", "AuthorizedAppRevokedResponse", "AuthorizedAppScopesRequest", "AuthorizedAppScopesResponse", "AutoRoutingSettings", "AutoRoutingSettingsResponse", "AutoRoutingSettingsUpdateRequest", "BatchBillingSummary", "BatchListResponse", "BatchModelCapability", "BatchModelProviderCapability", "BatchModelsResponse", "BatchProviderCapability", "BatchRequest", "BatchRequestCounts", "BatchRequestItem", "BatchRequestRow", "BatchResponse", "BenchmarkId", "CacheControl", "CacheWriteTokensDetails", "ChatAudioOutputPart", "ChatChoice", "ChatCompletionsRequest", "ChatCompletionsResponse", "ChatImageOutputPart", "ChatMessage", "ChatReasoningDetail", "ChatResponseMessage", "Classifier", "ClassifierCreateInput", "ClassifierDeleteResponse", "ClassifierDimension", "ClassifierInputScope", "ClassifierListResponse", "ClassifierResponse", "ClassifierSampleBy", "ClassifierScope", "ClassifierTestRequest", "ClassifierTestResponse", "ClassifierUpdateInput", "ClassifierValue", "CreditsResponse", "CreditTopup", "CreditTopupCreateRequest", "CreditTopupResponse", "DataContributionCategories", "DataContributionClassifier", "DataContributionClassifierCreateRequest", "DataContributionClassifierDeleteResponse", "DataContributionClassifierInput", "DataContributionClassifierResponse", "DataContributionClassifierUpdateRequest", "DataContributionConsentRequest", "DataContributionConsentResponse", "DataContributionOverviewResponse", "DataModel", "DataModelOrganisation", "DebugOptions", "DecisionAudioSource", "DecisionBox", "DecisionBoxAnswer", "DecisionBoxQuestion", "DecisionChoiceAnswer", "DecisionChoiceQuestion", "DecisionCreateRequest", "DecisionCreateResponse", "DecisionImage", "DecisionInputAudio", "DecisionInputImage", "DecisionInputMessage", "DecisionInputText", "DecisionInputVideo", "DecisionInstructions", "DecisionNoulQuestion", "DecisionPredicateAnswer", "DecisionPredicateQuestion", "DecisionProviderOptions", "DecisionRefusalAnswer", "DecisionScoreAnswer", "DecisionScoreQuestion", "DecisionsRequest", "DecisionsResponse", "DecisionsUsage", "DeletedResponse", "DepartmentBudget", "DepartmentBudgetInput", "DepartmentBudgetInterval", "DepartmentBudgetListResponse", "DepartmentBudgetResponse", "DepartmentBudgetUpdateInput", "DynamicRoute", "DynamicRouteAction", "DynamicRouteCondition", "DynamicRouteConfig", "DynamicRouteCreateRequest", "DynamicRouteDeleteResponse", "DynamicRouteDeployResponse", "DynamicRouteEdge", "DynamicRouteKeysResponse", "DynamicRouteKeysUpdateRequest", "DynamicRouteListResponse", "DynamicRouteNode", "DynamicRouteResponse", "DynamicRouteRule", "DynamicRouteUpdateRequest", "DynamicRouteVersion", "Embedding", "EmbeddingsMultimodalInput", "EmbeddingsRequest", "EmbeddingsResponse", "EndpointCatalogueEntry", "EndpointCatalogueResponse", "ErrorFailureSampleItem", "ErrorObject", "ErrorProviderCandidateDiagnostics", "ErrorProviderEnablementDiagnostics", "ErrorProviderFailureDiagnostics", "ErrorResponse", "ErrorRoutingDiagnostics", "ErrorUpstreamError", "ExtractionAnswer", "ExtractionDateField", "ExtractionDatetimeField", "ExtractionDurationField", "ExtractionField", "ExtractionImage", "ExtractionListAnswer", "ExtractionListField", "ExtractionNumberAnswer", "ExtractionNumberField", "ExtractionRequest", "ExtractionResponse", "ExtractionStringAnswer", "ExtractionTextField", "ExtractionTimeField", "ExtractionUsage", "FileContentPart", "FileResponse", "FileUploadRequest", "FunctionToolDefinition", "FusionToolDefinition", "GatewayCapabilities", "GatewayCapabilityStatus", "GatewayDatetimeToolDefinition", "GatewayFeedback", "GatewayFeedbackCreateRequest", "GatewayFeedbackListResponse", "GatewayFeedbackResponse", "GatewayFeedbackSummaryResponse", "GatewayFeedbackSummaryRow", "GatewayModalities", "GatewayModelAccess", "GatewayModelLifecycle", "GatewayModelLimits", "GatewayModelOffer", "GatewayModelOrganization", "GatewayModelsResponse", "GatewayObservabilityEvent", "GatewayObservabilityEventCreateRequest", "GatewayObservabilityEventListResponse", "GatewayObservabilityEventResponse", "GatewayPlugin", "GatewayPricing", "GatewayPricingMeter", "GatewayProviderAvailabilityReason", "GatewayRequestLog", "GatewayRequestLogListResponse", "GatewayRequestLogResponse", "GatewayRoutingStatus", "GatewayWebFetchToolDefinition", "GatewayWebSearchToolDefinition", "GenerationResponse", "Guardrail", "GuardrailCreateRequest", "GuardrailDeleteResponse", "GuardrailDetailResponse", "GuardrailKeyAddResponse", "GuardrailKeyAssignment", "GuardrailKeyIdsReplaceRequest", "GuardrailKeyIdsRequest", "GuardrailKeyListResponse", "GuardrailKeySetResponse", "GuardrailListResponse", "GuardrailMemberAddResponse", "GuardrailMemberAssignment", "GuardrailMemberListResponse", "GuardrailPolicyInput", "GuardrailRemoveResponse", "GuardrailResponse", "GuardrailUpdateRequest", "GuardrailUserIdsRequest", "Image", "ImageConfig", "ImageContentPart", "ImageModerationInput", "ImagesEditRequest", "ImagesEditResponse", "ImagesGenerationRequest", "ImagesGenerationResponse", "InputTokensDetails", "InvalidRequestResponse", "KeyInvalidateResponse", "KnownModelId", "LeakedKeyReportRequest", "LeakedKeyReportResponse", "LegacyDecisionBoxQuestion", "LegacyDecisionsRequest", "LegacyDecisionsResponse", "ListFilesResponse", "ManagementKeyCollectionResponse", "ManagementKeyCreateRequest", "ManagementKeyCreateResponse", "ManagementKeyDeleteResponse", "ManagementKeyDetailResponse", "ManagementKeyListResponse", "ManagementKeyRuntime", "ManagementKeyRuntimeCreated", "ManagementKeyRuntimeCreateRequest", "ManagementKeyRuntimeCreateResponse", "ManagementKeyRuntimeDeleteResponse", "ManagementKeyRuntimeResponse", "ManagementKeyRuntimeUpdateRequest", "ManagementKeyUpdateRequest", "ManagementKeyUpdateResponse", "MeResponse", "MessageContentPart", "Model", "ModelAvailability", "ModelEndpointCapability", "ModelEndpointsResponse", "ModelFallbacks", "ModelId", "ModelLifecycle", "ModelProviderAvailability", "ModerationCategories", "ModerationCategoryScores", "ModerationResult", "ModerationsRequest", "ModerationsResponse", "MusicGenerateRequest", "MusicGenerateResponse", "MyJoinRequest", "MyJoinRequestCreatedResponse", "MyJoinRequestListResponse", "NotImplementedResponse", "OAuthClient", "OAuthClientCreateRequest", "OAuthClientCreateResponse", "OAuthClientDeleteResponse", "OAuthClientInput", "OAuthClientListResponse", "OAuthClientSecretResponse", "OAuthClientUpdateRequest", "ObservabilityDestination", "ObservabilityDestinationCreateRequest", "ObservabilityDestinationListResponse", "ObservabilityDestinationPolicyInput", "ObservabilityDestinationResponse", "ObservabilityDestinationTestRequest", "ObservabilityDestinationTestResponse", "ObservabilityDestinationType", "ObservabilityDestinationUpdateRequest", "ObservabilityKeyFilter", "ObservabilityLoggingPolicy", "ObservabilityLoggingPolicyResponse", "ObservabilityLoggingPolicyUpdateRequest", "ObservabilityRule", "ObservabilityRuleGroup", "OcrRequest", "OcrResponse", "OpenAIDecisionChoiceQuestion", "OpenAIDecisionScoreQuestion", "OpenAIDecisionsRequest", "OpenAIDecisionsResponse", "OpenAIModel", "OpenAIModelsResponse", "OpenAIReasoningConfig", "OpenAIWebSearchToolDefinition", "OrganisationId", "OrganisationIdList", "ParameterDimensions", "ParameterOption", "ParameterRule", "ParameterSpec", "ParameterSpecs", "ParameterType", "ParameterValue", "ParseBlock", "ParseBoundingBox", "ParseImage", "ParsePage", "ParseRequest", "ParseResponse", "Preset", "PresetConfig", "PresetCreateRequest", "PresetCreateResponse", "PresetForkRequest", "PresetLabel", "PresetLabelDeleteResponse", "PresetLabelListResponse", "PresetLabelResponse", "PresetLabelSetRequest", "PresetListResponse", "PresetPromptTemplate", "PresetPromptTemplateMessage", "PresetPromptVariable", "PresetPublisher", "PresetPublisherResponse", "PresetPublisherUpdateRequest", "PresetResponse", "PresetTestRun", "PresetTestRunCreateRequest", "PresetTestRunDetailResponse", "PresetTestRunListResponse", "PresetTestRunResponse", "PresetTestRunUpdateRequest", "PresetUpdateRequest", "PresetUpstreamApplyRequest", "PresetUpstreamApplyResponse", "PresetVersion", "PresetVersioningMethod", "PresetVersionListResponse", "PresetVersionPublishRequest", "PresetVersionResponse", "PresetVisibility", "PrivateModel", "PrivateModelCreateRequest", "PrivateModelDeleteResponse", "PrivateModelListResponse", "PrivateModelResponse", "PrivateModelUpdateRequest", "PromptCacheBreakpoint", "PromptCacheOptions", "PromptTemplateReference", "Provider", "ProviderCredential", "ProviderCredentialCreateRequest", "ProviderCredentialDeleteResponse", "ProviderCredentialListResponse", "ProviderCredentialReorderRequest", "ProviderCredentialReorderResponse", "ProviderCredentialResponse", "ProviderCredentialRoutingMode", "ProviderCredentialUpdateRequest", "ProviderOptions", "ProviderRoutingOptions", "ProvisioningKey", "ProvisioningKeyDetail", "ProvisioningKeyWithValue", "RateLimitAssignment", "RateLimitAssignmentInput", "RateLimitAssignmentListResponse", "RateLimitAssignmentResponse", "RateLimitAssignmentUpdateInput", "RateLimitDeleteResponse", "RateLimitPolicy", "RateLimitPolicyInput", "RateLimitPolicyListResponse", "RateLimitPolicyResponse", "RateLimitPolicyUpdateInput", "RateLimitTargetType", "RateLimitTierResponse", "ReasoningConfig", "RerankDocument", "RerankRequest", "RerankResponse", "RerankResult", "ResponseHealingPlugin", "ResponsesInputItem", "ResponsesOutputAudioPart", "ResponsesOutputContentPart", "ResponsesOutputImagePart", "ResponsesOutputItem", "ResponsesOutputTextPart", "ResponsesReasoningSummaryPart", "ResponsesReasoningTextPart", "ResponsesRequest", "ResponsesResponse", "SearchModelsToolDefinition", "ServerToolUsage", "SpendBlock", "SpendBlockLiftReason", "SpendBlockListResponse", "SpendBlockResponse", "SpendRule", "SpendRuleAction", "SpendRuleDeleteResponse", "SpendRuleHistory", "SpendRuleHistoryResponse", "SpendRuleInput", "SpendRuleListResponse", "SpendRuleMetric", "SpendRulePeriod", "SpendRulePreview", "SpendRulePreviewResponse", "SpendRuleResponse", "SpendRuleScope", "SpendRuleTestResponse", "SpendRuleTestResult", "SpendRuleUpdateInput", "SubagentToolDefinition", "SuccessorReplacement", "SuccessorReplacementListResponse", "SuccessorReplacementRemovedResponse", "SuccessorReplacementResponse", "SuccessorReplacementRow", "SupportedParameterDetails", "SystemOneChoiceQuestion", "SystemOneInstructions", "SystemOneNoulQuestion", "SystemOneRequest", "SystemOneResponse", "SystemOneScoreQuestion", "SystemOneUsage", "TextContentPart", "TextGenerateTool", "TextModerationInput", "TextToolChoice", "ToolCall", "ToolCallContentPart", "UpdatedResponse", "Usage", "UsageCostDetails", "UserProfile", "UserProfileResponse", "UserProfileUpdateRequest", "VideoBillingSummary", "VideoContentPart", "VideoDeleteResponse", "VideoGenerationRequest", "VideoGenerationResponse", "VideoInputReference", "VideoListResponse", "VideoModelCapability", "VideoModelProviderCapability", "VideoModelsResponse", "VideoOutput", "VideoOutputConfig", "WebFetchPlugin", "WebhookEndpoint", "WebhookEndpointCreateRequest", "WebhookEndpointDeleteResponse", "WebhookEndpointEvent", "WebhookEndpointInput", "WebhookEndpointListResponse", "WebhookEndpointSecretResponse", "WebhookEndpointTestResponse", "WebhookEndpointUpdateRequest", "WebSearchPlugin", "WorkloadIdentityPolicy", "WorkloadIdentityPolicyDeleteResponse", "WorkloadIdentityPolicyInput", "WorkloadIdentityPolicyListResponse", "WorkloadIdentityPolicyResponse", "WorkloadIdentityPolicyUpdateInput", "WorkloadIdentityProvider", "Workspace", "WorkspaceActivityEntry", "WorkspaceActivityResponse", "WorkspaceApp", "WorkspaceAppListResponse", "WorkspaceAppMergeRequest", "WorkspaceAppMergeResponse", "WorkspaceAppResponse", "WorkspaceAppUpdateRequest", "WorkspaceAssignableRole", "WorkspaceAuditEvent", "WorkspaceAuditEventActor", "WorkspaceAuditEventLimits", "WorkspaceAuditEventListResponse", "WorkspaceAuditEventMetadata", "WorkspaceAutoTopUpSettings", "WorkspaceAutoTopUpUpdate", "WorkspaceBillingTimeZone", "WorkspaceBudget", "WorkspaceBudgetDeleteResponse", "WorkspaceBudgetInput", "WorkspaceBudgetInterval", "WorkspaceBudgetListResponse", "WorkspaceBudgetResponse", "WorkspaceBudgetUpdateInput", "WorkspaceCreateRequest", "WorkspaceDepartment", "WorkspaceDepartmentCreateRequest", "WorkspaceDepartmentInput", "WorkspaceDepartmentListResponse", "WorkspaceDepartmentMember", "WorkspaceDepartmentMemberRequest", "WorkspaceDepartmentMemberResponse", "WorkspaceDepartmentResponse", "WorkspaceDepartmentUpdateRequest", "WorkspaceDirectoryMember", "WorkspaceDirectoryMemberUpdateRequest", "WorkspaceDirectoryResponse", "WorkspaceGroupMapping", "WorkspaceGroupMappingCreateRequest", "WorkspaceGroupMappingListResponse", "WorkspaceGroupMappingResponse", "WorkspaceGroupMappingUpdateRequest", "WorkspaceInvite", "WorkspaceInviteAcceptRequest", "WorkspaceInviteCreateRequest", "WorkspaceInviteCreateResponse", "WorkspaceInviteListResponse", "WorkspaceJoinRequest", "WorkspaceJoinRequestListResponse", "WorkspaceJoinRequestResponse", "WorkspaceJoinRequestStatus", "WorkspaceListResponse", "WorkspaceLowBalanceEmailSettings", "WorkspaceLowBalanceEmailUpdate", "WorkspaceMember", "WorkspaceMemberAddFailure", "WorkspaceMemberAddResponse", "WorkspaceMemberBulkRequest", "WorkspaceMemberListResponse", "WorkspaceMemberRemoveRequest", "WorkspaceMemberRemoveResponse", "WorkspaceMemberResponse", "WorkspaceMemberRoleUpdateRequest", "WorkspaceModelSuccessorPricePolicy", "WorkspaceNotificationDestination", "WorkspaceNotificationDestinationCreateRequest", "WorkspaceNotificationDestinationListResponse", "WorkspaceNotificationDestinationResponse", "WorkspaceNotificationDestinationTestRequest", "WorkspaceNotificationDestinationType", "WorkspaceNotificationEmailPreferences", "WorkspaceNotificationEmailPreferencesUpdate", "WorkspaceNotificationEventKind", "WorkspaceNotificationRoute", "WorkspaceNotificationRouteMap", "WorkspaceNotificationRouteResponse", "WorkspaceNotificationRoutesResponse", "WorkspaceNotificationRouteUpdateRequest", "WorkspaceNotificationSettings", "WorkspaceNotificationSettingsResponse", "WorkspaceNotificationSettingsUpdateRequest", "WorkspaceNotificationTestResponse", "WorkspaceProviderRestrictionMode", "WorkspaceResponse", "WorkspaceRole", "WorkspaceRoutingMode", "WorkspaceScimAuditResponse", "WorkspaceScimEndpoint", "WorkspaceScimEndpointResponse", "WorkspaceScimEvent", "WorkspaceScimResponse", "WorkspaceScimToken", "WorkspaceScimTokenCreateRequest", "WorkspaceScimTokenCreateResponse", "WorkspaceScimUpdateRequest", "WorkspaceSettings", "WorkspaceSettingsResponse", "WorkspaceSettingsUpdateRequest", "WorkspaceSpendAttribution", "WorkspaceSpendReportCadence", "WorkspaceSpendReportIncludeAdmins", "WorkspaceSpendSettings", "WorkspaceSpendSettingsUpdate", "WorkspaceSsoResponse", "WorkspaceSsoSettings", "WorkspaceSsoUpdateRequest", "WorkspaceUpdateRequest"]
+models___all__ = ["ActivityEntry", "ActivityResponse", "AnalyticsAccessTokenRequiredResponse", "AnalyticsNotImplementedResponse", "AnalyticsResponse", "AnthropicContentBlock", "AnthropicMessage", "AnthropicMessagesRequest", "AnthropicMessagesResponse", "AnthropicSystemMessage", "AnthropicSystemTextBlock", "AnthropicTool", "AnthropicUsage", "ApiKey", "ApiKeyCreateRequest", "ApiKeyIpAllowlist", "ApiKeyLimitBucket", "ApiKeyLimitInputBucket", "ApiKeyLimitInputWindows", "ApiKeyLimitWindows", "ApiKeyListResponse", "ApiKeyResponse", "ApiKeyRotateRequest", "ApiKeyRotateResponse", "ApiKeyScopeValue", "ApiKeyStorageLocations", "ApiKeyUpdateRequest", "ApiKeyUsageBucket", "ApiKeyUsageWindows", "ApiKeyWithValue", "ApiKeyWithValueResponse", "AsyncJobWebSocketClientEvent", "AsyncJobWebSocketServerEvent", "AsyncJobWebSocketUpgradeRequiredResponse", "AsyncWebhookDeliveryAttempt", "AsyncWebhookDeliverySummary", "AsyncWebhookPublicState", "AudioContentPart", "AudioSpeechRequest", "AudioTranscriptionRequest", "AudioTranscriptionResponse", "AudioTranslationRequest", "AudioTranslationResponse", "AuthorizedApp", "AuthorizedAppListResponse", "AuthorizedAppRevokedResponse", "AuthorizedAppScopesRequest", "AuthorizedAppScopesResponse", "AutoRoutingSettings", "AutoRoutingSettingsResponse", "AutoRoutingSettingsUpdateRequest", "BatchBillingSummary", "BatchListResponse", "BatchModelCapability", "BatchModelProviderCapability", "BatchModelsResponse", "BatchProviderCapability", "BatchRequest", "BatchRequestCounts", "BatchRequestItem", "BatchRequestRow", "BatchResponse", "BenchmarkId", "CacheControl", "CacheWriteTokensDetails", "ChatAudioOutputPart", "ChatChoice", "ChatCompletionsRequest", "ChatCompletionsResponse", "ChatImageOutputPart", "ChatInputContentPart", "ChatInputImagePart", "ChatInputVideoPart", "ChatMessage", "ChatReasoningDetail", "ChatResponseMessage", "Classifier", "ClassifierCreateInput", "ClassifierDeleteResponse", "ClassifierDimension", "ClassifierInputScope", "ClassifierListResponse", "ClassifierResponse", "ClassifierSampleBy", "ClassifierScope", "ClassifierTestRequest", "ClassifierTestResponse", "ClassifierUpdateInput", "ClassifierValue", "CreditsResponse", "CreditTopup", "CreditTopupCreateRequest", "CreditTopupResponse", "DataContributionCategories", "DataContributionClassifier", "DataContributionClassifierCreateRequest", "DataContributionClassifierDeleteResponse", "DataContributionClassifierInput", "DataContributionClassifierResponse", "DataContributionClassifierUpdateRequest", "DataContributionConsentRequest", "DataContributionConsentResponse", "DataContributionOverviewResponse", "DataModel", "DataModelOrganisation", "DebugOptions", "DecisionAudioSource", "DecisionBox", "DecisionBoxAnswer", "DecisionBoxesQuestion", "DecisionBoxQuestion", "DecisionChoiceAnswer", "DecisionChoiceQuestion", "DecisionCreateRequest", "DecisionCreateResponse", "DecisionDateQuestion", "DecisionImage", "DecisionInputAudio", "DecisionInputFile", "DecisionInputFileData", "DecisionInputFileUrl", "DecisionInputImage", "DecisionInputMessage", "DecisionInputText", "DecisionInputVideo", "DecisionInstructions", "DecisionLocateAnswer", "DecisionLocateQuestion", "DecisionLocateSpan", "DecisionNoulQuestion", "DecisionNumberQuestion", "DecisionPredicateAnswer", "DecisionPredicateQuestion", "DecisionProviderOptions", "DecisionRankingQuestion", "DecisionRefusalAnswer", "DecisionScoreAnswer", "DecisionScoreQuestion", "DecisionSpansQuestion", "DecisionsRequest", "DecisionsResponse", "DecisionsUsage", "DecisionTextQuestion", "DeletedResponse", "DepartmentBudget", "DepartmentBudgetInput", "DepartmentBudgetInterval", "DepartmentBudgetListResponse", "DepartmentBudgetResponse", "DepartmentBudgetUpdateInput", "DynamicRoute", "DynamicRouteAction", "DynamicRouteCondition", "DynamicRouteConfig", "DynamicRouteCreateRequest", "DynamicRouteDeleteResponse", "DynamicRouteDeployResponse", "DynamicRouteEdge", "DynamicRouteKeysResponse", "DynamicRouteKeysUpdateRequest", "DynamicRouteListResponse", "DynamicRouteNode", "DynamicRouteResponse", "DynamicRouteRule", "DynamicRouteUpdateRequest", "DynamicRouteVersion", "Embedding", "EmbeddingsMultimodalInput", "EmbeddingsRequest", "EmbeddingsResponse", "EndpointCatalogueEntry", "EndpointCatalogueResponse", "EndpointModel", "EndpointModelProvider", "EndpointModelsResponse", "ErrorFailureSampleItem", "ErrorObject", "ErrorProviderCandidateDiagnostics", "ErrorProviderEnablementDiagnostics", "ErrorProviderFailureDiagnostics", "ErrorResponse", "ErrorRoutingDiagnostics", "ErrorUpstreamError", "ExtractionAnswer", "ExtractionDateField", "ExtractionDatetimeField", "ExtractionDocument", "ExtractionDurationField", "ExtractionField", "ExtractionImage", "ExtractionListAnswer", "ExtractionListField", "ExtractionNumberAnswer", "ExtractionNumberField", "ExtractionRequest", "ExtractionResponse", "ExtractionStringAnswer", "ExtractionTextField", "ExtractionTimeField", "ExtractionUsage", "FileContentPart", "FileResponse", "FileUploadRequest", "FunctionToolDefinition", "FusionToolDefinition", "GatewayCapabilities", "GatewayCapabilityStatus", "GatewayDatetimeToolDefinition", "GatewayFeedback", "GatewayFeedbackCreateRequest", "GatewayFeedbackListResponse", "GatewayFeedbackResponse", "GatewayFeedbackSummaryResponse", "GatewayFeedbackSummaryRow", "GatewayModalities", "GatewayModelAccess", "GatewayModelLifecycle", "GatewayModelLimits", "GatewayModelOffer", "GatewayModelOrganization", "GatewayModelsResponse", "GatewayObservabilityEvent", "GatewayObservabilityEventCreateRequest", "GatewayObservabilityEventListResponse", "GatewayObservabilityEventResponse", "GatewayPlugin", "GatewayPricing", "GatewayPricingMeter", "GatewayProviderAvailabilityReason", "GatewayRequestLog", "GatewayRequestLogListResponse", "GatewayRequestLogResponse", "GatewayRoutingStatus", "GatewayWebFetchToolDefinition", "GatewayWebSearchToolDefinition", "GenerationResponse", "Guardrail", "GuardrailCreateRequest", "GuardrailDeleteResponse", "GuardrailDetailResponse", "GuardrailKeyAddResponse", "GuardrailKeyAssignment", "GuardrailKeyIdsReplaceRequest", "GuardrailKeyIdsRequest", "GuardrailKeyListResponse", "GuardrailKeySetResponse", "GuardrailListResponse", "GuardrailMemberAddResponse", "GuardrailMemberAssignment", "GuardrailMemberListResponse", "GuardrailPolicyInput", "GuardrailRemoveResponse", "GuardrailResponse", "GuardrailUpdateRequest", "GuardrailUserIdsRequest", "Image", "ImageConfig", "ImageContentPart", "ImageModerationInput", "ImagesEditRequest", "ImagesEditResponse", "ImagesGenerationRequest", "ImagesGenerationResponse", "InputTokensDetails", "InvalidRequestResponse", "KeyInvalidateResponse", "KnownModelId", "LeakedKeyReportRequest", "LeakedKeyReportResponse", "LegacyDecisionBoxQuestion", "LegacyDecisionLocateQuestion", "LegacyDecisionsRequest", "LegacyDecisionsResponse", "ListFilesResponse", "LiveSessionStatus", "ManagementKeyCollectionResponse", "ManagementKeyCreateRequest", "ManagementKeyCreateResponse", "ManagementKeyDeleteResponse", "ManagementKeyDetailResponse", "ManagementKeyListResponse", "ManagementKeyRuntime", "ManagementKeyRuntimeCreated", "ManagementKeyRuntimeCreateRequest", "ManagementKeyRuntimeCreateResponse", "ManagementKeyRuntimeDeleteResponse", "ManagementKeyRuntimeResponse", "ManagementKeyRuntimeUpdateRequest", "ManagementKeyUpdateRequest", "ManagementKeyUpdateResponse", "MeResponse", "MessageContentPart", "Model", "ModelAvailability", "ModelEndpointCapability", "ModelEndpointsResponse", "ModelFallbacks", "ModelId", "ModelLifecycle", "ModelProviderAvailability", "ModerationCategories", "ModerationCategoryScores", "ModerationResult", "ModerationsRequest", "ModerationsResponse", "MusicGenerateRequest", "MusicGenerateResponse", "MyJoinRequest", "MyJoinRequestCreatedResponse", "MyJoinRequestListResponse", "NotImplementedResponse", "OAuthClient", "OAuthClientCreateRequest", "OAuthClientCreateResponse", "OAuthClientDeleteResponse", "OAuthClientInput", "OAuthClientListResponse", "OAuthClientSecretResponse", "OAuthClientUpdateRequest", "ObservabilityDestination", "ObservabilityDestinationCreateRequest", "ObservabilityDestinationListResponse", "ObservabilityDestinationPolicyInput", "ObservabilityDestinationResponse", "ObservabilityDestinationTestRequest", "ObservabilityDestinationTestResponse", "ObservabilityDestinationType", "ObservabilityDestinationUpdateRequest", "ObservabilityKeyFilter", "ObservabilityLoggingPolicy", "ObservabilityLoggingPolicyResponse", "ObservabilityLoggingPolicyUpdateRequest", "ObservabilityRule", "ObservabilityRuleGroup", "OcrRequest", "OcrResponse", "OpenAIClockToolDefinition", "OpenAIDecisionChoiceQuestion", "OpenAIDecisionScoreQuestion", "OpenAIDecisionsRequest", "OpenAIDecisionsResponse", "OpenAIModel", "OpenAIModelsResponse", "OpenAIReasoningConfig", "OpenAIVideoReadToolDefinition", "OpenAIWebSearchToolDefinition", "OrganisationId", "OrganisationIdList", "ParameterDimensions", "ParameterOption", "ParameterRule", "ParameterSpec", "ParameterSpecs", "ParameterType", "ParameterValue", "ParseBlock", "ParseBoundingBox", "ParseImage", "ParsePage", "ParseRequest", "ParseResponse", "Preset", "PresetConfig", "PresetCreateRequest", "PresetCreateResponse", "PresetForkRequest", "PresetLabel", "PresetLabelDeleteResponse", "PresetLabelListResponse", "PresetLabelResponse", "PresetLabelSetRequest", "PresetListResponse", "PresetPromptTemplate", "PresetPromptTemplateMessage", "PresetPromptVariable", "PresetPublisher", "PresetPublisherResponse", "PresetPublisherUpdateRequest", "PresetResponse", "PresetTestRun", "PresetTestRunCreateRequest", "PresetTestRunDetailResponse", "PresetTestRunListResponse", "PresetTestRunResponse", "PresetTestRunUpdateRequest", "PresetUpdateRequest", "PresetUpstreamApplyRequest", "PresetUpstreamApplyResponse", "PresetVersion", "PresetVersioningMethod", "PresetVersionListResponse", "PresetVersionPublishRequest", "PresetVersionResponse", "PresetVisibility", "PrivateModel", "PrivateModelCreateRequest", "PrivateModelDeleteResponse", "PrivateModelListResponse", "PrivateModelResponse", "PrivateModelUpdateRequest", "PromptCacheBreakpoint", "PromptCacheOptions", "PromptTemplateReference", "Provider", "ProviderCredential", "ProviderCredentialCreateRequest", "ProviderCredentialDeleteResponse", "ProviderCredentialListResponse", "ProviderCredentialReorderRequest", "ProviderCredentialReorderResponse", "ProviderCredentialResponse", "ProviderCredentialRoutingMode", "ProviderCredentialUpdateRequest", "ProviderOptions", "ProviderRoutingOptions", "ProvisioningKey", "ProvisioningKeyDetail", "ProvisioningKeyWithValue", "RateLimitAssignment", "RateLimitAssignmentInput", "RateLimitAssignmentListResponse", "RateLimitAssignmentResponse", "RateLimitAssignmentUpdateInput", "RateLimitDeleteResponse", "RateLimitPolicy", "RateLimitPolicyInput", "RateLimitPolicyListResponse", "RateLimitPolicyResponse", "RateLimitPolicyUpdateInput", "RateLimitTargetType", "RateLimitTierResponse", "ReasoningConfig", "RerankDocument", "RerankRequest", "RerankResponse", "RerankResult", "ResponseHealingPlugin", "ResponsesInputItem", "ResponsesOutputAudioPart", "ResponsesOutputContentPart", "ResponsesOutputImagePart", "ResponsesOutputItem", "ResponsesOutputTextPart", "ResponsesReasoningConfig", "ResponsesReasoningSummaryPart", "ResponsesReasoningTextPart", "ResponsesRequest", "ResponsesResponse", "ResponsesTool", "SearchModelsToolDefinition", "ServerToolUsage", "SpendBlock", "SpendBlockLiftReason", "SpendBlockListResponse", "SpendBlockResponse", "SpendRule", "SpendRuleAction", "SpendRuleDeleteResponse", "SpendRuleHistory", "SpendRuleHistoryResponse", "SpendRuleInput", "SpendRuleListResponse", "SpendRuleMetric", "SpendRulePeriod", "SpendRulePreview", "SpendRulePreviewResponse", "SpendRuleResponse", "SpendRuleScope", "SpendRuleTestResponse", "SpendRuleTestResult", "SpendRuleUpdateInput", "SubagentToolDefinition", "SuccessorReplacement", "SuccessorReplacementListResponse", "SuccessorReplacementRemovedResponse", "SuccessorReplacementResponse", "SuccessorReplacementRow", "SupportedParameterDetails", "SystemOneChoiceQuestion", "SystemOneInstructions", "SystemOneNoulQuestion", "SystemOneRequest", "SystemOneResponse", "SystemOneScoreQuestion", "SystemOneUsage", "TextContentPart", "TextGenerateTool", "TextModerationInput", "TextToolChoice", "ThreeDContent", "ThreeDGenerationRequest", "ThreeDJob", "ThreeDView", "ToolCall", "ToolCallContentPart", "UpdatedResponse", "Usage", "UsageCostDetails", "UserProfile", "UserProfileResponse", "UserProfileUpdateRequest", "VideoBillingSummary", "VideoContentPart", "VideoDeleteResponse", "VideoGenerationRequest", "VideoGenerationResponse", "VideoInputReference", "VideoListResponse", "VideoModelCapability", "VideoModelProviderCapability", "VideoModelsResponse", "VideoOutput", "VideoOutputConfig", "WebFetchPlugin", "WebhookEndpoint", "WebhookEndpointCreateRequest", "WebhookEndpointDeleteResponse", "WebhookEndpointEvent", "WebhookEndpointInput", "WebhookEndpointListResponse", "WebhookEndpointSecretResponse", "WebhookEndpointTestResponse", "WebhookEndpointUpdateRequest", "WebSearchPlugin", "WorkloadIdentityPolicy", "WorkloadIdentityPolicyDeleteResponse", "WorkloadIdentityPolicyInput", "WorkloadIdentityPolicyListResponse", "WorkloadIdentityPolicyResponse", "WorkloadIdentityPolicyUpdateInput", "WorkloadIdentityProvider", "Workspace", "WorkspaceActivityEntry", "WorkspaceActivityResponse", "WorkspaceApp", "WorkspaceAppListResponse", "WorkspaceAppMergeRequest", "WorkspaceAppMergeResponse", "WorkspaceAppResponse", "WorkspaceAppUpdateRequest", "WorkspaceAssignableRole", "WorkspaceAuditEvent", "WorkspaceAuditEventActor", "WorkspaceAuditEventLimits", "WorkspaceAuditEventListResponse", "WorkspaceAuditEventMetadata", "WorkspaceAutoTopUpSettings", "WorkspaceAutoTopUpUpdate", "WorkspaceBillingTimeZone", "WorkspaceBudget", "WorkspaceBudgetDeleteResponse", "WorkspaceBudgetInput", "WorkspaceBudgetInterval", "WorkspaceBudgetListResponse", "WorkspaceBudgetResponse", "WorkspaceBudgetUpdateInput", "WorkspaceCreateRequest", "WorkspaceDepartment", "WorkspaceDepartmentCreateRequest", "WorkspaceDepartmentInput", "WorkspaceDepartmentListResponse", "WorkspaceDepartmentMember", "WorkspaceDepartmentMemberRequest", "WorkspaceDepartmentMemberResponse", "WorkspaceDepartmentResponse", "WorkspaceDepartmentUpdateRequest", "WorkspaceDirectoryMember", "WorkspaceDirectoryMemberUpdateRequest", "WorkspaceDirectoryResponse", "WorkspaceGroupMapping", "WorkspaceGroupMappingCreateRequest", "WorkspaceGroupMappingListResponse", "WorkspaceGroupMappingResponse", "WorkspaceGroupMappingUpdateRequest", "WorkspaceInvite", "WorkspaceInviteAcceptRequest", "WorkspaceInviteCreateRequest", "WorkspaceInviteCreateResponse", "WorkspaceInviteListResponse", "WorkspaceJoinRequest", "WorkspaceJoinRequestListResponse", "WorkspaceJoinRequestResponse", "WorkspaceJoinRequestStatus", "WorkspaceListResponse", "WorkspaceLowBalanceEmailSettings", "WorkspaceLowBalanceEmailUpdate", "WorkspaceMember", "WorkspaceMemberAddFailure", "WorkspaceMemberAddResponse", "WorkspaceMemberBulkRequest", "WorkspaceMemberListResponse", "WorkspaceMemberRemoveRequest", "WorkspaceMemberRemoveResponse", "WorkspaceMemberResponse", "WorkspaceMemberRoleUpdateRequest", "WorkspaceModelSuccessorPricePolicy", "WorkspaceNotificationDestination", "WorkspaceNotificationDestinationCreateRequest", "WorkspaceNotificationDestinationListResponse", "WorkspaceNotificationDestinationResponse", "WorkspaceNotificationDestinationTestRequest", "WorkspaceNotificationDestinationType", "WorkspaceNotificationEmailPreferences", "WorkspaceNotificationEmailPreferencesUpdate", "WorkspaceNotificationEventKind", "WorkspaceNotificationRoute", "WorkspaceNotificationRouteMap", "WorkspaceNotificationRouteResponse", "WorkspaceNotificationRoutesResponse", "WorkspaceNotificationRouteUpdateRequest", "WorkspaceNotificationSettings", "WorkspaceNotificationSettingsResponse", "WorkspaceNotificationSettingsUpdateRequest", "WorkspaceNotificationTestResponse", "WorkspaceProviderRestrictionMode", "WorkspaceResponse", "WorkspaceRole", "WorkspaceRoutingMode", "WorkspaceScimAuditResponse", "WorkspaceScimEndpoint", "WorkspaceScimEndpointResponse", "WorkspaceScimEvent", "WorkspaceScimResponse", "WorkspaceScimToken", "WorkspaceScimTokenCreateRequest", "WorkspaceScimTokenCreateResponse", "WorkspaceScimUpdateRequest", "WorkspaceSettings", "WorkspaceSettingsResponse", "WorkspaceSettingsUpdateRequest", "WorkspaceSpendAttribution", "WorkspaceSpendReportCadence", "WorkspaceSpendReportIncludeAdmins", "WorkspaceSpendSettings", "WorkspaceSpendSettingsUpdate", "WorkspaceSsoResponse", "WorkspaceSsoSettings", "WorkspaceSsoUpdateRequest", "WorkspaceUpdateRequest"]

@@ -30,6 +30,7 @@ describe("triage playbook", () => {
 		expect(triageTitle("Read @.phaseo-triage/playbook-20261030-140509.md and follow it.\n\nThe sidebar goes blank after I archive a chat.\nIt started today.")).toBe("Triage: The sidebar goes blank after I archive a chat.");
 		expect(triageTitle("Read @.phaseo-triage/playbook-20261030-140509.md and follow it.")).toBe("Triage a Phaseo bug");
 		expect(triageTitle(`Read @x and follow it. ${"word ".repeat(30)}`)).toMatch(/^Triage: (word ){13}word…$/);
+		expect(triageTitle("Read @\"C:\\Users\\Jo Smith\\.phaseo-triage\\playbook.md\" and follow it.\n\nIt crashed.")).toBe("Triage: It crashed.");
 	});
 	it("keeps what the person typed when the playbook link is replaced or removed", () => {
 		const link = "Read @[triage-playbook.md](file:.phaseo-triage%2Fplaybook-20261030-140509.md) and follow it.\n\n";
@@ -40,6 +41,9 @@ describe("triage playbook", () => {
 	it("names playbooks inside the triage folder only", () => {
 		expect(triagePlaybookName(new Date("2026-10-30T14:05:09.123Z"))).toBe(".phaseo-triage/playbook-20261030-140509.md");
 		expect(triagePlaybookPattern.test(triagePlaybookName())).toBe(true);
+		expect(triagePlaybookName(new Date("2026-10-30T14:05:09.123Z"), true)).toMatch(/^\.phaseo-triage\/playbook-20261030-140509-[0-9a-f]{8}\.md$/);
+		expect(triagePlaybookPattern.test(triagePlaybookName(new Date(), true))).toBe(true);
+		expect(triagePlaybookName(new Date(), true)).not.toBe(triagePlaybookName(new Date(), true));
 		expect(triagePlaybookPattern.test(".phaseo-triage/../../evil.md")).toBe(false);
 	});
 });

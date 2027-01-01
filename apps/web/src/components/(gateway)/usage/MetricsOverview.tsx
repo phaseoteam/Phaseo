@@ -1,3 +1,4 @@
+import { formatUsageUsd } from "@phaseo/app-kit/format";
 import React, { useState, useEffect } from "react";
 import { useTranslations } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -173,13 +174,6 @@ export default function MetricsOverview({
 	};
 
 	const formatNumber = display.count;
-	const formatCost = (value: number) =>
-		display.number(value, {
-			style: "currency",
-			currency: "USD",
-			maximumFractionDigits: 5,
-			notation: "standard",
-		});
 
 	if (loading) {
 		return (
@@ -232,7 +226,7 @@ export default function MetricsOverview({
 					currentValue={chartData.totals.cost.current}
 					previousValue={chartData.totals.cost.previous}
 					avgValue={chartData.totals.cost.avg}
-					format={formatCost}
+					format={formatUsageUsd}
 					chartData={chartData.costChart}
 					colorMap={resolvedColorMap}
 					modelMetadata={resolvedModelMetadata}
@@ -275,7 +269,7 @@ export default function MetricsOverview({
 					metric="cost"
 					chartData={chartData.costChart}
 					colorMap={resolvedColorMap}
-					format={formatCost}
+					format={formatUsageUsd}
 					modelMetadata={resolvedModelMetadata}
 				/>
 			)}

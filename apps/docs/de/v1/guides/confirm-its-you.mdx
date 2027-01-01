@@ -1,0 +1,54 @@
+---
+icon: "shield-check"
+title: "Bestätige, dass du es bist"
+description: "Verlange einen Code vor Käufen, Schlüsseländerungen und anderen sensiblen Aktionen."
+---
+
+Wähle unter **Einstellungen → Konto → MFA** im Abschnitt **Bestätige, dass du es bist**, welche Aktionen zuerst nach einem Code fragen. Ist eine eingeschaltet, fragt Phaseo vor der Aktion nach einem 6-stelligen Code und macht weiter, sobald du ihn eingibst. Gelangt jemand anderes in deine Sitzung, kann er diese Änderungen ohne den Code nicht vornehmen.
+
+| Einstellung | Was nach einem Code fragt | Standard |
+| --- | --- | --- |
+| Guthaben kaufen | Käufe, die für dein Konto ungewöhnlich wirken, oder jeder Kauf | Ungewöhnliche Käufe (immer an) |
+| API-Schlüssel | Einen API-Schlüssel erstellen, rotieren oder wieder einschalten; seine Limits, seine IP-Allowlist oder seine Speicherorte ändern; einen Verwaltungsschlüssel erstellen oder erweitern; eine Schlüsselanfrage der CLI genehmigen | Aus |
+| Anbieterschlüssel | Einen Anbieterschlüssel (BYOK) hinzufügen oder ändern | Aus |
+| Zahlungsmethoden | Eine Karte hinzufügen oder entfernen, die Standardkarte wählen, das Stripe-Abrechnungsportal öffnen | Aus |
+| Löschungen | Einen API-Schlüssel, Verwaltungsschlüssel, Anbieterschlüssel oder Workspace löschen | Aus |
+| Workspace-Mitglieder | Jemanden einladen, eine Beitrittsanfrage genehmigen, eine Rolle ändern, jemand anderen entfernen | Aus |
+
+Einen Schlüssel umzubenennen oder zu pausieren fragt nie nach einem Code: Beides macht ihn nur sicherer. Einen Workspace selbst zu verlassen fragt ebenfalls nicht.
+
+## So bestätigst du
+
+- **Mit einer Authenticator-App** gibst du einen Code aus der App ein. Konten mit einer App bekommen keine Codes per E-Mail.
+- **Eine in den letzten 24 Stunden hinzugefügte Authenticator-App** kann noch nicht bestätigen: Bis sie einen Tag alt ist, schickt Phaseo den Code per E-Mail. Phaseo benachrichtigt dich außerdem per E-Mail, sobald eine Authenticator-App hinzugefügt wird, damit du eine entfernen kannst, die du nicht hinzugefügt hast.
+- **Ohne Authenticator-App** schickt Phaseo einen Code per E-Mail. Er läuft nach 10 Minuten ab und erlaubt 5 Versuche.
+- **Eine Bestätigung gilt 10 Minuten** in dieser Browsersitzung, sodass mehrere Änderungen hintereinander nur einmal fragen.
+
+## Für den ganzen Workspace vorschreiben
+
+Der Workspace-Inhaber kann im selben Abschnitt Aktionen für alle Mitglieder festlegen. Mitglieder sehen diese Aktionen eingeschaltet und gesperrt, mit **Von deinem Workspace vorgeschrieben**. Nur der Inhaber kann die Auswahl des Workspace ändern.
+
+## Einen Schutz ausschalten
+
+Auch das Ausschalten eines Schutzes fragt nach einem Code, damit jemand, der schon in deiner Sitzung ist, ihn nicht zuerst ausschalten kann. Kann Phaseo deine Einstellungen nicht lesen, fragt es nach einem Code, statt einen von dir gewählten zu überspringen.
+
+## Automatische Aufladung
+
+Die automatische Aufladung belastet deine Karte, ohne dass jemand bestätigt. Deshalb ist der Schutz hier nicht optional:
+
+- Sie einzuschalten oder ihren Betrag, Schwellenwert oder ihre Karte zu ändern, erfordert die Zwei-Faktor-Anmeldung und einen Code aus deiner Authenticator-App (einen Code per E-Mail, solange die App jünger als einen Tag ist).
+- Sie auszuschalten fragt nie nach einem Code.
+- `PATCH /v1/notifications/settings` kann sie nur ausschalten. Das Einschalten über die API gibt `403` mit `confirmation_required` zurück.
+
+## Ungewöhnliche Käufe
+
+Jeder Guthabenkauf im Dashboard wird mit dem Verlauf deines eigenen Kontos verglichen: der Betrag mit früheren Käufen, die Zahl der Käufe heute, eine kürzlich hinzugefügte Karte, ein neuer Schlüssel oder ein neues Mitglied, kürzliche Änderungen an der Anmeldung, woher die Anfrage kommt, der Browser, eine lange Ruhephase und Anzeichen von Automatisierung. Ein ungewöhnlicher Kauf fragt nach einem Code, ein sehr ungewöhnlicher nach einem Code nur für diesen Kauf.
+
+In zwei Fällen wird der Kauf gestoppt:
+
+- **Zur Prüfung angehalten.** Ein sehr ungewöhnlicher Kauf direkt nach einer E-Mail-Änderung oder einem Zurücksetzen des Passworts, auf einem Konto ohne Authenticator-App, wird angehalten. Ein Code per E-Mail beweist wenig, wenn jemand anderes das Postfach hat. Schreib an support@phaseo.app, um ihn abzuschließen.
+- **Prüfung nicht verfügbar.** Kann die Prüfung nicht laufen, wird nichts berechnet. Versuch es gleich noch einmal.
+
+## Was ein Code nicht abdeckt
+
+Verwaltungsschlüssel und Apps, die Mit Phaseo anmelden verwenden, handeln ohne Code, weil der Schlüssel oder das Token selbst die Zugangsberechtigung ist. Bewahre [Verwaltungsschlüssel](../developers/management-api-keys.mdx) in einem Secret-Manager auf und prüfe Änderungen im [Audit-Log des Workspace](./workspace-audit-log.mdx).

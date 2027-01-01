@@ -3,6 +3,12 @@ import { ImagesEditSchema } from "../schemas";
 import { guardJson } from "@pipeline/before/guards";
 
 describe("OpenAI image edit schema", () => {
+	it.each(["fast", "quality"])("rejects FLUX-specific quality %s on the default model", quality => {
+		const result = ImagesEditSchema.safeParse({ image: "first", prompt: "Edit", quality });
+		expect(result.success).toBe(false);
+		if (!result.success) expect(result.error.issues[0].path).toEqual(["quality"]);
+	});
+
 	it("accepts multipart files, coerces form fields, and defaults the model", () => {
 		const result = ImagesEditSchema.safeParse({
 			image: [

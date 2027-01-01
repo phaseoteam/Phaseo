@@ -374,10 +374,12 @@ function renderOperation(operation: IROperation): string {
 	const returnType = operation.method === "get" && responseSchema.kind === "union" &&
 		responseSchema.variants.length > 0 && responseSchema.variants.every((variant) => variant.kind === "object")
 		? "Dictionary<string, object>" : csType(responseSchema);
+	const binary = successResponse.kind === "binary";
+	const sender = binary ? "SendBytesAsync" : successResponse.kind === "text" ? "SendTextAsync" : `SendAsync<${returnType}>`;
 	const pathParams = operation.params.filter((param) => param.in === "path");
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
-		`\tpublic static Task<${returnType}?> ${exportName(operation.operationId)}Async(`,
+		`\tpublic static Task<${binary ? "byte[]" : `${returnType}?`}> ${exportName(operation.operationId)}Async(`,
 		"\t\tClient client,",
 		"\t\tDictionary<string, string>? path = null,",
 		"\t\tDictionary<string, string>? query = null,",
@@ -387,9 +389,7 @@ function renderOperation(operation: IROperation): string {
 		"\t{",
 		...pathParams.map((param, index) => `\t\tif (path != null && path.TryGetValue(${JSON.stringify(param.name)}, out var segment${index}) && (segment${index} == "." || segment${index} == "..")) throw new ArgumentException("Dot segments are not valid path parameters");`),
 		`\t\tvar resolvedPath = ${pathTemplate};`,
-		(successResponse.kind === "text"
-			? `\t\treturn client.SendTextAsync(\"${operation.method.toUpperCase()}\", resolvedPath, query, headers, body);`
-			: `\t\treturn client.SendAsync<${returnType}>(\"${operation.method.toUpperCase()}\", resolvedPath, query, headers, body);`),
+		`\t\treturn client.${sender}("${operation.method.toUpperCase()}", resolvedPath, query, headers, body);`,
 		"\t}",
 		""
 	].join("\n");
@@ -417,16 +417,6 @@ function renderPathTemplate(path: string, params: IROperation["params"]): string
 	return parts.join(" + ");
 }
 
-function selectSuccessSchema(operation: IROperation): IRSchema {
-	for (const response of operation.responses) {
-		const status = Number(response.status);
-		if (!Number.isNaN(status) && status >= 200 && status < 300) {
-			return response.schema ?? { kind: "unknown" };
-		}
-	}
-	return { kind: "unknown" };
-}
-
 function renderFieldType(schema: IRSchema, required: boolean): string {
 	const base = csType(schema);
 	if (required) {
@@ -434,9 +424,6 @@ function renderFieldType(schema: IRSchema, required: boolean): string {
 	}
 	if (base.endsWith("?")) {
 		return base;
-	}
-	if (base == "string" || base == "object") {
-		return `${base}?`;
 	}
 	return `${base}?`;
 }

@@ -1,3 +1,5 @@
+import { discordBody } from "@phaseo/model-announcement-cards";
+
 // Transport-only Discord helpers. Model-specific formatting belongs in the workflow that owns it.
 export type DiscordEmbed = {
 	title: string;
@@ -68,12 +70,17 @@ function validateWebhookUrl(webhookUrl: string): URL {
 	return parsed;
 }
 
-export async function sendDiscordWebhookPayload(webhookUrl: string, payload: DiscordWebhookPayload): Promise<void> {
+export async function sendDiscordWebhookPayload(
+	webhookUrl: string,
+	payload: DiscordWebhookPayload,
+	images?: ReadonlyMap<string, Blob>,
+): Promise<void> {
 	const parsed = validateWebhookUrl(webhookUrl);
+	const body = discordBody(payload, images);
 	const response = await fetch(parsed.toString(), {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payload),
+		headers: typeof body === "string" ? { "Content-Type": "application/json" } : undefined,
+		body,
 		signal: AbortSignal.timeout(DISCORD_WEBHOOK_TIMEOUT_MS),
 	});
 

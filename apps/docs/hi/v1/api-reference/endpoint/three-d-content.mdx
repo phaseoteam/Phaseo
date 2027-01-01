@@ -1,0 +1,14 @@
+---
+title: "हस्ताक्षरित GLB डाउनलोड लिंक पाएँ"
+sidebarTitle: "हस्ताक्षरित GLB डाउनलोड लिंक पाएँ"
+description: "लिंक थोड़ी देर के लिए मान्य है। डाउनलोड करते समय Phaseo कुंजी न भेजें।"
+openapi: "/hi/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → ऑब्जेक्ट अभी तैयार नहीं है. 410 → ऑब्जेक्ट की अवधि समाप्त हो गई है.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

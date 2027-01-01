@@ -15,7 +15,7 @@ import type { IRCacheControl, IRChatRequest, IRContentPart, IRMessage, IRTool, I
 import { acceptsBlockCacheControl } from "@executors/_shared/text-generate/openai-compat/prompt-cache-policy";
 import type { DroppedParam } from "./unsupportedParams";
 
-const FIVE_MINUTE_ONLY_PROVIDERS = new Set(["amazon-bedrock", "google-vertex", "google-vertex-eu"]);
+const FIVE_MINUTE_ONLY_PROVIDERS = new Set(["amazon-bedrock", "google-vertex", "google-vertex-eu", "google-vertex-us"]);
 
 // Claude 3.7 Sonnet, 3.5 Sonnet (v1 and v2) and 3 Opus, in gateway, Bedrock and Vertex spellings
 // (anthropic/claude-3.7-sonnet, anthropic.claude-3-7-sonnet-20250219-v1:0, claude-3-5-sonnet-v2@20241022).

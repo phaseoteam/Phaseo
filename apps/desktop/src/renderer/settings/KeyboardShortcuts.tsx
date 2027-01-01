@@ -115,7 +115,7 @@ function ShortcutRow({ row, actions }: { row: KeybindingRow; actions: Actions })
 	};
 	const conflicts = keybindingConflicts(actions.rows, { ...row, key });
 	return <SettingsRow className="group/row"
-		title={<span className="flex items-center gap-2"><Tip label={<span className="font-mono">{row.command}</span>}><span>{row.label}</span></Tip>{row.source === "Custom" && <span className="rounded-full border border-border px-1.5 text-[10.5px] font-medium text-muted-foreground">Custom</span>}</span>}
+		title={<span className="flex items-center gap-2"><Tip label={<span className="font-mono">{row.command}</span>}><span>{row.label}</span></Tip>{row.source === "Custom" && <span className="rounded-[4px] border border-border px-1.5 text-[10.5px] font-medium text-muted-foreground">Custom</span>}</span>}
 		description={<span className="flex h-6 items-center gap-1"><span className="text-xs text-muted-foreground/70">When</span><WhenControl label={row.label} value={row.when ?? ""} onChange={when => replaceWith({ when })} /></span>}
 		control={<div className="flex items-center justify-end gap-1.5">
 			<Conflict labels={conflicts} />

@@ -18,6 +18,8 @@ export type GlobalGuardrailsSettingsPayload = {
 	privacyEnableFreeMayPublishPrompts?: boolean;
 	privacyEnableInputOutputLogging?: boolean;
 	privacyZdrOnly?: boolean;
+	privacyEnableSafetyRetention?: boolean;
+	privacyZdrAllowSafetyRetention?: boolean;
 	providerRestrictionMode?: ProviderRestrictionMode;
 	providerRestrictionProviderIds?: string[];
 	providerRestrictionEnforceAllowed?: boolean;

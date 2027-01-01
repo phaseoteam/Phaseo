@@ -1,7 +1,8 @@
 CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
   p_model_slug   text,
   p_region       text DEFAULT NULL::text,
-  p_service_tier text DEFAULT NULL::text
+  p_service_tier text DEFAULT NULL::text,
+  p_include_external boolean DEFAULT false
 )
   RETURNS SETOF jsonb
   LANGUAGE sql
@@ -14,7 +15,8 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
     from public.get_v2_model_pricing_without_stealth_redaction(
       p_model_slug,
       p_region,
-      p_service_tier
+      p_service_tier,
+      p_include_external
     ) as pricing(payload)
   ), marked as (
     select
@@ -45,6 +47,10 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
         'default_execution_regions', null,
         'default_data_regions', null,
         'zero_data_retention', null,
+        'data_retention_days', null,
+        'data_retention_status', null,
+        'data_retention_notes', null,
+        'data_retention_source_url', null,
         'residency_source_url', null,
         'residency_notes', null,
         'prompt_training_policy', null,
@@ -55,6 +61,7 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
         'data_policy_contract_mode', null,
         'data_policy_contract_notes', null,
         'service_tier_data_policies', null,
+        'service_tier_labels', null,
         'user_identifier_policy', null,
         'user_identifier_notes', null,
         'privacy_policy_url', null,
@@ -97,14 +104,26 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
           on route.provider_model_id = sku.provider_model_id
       ), '[]'::jsonb)
     )
-  else marked.payload end
+  when jsonb_typeof(marked.payload->'provider') is distinct from 'object' then marked.payload
+  else marked.payload || jsonb_build_object(
+    'provider', (marked.payload->'provider') || jsonb_build_object(
+      'service_tier_labels', (
+        select case
+          when jsonb_typeof(provider.metadata->'service_tier_labels') = 'object'
+            then provider.metadata->'service_tier_labels'
+        end
+        from public.v2_providers provider
+        where provider.provider_slug = marked.payload->'provider'->>'api_provider_id'
+      )
+    )
+  ) end
   from marked;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) TO "service_role";
+GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) TO "service_role";
 
-REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) FROM "postgres";
+REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) FROM "postgres";
 
-GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) TO "postgres";
+GRANT EXECUTE ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) TO "postgres";
 
-REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text) FROM PUBLIC, "anon", "authenticated";
+REVOKE ALL ON FUNCTION "public"."get_v2_model_pricing"(text, text, text, boolean) FROM PUBLIC, "anon", "authenticated";

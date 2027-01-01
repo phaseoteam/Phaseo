@@ -9,7 +9,7 @@ import type { IRChatResponse, IRChoice, IRUsage, IRContentPart } from "@core/ir"
 import { irUsageToOpenAIStyle } from "@core/cache-usage";
 import type { GatewayCompletionsResponse, GatewayReasoningDetail, GatewayUsage } from "@core/types";
 import { encodeChatReasoningDetails, type ReasoningResponseOrigin } from "../shared/reasoning";
-import { toChatAnnotations } from "../shared/citations";
+import { joinedTextAnnotations, toChatAnnotations } from "../shared/citations";
 
 /**
  * Encode IR response to OpenAI Chat Completions format (Gateway response)
@@ -58,8 +58,7 @@ function encodeChoice(
 	const { text, reasoningParts, imageParts, audioParts } = splitContentParts(choice.message.content as IRContentPart[]);
 	const reasoningContent = reasoningParts.join("");
 	const contentParts: IRContentPart[] = Array.isArray(choice.message.content) ? choice.message.content : [];
-	const annotations = toChatAnnotations(contentParts.flatMap((part) =>
-		part.type === "text" && Array.isArray(part.annotations) ? part.annotations : []));
+	const annotations = toChatAnnotations(joinedTextAnnotations(contentParts.filter((part) => part.type === "text")));
 	// Signatures and encrypted reasoning travel in reasoning_details so agent
 	// clients can send them back on the next tool-loop step.
 	const reasoningDetails: GatewayReasoningDetail[] = encodeChatReasoningDetails(

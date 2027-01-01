@@ -36,11 +36,11 @@ it("maps speech instructions and native controls while counting billable charact
     } finally { mock.restore(); }
 });
 
-it("buffers native ASR SSE and bills PCM duration rather than token counts", async () => {
+it.each(["stepaudio-2.5-asr", "stepaudio-3-asr-max"])("buffers %s SSE and bills PCM duration rather than token counts", async model => {
     const mock = installFetchMock([{ match: url => url.endsWith("/audio/asr/sse"), response: new Response('data: {"type":"transcript.text.delta","delta":"Hi"}\n\ndata: {"type":"transcript.text.done","text":"Hi","usage":{"input_tokens":1000}}\n\n', { headers: { "Content-Type": "text/event-stream" } }) }]);
     try {
-        const result = await resolveProviderExecutor("stepfun", "audio.transcription")!(args("audio.transcription", "stepaudio-2.5-asr", { file: new Blob([new Uint8Array(16000)], { type: "audio/pcm" }), keywords: ["Phaseo"], rawRequest: { config: { stepfun: { format: { type: "pcm", rate: 16000, bits: 16, channel: 1 } } } } }));
-        expect(mock.calls[0].bodyJson.audio.input.transcription).toMatchObject({ model: "stepaudio-2.5-asr", hotwords: ["Phaseo"] });
+        const result = await resolveProviderExecutor("stepfun", "audio.transcription")!(args("audio.transcription", model, { file: new Blob([new Uint8Array(16000)], { type: "audio/pcm" }), keywords: ["Phaseo"], rawRequest: { config: { stepfun: { format: { type: "pcm", rate: 16000, bits: 16, channel: 1 } } } } }));
+        expect(mock.calls[0].bodyJson.audio.input.transcription).toMatchObject({ model, hotwords: ["Phaseo"] });
         expect(result.bill.usage?.input_audio_seconds).toBe(0.5);
         expect(result.kind === "completed" && (result.ir as any).text).toBe("Hi");
     } finally { mock.restore(); }
@@ -62,4 +62,23 @@ it("rejects a declared transcription format that conflicts with the upload", asy
         expect(result.upstream.status).toBe(400);
         expect(mock.calls).toHaveLength(0);
     } finally { mock.restore(); }
+});
+
+it("bills StepAudio 3 text by script and accepts 500 instruction characters", async () => {
+    const mock = installFetchMock([{ match: url => url.endsWith("/audio/speech"), response: new Response("audio") }]);
+    try {
+        const instructions = "a".repeat(500);
+        const result = await resolveProviderExecutor("stepfun", "audio.speech")!(args("audio.speech", "stepaudio-3-tts", {
+            input: "A\u4e2d\u3042\u30a2! 1", voice: "test", instructions,
+        }));
+        expect(mock.calls[0].bodyJson).toMatchObject({ model: "stepaudio-3-tts", instruction: instructions });
+        expect(result.bill.usage?.input_characters).toBe(12);
+    } finally { mock.restore(); }
+});
+
+it("rejects overlong StepAudio 3 guidance before synthesis", async () => {
+    const result = await resolveProviderExecutor("stepfun", "audio.speech")!(args("audio.speech", "stepaudio-3-tts", {
+        input: "Hi", voice: "test", instructions: "a".repeat(501),
+    }));
+    expect(result.upstream.status).toBe(400);
 });

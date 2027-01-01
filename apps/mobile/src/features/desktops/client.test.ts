@@ -1,10 +1,11 @@
+import { chatDraft, sendChatDraft, setChatDraft } from "./chatDraft";
 import { applyEntries, chatItems, firstMessageId, mergeChat, mergeDetail, sortChats } from "./chatState";
 import { DesktopClient, DesktopRequestError, type ClientEvent, type ConnectionState } from "./client";
 import { FakeDesktop } from "./fakeDesktop";
 import { makesChanges } from "./git/gitState";
 import { newThreadModel, threadModelLabel } from "./newThread";
 import { pairDesktop } from "./pairing";
-import type { PhoneChat, PhoneEntry } from "./protocol";
+import { phoneProtocolVersion, type PhoneChat, type PhoneEntry } from "./protocol";
 import { chooseTransport, type SavedDesktop } from "./reach";
 import { usesTerminals } from "./terminal/terminalState";
 
@@ -105,7 +106,7 @@ describe.each(["direct", "connect"] as const)("over %s", (via) => {
 
   test("lists the computer's projects and hears when they change", async () => {
     const { desktop, client } = await connected();
-    expect(desktop.received[0]).toMatchObject({ type: "hello", protocol: 7 });
+    expect(desktop.received[0]).toMatchObject({ type: "hello", protocol: phoneProtocolVersion });
     const { projects } = await client.request("list_projects", {});
     expect(projects.map((project) => project.id)).toEqual(["p2", "p1", "p3", "w1"]);
     const changed = nextEvent(client, "projects_changed");
@@ -124,7 +125,7 @@ describe.each(["direct", "connect"] as const)("over %s", (via) => {
     desktop.emit({ type: "access", capabilities: [] });
     await access;
     expect(client.state.get()).toMatchObject({ status: "connected", capabilities: [] });
-    await expect(client.request("git_status", { projectId: "p1" })).rejects.toMatchObject({ code: "forbidden", message: "Allow this on the computer: Settings → Phone." });
+    await expect(client.request("git_status", { projectId: "p1" })).rejects.toMatchObject({ code: "forbidden", message: "Allow this on the computer: Settings → Remote access." });
     client.stop();
   });
 
@@ -380,6 +381,68 @@ describe.each(["direct", "connect"] as const)("over %s", (via) => {
     client.stop();
   });
 
+  test("only Connect keeps a dispatched draft when the reply times out", async () => {
+    const { client, clock } = await connected();
+    const send = sendChatDraft(client, via, "c1", "sent", false);
+    clock.run(60_000);
+    await expect(send).rejects.toMatchObject({ code: via === "connect" ? "held" : "timeout" });
+    expect(chatDraft(via, "c1")).toBe(via === "connect" ? "" : "sent");
+    setChatDraft(via, "c1", "");
+    client.stop();
+  });
+
+  test("expires an offline send without replaying it on reconnect", async () => {
+    const { desktop, client, clock } = await connected();
+    desktop.drop();
+    await stateReached(client, "offline");
+    setChatDraft(via, "c1", " expired ");
+    const send = sendChatDraft(client, via, "c1", chatDraft(via, "c1"), false);
+    expect(chatDraft(via, "c1")).toBe("");
+    clock.run(60_000);
+    await expect(send).rejects.toMatchObject({ code: "timeout" });
+    expect(chatDraft(via, "c1")).toBe(" expired ");
+    setChatDraft(via, "c1", "");
+    const ready = nextEvent(client, "connected");
+    clock.run(RETRY_MS);
+    await ready;
+    await client.request("list_chats", {});
+    expect(desktop.received.filter((frame) => frame.type === "send")).toHaveLength(0);
+    client.stop();
+  });
+
+  test("preserves newer edits when an offline steer expires", async () => {
+    const { desktop, client, clock } = await connected();
+    desktop.drop();
+    await stateReached(client, "offline");
+    const send = sendChatDraft(client, via, "c1", "first", true);
+    setChatDraft(via, "c1", "newer");
+    clock.run(60_000);
+    await expect(send).rejects.toMatchObject({ code: "timeout" });
+    expect(chatDraft(via, "c1")).toBe("newer");
+    setChatDraft(via, "c1", "");
+    client.stop();
+  });
+
+  test("dispatches an offline send once when reconnect wins the race", async () => {
+    const { desktop, client, clock } = await connected();
+    desktop.drop();
+    await stateReached(client, "offline");
+    const send = client.request("send", { chatId: "c1", text: "queued" });
+    clock.run(RETRY_MS);
+    await send;
+    clock.run(60_000);
+    desktop.drop();
+    await stateReached(client, "offline");
+    const ready = nextEvent(client, "connected");
+    clock.run(RETRY_MS);
+    await ready;
+    await client.request("list_chats", {});
+    expect(desktop.received.filter((frame) => frame.type === "send")).toEqual([
+      expect.objectContaining({ text: "queued" }),
+    ]);
+    client.stop();
+  });
+
   test("reconnects after the link drops, subscribes again, and fails what was in flight", async () => {
     const { desktop, client, clock } = await connected();
     client.watch("c1");
@@ -507,6 +570,13 @@ describe("chat state", () => {
     const detail = { ...chat("a", true, "2026-11-01T10:00:00Z"), approvals: [{ id: "x", title: "Run", description: "" }], questions: [] };
     expect(mergeDetail(detail, { ...chat("a", false, "2026-11-01T10:01:00Z"), status: "running" })).toMatchObject({ status: "running", approvals: [{ id: "x" }] });
     expect(mergeDetail(detail, { ...detail, approvals: [] }).approvals).toEqual([]);
+  });
+
+  test("keeps a triage chat's issue draft when a list row updates it, and takes the computer's next one", () => {
+    const issueDraft = { repository: "phaseoteam/Phaseo", title: "Pairing hangs", body: "Steps", status: "draft" as const };
+    const detail = { ...chat("a", false, "2026-11-01T10:00:00Z"), approvals: [], questions: [], issueDraft };
+    expect(mergeDetail(detail, { ...chat("a", false, "2026-11-01T10:01:00Z"), status: "running" }).issueDraft).toEqual(issueDraft);
+    expect(mergeDetail(detail, { ...detail, issueDraft: { ...issueDraft, status: "filed", number: 17 } }).issueDraft).toMatchObject({ status: "filed", number: 17 });
   });
 
   test("folds runs of activities and pages back from the first message", () => {

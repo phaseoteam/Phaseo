@@ -31,6 +31,8 @@ export const keybindingCommands = [
 	{ command: "composer.editQueued", label: "Edit the last queued message", group: "Composer", keys: ["alt+arrowup"], when: "composerFocused" },
 	{ command: "composer.sendAlternate", label: "While a turn runs, steer instead of queueing (or queue, when follow-ups steer)", group: "Composer", keys: ["mod+enter"], when: "composerFocused" },
 	{ command: "composer.sendAndNewChat", label: "Send and start a new chat", group: "Composer", keys: ["mod+alt+enter"], when: "composerFocused" },
+	// Not Mod+Enter: that is the send key for people who choose it, and steers or queues while a turn runs.
+	{ command: "composer.sendAndNextChat", label: "Send and go to the next chat in the sidebar (a new chat after the last)", group: "Composer", keys: ["alt+enter"], when: "composerFocused" },
 	{ command: "composer.historyPrevious", label: "Previous prompt (in an empty message box)", group: "Composer", keys: ["arrowup"], when: "composerFocused" },
 	{ command: "composer.historyNext", label: "Next prompt", group: "Composer", keys: ["arrowdown"], when: "composerFocused" },
 	{ command: "composer.stash", label: "Stash the draft, or bring back the last stashed", group: "Composer", keys: ["mod+s"], when: "chatOpen && !terminalFocused" },

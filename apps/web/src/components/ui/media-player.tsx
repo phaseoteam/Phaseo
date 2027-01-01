@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Slider as AudioSlider, SliderControl, SliderTrack, SliderIndicator, SliderThumb } from "@ui-sdk/react/slider";
 import { useTranslations } from "@/i18n/react";
 import {
 	Captions,
@@ -498,6 +499,9 @@ const MediaPlayerRoot = React.forwardRef<HTMLDivElement, MediaPlayerRootProps>(
 					{hasCustomChildren ? (
 						children
 					) : (
+						// Plays model-generated or user-uploaded media, which has no caption track to offer.
+						// This is a known gap, listed in ACCESSIBILITY.md.
+						// oxlint-disable-next-line jsx-a11y/media-has-caption
 						<video
 							src={src}
 							poster={poster}
@@ -528,6 +532,9 @@ const MediaPlayerVideo = React.forwardRef<
 >(function MediaPlayerVideo({ className, ...props }, ref) {
 	const { setMediaElement, setMediaKind } = useMediaPlayer();
 	return (
+		// Callers pass <source>/<track> children through props. Generated and uploaded media
+		// has no caption track to offer; this is a known gap, listed in ACCESSIBILITY.md.
+		// oxlint-disable-next-line jsx-a11y/media-has-caption
 		<video
 			ref={mergeRefs(ref, (node) => setMediaElement(node))}
 			playsInline
@@ -548,6 +555,9 @@ const MediaPlayerAudio = React.forwardRef<
 >(function MediaPlayerAudio({ className, ...props }, ref) {
 	const { setMediaElement, setMediaKind } = useMediaPlayer();
 	return (
+		// Callers pass <source>/<track> children through props. Generated and uploaded audio
+		// has no caption track to offer; this is a known gap, listed in ACCESSIBILITY.md.
+		// oxlint-disable-next-line jsx-a11y/media-has-caption
 		<audio
 			ref={mergeRefs(ref, (node) => {
 				setMediaKind("audio");
@@ -673,6 +683,7 @@ function MediaPlayerPlay({
 	...props
 }: React.ComponentProps<typeof Button>) {
 	const { playing, togglePlay, theme } = useMediaPlayer();
+	const tMedia = useTranslations("Common.ui.media");
 	return (
 		<Button
 			{...props}
@@ -680,6 +691,7 @@ function MediaPlayerPlay({
 			size="icon"
 			variant="ghost"
 			className={cn(getControlButtonClass(theme), className)}
+			aria-label={props["aria-label"] ?? tMedia(playing ? "pause" : "play")}
 			onClick={(event) => {
 				onClick?.(event);
 				if (event.defaultPrevented) return;
@@ -745,6 +757,7 @@ type MediaPlayerVolumeProps = {
 };
 
 function MediaPlayerVolume({ className, collapsed = false }: MediaPlayerVolumeProps) {
+	const tMedia = useTranslations("Common.ui.media");
 	const { muted, volume, setVolume, toggleMute, theme } = useMediaPlayer();
 	const displayVolume = muted ? 0 : volume;
 	return (
@@ -754,6 +767,7 @@ function MediaPlayerVolume({ className, collapsed = false }: MediaPlayerVolumePr
 				size="icon"
 				variant="ghost"
 				className={getControlButtonClass(theme)}
+				aria-label={tMedia(muted ? "unmute" : "mute")}
 				onClick={toggleMute}
 			>
 				{displayVolume === 0 ? (
@@ -782,6 +796,38 @@ function MediaPlayerVolume({ className, collapsed = false }: MediaPlayerVolumePr
 			/>
 		</div>
 	);
+}
+
+export function AudioPlayer({ src, label }: { src: string; label: string }) {
+	return <MediaPlayer key={src} theme="surface" className="w-full rounded-xl border bg-muted/40 text-foreground">
+		<MediaPlayerAudio src={src} aria-label={label} preload="metadata" />
+		<MediaPlayerLoading />
+		<MediaPlayerError />
+		<MediaPlayerVolumeIndicator />
+		<MediaPlayerControls className="gap-1 px-3 py-2">
+			<AudioTimeline />
+			<div className="flex items-center gap-1">
+				<MediaPlayerPlay className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90" />
+				<MediaPlayerTime className="mr-auto px-1 text-xs tabular-nums" />
+				<MediaPlayerVolume className="[&_[data-slot=slider]]:w-12" />
+				<MediaPlayerSettings />
+			</div>
+		</MediaPlayerControls>
+	</MediaPlayer>;
+}
+
+function AudioTimeline() {
+	const tMedia = useTranslations("Common.ui.media");
+	const { currentTime, duration, seekTo } = useMediaPlayer();
+	const end = Number.isFinite(duration) ? duration : 0;
+	return <AudioSlider min={0} max={end || 1} step={0.1} value={currentTime} disabled={!end} onValueChange={value => seekTo(value)}>
+		<SliderControl className="flex h-5 cursor-pointer items-center">
+			<SliderTrack className="h-1.5 w-full rounded-full bg-border">
+				<SliderIndicator className="h-full rounded-full bg-primary" />
+				<SliderThumb aria-label={tMedia("seekAudio")} className="size-3 rounded-full bg-primary ring-offset-background focus-within:ring-2 focus-within:ring-ring" />
+			</SliderTrack>
+		</SliderControl>
+	</AudioSlider>;
 }
 
 function MediaPlayerSeek({ className }: { className?: string }) {

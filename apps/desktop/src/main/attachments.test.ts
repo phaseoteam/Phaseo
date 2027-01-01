@@ -2,9 +2,29 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AttachmentService, mediaMime } from "./attachments";
+import { AttachmentService, AttachmentTooLargeError, mediaMime, sortChosenAttachments } from "./attachments";
 import { attachmentPrompt } from "./attachmentPrompt";
 import type { Attachment } from "../shared/workspace";
+
+describe("files over the attachment limit", () => {
+	it("refuses them with their path, which a Code chat takes instead", async () => {
+		const root = mkdtempSync(path.join(tmpdir(), "phaseo-attachments-"));
+		const service = new AttachmentService(path.join(root, "attachments"), { getAttachment: () => undefined, saveAttachment: () => undefined });
+		try {
+			const big = path.join(root, "dump.sql"); writeFileSync(big, Buffer.alloc(10 * 1024 * 1024 + 1, 97));
+			const failure = await service.import("task", big).catch((error: unknown) => error);
+			expect(failure).toBeInstanceOf(AttachmentTooLargeError);
+			expect(failure).toMatchObject({ path: big, message: "dump.sql is larger than 10 MB. Attach a smaller file, or use a Code chat, where the agent can read it from disk." });
+			await expect(service.prepare("task", "pasted.txt", Buffer.alloc(10 * 1024 * 1024 + 1, 97))).rejects.toBeInstanceOf(AttachmentTooLargeError);
+		} finally { rmSync(root, { recursive: true, force: true }); }
+	});
+	it("sorts chosen files into attachments, paths for the agent to read, and errors", () => {
+		const attachment = { id: "a", taskId: "task", name: "notes.txt", kind: "text", mimeType: "text/plain", size: 4 } as Attachment;
+		const results: PromiseSettledResult<Attachment>[] = [{ status: "fulfilled", value: attachment }, { status: "rejected", reason: new AttachmentTooLargeError("/data/dump.sql", 11 * 1024 * 1024) }, { status: "rejected", reason: new Error("This document is not UTF-8 text.") }];
+		expect(sortChosenAttachments(results, true)).toEqual({ attachments: [attachment], paths: ["/data/dump.sql"], errors: ["This document is not UTF-8 text."] });
+		expect(sortChosenAttachments(results, false)).toEqual({ attachments: [attachment], paths: [], errors: ["dump.sql is larger than 10 MB. Attach a smaller file, or use a Code chat, where the agent can read it from disk.", "This document is not UTF-8 text."] });
+	});
+});
 
 describe("attachment snapshots", () => {
 	it("retains text and image bytes independently of their source files", async () => {
@@ -51,7 +71,7 @@ describe("attachment snapshots", () => {
 		const root = mkdtempSync(path.join(tmpdir(), "phaseo-attachments-")); const service = new AttachmentService(path.join(root, "attachments"), { getAttachment: () => undefined, saveAttachment: () => { throw new Error("Unexpected save"); } });
 		try {
 			const source = path.join(root, "document.bin"); writeFileSync(source, Buffer.from([0, 1, 2])); await expect(service.import("task", source)).rejects.toThrow("UTF-8 text");
-			writeFileSync(source, Buffer.alloc(10 * 1024 * 1024 + 1)); await expect(service.import("task", source)).rejects.toThrow("up to 10 MB");
+			writeFileSync(source, Buffer.alloc(10 * 1024 * 1024 + 1)); await expect(service.import("task", source)).rejects.toThrow("document.bin is larger than 10 MB.");
 		} finally { rmSync(root, { recursive: true, force: true }); }
 	});
 });

@@ -2,7 +2,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { extractLargeTables, extractTablesFrom, remarkLargeTables } from "./largeTables";
 import { remarkMathGuard } from "./remarkRichBlocks";
 
@@ -54,12 +54,21 @@ describe("large tables", () => {
 		expect(JSON.stringify(lifted.children.at(-1))).toContain('"type":"inlineMath"');
 	});
 
-	it("parses a long table in near-linear time", () => {
-		const time = (count: number, lift: boolean) => { const markdown = table(count), started = performance.now(); tree(markdown, lift); return performance.now() - started; };
-		time(200, true);
-		// The best of three lifted runs, so a collection pause on a busy machine doesn't decide the result.
-		const lifted = Math.min(time(1800, true), time(1800, true), time(1800, true)), whole = time(1800, false);
-		// Whole, 1,800 rows take over a second; lifted, eighteen 100-row documents.
-		expect(lifted).toBeLessThan(whole / 3);
+	it("parses each 100-row piece once and retains every row", () => {
+		const { text, tables } = extractLargeTables(table(1800));
+		const processor = unified().use(remarkParse).use(remarkGfm).use(remarkLargeTables, { tables });
+		const root = processor.parse(text);
+		const parse = vi.spyOn(processor, "parse");
+		processor.runSync(root);
+
+		// Check the work directly. The cost of parsing a whole table varies across micromark releases.
+		expect(parse).toHaveBeenCalledTimes(18);
+		for (const [piece] of parse.mock.calls) {
+			expect(String(piece).split("\n")).toHaveLength(102); // header, delimiter and 100 rows
+		}
+		expect(root.children).toHaveLength(1);
+		const rebuilt = root.children[0];
+		expect(rebuilt.type).toBe("table");
+		if (rebuilt.type === "table") expect(rebuilt.children).toHaveLength(1801);
 	});
 });

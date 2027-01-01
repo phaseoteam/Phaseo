@@ -36,6 +36,7 @@ describe("/v1/messages documented parameters", () => {
 	// https://platform.claude.com/docs/en/build-with-claude/thinking (between_tools, xhigh).
 	it.each([
 		{ output_config: { effort: "max" } },
+		{ output_format: { type: "json_schema", schema: { type: "object" } } },
 		{ output_config: { effort: "xhigh", format: { type: "json_schema", schema: { type: "object" } } } },
 		{ thinking: { type: "between_tools" } },
 		{ inference_geo: "us" },
@@ -53,8 +54,16 @@ describe("/v1/messages documented parameters", () => {
 		expect(params).toEqual(expect.arrayContaining(["reasoning.effort", "response_format"]));
 	});
 
+	it("accepts HTTPS MCP servers and rejects malformed names", () => {
+		const server = { type: "url", url: "https://example.com/mcp", name: "example-mcp" };
+		const body = { ...base, model: "anthropic/claude-sonnet-5.6", mcp_servers: [server] };
+		expect(getUnknownTopLevelParams("messages", body)).toEqual([]);
+		expect(AnthropicMessagesSchema.safeParse(body).success).toBe(true);
+		expect(AnthropicMessagesSchema.safeParse({ ...body, mcp_servers: [{ ...server, name: "localhost:8080" }] }).success).toBe(false);
+	});
+
 	it("still rejects parameters the Messages API does not document", () => {
-		expect(getUnknownTopLevelParams("messages", { ...base, mcp_servers: [] })).toEqual(["mcp_servers"]);
+		expect(getUnknownTopLevelParams("messages", { ...base, unknown_option: true })).toEqual(["unknown_option"]);
 	});
 
 	// https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages

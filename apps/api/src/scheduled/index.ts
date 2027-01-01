@@ -6,6 +6,7 @@ import { createJobObserver } from "@/observability/jobs";
 
 import type { GatewayBindings } from "@/runtime/env";
 import { clearRuntime, configureRuntime, getSupabaseAdmin } from "@/runtime/env";
+import { readProviderSecret } from "@/runtime/provider-key-bundle";
 import {
 	DEFAULT_MODEL_DISCOVERY_SHARD_SIZE,
 	DEFAULT_MODEL_DISCOVERY_CONCURRENCY,
@@ -15,6 +16,8 @@ import {
 	runModelDiscoveryJob,
 } from "@/pipeline/model-discovery";
 import { runPublicModelAnnouncementCheck } from "@/pipeline/model-discovery/public-model-catalog-announcements";
+import { readPublicAnnouncementGate, recordPublicAnnouncementCheck } from "@/pipeline/model-discovery/public-model-announcement-gate";
+import { runExternalCatalogueSync } from "@/pipeline/external-catalogue-sync";
 import { runAsyncWebhookRetriesJob } from "@/core/async-notifications";
 import { runBatchReconciliationJob } from "@/pipeline/batch-reconciliation";
 import { drainEmailOutbox } from "@/pipeline/notifications/email-outbox";
@@ -29,6 +32,8 @@ import { hasSpendReportActivity, runSpendReportsQueue } from "@/pipeline/notific
 import { reconcileSpendBlockEntries } from "@core/spend-blocks";
 import { enqueueModelDeprecationNotifications, runNotificationDeliveryJob } from "@/pipeline/notifications/notification-delivery";
 import { runVideoReconciliationJob } from "@/pipeline/video-reconciliation";
+import { runThreeDReconciliation } from "./three-d";
+import { runResponseReconciliationJob } from "@/pipeline/response-reconciliation";
 import { runGatewayIoRetentionBillingJob } from "@/pipeline/audit/io-retention-billing";
 import { runBatchProviderWebhookReplayJob } from "@/routes/internal/batch-webhooks.helpers";
 import { runRealtimeSessionReconciliationJob } from "@core/realtime-sessions";
@@ -136,6 +141,12 @@ function isDailyRetentionBillingTick(event: ScheduledController): boolean {
 	return scheduledAt.getUTCHours() === 0 && scheduledAt.getUTCMinutes() === 10;
 }
 
+// Once a day, away from the top of the hour when most other daily jobs start.
+function isDailyExternalCatalogueSyncTick(event: ScheduledController): boolean {
+	const scheduledAt = new Date(event.scheduledTime);
+	return scheduledAt.getUTCHours() === 5 && scheduledAt.getUTCMinutes() === 23;
+}
+
 function isDailyPaymentMethodExpiryTick(event: ScheduledController): boolean {
 	const scheduledAt = new Date(event.scheduledTime);
 	return scheduledAt.getUTCHours() === 0 && scheduledAt.getUTCMinutes() === 20;
@@ -203,6 +214,8 @@ async function handleModelDiscoveryScheduledEvent(event: ScheduledController, en
 async function handlePublicModelAnnouncementsScheduledEvent(env: GatewayBindings): Promise<void> {
 	configureRuntime(env);
 	try {
+		const gate = await readPublicAnnouncementGate();
+		if (gate.skip) return;
 		const runId = crypto.randomUUID();
 		let runCreated = false;
 		let runStart: Promise<void> | null = null;
@@ -238,6 +251,8 @@ async function handlePublicModelAnnouncementsScheduledEvent(env: GatewayBindings
 				.eq("id", runId);
 			if (error) throw new Error(error.message || "Failed to finish public model announcement run");
 		}
+		// Pending announcements are retried every tick; without a webhook they cannot go out, so wait for the hourly check.
+		await recordPublicAnnouncementCheck(gate.revision, !summary.error && (summary.pending === 0 || !summary.enabled));
 		if (summary.error) {
 			console.error("public_model_announcement_check_failed", summary.error);
 		} else if (summary.detected > 0 || summary.notified > 0 || summary.pending > 0) {
@@ -295,6 +310,28 @@ async function handleBatchReconciliationScheduledEvent(event: ScheduledControlle
 			workerId: `scheduled:batch:${event.scheduledTime}:shard-${shardIndex}-of-${shardCount}`,
 		});
 		console.log("batch_reconciliation_completed", summary);
+	} finally {
+		clearRuntime();
+	}
+}
+
+async function handleResponseReconciliationScheduledEvent(event: ScheduledController, env: GatewayBindings): Promise<void> {
+	if (!toBool(env.RESPONSE_RECONCILIATION_ENABLED, true)) {
+		return;
+	}
+
+	const limit = toInt(env.RESPONSE_RECONCILIATION_LIMIT, 200);
+	const concurrency = toInt(env.RESPONSE_RECONCILIATION_CONCURRENCY, 8);
+	const leaseSeconds = toInt(env.RESPONSE_RECONCILIATION_LEASE_SECONDS, 120);
+	configureRuntime(env);
+	try {
+		const summary = await runResponseReconciliationJob({
+			limit,
+			concurrency,
+			leaseSeconds,
+			workerId: `scheduled:response:${event.scheduledTime}`,
+		});
+		if (summary.jobsScanned > 0) console.log("response_reconciliation_completed", summary);
 	} finally {
 		clearRuntime();
 	}
@@ -431,7 +468,7 @@ async function handleSpendLimitSweepScheduledEvent(env: GatewayBindings, jobs: R
 }
 
 async function handlePaymentMethodExpiryScheduledEvent(env: GatewayBindings): Promise<void> {
-	if (!env.STRIPE_SECRET_KEY?.trim() && !env.TEST_STRIPE_SECRET_KEY?.trim()) return;
+	if (!env.STRIPE_SECRET_KEY?.trim()) return;
 	configureRuntime(env);
 	try {
 		const summary = await runPaymentMethodExpiryNotificationJob();
@@ -603,6 +640,27 @@ async function handleLowBalanceEmailScheduledEvent(env: GatewayBindings): Promis
 		if (hasLowBalanceEmailActivity(summary)) {
 			const { emails, ...counts } = summary;
 			console.log("low_balance_emails_swept", { ...counts, emails: emails.length });
+		}
+	} finally {
+		clearRuntime();
+	}
+}
+
+// The raw Worker env holds only real bindings; the key may instead arrive in GATEWAY_PROVIDER_KEYS.
+function hasAnthropicKey(env: GatewayBindings): boolean {
+	return Boolean(readProviderSecret("ANTHROPIC_API_KEY", env as unknown as Record<string, unknown>)?.trim());
+}
+
+// Copies Anthropic's restrictions and bans of workspace user profiles onto the stored rows every
+// 15 minutes; Anthropic sends no webhooks for them. Needs the gateway's Anthropic key.
+async function handleAnthropicUserProfileEnforcementScheduledEvent(env: GatewayBindings): Promise<void> {
+	if (!hasAnthropicKey(env)) return;
+	configureRuntime(env);
+	try {
+		const { syncAnthropicUserProfileEnforcement } = await import("@core/anthropic-user-profiles");
+		const summary = await syncAnthropicUserProfileEnforcement();
+		if (summary.updated || summary.cleared || summary.unknownProfiles) {
+			console.log("anthropic_user_profile_enforcement_synced", summary);
 		}
 	} finally {
 		clearRuntime();
@@ -798,7 +856,7 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 		}
 		if (isDailyPaymentMethodExpiryTick(event)) {
 			try {
-				await jobs.run("payment_method_expiry", () => handlePaymentMethodExpiryScheduledEvent(env), Boolean(env.STRIPE_SECRET_KEY?.trim() || env.TEST_STRIPE_SECRET_KEY?.trim()));
+				await jobs.run("payment_method_expiry", () => handlePaymentMethodExpiryScheduledEvent(env), Boolean(env.STRIPE_SECRET_KEY?.trim()));
 			} catch (error) {
 				console.error("payment_method_expiry_notifications_scheduled_failed", serializeError(error));
 			}
@@ -916,6 +974,11 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 				} catch (error) {
 					console.error("spend_block_reconcile_scheduled_failed", serializeError(error));
 				}
+				try {
+					await jobs.run("anthropic_user_profile_enforcement", () => handleAnthropicUserProfileEnforcementScheduledEvent(env), hasAnthropicKey(env));
+				} catch (error) {
+					console.error("anthropic_user_profile_enforcement_scheduled_failed", serializeError(error));
+				}
 			}
 			try {
 				await jobs.run("mobile_push", () => handleMobilePushScheduledEvent(env), env.MOBILE_PUSH_ENABLED === "true");
@@ -943,6 +1006,16 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 				console.error("batch_reconciliation_scheduled_failed", serializeError(error));
 			}
 			try {
+				await runThreeDReconciliation(env, jobs);
+			} catch (error) {
+				console.error("three_d_reconciliation_failed", serializeError(error));
+			}
+			try {
+				await jobs.run("response_reconciliation", () => handleResponseReconciliationScheduledEvent(event, env), toBool(env.RESPONSE_RECONCILIATION_ENABLED, true));
+			} catch (error) {
+				console.error("response_reconciliation_scheduled_failed", serializeError(error));
+			}
+			try {
 				await jobs.run("realtime_session_reconciliation", () => handleRealtimeSessionReconciliationScheduledEvent(event, env), toBool(env.REALTIME_SESSION_RECONCILIATION_ENABLED, true));
 			} catch (error) {
 				console.error("realtime_session_reconciliation_scheduled_failed", serializeError(error));
@@ -956,6 +1029,16 @@ export async function handleScheduledEvent(event: ScheduledController, env: Gate
 				await jobs.run("rate_limit_plan_reconcile", () => handleRateLimitPlanReconcileScheduledEvent(env), env.RATE_LIMIT_POLICIES_ENABLED === "true");
 			} catch (error) {
 				console.error("rate_limit_plans_reconcile_scheduled_failed", serializeError(error));
+			}
+		}
+		if (isDailyExternalCatalogueSyncTick(event)) {
+			configureRuntime(env);
+			try {
+				await jobs.run("external_catalogue_sync", () => runExternalCatalogueSync(), toBool(env.MODEL_DISCOVERY_ENABLED, true));
+			} catch (error) {
+				console.error("external_catalogue_sync_scheduled_failed", serializeError(error));
+			} finally {
+				clearRuntime();
 			}
 		}
 		if (isModelDiscoveryTick(event)) {

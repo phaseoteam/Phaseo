@@ -4,7 +4,7 @@ import type { GatewayBindings } from "@/runtime/env";
 export function createJobObserver(env: GatewayBindings, scheduledTime: number) {
 	const events: PlatformEvent[] = [];
 	return {
-		async run<T>(job: string, execute: () => Promise<T>, enabled = true): Promise<T> {
+		async run<T>(job: string, execute: () => Promise<T>, enabled = true, reason?: string): Promise<T> {
 			const started = Date.now();
 			let outcome = enabled ? "completed" : "skipped";
 			let diagnostic: PlatformEvent = {};
@@ -15,7 +15,7 @@ export function createJobObserver(env: GatewayBindings, scheduledTime: number) {
 				throw error;
 			}
 			finally {
-				events.push({ ...diagnostic, event_name: "job.run", job, outcome, actionable: outcome === "error", duration_ms: Date.now() - started, scheduled_at: scheduledTime });
+				events.push({ ...diagnostic, event_name: "job.run", job, outcome, reason, actionable: outcome === "error", duration_ms: Date.now() - started, scheduled_at: scheduledTime });
 			}
 		},
 		async flush() {

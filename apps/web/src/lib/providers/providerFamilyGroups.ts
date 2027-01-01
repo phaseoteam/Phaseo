@@ -17,7 +17,7 @@ export type ProviderPricingFamilyGroup = {
     offerLabels: string[];
 };
 
-function resolveMergedPricingPlan(provider: ProviderPricing): string | null {
+export function resolveMergedPricingPlan(provider: ProviderPricing): string | null {
     const explicitLabel = String(provider.provider.offer_label ?? "")
         .trim()
         .toLowerCase();

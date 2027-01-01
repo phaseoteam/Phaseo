@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachServerToolUsageToRawUsage, buildServerToolContinuation } from "./server-tools";
+import { irToOpenAIResponses } from "@executors/_shared/text-generate/openai-compat/transform";
 
 const getBindingsMock = vi.fn();
 
@@ -39,6 +40,31 @@ describe("billable managed web tool meters", () => {
 		vi.unstubAllGlobals();
 	});
 
+	it("replays native Astra items, assistant text and the matching managed tool call before its result", async () => {
+		getBindingsMock.mockReturnValue({});
+		const native = { type: "clock_call", id: "clock_1", call_id: "clock_call_1" };
+		const response = toolCallResponse("gateway_datetime", {});
+		response.choices[0].message.content = [{ type: "text", text: "Checking the time." }, { type: "responses_item", item: native }];
+		const continuation = await buildServerToolContinuation(response, baseConfig as any);
+		expect(continuation).not.toBeNull();
+		const request = irToOpenAIResponses({
+			model: "openai/gpt-6.3-astra", stream: false,
+			messages: [continuation!.assistantMessage, { role: "tool", toolResults: continuation!.toolResults }],
+		}, "gpt-6.3-astra", "openai");
+		expect(request.input).toEqual([
+			{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Checking the time." }] },
+			native,
+			expect.objectContaining({ type: "function_call", call_id: "call_gateway_datetime", name: "gateway_datetime" }),
+			expect.objectContaining({ type: "function_call_output", call_id: "call_gateway_datetime" }),
+		]);
+	});
+
+	it("returns a client video call instead of running a mixed gateway tool turn", async () => {
+		const response = toolCallResponse("gateway_datetime", {});
+		response.choices[0].message.content = [{ type: "responses_item", item: { type: "video_read_call", execution: "client", call_id: "video_1" } }];
+		expect(await buildServerToolContinuation(response, baseConfig as any)).toBeNull();
+	});
+
 	it("does not bill a search that failed before reaching a provider", async () => {
 		getBindingsMock.mockReturnValue({});
 		const continuation = await buildServerToolContinuation(
@@ -52,7 +78,7 @@ describe("billable managed web tool meters", () => {
 		expect(raw?.server_tool_web_search_requests).toBe(0);
 	});
 
-	it("bills a completed Exa search", async () => {
+	it("bills a completed Exa search at Exa's list price, off the flat meter", async () => {
 		getBindingsMock.mockReturnValue({ EXA_API_KEY: "exa_test_key", EXA_BASE_URL: "https://api.exa.ai" });
 		vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
 			requestId: "exa_req",
@@ -64,7 +90,13 @@ describe("billable managed web tool meters", () => {
 		);
 
 		const raw = attachServerToolUsageToRawUsage({}, continuation!.usage);
-		expect(raw?.server_tool_web_search_requests).toBe(1);
+		expect(raw?.server_tool_use.web_search_requests).toBe(1);
+		expect(raw?.server_tool_web_search_requests).toBe(0);
+		// auto $7 per 1,000 searches + highlights on 1 page at $1 per 1,000 pages.
+		expect(continuation?.searchPricing).toMatchObject({ total_nanos: 8_000_000, key_source: "gateway" });
+		expect(continuation?.searchPricing?.lines).toEqual([
+			expect.objectContaining({ engine: "exa", mode: "auto", line_nanos: 8_000_000, price_source: "list_price" }),
+		]);
 	});
 
 	it("does not bill a direct fetch, which runs on the Worker", async () => {

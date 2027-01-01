@@ -328,4 +328,21 @@ describe("beforeRequest request model fallbacks", () => {
 		expect(guardZodMock).not.toHaveBeenCalled();
 		expect(guardContextMock).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		["a rule for another endpoint", { rules: [{ id: "tee", name: "TEE", enabled: true, condition: { field: "endpoint", operator: "equals", value: "chat.completions" }, action: { requireTrustedExecution: true } }] }, true],
+		["no trusted execution action", { rules: [{ id: "plain", name: "Plain", enabled: true, condition: { field: "endpoint", operator: "equals", value: "chat.completions" }, action: { routingMode: "latency" } }] }, false],
+	])("limits the Auto classifier request to trusted execution when the key's route has %s", async (_label, config, expected) => {
+		const rawBody = { model: "phaseo/auto", input: "summarise this private note" };
+		guardJsonMock.mockResolvedValue({ ok: true, value: rawBody });
+		guardModelMock.mockReturnValue({ ok: true, value: { body: rawBody, model: "phaseo/auto", stream: false } });
+		fetchWorkspacePolicyMock.mockResolvedValue({ dynamicRoute: { id: "route", name: "Route", version: 1, config } });
+		const classify = vi.fn(async () => null);
+
+		await beforeRequest(request(rawBody), "responses", new Timer(), null, { classifyAutoRouterRequest: classify });
+
+		await vi.waitFor(() => expect(classify).toHaveBeenCalledTimes(1));
+		const sent = (classify.mock.calls[0] as any)[0].body;
+		expect(sent.provider?.require_trusted_execution === true).toBe(expected);
+	});
 });

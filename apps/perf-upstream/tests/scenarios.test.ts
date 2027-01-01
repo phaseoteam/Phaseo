@@ -8,6 +8,17 @@ const env = {
 };
 
 describe("synthetic upstream scenarios", () => {
+	it.each(["perf:", "perf:first=bad;interval=bad;frames=bad"])("caps preset fallbacks for %s", (testId) => {
+		const request = new Request("https://perf.example/scenarios/slow-first-frame/v1/chat/completions", {
+			headers: { "x-test-id": testId },
+		});
+		expect(resolveScenario(request, {
+			...env,
+			PERF_MAX_FRAME_INTERVAL_MS: "3",
+			PERF_MAX_FRAMES: "2",
+		})).toMatchObject({ firstFrameMs: 100, frameIntervalMs: 3, frames: 2 });
+	});
+
 	it("selects a named path preset", () => {
 		const request = new Request("https://perf.example/scenarios/rate-limit/v1/chat/completions");
 		expect(resolveScenario(request, env)).toMatchObject({ name: "rate-limit", status: 429 });

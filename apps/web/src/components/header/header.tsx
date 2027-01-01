@@ -4,7 +4,6 @@ import { IntentLink } from "@/components/navigation/IntentLink";
 import Image from "@/components/image";
 import { Suspense } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import AuthControls from "./AuthControls";
 import MainNav from "./MainNav";
 import { SearchWithCapabilities as SearchWrapper } from "@/components/header/Search/SearchWithCapabilities";
@@ -12,27 +11,10 @@ import { HeaderAnnouncements } from "./HeaderAnnouncements";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import HeaderShell from "./HeaderShell";
-import SettingsSidebarTrigger from "@/components/(gateway)/settings/SettingsSidebarTrigger";
 import { BrandMenu } from "./BrandMenu";
 import { getLocalizedDocsHref } from "@/lib/docs";
-import { shellDataQuery } from "./shellData";
-import { settingsLayoutQuery } from "@/features/settings/settings.functions";
-import { usePathname } from "@/i18n/navigation";
 
 const showHeaderAnnouncement = false;
-
-function GatedSettingsSidebarTrigger() {
-	const pathname = usePathname();
-	return pathname?.startsWith("/settings") ? <SettingsMobileNavigation /> : null;
-}
-
-function SettingsMobileNavigation() {
-	const locale = useLocale();
-	const { data } = useSuspenseQuery(shellDataQuery(locale));
-	const { data: settings } = useSuspenseQuery(settingsLayoutQuery());
-	if (!settings.signedIn) return null;
-	return <SettingsSidebarTrigger {...settings} copy={data.settingsNavigationCopy} />;
-}
 
 export default function Header() {
 	const t = useTranslations("Common.nav");
@@ -41,9 +23,6 @@ export default function Header() {
 	const headerContent = (
 		<div className="grid h-[var(--site-header-height,4rem)] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center max-[22rem]:gap-x-1 max-[19.375rem]:gap-x-0 lg:flex lg:gap-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
 			<div className="flex min-w-0 items-center gap-[var(--site-header-left-gap,1.25rem)] overflow-hidden max-[22rem]:gap-1 lg:shrink-0">
-				<Suspense fallback={null}>
-					<GatedSettingsSidebarTrigger />
-				</Suspense>
 				<BrandMenu>
 					<IntentLink
 						href="/"

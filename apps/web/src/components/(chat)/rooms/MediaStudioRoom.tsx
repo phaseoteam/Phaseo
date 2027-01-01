@@ -1,4 +1,7 @@
-import { formatLatency } from "@phaseo/app-kit/format";
+import { providerLock } from "@/lib/chat/providerLock";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { formatLatency, formatUsdCost } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -7,7 +10,7 @@ import type { GatewaySupportedModel } from "@/lib/fetchers/gateway/getGatewaySup
 import { filterModelsForRoom } from "@/lib/chat/rooms";
 import { fetchChatWebApi } from "@/lib/web-api/client";
 import { APP_HEADERS } from "@/components/(chat)/playground/chat-playground-core";
-import { extractGenerationUrls } from "@/lib/chat/roomRequestBuilders";
+import { blobToDataUrl, extractGenerationUrls } from "@/lib/chat/roomRequestBuilders";
 import {
 	normalizeMediaGenerationStatus,
 	toMediaEntryStatus,
@@ -30,6 +33,7 @@ import {
 	type NonTextRoomId,
 } from "@/lib/indexeddb/chatRoomHistory";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Dialog,
 	DialogContent,
@@ -57,6 +61,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { RoomModelSelector } from "@/components/(chat)/RoomModelSelector";
 import { RoomSdkExport } from "@/components/(chat)/RoomSdkExport";
+import { useRequestedRoomModel } from "@/lib/chat/useRequestedRoomModel";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
 	Tooltip,
@@ -87,6 +92,7 @@ import {
 } from "@/components/(chat)/RoomComposer";
 import { RoomWorkingIndicator } from "@/components/(chat)/RoomWorkingIndicator";
 import { RoomEmptyState } from "@/components/(chat)/RoomEmptyState";
+import { nowIso } from "@/components/(chat)/rooms/roomConversations";
 import {
 	PanelLeftClose,
 	PanelLeftOpen,
@@ -198,10 +204,6 @@ type VideoJobListItem = {
 const VIDEO_POLL_INTERVAL_MS = 2500;
 const VIDEO_POLL_INTERVAL_FAST_MS = 700;
 
-function nowIso() {
-	return new Date().toISOString();
-}
-
 function toLatestVideoEntry(entries: GenerationEntry[]): GenerationEntry[] {
 	if (entries.length <= 1) return entries;
 	return [...entries]
@@ -271,17 +273,19 @@ function buildImageGenerationSettings(
 	modelId: string,
 	params: ImageRoomParams,
 	requestOptions: Record<string, unknown>,
+	capabilityParamsById?: CapabilityParamsById,
 ): ImageGenerationSettings | null {
-	const schema = getImageModelSchema(modelId);
-	const isGoogleImage = schema.variant.startsWith("google-");
+	const schema = getImageModelSchema(modelId, capabilityParamsById);
+	const isAspectRatio = schema.sizeKind === "aspect_ratio";
+	const isImageSize = schema.qualityKind === "image_size";
 	return parseImageGenerationSettings({
-		aspectRatio: isGoogleImage ? params.size : null,
-		imageSize: isGoogleImage ? params.quality : null,
+		aspectRatio: isAspectRatio ? params.size : null,
+		imageSize: isImageSize ? params.quality : null,
 		resolution:
 			typeof requestOptions.size === "string" && requestOptions.size.trim()
 				? requestOptions.size
 				: params.size,
-		quality: isGoogleImage ? null : params.quality,
+		quality: isImageSize ? null : params.quality,
 		style: params.style,
 	});
 }
@@ -885,51 +889,54 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 	const notAvailable = t("mediaStudio.notAvailable");
 	const format = useDisplayFormatters();
 	const formatTimestamp = (value: string) => format.dateTime(value, { includeSeconds: true });
-	const formatCost = (costUsd: number | null | undefined) =>
-		typeof costUsd !== "number" || !Number.isFinite(costUsd)
-			? notAvailable
-			: format.number(costUsd, {
-				style: "currency",
-				currency: "USD",
-				minimumFractionDigits: 3,
-				maximumFractionDigits: 3,
-				notation: "standard",
-			});
-	const formatCostFull = (costUsd: number | null | undefined) =>
-		typeof costUsd !== "number" || !Number.isFinite(costUsd)
-			? notAvailable
-			: format.number(costUsd, {
-				style: "currency",
-				currency: "USD",
-				minimumFractionDigits: 2,
-				maximumFractionDigits: 9,
-				notation: "standard",
-			});
+	const formatCost = (costUsd: number | null | undefined) => formatUsdCost(costUsd) ?? notAvailable;
 	const isImageRoom = roomId === "image";
 	const { toggleSidebar, state: sidebarState } = useSidebar();
 	const filteredModels = useMemo(
 		() => filterModelsForRoom(models, roomId).filter((model) => model.isAvailable),
 		[models, roomId],
 	);
-	// The video options the catalogue stores for a model (sizes, durations and
-	// defaults), from the row of the chosen provider when there is one.
-	const videoParamsFor = useCallback(
-		(modelId: string, providerId?: string | null): CapabilityParamsById => {
+	// The options the catalogue stores for a model (sizes, durations, image sizes,
+	// formats and defaults), from the row of the chosen provider when there is one.
+	const capabilityParamsFor = useCallback(
+		(capabilityId: string, modelId: string, providerId?: string | null): CapabilityParamsById => {
 			const rows = filteredModels.filter((model) => model.modelId === modelId);
 			const preferred = providerId && providerId !== "auto"
 				? rows.find((model) => model.providerId === providerId)
 				: undefined;
 			const withParams = rows.find((model) => {
 				const params = model.capabilityParamsById as Record<string, unknown> | null | undefined;
-				const video = params?.["video.generate"];
-				return Boolean(video && typeof video === "object" && !Array.isArray(video));
+				const stored = params?.[capabilityId];
+				// Routes store their params as a map or as a list of names and descriptions.
+				return Array.isArray(stored) ? stored.length > 0 : Boolean(stored && typeof stored === "object");
 			});
 			return (preferred ?? withParams ?? rows[0])?.capabilityParamsById;
 		},
 		[filteredModels],
 	);
-	const [selectedModelIds, setSelectedModelIds] = useState<string[]>([]);
-	const [activeModelId, setActiveModelId] = useState("");
+	// OpenAI text models that can write GPT Image's SVG output (`svg.model`).
+	const svgAuthorChoices = useMemo(() => {
+		const seen = new Set<string>();
+		return models
+			.filter((model) =>
+				model.isAvailable &&
+				model.providerId === "openai" &&
+				model.modelId.startsWith("openai/") &&
+				model.capabilities.includes("text.generate"))
+			.filter((model) => !seen.has(model.modelId) && Boolean(seen.add(model.modelId)))
+			.map((model) => ({ id: model.modelId, label: model.modelName ?? model.modelId }));
+	}, [models]);
+	const videoParamsFor = useCallback(
+		(modelId: string, providerId?: string | null) => capabilityParamsFor("video.generate", modelId, providerId),
+		[capabilityParamsFor],
+	);
+	const imageParamsFor = useCallback(
+		(modelId: string, providerId?: string | null) => capabilityParamsFor("image.generate", modelId, providerId),
+		[capabilityParamsFor],
+	);
+	const requested = useRequestedRoomModel(filteredModels);
+	const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => requested ? [requested] : []);
+	const [activeModelId, setActiveModelId] = useState(requested);
 	const [temporaryMode, setTemporaryMode] = useState(false);
 	const [prompt, setPrompt] = useState("");
 	const [activeRequestCount, setActiveRequestCount] = useState(0);
@@ -950,7 +957,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 		onModelChange: setActiveModelId,
 		getDefaultParams: (nextModelId) =>
 			(isImageRoom
-				? getDefaultImageRoomParams(nextModelId)
+				? getDefaultImageRoomParams(nextModelId, imageParamsFor(nextModelId))
 				: getDefaultVideoRoomParams(nextModelId, videoParamsFor(nextModelId))) as ImageRoomParams | VideoRoomParams,
 	});
 	const modelSettingsCompat = modelSettings as any;
@@ -1576,16 +1583,18 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 								? (retrySourceEntry.generationParams as ImageRoomParams | null)
 								: null) ??
 							(profile.params as ImageRoomParams) ??
-							getDefaultImageRoomParams(selectedId);
+							getDefaultImageRoomParams(selectedId, imageParamsFor(selectedId, profile.providerId));
 						const imageRequestOptions = buildImageRequestOptions(
 							selectedId,
 							imageParams,
+							imageParamsFor(selectedId, profile.providerId),
 						);
 						generationParams = { ...imageParams };
 						imageSettings = buildImageGenerationSettings(
 							selectedId,
 							imageParams,
 							imageRequestOptions,
+							imageParamsFor(selectedId, profile.providerId),
 						);
 					} else {
 						const videoParams =
@@ -1662,23 +1671,23 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 							let imageSettings: ImageGenerationSettings | null =
 								pendingEntry.imageSettings ?? null;
 							if (profile.providerId && profile.providerId !== "auto") {
-								requestBody.provider = {
-									only: [profile.providerId],
-								};
+								Object.assign(requestBody, providerLock(profile.providerId, targetModelId));
 							}
 							if (roomId === "image") {
 								const imageParams =
 									(pendingEntry.generationParams as ImageRoomParams | null) ??
 									(profile.params as ImageRoomParams) ??
-									getDefaultImageRoomParams(targetModelId);
+									getDefaultImageRoomParams(targetModelId, imageParamsFor(targetModelId, profile.providerId));
 								const imageRequestOptions = buildImageRequestOptions(
 									targetModelId,
 									imageParams,
+									imageParamsFor(targetModelId, profile.providerId),
 								);
 								imageSettings = buildImageGenerationSettings(
 									targetModelId,
 									imageParams,
 									imageRequestOptions,
+									imageParamsFor(targetModelId, profile.providerId),
 								);
 								Object.assign(requestBody, imageRequestOptions);
 							} else {
@@ -1713,11 +1722,16 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 							const contentType = response.headers.get("content-type") ?? "";
 							if (!contentType.includes("application/json")) {
 								const blob = await response.blob();
-								const objectUrl = URL.createObjectURL(blob);
+								// The small sample has no remote job to reload after the blob URL expires.
+								const simulated = profile.providerId === FAKE_PROVIDER_ID;
+								const url = simulated
+									? await blobToDataUrl(blob, t("generationFailed"))
+									: URL.createObjectURL(blob);
 								await replaceEntry(pendingEntry.id, [
 									{
 										...pendingEntry,
-										url: objectUrl,
+										url,
+										...(simulated ? { providerId: FAKE_PROVIDER_ID, providerName: "Fake Provider" } : {}),
 										status: "completed",
 										statusLabel: "completed",
 										progressPercent: 100,
@@ -1808,6 +1822,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 			hasPendingEntries,
 			isLoading,
 			fetchVideoContentObjectUrl,
+			imageParamsFor,
 			modelSettings,
 			prompt,
 			pollVideoEntryUntilSettled,
@@ -1816,6 +1831,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 			selectedModelIds,
 			temporaryMode,
 			t,
+			videoParamsFor,
 		],
 	);
 
@@ -1910,16 +1926,13 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 				</div>
 				</header>
 
-			<main className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain px-4 py-5 md:px-6">
+			<div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain px-4 py-5 md:px-6">
 				{hasPendingEntries ? (
-					<div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200">
-						<CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-						<p>
-							{isImageRoom
-								? t("mediaStudio.imageGenerationInProgress")
-								: t("mediaStudio.videoGenerationInProgress")}
-						</p>
-					</div>
+					<Callout tone="warning" role="status" className="mb-4">
+						{isImageRoom
+							? t("mediaStudio.imageGenerationInProgress")
+							: t("mediaStudio.videoGenerationInProgress")}
+					</Callout>
 				) : null}
 				{entries.length === 0 ? (
 					<RoomEmptyState
@@ -2243,11 +2256,13 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 						})()}
 					</div>
 				) : (
-					<div className="flex min-h-[240px] items-center justify-center rounded-md border border-dashed border-border bg-muted/15 px-6 text-center text-sm text-muted-foreground">
-						{t("mediaStudio.videoEmptyState")}
-					</div>
+					<Empty className="min-h-[240px] rounded-xl border border-dashed border-border/80 p-8">
+						<EmptyHeader>
+							<EmptyDescription>{t("mediaStudio.videoEmptyState")}</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				)}
-			</main>
+			</div>
 
 			<RoomComposerFooter>
 				<div className="mx-auto w-full max-w-3xl space-y-2">
@@ -2257,12 +2272,9 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 						</p>
 					) : null}
 					{infoNotice ? (
-						<div className="rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 dark:border-blue-900/50 dark:bg-blue-950/20">
-							<div className="flex items-start gap-2">
-								<Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
-								<p className="text-xs text-blue-800 dark:text-blue-100">{infoNotice}</p>
-							</div>
-						</div>
+						<Callout tone="info" role="status">
+							{infoNotice}
+						</Callout>
 					) : null}
 					{error ? <RoomErrorNotice error={error} /> : null}
 					<RoomComposerSurface className="flex flex-col gap-1 px-2 py-1 sm:flex-row sm:items-center">
@@ -2343,7 +2355,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 											<div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
 												<span>{t("mediaStudio.timestamp")}: {formatTimestamp(previewEntry.createdAt)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
-												<span>{t("mediaStudio.cost")}: {formatCostFull(previewEntry.costUsd)}</span>
+												<span>{t("mediaStudio.cost")}: {formatCost(previewEntry.costUsd)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
 												<span className="inline-flex items-center gap-1">
 													<span>{t("mediaStudio.generationTime")}: {formatDuration(previewEntry.durationMs, locale, notAvailable)}</span>
@@ -2490,7 +2502,7 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 											<div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
 												<span>{t("mediaStudio.timestamp")}: {formatTimestamp(previewEntry.createdAt)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
-												<span>{t("mediaStudio.cost")}: {formatCostFull(previewEntry.costUsd)}</span>
+												<span>{t("mediaStudio.cost")}: {formatCost(previewEntry.costUsd)}</span>
 												<span className="h-3 w-px bg-border" aria-hidden="true" />
 												<span className="inline-flex items-center gap-1">
 													<span>{t("mediaStudio.generationTime")}: {formatDuration(previewEntry.durationMs, locale, notAvailable)}</span>
@@ -2579,6 +2591,8 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 					onOpenChange={modelSettings.handleModelSettingsOpenChange}
 					settings={dialogProfile as RoomModelProfile<ImageRoomParams>}
 					selectedModelId={dialogModelId}
+					capabilityParamsById={dialogModelId ? imageParamsFor(dialogModelId, dialogProfile.providerId) : undefined}
+					svgAuthorChoices={svgAuthorChoices}
 					modelChoices={modelSettings.modelSettingsChoices}
 					onModelChange={handleModelSettingsModelChange}
 					providerOptions={modelSettings.providerOptions}

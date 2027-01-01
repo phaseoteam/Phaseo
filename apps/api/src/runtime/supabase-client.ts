@@ -3,12 +3,18 @@
 // phoenix), ~300 KiB the Worker parses on every cold start for features the gateway never calls.
 // How: the same PostgrestClient and auth-js AuthClient supabase-js composes, with the same URLs, headers
 // (apikey + Bearer service key) and session settings. Types stay supabase-js's, so call sites are unchanged.
-import { AuthClient } from "@supabase/auth-js";
 import { PostgrestClient } from "@supabase/postgrest-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+type AuthClient = InstanceType<typeof import("@supabase/auth-js").AuthClient>;
+
 /** The parts of SupabaseClient the gateway uses. Anything else (storage, channel, functions) is a type error. */
-export type GatewaySupabaseClient = Pick<SupabaseClient, "from" | "rpc" | "schema" | "auth">;
+type GatewayAuth = Pick<AuthClient, "getUser"> & {
+	admin: Pick<AuthClient["admin"], "getUserById"> & {
+		oauth: Pick<AuthClient["admin"]["oauth"], "createClient" | "updateClient" | "deleteClient">;
+	};
+};
+export type GatewaySupabaseClient = Pick<SupabaseClient, "from" | "rpc" | "schema"> & { auth: GatewayAuth };
 
 export type GatewaySupabaseClientOptions = {
 	auth?: { autoRefreshToken?: boolean; persistSession?: boolean };
@@ -38,16 +44,30 @@ export function createClient(supabaseUrl: string, serviceKey: string, options: G
 		schema: "public",
 		fetch: restFetch,
 	});
-	const auth = new AuthClient({
-		url: new URL("auth/v1", baseUrl).href,
-		headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, ...CLIENT_INFO },
-		storageKey: `sb-${baseUrl.hostname.split(".")[0]}-auth-token`,
-		autoRefreshToken: options.auth?.autoRefreshToken ?? false,
-		persistSession: options.auth?.persistSession ?? false,
-		detectSessionInUrl: false,
-		flowType: "implicit",
-		fetch: baseFetch,
-	});
+	// Inference uses PostgREST only. Keep session machinery off its startup path.
+	let pending: Promise<AuthClient> | undefined;
+	const loadAuth = () => pending ??=
+		import("@supabase/auth-js").then(({ AuthClient }) => new AuthClient({
+			url: new URL("auth/v1", baseUrl).href,
+			headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, ...CLIENT_INFO },
+			storageKey: `sb-${baseUrl.hostname.split(".")[0]}-auth-token`,
+			autoRefreshToken: options.auth?.autoRefreshToken ?? false,
+			persistSession: options.auth?.persistSession ?? false,
+			detectSessionInUrl: false,
+			flowType: "implicit",
+			fetch: baseFetch,
+		}));
+	const auth: GatewayAuth = {
+		getUser: async (...args) => (await loadAuth()).getUser(...args),
+		admin: {
+			getUserById: async (...args) => (await loadAuth()).admin.getUserById(...args),
+			oauth: {
+				createClient: async (...args) => (await loadAuth()).admin.oauth.createClient(...args),
+				updateClient: async (...args) => (await loadAuth()).admin.oauth.updateClient(...args),
+				deleteClient: async (...args) => (await loadAuth()).admin.oauth.deleteClient(...args),
+			},
+		},
+	};
 
 	const client = {
 		from: (relation: string) => rest.from(relation),

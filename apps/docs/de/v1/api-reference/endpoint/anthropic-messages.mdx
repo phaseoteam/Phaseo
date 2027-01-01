@@ -30,11 +30,13 @@ curl https://api.phaseo.app/v1/messages \
   }'
 ```
 
-Eine Systemnachricht nimmt einen String oder Textblöcke. Sie muss direkt auf einen Benutzerzug folgen (oder auf einen Assistentenzug, der mit einem Server-Tool-Ergebnis endet) und entweder die letzte Nachricht sein oder von einem Assistentenzug gefolgt werden. Andere Positionen geben `400` zurück. `clear_at`, `output_config` sowie `tool_addition`- oder `tool_removal`-Blöcke werden nicht unterstützt.
+Eine Systemnachricht nimmt einen String oder Textblöcke. Sie muss direkt auf einen Benutzerzug folgen (oder auf einen Assistentenzug, der mit einem Server-Tool-Ergebnis endet) und entweder die letzte Nachricht sein oder von einem Assistentenzug gefolgt werden. Andere Positionen geben `400` zurück.
+
+Bei direkten Anfragen an Claude Opus 5.6 und Sonnet 5.6 müssen frühere Nachrichten, Tools und signierte Denkblöcke unverändert bleiben. Verwende `tool_addition` und `tool_removal` in späteren Systemnachrichten. Setze `thinking.display` für Fortschrittsmeldungen im Stream auf `"titles"`. Verwirf die Ausgabe, wenn `stop_reason` den Wert `schema_enforcement_failed` hat.
 
 | Modell | Wie es die Systemnachricht erhält |
 | --- | --- |
-| Claude Fable 5 und 5.1, Mythos 5 und 5.1, Opus 4.8, Opus 5 und 5.5, Sonnet 5.5, Haiku 5.5 | An Ort und Stelle |
+| Claude Fable 5 und 5.1, Mythos 5 und 5.1, Opus 4.8, Opus 5 und 5.5, Sonnet 5.5, Opus 5.6, Sonnet 5.6, Haiku 5.5 | An Ort und Stelle |
 | Andere Claude-Modelle, einschließlich Sonnet 5, und jedes Claude-Modell auf Microsoft Foundry | Zusammengeführt mit dem System-Prompt auf oberster Ebene |
 | Modelle anderer Anbieter | Als Systemnachricht, genauso wie bei Chat Completions |
 

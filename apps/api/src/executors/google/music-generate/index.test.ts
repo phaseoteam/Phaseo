@@ -109,6 +109,45 @@ describe("google music.generate executor", () => {
 		expect(payload?.error?.reason).toBe("missing_prompt_or_input");
 	});
 
+	it("maps Lyria 4 duration, an audio reference, and WAV output", async () => {
+		let capturedBody: any = null;
+		let capturedUrl = "";
+		const mock = installFetchMock([
+			{
+				match: (url) => url.includes(":generateContent?key="),
+				response: jsonResponse({
+					candidates: [{ content: { parts: [{ inlineData: { data: "QUJD", mimeType: "audio/wav" } }] } }],
+				}),
+				onRequest: (call) => {
+					capturedBody = call.bodyJson;
+					capturedUrl = call.url;
+				},
+			},
+		]);
+
+		const result = await execute(buildArgs({
+			model: "google/lyria-4",
+			prompt: "Warm ambient piano",
+			duration: 120,
+			format: "wav",
+			rawRequest: {
+				input_audio: { data: "QUJD", format: "mp3" },
+			},
+		}));
+
+		mock.restore();
+
+		expect(capturedUrl).toContain("/v1beta/models/lyria-4:generateContent?key=");
+		expect(capturedBody?.contents?.[0]?.parts?.[0]?.text)
+			.toBe("Warm ambient piano\nTarget a song duration of approximately 120 seconds.");
+		expect(capturedBody?.contents?.[0]?.parts?.[1]?.inline_data).toEqual({
+			mime_type: "audio/mpeg",
+			data: "QUJD",
+		});
+		expect(capturedBody?.generationConfig?.responseFormat?.audio?.mimeType).toBe("AUDIO_WAV");
+		expect((result as any).ir?.audioMimeType).toBe("audio/wav");
+	});
+
 	it("passes through upstream errors", async () => {
 		const mock = installFetchMock([
 			{

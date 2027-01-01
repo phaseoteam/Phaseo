@@ -9,8 +9,22 @@ export function buildResponseTimeline(ctx?: PipelineContext | null) {
 	const valid = typeof value === "number" && Number.isFinite(value) && value >= 0;
 	const steps = buildRoutingSteps(ctx);
 	const unattributed = valid ? resolveUnattributedRoutingMs(value, ctx) : null;
+	// Persist with the existing audit row. Do not send another log or KV write.
+	const meta = ctx?.meta;
+	const milestones = {
+		...(meta?.disconnectedMs != null ? { disconnected_ms: meta.disconnectedMs } : {}),
+		...(meta?.upstreamHeadersMs != null ? { upstream_headers_ms: meta.upstreamHeadersMs } : {}),
+		...(meta?.gateway_ttft_ms != null ? { first_output_ms: meta.gateway_ttft_ms } : {}),
+		...(meta?.firstStreamWriteMs != null ? { first_write_ms: meta.firstStreamWriteMs } : {}),
+		...(meta?.lastStreamWriteMs != null ? { latest_write_ms: meta.lastStreamWriteMs } : {}),
+		...(meta?.responseEncodedMs != null ? { encoded_ms: meta.responseEncodedMs } : {}),
+		...(meta?.chargeFinishedMs != null ? { charge_finished_ms: meta.chargeFinishedMs } : {}),
+	};
 	return {
 		version: 1,
+		...(Object.keys(milestones).length ? { milestones } : {}),
+		...(meta?.contextMissReason ? { context_miss_reason: meta.contextMissReason } : {}),
+		...(meta?.spendPath ? { spend_path: meta.spendPath } : {}),
 		routing_ms: valid ? Math.round(value) : null,
 		...(unattributed !== null ? { unattributed_ms: unattributed } : {}),
 		failover_ms: resolveFailoverMs(ctx),
@@ -29,6 +43,11 @@ export function buildResponseTimeline(ctx?: PipelineContext | null) {
 const ROUTING_STEP_SPANS = {
 	admission: "admission", // receipt to pipeline entry (admission middleware)
 	before: "before_start", // the whole before-request phase
+	route_init: "route_init",
+	auth_prepare: "auth_prepare",
+	auth_lookup: "auth_lookup",
+	auth_db: "auth_db",
+	quota: "quota",
 	auth: "guardAuth",
 	parse: "guardJson",
 	validate: "guardZod",
@@ -40,6 +59,8 @@ const ROUTING_STEP_SPANS = {
 	context_cache_read: "context_cache_read",
 	context_catalog_read: "context_catalog_read",
 	context_key_version: "context_key_version",
+	context_api_key_version: "context_api_key_version",
+	context_workspace_version: "context_workspace_version",
 	context_credit_refresh: "context_credit_refresh",
 	context_db: "context_rpc", // the gateway context RPC on a cache miss
 	context_enrich: "context_enrich",
@@ -74,6 +95,7 @@ const ROUTING_STEP_SPANS = {
 	attempt_prompt_cache_key: "attempt_1_prompt_cache_key",
 	attempt_executor_to_dispatch: "attempt_1_executor_to_dispatch", // executor call to its first fetch
 	attempt_request_build: "attempt_1_request_build", // part of attempt_executor_to_dispatch, as the executor reports it
+	attempt_user_profile: "attempt_1_user_profile", // part of attempt_executor_to_dispatch: Anthropic user profile wait
 } as const;
 
 /**

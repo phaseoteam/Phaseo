@@ -198,14 +198,28 @@ export function buildOAuthAuthorizationServerMetadata() {
 			"client_secret_post",
 			"none",
 		],
+		access_token_signing_alg_values_supported: oauthSigningAlgorithms(),
 	};
+}
+
+// Operator-provided list, kept in sync with the API's published
+// access_token_signing_alg_values_supported during rotation (active key first,
+// retired verification algorithms after). Do not duplicate the API's algorithm
+// allowlist here: a new algorithm supported by the API must not be dropped by
+// stale web config.
+function oauthSigningAlgorithms(): string[] {
+	const raw = process.env.PHASEO_OAUTH_SIGNING_ALGS ?? "RS256";
+	const algs = raw
+		.split(/[,\s]+/)
+		.map((value) => value.trim())
+		.filter(Boolean);
+	return algs.length > 0 ? Array.from(new Set(algs)) : ["RS256"];
 }
 
 export function buildOpenIdConfiguration() {
 	return {
 		...buildOAuthAuthorizationServerMetadata(),
 		subject_types_supported: ["public"],
-		id_token_signing_alg_values_supported: ["RS256"],
 		claims_supported: ["sub", "iss", "aud", "exp", "iat", "email", "profile"],
 	};
 }

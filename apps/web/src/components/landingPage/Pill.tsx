@@ -33,7 +33,7 @@ export function Pill({
 			asChild
 			variant="outline"
 			size="sm"
-			className={cn("group rounded-full gap-2 px-3 h-8", className)}
+			className={cn("group rounded-md gap-2 px-3 h-8", className)}
 			aria-label={ariaLabel ?? label}
 		>
 			<Link href={href} target={target} rel={rel}>

@@ -160,6 +160,7 @@ describe("Responses upstream ending with response.incomplete (N6)", () => {
 describe("Claude stop reasons on every surface (N5)", () => {
 	it.each([
 		["max_tokens", "max_tokens"],
+		["model_context_window_exceeded", "model_context_window_exceeded"],
 		["stop_sequence", "stop_sequence"],
 		["pause_turn", "pause_turn"],
 		["refusal", "refusal"],
@@ -177,6 +178,7 @@ describe("Claude stop reasons on every surface (N5)", () => {
 
 	it.each([
 		["max_tokens", "length", { status: "incomplete", reason: "max_output_tokens" }],
+		["model_context_window_exceeded", "length", { status: "incomplete", reason: "max_output_tokens" }],
 		["refusal", "content_filter", { status: "incomplete", reason: "content_filter" }],
 		["stop_sequence", "stop", { status: "completed" }],
 		["pause_turn", "stop", { status: "completed" }],

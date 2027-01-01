@@ -9,6 +9,8 @@ const runVideoReconciliationJobMock = vi.fn();
 const drainEmailOutboxMock = vi.fn();
 const runModelDiscoveryJobMock = vi.fn();
 const publicAnnouncementCheckMock = vi.fn();
+const readPublicAnnouncementGateMock = vi.fn(async () => ({ skip: false, revision: "1" }));
+const recordPublicAnnouncementCheckMock = vi.fn(async () => {});
 const runRecordInsertMock = vi.fn();
 const runRecordUpdateMock = vi.fn();
 const oauthCleanupRpcMock = vi.fn();
@@ -60,6 +62,11 @@ vi.mock("@/runtime/env", () => ({
 
 vi.mock("@/pipeline/model-discovery/public-model-catalog-announcements", () => ({
 	runPublicModelAnnouncementCheck: (...args: unknown[]) => publicAnnouncementCheckMock(...args),
+}));
+
+vi.mock("@/pipeline/model-discovery/public-model-announcement-gate", () => ({
+	readPublicAnnouncementGate: (...args: unknown[]) => readPublicAnnouncementGateMock(...(args as [])),
+	recordPublicAnnouncementCheck: (...args: unknown[]) => recordPublicAnnouncementCheckMock(...(args as [])),
 }));
 
 vi.mock("@/core/async-notifications", () => ({
@@ -368,6 +375,27 @@ describe("handleScheduledEvent", () => {
 			status: "completed",
 			changes_count: 1,
 		}));
+	});
+
+	it("skips the announcement check while the catalogue is unchanged since a quiet check", async () => {
+		publicAnnouncementCheckMock.mockClear();
+		recordPublicAnnouncementCheckMock.mockClear();
+		readPublicAnnouncementGateMock.mockResolvedValueOnce({ skip: true, revision: "1" });
+
+		await handleScheduledEvent(scheduledEventAt("2026-06-10T00:01:00.000Z"), {} as any);
+
+		expect(publicAnnouncementCheckMock).not.toHaveBeenCalled();
+		expect(recordPublicAnnouncementCheckMock).not.toHaveBeenCalled();
+	});
+
+	it("records quiet checks and clears the record while announcements are pending", async () => {
+		publicAnnouncementCheckMock.mockResolvedValueOnce({ enabled: true, detected: 0, notified: 0, pending: 0, error: null });
+		await handleScheduledEvent(scheduledEventAt("2026-06-10T00:01:00.000Z"), {} as any);
+		expect(recordPublicAnnouncementCheckMock).toHaveBeenLastCalledWith("1", true);
+
+		publicAnnouncementCheckMock.mockResolvedValueOnce({ enabled: true, detected: 1, notified: 0, pending: 1, error: null });
+		await handleScheduledEvent(scheduledEventAt("2026-06-10T00:02:00.000Z"), {} as any);
+		expect(recordPublicAnnouncementCheckMock).toHaveBeenLastCalledWith("1", false);
 	});
 
 	it("honors the model discovery kill switch", async () => {

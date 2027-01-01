@@ -36,11 +36,11 @@ describe("Factory agents", () => {
 				asked.push(`${harness}:${accountId ?? "default"}`);
 				if (harness === "codex") return [codexModel, { id: "gpt-old", name: "Old", legacy: true }, { id: "default", name: "Default" }];
 				if (harness === "phaseo") return [{ id: "openai/gpt-6.1", name: "GPT-6.1" }];
-				if (harness === "grok") throw new Error("Not signed in");
+				if (harness === "opencode") throw new Error("Not signed in");
 				return [];
 			},
 		});
-		expect(asked.toSorted()).toEqual(["claude:default", "codex:default", "cursor:default", "grok:default", "opencode:default", "phaseo:p1"].filter(value => value !== "cursor:default").toSorted());
+		expect(asked.toSorted()).toEqual(["claude:default", "codex:default", "cursor:default", "opencode:default", "phaseo:p1"].filter(value => value !== "cursor:default").toSorted());
 		expect(agents.map(agent => agent.id)).toEqual(["codex:default:gpt-6.1", "phaseo:p1:openai/gpt-6.1"]);
 	});
 

@@ -6,6 +6,11 @@
 
 import type { IRChoice } from "./ir";
 
+export const schemaEnforcementError = {
+	code: "schema_enforcement_failed",
+	message: "Claude could not satisfy the requested schema.",
+} as const;
+
 export type IRFinishReason = NonNullable<IRChoice["finishReason"]>;
 export type IRFinishDetail = NonNullable<IRChoice["finishDetail"]>;
 
@@ -16,8 +21,10 @@ export type NormalizedFinish = {
 
 /** Anthropic Messages stop reasons (https://docs.anthropic.com/en/api/messages). */
 export type AnthropicStopReason =
+	| "schema_enforcement_failed"
 	| "end_turn"
 	| "max_tokens"
+	| "model_context_window_exceeded"
 	| "stop_sequence"
 	| "tool_use"
 	| "pause_turn"
@@ -66,14 +73,19 @@ export function normalizeFinishReason(raw: string | null | undefined): Normalize
 		case "length":
 		case "max_tokens":
 		case "max_output_tokens":
-		case "model_context_window_exceeded":
 			return { finishReason: "length" };
+		case "model_context_window_exceeded":
+			return { finishReason: "length", finishDetail: "model_context_window_exceeded" };
+		case "reasoning_deadline_exceeded":
+			return { finishReason: "length", finishDetail: "reasoning_deadline_exceeded" };
 		case "tool_calls":
 		case "tool_use":
 		case "function_call":
 			return { finishReason: "tool_calls" };
 		case "content_filter":
 			return { finishReason: "content_filter" };
+		case "schema_enforcement_failed":
+			return { finishReason: "error", finishDetail: "schema_enforcement_failed" };
 		case "error":
 		case "failed":
 			return { finishReason: "error" };
@@ -93,10 +105,11 @@ export function anthropicStopReasonFor(
 	finishReason: IRChoice["finishReason"] | undefined,
 	finishDetail?: IRChoice["finishDetail"],
 ): AnthropicStopReason | null {
+	if (finishDetail === "schema_enforcement_failed") return finishDetail;
 	if (finishDetail === "refusal") return "refusal";
 	switch (finishReason) {
 		case "length":
-			return "max_tokens";
+			return finishDetail === "model_context_window_exceeded" ? finishDetail : "max_tokens";
 		case "tool_calls":
 			return "tool_use";
 		case "content_filter":
@@ -111,10 +124,13 @@ export function anthropicStopReasonFor(
 }
 
 /** The Responses `status` and `incomplete_details` for an IR finish. */
-export function responsesStatusFor(finishReason: IRChoice["finishReason"] | undefined): {
+export function responsesStatusFor(finishReason: IRChoice["finishReason"] | undefined, finishDetail?: IRChoice["finishDetail"]): {
 	status: "completed" | "incomplete" | "failed";
-	incompleteDetails?: { reason: "max_output_tokens" | "content_filter" };
+	incompleteDetails?: { reason: "max_output_tokens" | "content_filter" | "reasoning_deadline_exceeded" };
 } {
+	if (finishReason === "length" && finishDetail === "reasoning_deadline_exceeded") {
+		return { status: "incomplete", incompleteDetails: { reason: "reasoning_deadline_exceeded" } };
+	}
 	switch (finishReason) {
 		case "length":
 			return { status: "incomplete", incompleteDetails: { reason: "max_output_tokens" } };
@@ -132,7 +148,7 @@ export function readGatewayStop(response: any): GatewayStop | null {
 	const value = response && typeof response === "object" ? response[GATEWAY_STOP_KEY] : null;
 	if (!value || typeof value !== "object") return null;
 	const reason = value.reason;
-	if (reason !== "stop_sequence" && reason !== "pause_turn" && reason !== "refusal") return null;
+	if (reason !== "model_context_window_exceeded" && reason !== "schema_enforcement_failed" && reason !== "stop_sequence" && reason !== "pause_turn" && reason !== "refusal") return null;
 	return {
 		reason,
 		...(typeof value.sequence === "string" ? { sequence: value.sequence } : {}),
@@ -144,7 +160,7 @@ export function gatewayStopEntry(
 	detail: IRChoice["finishDetail"] | null | undefined,
 	sequence?: string | null,
 ): Record<string, GatewayStop> {
-	if (!detail) return {};
+	if (!detail || detail === "reasoning_deadline_exceeded") return {};
 	return {
 		[GATEWAY_STOP_KEY]: {
 			reason: detail,

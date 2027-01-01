@@ -17,7 +17,6 @@ CREATE OR REPLACE FUNCTION public.update_workspace_auto_top_up (
   AS $function$
 declare
   v_wallet public.wallets%rowtype;
-  v_requires_mfa boolean;
 begin
   if p_workspace_id is null then
     raise exception 'missing_workspace_id';
@@ -33,15 +32,9 @@ begin
     raise exception 'wallet_not_found';
   end if;
 
-  v_requires_mfa := p_enabled
-    and not coalesce(p_mfa_enabled, false)
-    and not coalesce(v_wallet.auto_top_up_enabled, false);
-
-  if v_requires_mfa
-    and not (
-      coalesce(p_mfa_bypass_acknowledged, false)
-      and coalesce(p_mfa_bypass_phrase, '') = 'I ACCEPT THE RISK'
-    ) then
+  -- Turning Auto Top-Up on, or changing it while on, needs two-factor sign-in: it charges the card
+  -- with no one there to confirm. The bypass arguments are kept for older callers and ignored.
+  if p_enabled and not coalesce(p_mfa_enabled, false) then
     raise exception 'mfa_required';
   end if;
 
@@ -52,26 +45,6 @@ begin
       auto_top_up_account_id = case when p_enabled then p_payment_method_id else null end,
       updated_at = now()
   where workspace_id = p_workspace_id;
-
-  if v_requires_mfa then
-    insert into public.workspace_audit_events (
-      workspace_id,
-      actor_user_id,
-      action,
-      target_type,
-      target_id,
-      metadata,
-      request_id
-    ) values (
-      p_workspace_id,
-      p_actor_user_id,
-      'auto_top_up.enabled_without_mfa',
-      'wallet',
-      p_workspace_id::text,
-      jsonb_build_object('consentVersion', 'mfa-bypass-v1', 'mfaEnabled', false),
-      nullif(left(trim(coalesce(p_request_id, '')), 200), '')
-    );
-  end if;
 
   return query
   select updated_wallet.*

@@ -188,6 +188,23 @@ describe("persistGatewayIoLog", () => {
 		expect(payload.provider_response.candidates[0].content.parts[0].inline_data.data).toBe("[REDACTED_BASE64]");
 	});
 
+	it("redacts MCP credentials in retained object and serialized requests without changing the caller input", async () => {
+		const { persistGatewayIoLog } = await import("./io-logging");
+		const request = { mcp_servers: [{ name: "docs", authorization_token: "private-mcp-token" }] };
+		await persistGatewayIoLog({
+			requestId: "req_mcp", workspaceId: "workspace_1", keyId: "key_1", endpoint: "messages",
+			success: true, requestPayload: request, providerRequest: JSON.stringify(request),
+		});
+		const [, stored] = state.bucket.put.mock.calls[0] ?? [];
+		const text = new TextDecoder().decode(stored as Uint8Array);
+		expect(text).not.toContain("private-mcp-token");
+		const payload = JSON.parse(text);
+		const redacted = { mcp_servers: [{ name: "docs", authorization_token: "[REDACTED]" }] };
+		expect(payload.request_payload).toEqual(redacted);
+		expect(JSON.parse(payload.provider_request)).toEqual(redacted);
+		expect(request.mcp_servers[0].authorization_token).toBe("private-mcp-token");
+	});
+
 	it("strips media from serialised provider requests and short schema byte fields", async () => {
 		const { persistGatewayIoLog } = await import("./io-logging");
 		const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";

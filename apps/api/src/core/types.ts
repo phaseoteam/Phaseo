@@ -21,6 +21,7 @@ export type Endpoint =
     | "batch"
     | "ocr"
     | "parse"
+    | "3d.generate"
     | "music.generate"
     | "files.upload"
     | "files.list"
@@ -77,6 +78,7 @@ export type RequestMeta = {
         traceFlags: number;
         traceState?: string | null;
     } | null;
+    moonshotNonce?: string | null;
     testId?: string | null;
     requestMethod?: string | null;
     accept?: string | null;
@@ -116,6 +118,13 @@ export type RequestMeta = {
 	 * timer and restart attempt numbering) cannot overwrite what routing_ms describes.
 	 */
 	routingTiming?: Record<string, number>;
+	contextMissReason?: string;
+	spendPath?: string;
+	firstStreamWriteMs?: number;
+	lastStreamWriteMs?: number;
+	disconnectedMs?: number;
+	responseEncodedMs?: number;
+	chargeFinishedMs?: number;
 	timeToLatestUpstreamRequestMs?: number;
     upstreamHeadersMs?: number;
 	provider_duration_ms?: number;

@@ -9,8 +9,11 @@ import {
 	assertSafeDiscoverySnapshot,
 	buildProviderApiModelSnapshotDiff,
 	canonicalProviderId,
+	addedModelMaxAgeMs,
 	confirmModelRemovals,
+	providerModelCreatedAtMs,
 	removalConfirmAfterMs,
+	splitAddedModelsByAge,
 	createSharedProviderModelsFetcher,
 	computeConfiguredModelCoverageFingerprint,
 	diffModelIds,
@@ -25,6 +28,7 @@ import {
 	loadLatestDiscordNotificationFingerprint,
 	loadPricingPageStates,
 	readBindingEnv,
+	officialDiscoveryKey,
 	resolveDiscoveryApiKey,
 	runPricingMonitorCheck,
 	shouldRunPricingMonitor,
@@ -37,8 +41,21 @@ import {
 import {
 	computePrivateModelDiscoveryFingerprint,
 	sendPrivateModelDiscoveryNotification,
+	buildFullPrivateAlertText,
 } from "./private-model-discovery-notifications";
-import { fetchPricingTableSnapshots, hasPricingSourceChanged, type PricingTableSnapshot } from "./pricing-tables";
+import {
+	fetchPricingTableSnapshots,
+	hasPricingSourceChanged,
+	nextRecentFingerprints,
+	type PricingTableSnapshot,
+} from "./pricing-tables";
+import {
+	emptyVeniceChangelogSummary,
+	runVeniceChangelogCheck,
+	VENICE_CHANGELOG_STATE_ID,
+	type VeniceChangelogCheckResult,
+	type VeniceChangelogMonitorSummary,
+} from "./venice-changelog";
 import {
 	seenModelRefreshIntervalMs,
 	shouldWriteSeenModel,
@@ -46,6 +63,8 @@ import {
 	type SeenModelWritePolicy,
 	type StoredSeenModel,
 } from "./seen-model-writes";
+import { catalogueProviderId, documentationProviders } from "./first-party-models";
+import { activeRouteProviders, weeklyCoverage, weeklySlot } from "./weekly-coverage";
 import { MODEL_DISCOVERY_PROVIDERS, type ProviderConfig } from "./providers";
 import {
 	loadProviderStatuses,
@@ -230,6 +249,8 @@ type DiscoveryRunSummary = {
 	changesDetected: number;
 	staleModelsDeleted: number;
 	seenModels: SeenModelWriteSummary;
+	/** Newly listed models recorded but not announced because the provider created them long ago. */
+	oldAdditionsIgnored: number;
 	results: ProviderResult[];
 	changes: ProviderChange[];
 	statePersisted: boolean;
@@ -237,11 +258,14 @@ type DiscoveryRunSummary = {
 	pricingMonitor: PricingMonitorSummary;
 	providerApiPricingMonitor: ProviderApiPricingMonitorSummary;
 	pricingTableMonitor: PricingTableMonitorSummary;
+	veniceChangelogMonitor: VeniceChangelogMonitorSummary;
 	configuredModelCoverageMonitor: ConfiguredModelCoverageMonitorSummary;
 	reviewQueue: ModelDiscoveryReviewQueueSummary;
 	publicModelAnnouncements: PublicModelAnnouncementSummary;
 	providerHealth: ProviderHealthSummary;
 	notificationFingerprint: string | null;
+	/** Full text of the change alert this run delivered, if any. */
+	alertText: string | null;
 };
 
 type SupabaseSeenModelRow = {
@@ -283,6 +307,10 @@ const MAX_PRICING_ROWS = 5_000;
 const PRICING_PAGE_SIZE = 500;
 const SEEN_MODELS_PAGE_SIZE = 1_000;
 const RUNS_RETENTION_DAYS = 5;
+/** Runs that sent an alert keep its text this long, so false positives can be counted over weeks. */
+export const ALERT_RUNS_RETENTION_DAYS = 60;
+/** Stored alert text is capped; Discord carries the same alert in full. */
+export const MAX_STORED_ALERT_CHARS = 20_000;
 const PRICING_KEY_PATTERN = /(price|pricing|cost|billing|currency|rate|meter|unit|token)/i;
 const PRICING_EXTRACTION_MAX_DEPTH = 4;
 const MAX_SAMPLE_TEXT_LENGTH = 180;
@@ -312,12 +340,14 @@ const PROVIDER_API_PRICING_WATCH_PROVIDER_IDS = new Set<string>([
 	"groq",
 	"inception",
 	"llmgateway",
+	"nearai",
 	"nextbit",
 	"novita",
 	"novita-ai",
 	"openrouter",
 	"orcarouter",
 	"ovhcloud",
+	"pareto-inference",
 	"spacex-ai",
 	"together",
 	"venice",
@@ -420,7 +450,35 @@ export async function closeAbandonedRuns(now: Date, currentRunId: string): Promi
 	}
 }
 
+function joinDeliveredHealthTexts(texts: readonly string[]): string | null {
+	return texts.length > 0 ? texts.join("\n\n") : null;
+}
+
+function capAlertText(text: string | null | undefined): string | undefined {
+	const trimmed = text?.trim();
+	if (!trimmed) return undefined;
+	if (trimmed.length <= MAX_STORED_ALERT_CHARS) return trimmed;
+	let end = MAX_STORED_ALERT_CHARS - 1;
+	// Never keep a high surrogate whose low half was cut off: Postgres rejects it in jsonb.
+	const last = trimmed.charCodeAt(end - 1);
+	if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+	return `${trimmed.slice(0, end)}…`;
+}
+
+/**
+ * The alerts this run delivered, as operators saw them. Present only when something was sent; its
+ * presence is what keeps the run past the normal retention (see pruneOldRuns). The T3 watcher thread
+ * may add its verdict under `alert.review`.
+ */
+export function buildStoredAlert(summary: Pick<DiscoveryRunSummary, "alertText" | "providerHealth">): Record<string, string> | undefined {
+	const changes = capAlertText(summary.alertText);
+	const providerHealth = capAlertText(summary.providerHealth.alertText);
+	if (!changes && !providerHealth) return undefined;
+	return { ...(changes ? { changes } : {}), ...(providerHealth ? { providerHealth } : {}) };
+}
+
 function compactSummary(summary: DiscoveryRunSummary, extra: { notificationError?: string | null; error?: string | null } = {}): Record<string, unknown> {
+	const { alertText: _healthAlertText, ...providerHealth } = summary.providerHealth;
 	// Persist only state that later runs read back (fingerprints, cursors,
 	// coverage baselines) plus counters for triage. Per-provider result arrays
 	// are intentionally not stored.
@@ -428,6 +486,7 @@ function compactSummary(summary: DiscoveryRunSummary, extra: { notificationError
 		discoveryConcurrency: summary.discoveryConcurrency,
 		statePersisted: summary.statePersisted,
 		seenModels: summary.seenModels,
+		oldAdditionsIgnored: summary.oldAdditionsIgnored,
 		persistenceDeferredReason: summary.persistenceDeferredReason ?? undefined,
 		notificationFingerprint: summary.notificationFingerprint ?? undefined,
 		pricingMonitor: {
@@ -450,6 +509,16 @@ function compactSummary(summary: DiscoveryRunSummary, extra: { notificationError
 			errorsCount: summary.pricingTableMonitor.errors.length,
 			error: summary.pricingTableMonitor.error ?? undefined,
 		},
+		veniceChangelogMonitor: {
+			executed: summary.veniceChangelogMonitor.executed,
+			baselineInitialized: summary.veniceChangelogMonitor.baselineInitialized,
+			unchanged: summary.veniceChangelogMonitor.unchanged,
+			entriesParsed: summary.veniceChangelogMonitor.entriesParsed,
+			newEntries: summary.veniceChangelogMonitor.newEntries,
+			updatesDetected: summary.veniceChangelogMonitor.updatesDetected,
+			actionsNeeded: summary.veniceChangelogMonitor.items.filter((item) => item.actions.length > 0).length,
+			error: summary.veniceChangelogMonitor.error ?? undefined,
+		},
 		configuredModelCoverageMonitor: {
 			executed: summary.configuredModelCoverageMonitor.executed,
 			providersChecked: summary.configuredModelCoverageMonitor.providersChecked,
@@ -463,7 +532,8 @@ function compactSummary(summary: DiscoveryRunSummary, extra: { notificationError
 		},
 		reviewQueue: summary.reviewQueue,
 		publicModelAnnouncements: summary.publicModelAnnouncements,
-		providerHealth: summary.providerHealth,
+		providerHealth,
+		alert: buildStoredAlert(summary),
 		notificationError: extra.notificationError ?? undefined,
 		error: extra.error ?? undefined,
 	};
@@ -533,6 +603,8 @@ type ProviderProcessingResult = {
 	providerApiProviderWithoutPricing: boolean;
 	/** Current models whose stored row was already up to date, so no write was needed. */
 	unchangedModelCount: number;
+	/** Newly listed models not announced because the provider's `created` date is too old. */
+	oldAdditionsIgnored: string[];
 };
 
 function emptyProviderProcessingResult(result: ProviderResult): ProviderProcessingResult {
@@ -548,6 +620,7 @@ function emptyProviderProcessingResult(result: ProviderResult): ProviderProcessi
 		providerApiPricingBaselineInitialized: false,
 		providerApiProviderWithoutPricing: false,
 		unchangedModelCount: 0,
+		oldAdditionsIgnored: [],
 	};
 }
 
@@ -581,9 +654,11 @@ async function processProvider(
 	processedPayloadFingerprint: string | null,
 	/** How long a model must stay missing before its removal is confirmed. */
 	removalConfirmMs: number,
+	/** Newly listed models the provider created longer ago than this are recorded but not announced. */
+	addedMaxAgeMs = 0,
 ): Promise<ProviderProcessingResult> {
 	const requiresApiKey = !["none", "optional_bearer"].includes(provider.authStyle ?? "bearer");
-	const apiKey = resolveDiscoveryApiKey(provider);
+	const apiKey = resolveDiscoveryApiKey(provider) ?? officialDiscoveryKey(provider);
 	if (requiresApiKey && !apiKey) {
 		return emptyProviderProcessingResult({
 			providerId: provider.providerId,
@@ -661,7 +736,21 @@ async function processProvider(
 				currentModelIds.length,
 			);
 		}
-		const added = firstCheck === "report" ? modelIdDiff.added : [];
+		const createdAtById = new Map(
+			discoveredModels.map((model) => [model.id, providerModelCreatedAtMs(model.modelDetails, writePolicy.nowMs)]),
+		);
+		const { reported: added, ignoredOld: oldAdditionsIgnored } = splitAddedModelsByAge(
+			firstCheck === "report" ? modelIdDiff.added : [],
+			(modelId) => createdAtById.get(modelId) ?? null,
+			{ nowMs: writePolicy.nowMs, maxAgeMs: addedMaxAgeMs },
+		);
+		if (oldAdditionsIgnored.length > 0) {
+			console.log(
+				"[model-discovery] Recorded re-listed models without announcing them:",
+				provider.providerId,
+				oldAdditionsIgnored.slice(0, MAX_SUMMARY_MODEL_SAMPLES).join(", "),
+			);
+		}
 		const nowIso = new Date().toISOString();
 		const upsertRows: SeenModelUpsertRow[] = [];
 		const deleteRows: SeenModelDeleteRow[] = removed.map((modelId) => ({
@@ -704,7 +793,8 @@ async function processProvider(
 
 		let providerApiPricingChange: PricingProviderChange | null = null;
 		if (hasProviderApiSnapshotBaseline && PROVIDER_API_PRICING_WATCH_PROVIDER_IDS.has(provider.providerId)) {
-			const addedModelIds = new Set(added);
+			// Ignored re-listings have no stored snapshot either, so diffing them would report a pricing change.
+			const addedModelIds = new Set([...added, ...oldAdditionsIgnored]);
 			for (const model of discoveredModels) {
 				if (addedModelIds.has(model.id)) continue;
 				const previousSnapshot = previousProviderState?.providerApiSnapshotByModelId.get(model.id) ?? {
@@ -768,6 +858,7 @@ async function processProvider(
 			providerApiProviderWithoutPricing:
 				PROVIDER_API_PRICING_WATCH_PROVIDER_IDS.has(provider.providerId) && providerModelsWithPricing === 0,
 			unchangedModelCount,
+			oldAdditionsIgnored,
 		};
 	} catch (error) {
 		return emptyProviderProcessingResult({
@@ -1036,13 +1127,20 @@ async function pruneOldRows(cutoffIso: string): Promise<number> {
 	return Array.isArray(data) ? data.length : 0;
 }
 
-async function pruneOldRuns(cutoffIso: string): Promise<void> {
+async function pruneOldRuns(cutoffIso: string, alertCutoffIso: string): Promise<void> {
 	const supabase = getSupabaseAdmin();
-	const { error } = await supabase
+	// Runs without an alert go after the normal window; runs that sent one keep its text for longer.
+	const quiet = await supabase
 		.from("model_discovery_runs")
 		.delete()
-		.lt("started_at", cutoffIso);
-	if (error) throw new Error(error.message || "Failed to prune old model discovery runs");
+		.lt("started_at", cutoffIso)
+		.is("summary->alert", null);
+	if (quiet.error) throw new Error(quiet.error.message || "Failed to prune old model discovery runs");
+	const alerted = await supabase
+		.from("model_discovery_runs")
+		.delete()
+		.lt("started_at", alertCutoffIso);
+	if (alerted.error) throw new Error(alerted.error.message || "Failed to prune old alerted model discovery runs");
 }
 
 // Official pricing pages change a few times a month, and the catalogue sync that acts on them runs
@@ -1070,6 +1168,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 	const retentionDays = toInt(readBindingEnv(["MODEL_DISCOVERY_RETENTION_DAYS"]) ?? String(DEFAULT_RETENTION_DAYS), DEFAULT_RETENTION_DAYS);
 	const staleCutoff = new Date(startedAt.getTime() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
 	const runsCutoff = new Date(startedAt.getTime() - RUNS_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+	const alertRunsCutoff = new Date(startedAt.getTime() - ALERT_RUNS_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 	const shouldPrune = args.prune ?? true;
 	const shouldNotify = args.notify ?? true;
 	const providers = selectProvidersForShard(args);
@@ -1090,10 +1189,15 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 		refreshIntervalMs: seenModelRefreshIntervalMs(retentionDays),
 	};
 	const removalConfirmMs = removalConfirmAfterMs(readBindingEnv(["MODEL_DISCOVERY_REMOVAL_CONFIRM_MINUTES"]));
+	const addedMaxAgeMs = addedModelMaxAgeMs(readBindingEnv(["MODEL_DISCOVERY_ADDED_MAX_AGE_DAYS"]));
 
 	await insertRunStart(runId, args, startedAt.toISOString());
 	await closeAbandonedRuns(startedAt, runId);
 	let deliveredNotificationFingerprint: string | null = null;
+	// Hoisted with the fingerprint so a run that fails after delivering still records what it sent.
+	let alertText: string | null = null;
+	// Provider-health batch texts, filled as each is delivered; outlives any later failure in the run.
+	const deliveredHealthTexts: string[] = [];
 
 	try {
 		const results: ProviderResult[] = [];
@@ -1125,6 +1229,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 		let providerApiModelsWithPricing = 0;
 		let providerApiPricingBaselineInitialized = false;
 		let unchangedSeenModels = 0;
+		let oldAdditionsIgnored = 0;
 		const fetchPayload = createSharedProviderModelsFetcher();
 		const providerProcessingResults = await mapWithConcurrency(
 			providers,
@@ -1138,6 +1243,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 				fetchPayload,
 				processedPayloadFingerprint(provider.providerId),
 				removalConfirmMs,
+				addedMaxAgeMs,
 			),
 		);
 
@@ -1162,6 +1268,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			providerApiModelsWithPricing += processed.providerApiModelsWithPricing;
 			providerApiPricingBaselineInitialized ||= processed.providerApiPricingBaselineInitialized;
 			unchangedSeenModels += processed.unchangedModelCount;
+			oldAdditionsIgnored += processed.oldAdditionsIgnored.length;
 			if (processed.providerApiProviderWithoutPricing) {
 				providerApiProvidersWithoutPricing.add(processed.result.providerId);
 			}
@@ -1241,7 +1348,10 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			fingerprint: null,
 		};
 
-		let pricingPageSnapshotsToSave: PricingTableSnapshot[] = [];
+		const veniceChangelogMonitor = emptyVeniceChangelogSummary(pricingPageExecuted);
+		let veniceChangelogStateToSave: VeniceChangelogCheckResult["stateToSave"] = null;
+		let pricingPageStates: Awaited<ReturnType<typeof loadPricingPageStates>> | null = null;
+		let pricingPageSnapshotsToSave: Array<PricingTableSnapshot & { recentFingerprints: string[] }> = [];
 		if (pricingExecuted) {
 			try {
 				pricingMonitor = await runPricingMonitorCheck();
@@ -1255,6 +1365,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			pricingTableMonitor.executed = true;
 			try {
 				const previousPages = await loadPricingPageStates();
+				pricingPageStates = previousPages;
 				const previousContentByProvider = new Map(
 					Array.from(previousPages.values(), (row) => [row.provider_id, row.content_lines] as const)
 				);
@@ -1273,14 +1384,29 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 				// State is persisted only after notifications succeed so a delivery
 				// failure never silently swallows a pricing-page change. Unchanged
 				// pages keep their row; only new or changed sources are written.
-				pricingPageSnapshotsToSave = sources.filter((source) => {
+				// Each written row keeps the fingerprints it replaced, so switching back to one is not reported.
+				pricingPageSnapshotsToSave = sources.flatMap((source) => {
 					const previous = previousPages.get(canonicalProviderId(source.providerId));
-					return previous?.source_url !== source.sourceUrl || previous.fingerprint !== source.fingerprint;
+					if (previous?.source_url === source.sourceUrl && previous.fingerprint === source.fingerprint) return [];
+					return [{ ...source, recentFingerprints: nextRecentFingerprints(previous, source) }];
 				});
 			} catch (error) {
 				const reason = error instanceof Error ? error.message : String(error);
 				pricingTableMonitor.error = reason;
 				console.error("[model-discovery] Pricing table monitor failed:", reason);
+			}
+			// Venice's changelog carries removal dates and cancelled removals that `/models` never shows.
+			// It shares the pricing pages' hourly cadence and state table (one row, seen entry keys as content).
+			try {
+				const states = pricingPageStates ?? await loadPricingPageStates();
+				const result = await runVeniceChangelogCheck({ previous: states.get(VENICE_CHANGELOG_STATE_ID) });
+				Object.assign(veniceChangelogMonitor, result.summary);
+				veniceChangelogStateToSave = result.stateToSave;
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error);
+				veniceChangelogMonitor.executed = true;
+				veniceChangelogMonitor.error = reason;
+				console.error("[model-discovery] Venice changelog monitor failed:", reason);
 			}
 		}
 		const providerChanges = Array.from(providerApiPricingChangesByProvider.values())
@@ -1291,15 +1417,20 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			(total, providerChange) => total + providerChange.updates,
 			0
 		);
+		let weeklyConfigured: Map<string, Set<string>> | null = null;
+		// Documentation lists are partial. Never infer missing API routes from them.
+		const apiListings = new Map(discoveredModelIdsByProvider);
+		for (const provider of documentationProviders) apiListings.delete(provider.providerId);
 		if (discoveredModelIdsByProvider.size > 0) {
 			configuredModelCoverageMonitor.executed = true;
-			configuredModelCoverageMonitor.providersChecked = discoveredModelIdsByProvider.size;
+			configuredModelCoverageMonitor.providersChecked = apiListings.size;
 			try {
 				const configuredModelIdsByProvider = await loadConfiguredProviderModelIds(
-					Array.from(discoveredModelIdsByProvider.keys())
+					Array.from(discoveredModelIdsByProvider.keys(), catalogueProviderId)
 				);
+				weeklyConfigured = configuredModelIdsByProvider;
 				const providerChanges = summarizeMissingConfiguredProviderModels({
-					discoveredModelIdsByProvider,
+					discoveredModelIdsByProvider: apiListings,
 					configuredModelIdsByProvider,
 				});
 				configuredModelCoverageMonitor.providerChanges = providerChanges;
@@ -1370,6 +1501,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			providerApiPricing: providerApiPricingMonitor,
 			pricingTable: pricingTableMonitor,
 			configuredModelCoverage: configuredModelCoverageNotificationSummary,
+			veniceChangelog: veniceChangelogMonitor,
 		};
 		const hasNotifiableChanges = hasDiscordNotifiableChanges(notificationInput);
 		if (shouldNotify && hasNotifiableChanges) {
@@ -1389,9 +1521,13 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 					notificationSummary = { delivered: true, skipped: true, reason: "duplicate notification fingerprint" };
 					console.log("[model-discovery] Discord notification skipped: duplicate notification fingerprint");
 				} else {
-					notificationSummary = await sendPrivateModelDiscoveryNotification(notificationInput);
+					notificationSummary = await sendPrivateModelDiscoveryNotification(notificationInput, {
+						runId,
+						source: args.source,
+					});
 					notificationError = notificationSummary.error ?? null;
 					if (!notificationSummary.delivered) notificationFingerprint = null;
+					else if (!notificationSummary.skipped) alertText = buildFullPrivateAlertText(notificationInput);
 				}
 				if (notificationSummary.delivered && notificationFingerprint) {
 					deliveredNotificationFingerprint = notificationFingerprint;
@@ -1418,10 +1554,13 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			if (pricingPageSnapshotsToSave.length > 0) {
 				await savePricingPageStates(pricingPageSnapshotsToSave);
 			}
+			if (veniceChangelogStateToSave) {
+				await savePricingPageStates([veniceChangelogStateToSave]);
+			}
 			if (shouldPrune) {
 				staleModelsDeleted = await pruneOldRows(staleCutoff);
 				if (shouldPruneRunsDaily(args, startedAt)) {
-					await pruneOldRuns(runsCutoff);
+					await pruneOldRuns(runsCutoff, alertRunsCutoff);
 				}
 			}
 		}
@@ -1429,15 +1568,24 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 		// Independent of model-change delivery: a provider can fail for hours with nothing else changing.
 		let providerHealth: ProviderHealthSummary = { checked: 0, failing: 0, alertsSent: 0 };
 		try {
+			const outcomes = results.map((result) => toProviderCheckOutcome(result, !persistenceDeferredReason));
+			const weekly = shouldNotify && args.trigger === "scheduled" && providers.length === PROVIDERS.length &&
+				weeklySlot(args.scheduledAtIso);
 			providerHealth = await runProviderHealthCheck({
+				weeklyReport: weekly ? weeklyCoverage(outcomes, discoveredModelIdsByProvider, weeklyConfigured,
+					await activeRouteProviders().catch(() => null)) : undefined,
 				runId,
-				outcomes: results.map((result) => toProviderCheckOutcome(result, !persistenceDeferredReason)),
+				source: args.source,
+				deliveredTexts: deliveredHealthTexts,
+				outcomes,
 				notify: shouldNotify,
 				coversAllProviders: providers.length === PROVIDERS.length,
 				previousById: previousProviderStatuses ?? undefined,
 			});
 		} catch (error) {
 			providerHealth.error = error instanceof Error ? error.message : String(error);
+			// Batches delivered before the failure were already acknowledged and will not repeat; keep their text.
+			providerHealth.alertText = joinDeliveredHealthTexts(deliveredHealthTexts);
 			console.error("[model-discovery] Provider health check failed:", providerHealth.error);
 		}
 
@@ -1460,6 +1608,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 				unchanged: unchangedSeenModels,
 				unchangedProviders: results.filter((result) => result.status === "success" && result.unchangedPayload).length,
 			},
+			oldAdditionsIgnored,
 			results,
 			changes,
 			statePersisted: !persistenceDeferredReason,
@@ -1467,11 +1616,13 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			pricingMonitor,
 			providerApiPricingMonitor,
 			pricingTableMonitor,
+			veniceChangelogMonitor,
 			configuredModelCoverageMonitor,
 			reviewQueue,
 			publicModelAnnouncements,
 			providerHealth,
 			notificationFingerprint,
+			alertText,
 		};
 
 		const status: RunStatus =
@@ -1482,6 +1633,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			Boolean(summary.providerApiPricingMonitor.error) ||
 			Boolean(summary.pricingTableMonitor.error) ||
 			summary.pricingTableMonitor.errors.length > 0 ||
+			Boolean(summary.veniceChangelogMonitor.error) ||
 			Boolean(summary.configuredModelCoverageMonitor.error) ||
 			Boolean(summary.reviewQueue.error) ||
 			Boolean(summary.publicModelAnnouncements.error) ||
@@ -1507,6 +1659,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 			changesDetected: 0,
 			staleModelsDeleted: 0,
 			seenModels: { written: 0, unchanged: 0, unchangedProviders: 0 },
+			oldAdditionsIgnored: 0,
 			results: [],
 			changes: [],
 			statePersisted: false,
@@ -1540,6 +1693,7 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 				sources: [],
 				errors: [],
 			},
+			veniceChangelogMonitor: emptyVeniceChangelogSummary(pricingPageExecuted),
 			configuredModelCoverageMonitor: {
 				enabled: true,
 				executed: false,
@@ -1560,8 +1714,9 @@ export async function runModelDiscoveryJob(args: RunArgs): Promise<DiscoveryRunS
 				pending: 0,
 				error: reason,
 			},
-			providerHealth: { checked: 0, failing: 0, alertsSent: 0 },
+			providerHealth: { checked: 0, failing: 0, alertsSent: 0, alertText: joinDeliveredHealthTexts(deliveredHealthTexts) },
 			notificationFingerprint: deliveredNotificationFingerprint,
+			alertText,
 		};
 		try {
 			await updateRunFinish(failedSummary, "failed", { error: reason });

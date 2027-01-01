@@ -9,12 +9,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { getTierFilterMeta } from "@/lib/models/tierFilterStyles";
+import { getProviderServiceTierLabel } from "./providerServiceTierLabel";
+import {
+	backgroundWindowHours,
+	backgroundWindowLabel,
+	getServiceTierVisualPlan,
+} from "@/lib/models/backgroundWindows";
 
 export default function PricingPlanSelect({
 	value,
 	onChange,
 	plans,
 	planMetaLabels = {},
+	planLabels,
+	planDiscountPercents = {},
 	compact = false,
 	variant = "tabs",
 }: {
@@ -22,12 +30,20 @@ export default function PricingPlanSelect({
 	onChange: (p: string) => void;
 	plans: string[];
 	planMetaLabels?: Record<string, string | null | undefined>;
+	/** One provider's own tier names, e.g. { priority: "Highspeed" }. Leave unset when the picker spans providers. */
+	planLabels?: Record<string, string> | null;
+	/** How far below Standard a discounted tier is priced, e.g. { background_2h: 30 }. */
+	planDiscountPercents?: Record<string, number | null | undefined>;
 	compact?: boolean;
 	variant?: "tabs" | "dropdown";
 }) {
 	const t = useTranslations("Catalogue.models.detail.quickstart");
 	const labelForPlan = (plan: string) => {
-		switch (plan) {
+		const providerLabel = getProviderServiceTierLabel(planLabels, plan);
+		if (providerLabel) return providerLabel;
+		const window = backgroundWindowLabel(plan);
+		if (window) return t("tierBackgroundWindow", { window });
+		switch (getServiceTierVisualPlan(plan)) {
 			case "standard":
 				return t("tierStandard");
 			case "free":
@@ -50,7 +66,7 @@ export default function PricingPlanSelect({
 		return <TierIcon className={cn(className, tierMeta.iconClassName)} />;
 	};
 	const selectedClassesForPlan = (plan: string) => {
-		switch (plan) {
+		switch (getServiceTierVisualPlan(plan)) {
 			case "free":
 				return "bg-emerald-50 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100";
 			case "flex":
@@ -67,7 +83,7 @@ export default function PricingPlanSelect({
 		}
 	};
 	const multiplierClassesForPlan = (plan: string, _selected: boolean) => {
-		switch (plan) {
+		switch (getServiceTierVisualPlan(plan)) {
 			case "batch":
 				return "text-orange-700 dark:text-orange-300";
 			case "flex":
@@ -84,7 +100,12 @@ export default function PricingPlanSelect({
 		}
 	};
 	const descriptionForPlan = (plan: string) => {
-		switch (plan) {
+		const hours = backgroundWindowHours(plan);
+		const percent = planDiscountPercents[plan];
+		if (hours != null && percent != null) {
+			return t("planDescriptionBackgroundWindow", { hours, percent });
+		}
+		switch (getServiceTierVisualPlan(plan)) {
 			case "free":
 				return t("planDescriptionFree");
 			case "batch":
@@ -96,6 +117,7 @@ export default function PricingPlanSelect({
 			case "ultrafast":
 				return t("planDescriptionUltrafast");
 			case "standard":
+				return t("planDescriptionStandard");
 			default:
 				return t("planDescriptionStandard");
 		}

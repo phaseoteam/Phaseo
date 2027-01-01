@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/link";
 import { useSettingsWrite } from "../PrivateSettingsQuery";
@@ -34,6 +35,7 @@ import { reorderByokKeyAction, updateByokKeyAction } from "@/features/settings/b
 import { MAX_BYOK_KEYS_PER_MODE } from "@/lib/byok/constants";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export type ByokKeyEntry = {
 	id: string;
@@ -86,7 +88,7 @@ function SortableKeyRow({ entry, index, count, provider, modelOptions, apiKeyOpt
 	entry: ByokKeyEntry;
 	index: number;
 	count: number;
-	provider: { id: string; name: string };
+	provider: { id: string; name: string; available?: boolean };
 	modelOptions: Option[];
 	apiKeyOptions: Option[];
 	disabled: boolean;
@@ -117,7 +119,7 @@ function SortableKeyRow({ entry, index, count, provider, modelOptions, apiKeyOpt
 }
 
 function KeySection({ provider, mode, entries, modelOptions, apiKeyOptions, saving, expandedId, draftMode, onToggle, onAdd, onCancelDraft, onMove }: {
-	provider: { id: string; name: string };
+	provider: { id: string; name: string; available?: boolean };
 	mode: "priority" | "fallback";
 	entries: ByokKeyEntry[];
 	modelOptions: Option[];
@@ -141,11 +143,11 @@ function KeySection({ provider, mode, entries, modelOptions, apiKeyOptions, savi
 					<div className="flex items-center gap-2"><h2 className="text-base font-semibold">{isPriority ? t("byokControls.prioritized") : t("byokControls.fallback")}</h2><span className="text-xs tabular-nums text-muted-foreground">{entries.length}/{MAX_BYOK_KEYS_PER_MODE}</span></div>
 					<p className="mt-0.5 text-sm text-muted-foreground">{isPriority ? t("byokControls.prioritizedDescription") : t("byokControls.fallbackDescription")}</p>
 				</div>
-				<Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={atLimit} onClick={() => onAdd(mode)}>{atLimit ? t("byokControls.keyLimitReached") : t("byokControls.addKey")}</Button>
+				{provider.available !== false && <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={atLimit} onClick={() => onAdd(mode)}>{atLimit ? t("byokControls.keyLimitReached") : t("byokControls.addKey")}</Button>}
 			</div>
 			<SortableContext items={entries.map((entry) => entry.id)} strategy={verticalListSortingStrategy}>
 				{entries.length === 0 ? (
-					<div className="flex min-h-24 items-center justify-center rounded-xl border border-dashed border-border/70 px-4 py-6 text-center"><div><KeyRound className="mx-auto h-4 w-4 text-muted-foreground" /><div className="mt-2 text-sm font-medium">{t("byokControls.noKeys", { mode: isPriority ? t("byokControls.prioritized") : t("byokControls.fallback") })}</div><p className="mt-1 text-xs text-muted-foreground">{t("byokControls.dropOrAdd")}</p></div></div>
+					<Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyMedia variant="icon"><KeyRound className="h-5 w-5" /></EmptyMedia><EmptyTitle className="text-base">{t("byokControls.noKeys", { mode: isPriority ? t("byokControls.prioritized") : t("byokControls.fallback") })}</EmptyTitle><EmptyDescription>{t("byokControls.dropOrAdd")}</EmptyDescription></EmptyHeader></Empty>
 				) : (
 					<div className="space-y-2">{entries.map((entry, index) => <SortableKeyRow key={entry.id} entry={entry} index={index} count={entries.length} provider={provider} modelOptions={modelOptions} apiKeyOptions={apiKeyOptions} disabled={saving} expanded={expandedId === entry.id} onToggle={() => onToggle(entry.id)} onMove={(direction) => onMove(entry.id, direction)} />)}</div>
 				)}
@@ -181,7 +183,7 @@ export function reorderByokEntries(entries: ByokKeyEntry[], activeId: string, ov
 	return [...unaffected, ...nextSource, ...normalizedTarget];
 }
 
-export default function ByokProviderKeys({ provider, entries, modelOptions, apiKeyOptions }: { provider: { id: string; name: string }; entries: ByokKeyEntry[]; modelOptions: Option[]; apiKeyOptions: Option[] }) {
+export default function ByokProviderKeys({ provider, entries, modelOptions, apiKeyOptions }: { provider: { id: string; name: string; available?: boolean }; entries: ByokKeyEntry[]; modelOptions: Option[]; apiKeyOptions: Option[] }) {
 	const t = useTranslations("SettingsUI");
 	const write = useSettingsWrite();
 	const [displayEntries, setDisplayEntries] = useState(() => [...entries].sort((a, b) => a.sortOrder - b.sortOrder));
@@ -209,7 +211,7 @@ export default function ByokProviderKeys({ provider, entries, modelOptions, apiK
 		setSaving(true);
 		try {
 			await write((async () => {
-				if (previous.routingMode !== next.routingMode) await updateByokKeyAction({ data: { id, updates: { always_use: next.routingMode === "priority" } } });
+				if (previous.routingMode !== next.routingMode) await runWithStepUp(() => updateByokKeyAction({ data: { id, updates: { always_use: next.routingMode === "priority" } } }));
 				const targetModeEntries = after.filter((entry) => entry.routingMode === next.routingMode).sort((a, b) => a.sortOrder - b.sortOrder);
 				const targetIndex = targetModeEntries.findIndex((entry) => entry.id === id);
 				const startingIndex = previous.routingMode === next.routingMode

@@ -113,7 +113,8 @@ function parseArgs(argv: string[]): CliOptions {
 
         if (key === "--hf-orgs") {
             for (const item of value.split(/[,\s]+/)) {
-                const org = item.trim().toLowerCase();
+                // Hugging Face author filters are case-sensitive, even on a successful HTTP response.
+                const org = item.trim();
                 if (!org) continue;
                 if (!hfOrgs.includes(org)) hfOrgs.push(org);
             }
@@ -247,14 +248,14 @@ async function fetchHfOrgModelIds(org: string, hfToken: string | null): Promise<
         const linkHeader = response.headers.get("link");
         const parsedNextUrl = parseNextLink(linkHeader, nextUrl);
         if (linkHeader?.includes('rel="next"') && !parsedNextUrl) {
-            console.warn(`[hf-model-check] HF org '${org}' returned an unsafe pagination link; ignoring it.`);
+            throw new Error("Unsafe pagination link");
         }
         nextUrl = parsedNextUrl;
         pageCount += 1;
     }
 
     if (nextUrl) {
-        console.warn(`[hf-model-check] HF org '${org}' reached pagination cap (${maxPages} pages).`);
+        throw new Error("Pagination limit reached");
     }
 
     return Array.from(discovered).sort((left, right) => left.localeCompare(right));
@@ -271,6 +272,9 @@ async function buildCurrentHfOrgMap(
     for (const org of hfOrgs) {
         try {
             const modelIds = await fetchHfOrgModelIds(org, hfToken);
+            if (!modelIds.length && previousHfOrgs[org]?.modelIds.length) {
+                throw new Error("Empty listing after a non-empty snapshot");
+            }
             snapshots[org] = {
                 fetchedAt: nowIso(),
                 modelIds,
@@ -298,7 +302,9 @@ function diffHfOrgAdditions(
 
     for (const org of configuredHfOrgs) {
         if (!fetchedOrgs.has(org)) continue;
-        const previousIds = new Set(previousHfOrgs[org]?.modelIds ?? []);
+        // Seed each newly monitored org silently, even with an existing cache.
+        if (!previousHfOrgs[org]) continue;
+        const previousIds = new Set(previousHfOrgs[org].modelIds);
         const currentIds = currentHfOrgs[org]?.modelIds ?? [];
         const addedModelIds = currentIds.filter((modelId) => !previousIds.has(modelId));
         if (addedModelIds.length === 0) continue;
@@ -427,6 +433,11 @@ export async function runHuggingFaceModelDiscovery(argv: string[], hooks: Huggin
     const previous = readState(statePath);
     const previousHfOrgs = previous.state.hfOrgs;
     const currentHf = await buildCurrentHfOrgMap(options.hfOrgs, options.hfToken, previousHfOrgs);
+    const failed = options.hfOrgs.filter((org) => !currentHf.fetchedOrgs.has(org));
+    if (failed.length) console.warn("::warning::Hugging Face checks failed: " + failed.join(", "));
+    if (!currentHf.fetchedOrgs.size) throw new Error("All Hugging Face checks failed");
+    const empty = [...currentHf.fetchedOrgs].filter((org) => !currentHf.snapshots[org].modelIds.length);
+    if (empty.length) console.log("::notice::No visible models. Verify author casing: " + empty.join(", "));
     const hfFirstBaseline = !previous.hasHfState;
     const hfAdditionsByOrg = hfFirstBaseline
         ? []
@@ -482,6 +493,8 @@ export async function runHuggingFaceModelDiscovery(argv: string[], hooks: Huggin
 }
 
 export const testingExports = {
+    parseArgs,
+    diffHfOrgAdditions,
     parseNextLink,
     readState,
 };

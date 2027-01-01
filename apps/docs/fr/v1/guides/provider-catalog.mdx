@@ -131,7 +131,15 @@ Vous pouvez aussi modifier les limites dans **Paramètres du fournisseur → Vos
 
 ## Mettre à jour et vérifier
 
-Le polling et les webhooks signés de modification du catalogue acceptent les trois versions via le même flux d’intégration et d’actualisation. Dans les paramètres du fournisseur, sélectionnez un niveau avant de modifier son identifiant amont, sa disponibilité ou ses prix. Ajouter un autre niveau fait passer le catalogue enregistré en V1.1.
+Le polling et les webhooks signés de modification du catalogue acceptent les trois versions via le même flux d’intégration et d’actualisation. Dans les paramètres du fournisseur, sélectionnez un niveau avant de modifier son identifiant amont, sa disponibilité ou ses prix. Les catalogues à niveaux utilisent V1.1 ou V1.2. L’éditeur conserve les politiques V1.2 existantes.
+
+Choisissez **Valider le brouillon** avant d’enregistrer. Pour un webhook signé, envoyez le corps suivant avec votre brouillon dans `catalog` (64 KiB maximum). 200 confirme la validation et 422 liste les erreurs. Aucun des deux n’enregistre le brouillon ni n’active le trafic.
+
+```json
+{"event_id":"draft-1","action":"validate","catalog":{"data":[]}}
+```
+
+Si la publication est activée, vérifiez le changement global dans le simulateur. Sous **Programmer les tarifs**, indiquez l’heure locale de début et éventuellement de rétablissement. Une seule modification peut être en attente par fournisseur. Un autre changement ou un accès révoqué peut empêcher le rétablissement. Vérifiez ensuite les tarifs en vigueur.
 
 Le catalogue n’ajoute ni adaptateur d’inférence ni identifiants. Un fournisseur et ses capacités annoncées doivent être intégrés avant que le routage soit activé. La tarification Batch ne rend pas Batch disponible sur les endpoints de chat synchrones.
 

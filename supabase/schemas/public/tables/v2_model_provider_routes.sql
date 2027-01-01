@@ -58,6 +58,8 @@ CREATE INDEX v2_model_provider_routes_model_idx ON public.v2_model_provider_rout
 
 CREATE INDEX v2_model_provider_routes_provider_idx ON public.v2_model_provider_routes USING btree (provider_slug, status, routing_enabled);
 
+CREATE INDEX v2_model_provider_routes_provider_model_slug_idx ON public.v2_model_provider_routes USING btree (provider_model_slug);
+
 CREATE INDEX v2_model_provider_routes_stealth_idx ON public.v2_model_provider_routes USING btree (model_slug, provider_model_id)
   WHERE (is_stealth = true);
 
@@ -111,3 +113,6 @@ COMMENT ON COLUMN "public"."v2_model_provider_routes"."provider_availability_sta
 COMMENT ON COLUMN "public"."v2_model_provider_routes"."routing_enabled" IS 'Per provider/model routing switch, evaluated together with provider and model status.';
 
 COMMENT ON TABLE "public"."v2_model_provider_routes" IS 'Provider/model combination anchor. Pricing, capabilities, health, and request facts reference provider_model_id.';
+
+CREATE INDEX v2_model_provider_routes_effective_from_idx ON public.v2_model_provider_routes (effective_from) WHERE effective_from IS NOT NULL;
+CREATE INDEX v2_model_provider_routes_effective_to_idx ON public.v2_model_provider_routes (effective_to) WHERE effective_to IS NOT NULL;

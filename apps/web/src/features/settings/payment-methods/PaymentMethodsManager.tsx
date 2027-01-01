@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { localizedSettingsError } from "@/i18n/error-messages";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { Button } from "@/components/ui/button";
+import { fetchWithStepUp } from "@/lib/client/stepUpPrompt";
 import { Badge } from "@/components/ui/badge";
 import { SensitiveValue } from "@/components/display/SensitiveValue";
 import {
@@ -97,7 +98,7 @@ export function PaymentMethodsManager({
     async function setDefault(paymentMethodId: string) {
         setDefaultPendingId(paymentMethodId);
         try {
-            const response = await fetch("/api/stripe/payment-methods", {
+            const response = await fetchWithStepUp("/api/stripe/payment-methods", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ paymentMethodId }),
@@ -120,7 +121,7 @@ export function PaymentMethodsManager({
     async function removePaymentMethod(paymentMethodId: string) {
         setRemovePendingId(paymentMethodId);
         try {
-            const response = await fetch("/api/stripe/payment-methods", {
+            const response = await fetchWithStepUp("/api/stripe/payment-methods", {
                 method: "DELETE",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ paymentMethodId }),
@@ -150,7 +151,7 @@ export function PaymentMethodsManager({
     async function addCard() {
         setAdding(true);
         try {
-            const response = await fetch("/api/stripe/payment-methods", {
+            const response = await fetchWithStepUp("/api/stripe/payment-methods", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ returnUrl: window.location.href }),

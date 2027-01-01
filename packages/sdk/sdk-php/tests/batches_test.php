@@ -16,6 +16,15 @@ final class FakeBatchClient extends \Phaseo\Gen\Client
 {
     public array $calls = [];
     public ?Throwable $error = null;
+    public string $content = "";
+
+    public function requestWithResponse(string $method, string $path, ?array $query = null, ?array $headers = null, $body = null, ?array $options = null): \Phaseo\Gen\Response
+    {
+        if ($this->error !== null) {
+            throw $this->error;
+        }
+        return new \Phaseo\Gen\Response(200, [], $this->content);
+    }
 
     public function __construct()
     {
@@ -98,6 +107,23 @@ try {
     throw new RuntimeException("expected RequestException to be thrown");
 } catch (\Phaseo\Gen\RequestException $error) {
     assert_true($error->getStatusCode() === 404, "expected RequestException status code");
+}
+
+$fake->error = null;
+$line = '{"id":1}';
+foreach (["", $line, "$line\n", "$line\r\n$line\r\n", "$line\n$line", "\xFF\x00"] as $content) {
+    $fake->content = $content;
+    $path = ["file_id" => "file_123"];
+    assert_true(\Phaseo\Gen\retrieveBatchFileContent($client->rawClient(), $path) === $content, "batch bytes changed");
+    assert_true(\Phaseo\Gen\retrieveBatchFileContentAlias($client->rawClient(), $path) === $content, "alias bytes changed");
+}
+
+$fake->error = new \Phaseo\Gen\RequestException(404, '{"error":{"code":"missing"}}', ["x-request-id" => "req_test"]);
+try {
+    \Phaseo\Gen\retrieveBatchFileContent($client->rawClient(), $path);
+    throw new RuntimeException("expected batch download error");
+} catch (\Phaseo\Gen\RequestException $error) {
+    assert_true($error->getStatusCode() === 404 && $error->getErrorCode() === "missing" && $error->getRequestId() === "req_test", "lost batch error details");
 }
 
 echo "php batches tests ok" . PHP_EOL;

@@ -71,7 +71,7 @@ export function splitContentChunks(content: unknown): { text: string; reasoning:
 }
 
 export function isMistralProvider(providerId: string | null | undefined): boolean {
-	return providerId === "mistral" || providerId === "mistral-eu";
+	return providerId === "mistral" || providerId === "mistral-eu" || providerId === "mistral-zdr";
 }
 
 type ReasoningOrigin = { providerId?: string | null; model?: string | null };

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { pickerProjects } from "../../shared/projectShelf";
-import { BookOpen, Box, Bug, Check, ChevronDown, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, Box, Bug, Check, ChevronDown, CircleDot, Code2, Columns3, LoaderCircle, FolderOpen, FolderPlus, Gauge, GitFork, Layers, Lightbulb, ListChecks, PenLine, Plug, PowerOff, Search, ShieldCheck, UserRound } from "lucide-react";
 import { isFactoryWorktree } from "../../shared/factory/projects";
 import { settingsProject } from "../../shared/projectSettings";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { ScrollArea } from "../components/ui/scroll-area";
-import type { Task } from "../../shared/workspace";
+import { retiredHarnesses, type Task } from "../../shared/workspace";
 import { errorText, usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { useModelPreferences, type ModelSelection } from "../lib/modelPreferences";
 import { useModels } from "../lib/useModels";
@@ -20,7 +20,7 @@ import { ComposerOverflowMenu, ModeBlock, PermissionMenu, PermissionsFooterMenu,
 import { useComposerMenu } from "./ComposerMenu";
 import { openModelPickerEvent, useModelSettingActions, type ComposerAction } from "./composerActions";
 import { useComposerEditor } from "./composerEditor";
-import { composeMessage, mentionToken } from "../lib/mentions";
+import { composeMessage, mentionToken, type Mention } from "../lib/mentions";
 import { endTriage, startTriage, useTriage } from "../shell/Triage";
 import { triageTitle, withoutPlaybookLink, type TriagePreparation } from "../../shared/triage";
 import { Switch } from "../components/ui/switch";
@@ -31,9 +31,13 @@ import { SignInCard } from "./SignInCard";
 import { startChat } from "./startChat";
 import { AutopilotControl, type AutopilotSetting } from "./Autopilot";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
-import { newChatDraftEvent, newChatDraftKey } from "../lib/newChatDraft";
+import { newChatDraftEvent, newChatDraftKey, newChatIssueKey, type NewChatIssueLink } from "../lib/newChatDraft";
 import { useWorktreeTarget, WorktreeTargetControls } from "./WorktreeTarget";
 import { OutOfUsageOffer } from "./OutOfUsageOffer";
+import { attachmentLimitBytes, fileMentionLabel, sortDroppedFiles } from "../../shared/attachmentLimits";
+
+// Loaded when first shown: most windows never need it.
+const Welcome = lazy(() => import("../views/Welcome").then(module => ({ default: module.Welcome })));
 
 const suggestions = [
 	{ icon: PenLine, label: "Write", prompt: "Help me write " },
@@ -49,8 +53,10 @@ function greeting() {
 }
 
 export function NewChat() {
-	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage } = useWorkspace();
+	const { api, overview, ready, command, setOverview, setError, mode, select, openCompare, saveCompareGroup, newChatGroup: chosenGroup, setNewChatGroup, newChatProjectId, setNewChatProjectId, openSettings, openUsage, welcome, welcomeSkipped, closeWelcome } = useWorkspace();
 	const [draft, setDraft] = usePersistedState(newChatDraftKey, "");
+	// "Start a chat" on the Issues page: the issue the new chat links once it exists.
+	const [issueLink, setIssueLink] = usePersistedState<NewChatIssueLink | undefined>(newChatIssueKey, undefined);
 	// Images wait here until the chat exists; the draft holds a chip for each, keyed by a local id.
 	const [images, setImages] = useState<Record<string, File>>({});
 	const [busy, setBusy] = useState(false);
@@ -61,6 +67,8 @@ export function NewChat() {
 	// Autopilot is chosen afresh for each new chat, never remembered.
 	const [autopilot, setAutopilot] = useState<AutopilotSetting>();
 	const workspacePreferences = useWorkspacePreferences();
+	// While Thread groups is off, the chosen group is neither shown nor joined; it is kept for when the setting is back on.
+	const newChatGroup = workspacePreferences.threadGroups ? chosenGroup : undefined;
 	const preferences = useModelPreferences();
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
 	const { harnesses: connected, loaded: connectedLoaded } = useConnectedHarnessesState();
@@ -86,7 +94,8 @@ export function NewChat() {
 		if (!code || !project || defaultsFor.current === project.id) return;
 		defaultsFor.current = project.id;
 		const settings = settingsProject(overview.projects, project.id)?.settings;
-		if (settings?.defaultModel) setSelections([settings.defaultModel]);
+		// A project default on a retired agent (Grok CLI) is skipped; new chats start with the last model picked instead.
+		if (settings?.defaultModel && !retiredHarnesses.includes(settings.defaultModel.harness)) setSelections([settings.defaultModel]);
 		if (settings?.defaultPermissionMode) setPermissionMode(settings.defaultPermissionMode);
 		if (settings?.defaultWorkspace) worktree.setMode(settings.defaultWorkspace);
 	}, [code, project, overview.projects, setPermissionMode, worktree]);
@@ -129,9 +138,9 @@ export function NewChat() {
 	useEffect(() => { editor.focus(); }, [mode, editor.editor]); // Focus follows the mode switch and the editor's first mount.
 	// A pull request hand-off (Ask, Explain, Fix findings) puts its task here for the person to read over and send.
 	useEffect(() => {
-		const receive = (event: Event) => { const text = (event as CustomEvent<{ text?: unknown }>).detail?.text; if (typeof text !== "string") return; setDraft(text); setPlanMode("code"); requestAnimationFrame(() => editor.focus("end")); };
+		const receive = (event: Event) => { const detail = (event as CustomEvent<{ text?: unknown; issue?: NewChatIssueLink }>).detail, text = detail?.text; if (typeof text !== "string") return; setDraft(text); setIssueLink(detail.issue); setPlanMode("code"); requestAnimationFrame(() => editor.focus("end")); };
 		window.addEventListener(newChatDraftEvent, receive); return () => window.removeEventListener(newChatDraftEvent, receive);
-	}, [editor, setDraft, setPlanMode]);
+	}, [editor, setDraft, setPlanMode, setIssueLink]);
 	// Once the source is ready, the message box points the agent at the playbook and the person adds what went wrong.
 	useEffect(() => {
 		if (!preparation || prefilled.current === preparation) return;
@@ -159,6 +168,7 @@ export function NewChat() {
 	// agent last time, and otherwise nothing, rather than a sign-in card that may vanish a moment later.
 	const signInUnknown = !known && !hasAgent && !hadAgent;
 	const needsSignIn = known && !hasAgent;
+	const showWelcome = needsSignIn && !welcomeSkipped;
 	const canSend = !busy && (!!message.text || attached.length > 0) && selections.length > 0 && !turnedOff && (!code || !!project) && (!fanOut || (!!worktree.createInWorktree && !triaging)) && (!triaging || (!!preparation && project?.id === preparation.projectId));
 
 	async function submit() {
@@ -172,7 +182,8 @@ export function NewChat() {
 				for (const selection of selections) { const id = await startChat(api, command, known, fanOut ? { selection, mode: planMode, projectId: project?.id, permissionMode, create: worktree.createInWorktree, ...shared } : { selection, mode: "chat", ...shared }); if (id) ids.push(id); }
 				if (ids.length) {
 					const group = { id: crypto.randomUUID(), title: draft.trim().split("\n")[0].slice(0, 80) || (fanOut ? "Code comparison" : "Model comparison"), taskIds: ids, createdAt: new Date().toISOString() };
-					saveCompareGroup(group); setDraft(""); setImages({}); openCompare(group.id, fanOut ? "code" : "chat");
+					await linkIssue(ids);
+					await saveCompareGroup(group); setDraft(""); setImages({}); openCompare(group.id, fanOut ? "code" : "chat");
 				}
 			} else {
 				// The playbook is written now, so its diagnostics are as fresh as the message; triage works in the checkout itself, never a new worktree.
@@ -181,6 +192,9 @@ export function NewChat() {
 				if (id) {
 					// Named for the problem, not for the playbook link the message starts with.
 					if (triaging) { endTriage(); void command({ type: "update-task", id, title: triageTitle(prepared.text) }); }
+					await linkIssue([id]);
+					// "New chat in group": the chat joins the group once it exists. The group is made again if it emptied meanwhile.
+					if (newChatGroup) { const joined = await command({ type: "set-group", ids: [id], group: newChatGroup }); if (joined) setNewChatGroup(undefined); }
 					setDraft(""); setImages({}); setAutopilot(undefined); select(id);
 				}
 			}
@@ -188,19 +202,45 @@ export function NewChat() {
 		finally { setBusy(false); }
 	}
 
+	/** Links the handed-over issue to the new chats; a failure shows in the error banner and the chats stand. */
+	async function linkIssue(ids: string[]) {
+		const issue = issueLink;
+		if (!issue) return;
+		setIssueLink(undefined);
+		for (const id of ids) await command(issue.reference ? { type: "link-issue", id, reference: issue.reference } : { type: "link-tracker-issue", id, url: issue.url ?? "" });
+	}
+
+	/** A drawn-on image takes the original's place under a new id, so its chips and thumbnail show the drawing. */
+	async function replaceImage(image: Mention, file: File) {
+		if (file.size > attachmentLimitBytes) { setError(`The drawn-on ${file.name} is larger than 10 MB.`); return false; }
+		const id = crypto.randomUUID();
+		// The original stays while the draft lasts: undo in the message box brings its chip back. Only images whose chips
+		// are in the message are sent, so a kept original costs nothing.
+		setImages(current => ({ ...current, [id]: file }));
+		editor.replace(image.ref, { kind: "image", ref: id, label: file.name });
+		return true;
+	}
+
 	function addImages(files: File[]) {
 		// Images, PDFs and text upload once the chat exists; the main process checks each then.
 		const added = files.filter(file => file.size > 0 || file.type);
 		if (!added.length) return;
-		if (added.some(file => file.size > 10 * 1024 * 1024) || added.length + attached.length > 10) { setError("Attach up to 10 files, each under 10 MB."); return; }
-		const entries = added.map(file => [crypto.randomUUID(), file] as const);
+		// A file over the limit goes in as its path in Code, where the agent reads it from disk.
+		const sorted = sortDroppedFiles(added, code, file => window.phaseoDesktop?.pathForFile?.(file) ?? "");
+		if (sorted.paths.length) editor.insert(sorted.paths.map(path => ({ kind: "file", ref: path, label: fileMentionLabel(path) })));
+		if (sorted.errors.length) setError(sorted.errors.join("\n"));
+		if (!sorted.files.length) return;
+		if (sorted.files.length + attached.length > 10) { setError("Attach up to 10 files."); return; }
+		const entries = sorted.files.map(file => [crypto.randomUUID(), file] as const);
 		setImages(current => ({ ...current, ...Object.fromEntries(entries) }));
 		editor.insert(entries.map(([id, file]) => ({ kind: "image", ref: id, label: file.name })));
 	}
 
 	const addProject = () => { if (api) void api.chooseProject().then(state => { setOverview(state); const added = state.projects.find(value => !overview.projects.some(existing => existing.id === value.id)); if (added) setNewChatProjectId(added.id); }, reason => setError(errorText(reason))); };
 
-	if (signInUnknown) return <div className="h-full" />;
+	if (signInUnknown && !welcome) return <div className="h-full" />;
+	// The Welcome page sets up agents and Phaseo while none is signed in (a first launch), or when asked for.
+	if (welcome || showWelcome) return <Suspense fallback={<div className="h-full" />}><Welcome onClose={() => closeWelcome()} /></Suspense>;
 	if (needsSignIn) return <div className="flex h-full items-center justify-center p-8"><SignInCard onOpenSettings={() => openSettings("accounts")} /></div>;
 
 	const projectMenu = <DropdownMenu>
@@ -221,10 +261,13 @@ export function NewChat() {
 				{triaging ? <TriageStatus onRetry={() => { if (api) { endTriage(); startTriage(api); } }} /> : code && <div className="mt-4 flex justify-center">{projectMenu}</div>}
 			</div>
 			<input ref={fileInput} type="file" multiple hidden onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; addImages(files); editor.focus("end"); }} />
-			<Composer size="large" editor={editor} onSubmit={() => void submit()} disabled={busy} canSend={canSend} collapsible={false} files={images}
+			<Composer size="large" editor={editor} onSubmit={() => void submit()} disabled={busy} canSend={canSend} collapsible={false} files={images} onAnnotate={replaceImage}
 				menu={menu}
 				attach={{ onClick: () => fileInput.current?.click(), disabled: busy }}
-				chips={compare || fanOut ? <>
+				chips={(issueLink || newChatGroup) && !compare && !fanOut ? <>
+					{issueLink && <ComposerChip title="Linked to the chat once it starts" onRemove={() => setIssueLink(undefined)}><CircleDot className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />Links {issueLink.label}</ComposerChip>}
+					{newChatGroup && <ComposerChip title="The chat joins this group once it starts" onRemove={() => setNewChatGroup(undefined)}><Layers className="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" />Joins {newChatGroup.name}</ComposerChip>}
+				</> : compare || fanOut ? <>
 					{selections.map(value => <ComposerChip key={value.harness + value.model} onRemove={() => setSelections(current => current.filter(item => !sameSelection(item, value)))}>
 						<span className="mr-1 inline-flex size-3.5 align-[-2px] [&_img]:size-3.5 [&_.harness-logo]:size-3.5"><ModelLogo model={knownModel(value.model) ?? { id: value.model, name: value.model }} harness={value.harness} /></span>{knownModel(value.model)?.name ?? modelLabel(value.model)}
 					</ComposerChip>)}
@@ -236,7 +279,7 @@ export function NewChat() {
 					{!compare && !fanOut && !turnedOff && selections.length === 1 && <OutOfUsageOffer selection={selections[0]} hidden={hidden} onChoose={next => setSelections([next])} />}
 				</>}
 				controls={<>
-					<ModelControl selections={selections} onChange={setSelections} onSettings={next => setSelections([next])} multiple={!code || (!!worktree.createInWorktree && !triaging)} agents={code} disabled={busy} openEvent={openModelPickerEvent} hidden={hidden}
+					<ModelControl selections={selections} onChange={setSelections} onSettings={next => setSelections([next])} multiple={!code || (!!worktree.createInWorktree && !triaging)} disabled={busy} openEvent={openModelPickerEvent} hidden={hidden}
 						footer={code ? <PermissionsFooterMenu value={shownPermission} onChange={changePermission} /> : undefined} />
 					{code && <ModeBlock menu={<ComposerOverflowMenu plan={plan} onPlan={on => setPlanMode(on ? "plan" : "code")} permission={shownPermission} onPermission={changePermission} />}>
 						<PermissionMenu always={false} value={shownPermission} onChange={changePermission} />

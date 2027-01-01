@@ -180,7 +180,7 @@ func setAPIKeyModel(ctx context.Context, model *apiKeyModel, data apiKeyAPIModel
 	model.ID = types.StringValue(data.ID)
 	model.Name = nullableString(data.Name)
 	model.WorkspaceID = types.StringValue(data.WorkspaceID)
-	model.Limit = nullableFloat(data.Limit)
+	model.Limit = nullableFloat64(data.Limit)
 	model.LimitReset = nullableString(data.LimitReset)
 	model.ExpiresAt = nullableString(data.ExpiresAt)
 	model.Disabled = types.BoolValue(data.Disabled)
@@ -192,11 +192,4 @@ func setAPIKeyModel(ctx context.Context, model *apiKeyModel, data apiKeyAPIModel
 	if includeSecret && data.Key != nil {
 		model.Key = types.StringValue(*data.Key)
 	}
-}
-
-func nullableFloat(value *float64) types.Float64 {
-	if value == nil {
-		return types.Float64Null()
-	}
-	return types.Float64Value(*value)
 }

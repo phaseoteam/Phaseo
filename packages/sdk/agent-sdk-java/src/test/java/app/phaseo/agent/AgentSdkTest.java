@@ -81,7 +81,11 @@ class AgentSdkTest {
     }
     class State implements AgentSdk.StateAccessor { AgentSdk.RunResult value; public AgentSdk.RunResult load(String id){return value;} public void save(AgentSdk.RunResult result){value=result;} }
     State state=new State();var stream=AgentSdk.createAgent(new AgentSdk.AgentDefinition("stream",null,null,null,List.of(),12,null,null,null,null)).stream(new AgentSdk.RunOptions("run",new Client(),null,null,null,null,null,null,null,null,state));
-    assertEquals(List.of("hel","lo"),stream.textStream());var result=stream.getResult();assertEquals(List.of("hel","lo"),stream.textStream());assertEquals("hello",result.output());assertNotNull(state.value);
+    assertEquals(List.of("hel","lo"),stream.textStream());var result=stream.getResult();
+    var snapshot = stream.fullStream();
+    assertSame(snapshot, stream.fullStream());
+    assertThrows(UnsupportedOperationException.class, snapshot::clear);
+    assertEquals(List.of("hel","lo"),stream.textStream());assertEquals("hello",result.output());assertNotNull(state.value);
   }
 
   @Test

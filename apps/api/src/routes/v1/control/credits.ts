@@ -104,6 +104,15 @@ async function handleCredits(req: Request) {
 			.eq("workspace_id", workspaceId)
 			.gte("created_at", since);
 
+		if (countError || requestCount == null) throw new Error("Failed to count requests");
+
+		// Use billing's applied wallet charges, including async jobs and realtime sessions.
+		const { data: charged, error: spendError } = await supabase.rpc("get_workspace_recent_credit_spend", {
+			p_workspace_id: workspaceId,
+			p_since: since,
+		});
+		const spend = spendError || charged == null ? null : Number(charged);
+
 		const ledgerNetNanos = Number(ledgerNet ?? 0);
 		const thirtyDayUsage = ledgerError || !Number.isFinite(ledgerNetNanos) ? null : ledgerNetNanos;
 
@@ -120,7 +129,8 @@ async function handleCredits(req: Request) {
 					reserved_nanos: reservedNanos,
 					available_nanos: availableNanos,
 					thirty_day_usage: thirtyDayUsage,
-					thirty_day_requests: requestCount ?? 0,
+					thirty_day_spend_nanos: Number.isFinite(spend) ? spend : null,
+					thirty_day_requests: requestCount,
 				},
 			},
 			200,
@@ -181,6 +191,8 @@ async function handleActivity(req: Request) {
 			.eq("workspace_id", workspaceId)
 			.gte("created_at", since);
 
+		if (countError || count == null) throw new Error("Failed to count requests");
+
 		const totalCost = (generations ?? []).reduce(
 			(sum, g) => sum + ((Number((g as any).cost_nanos ?? 0) || 0) / 10_000_000),
 			0
@@ -192,7 +204,7 @@ async function handleActivity(req: Request) {
 				period_days: days,
 				limit,
 				offset,
-				total: count ?? 0,
+				total: count,
 				total_cost_cents: totalCost,
 				activity: (generations ?? []).map((g) => ({
 					request_id: g.request_id,

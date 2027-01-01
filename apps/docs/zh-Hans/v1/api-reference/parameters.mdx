@@ -96,6 +96,27 @@ Phaseo 按提供商逐一判断，先依据提供商配置，再依据该路由�
 
 适用于聊天界面和较长的响应。如果你想要一个更易于重试和解析的 JSON 响应，请不要开启它。工具调用和结构化输出的流式传输方式可能因提供商而异。请参阅[流式传输](../guides/streaming.mdx)。
 
+## Kimi 图片和视频
+
+使用 Kimi 时，指定 `provider=moonshotai` 和 `purpose=image` 或 `purpose=video`。 发送 Base64 数据 URI，或通过 `POST /v1/files?provider=moonshotai` 上传文件，使用 multipart 字段 `file` 和 `purpose`（总计不超过 20 MiB）。请在同一工作区使用相同凭据引用返回的 ID。Kimi 不支持公开图片网址。以下是 Chat Completions 的 `content` 示例
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+删除文件请使用 `DELETE /v1/files/{id}`
+
+## Kimi 请求签名
+
+在 Chat Completions、Responses 或 Messages 中，通过 `X-Msh-Request-Nonce` 发送新的 UUID 可跳过响应缓存。请读取 HTTP 响应头 `Msh-Request-Timestamp` 和 `Msh-Request-Signature`，流式响应也适用。使用托管工具时，签名对应首次请求。
+
+[通过 Kimi 验证签名](https://platform.kimi.ai/docs/api/signatures-verify)
+
+请提供 Kimi 密钥、随机数、时间戳、签名和原始模型 ID（`kimi-k3.2-flash`）。签名证明请求已受理及受理时间，无法保证响应内容或请求已完成。
+
 ## 采样
 
 <span id="temperature"></span>
@@ -387,6 +408,7 @@ Phaseo 只会将它发送给这些模型，并且只有 OpenAI 列出的模型�
 | `required_execution_region` | `string` | 只在此区域运行。 |
 | `required_data_region` | `string` | 只在此区域处理数据。 |
 | `require_zero_data_retention` | `boolean` | 只使用满足零数据保留的提供商。 |
+| `require_trusted_execution` | `boolean` | 只使用在可信执行环境（TEE）中运行的提供商路由。 |
 | `max_price` | `object` | `prompt`、`completion`、`image`、`audio` 或 `request` 费用的上限。 |
 | `quantizations` | `string[]` | 只使用目录量化方式与其中之一匹配的 offer。 |
 

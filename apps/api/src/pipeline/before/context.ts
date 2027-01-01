@@ -1,13 +1,16 @@
+import { checkDatabaseResponse, DatabaseUnavailable } from "./databaseAvailability";
+import { readLocalText, writeLocalText } from "@/core/tiered-cache";
 // lib/gateway/before/context.ts
 // Purpose: Before-stage helpers for auth, validation, and context building.
 // Why: Keeps pre-execution logic centralized and consistent.
 // How: Calls RPC/SQL to fetch provider, pricing, and gating context.
 
 import { dispatchBackground, getSupabaseAdmin, getCache } from "@/runtime/env";
-import { getProviderResidencyMetadata } from "@/lib/config/providerResidency";
+import { getProviderResidencyMetadata, getRouteResidencyOverride } from "@/lib/config/providerResidency";
 import { parseRouteAvailabilityPolicy } from "@/lib/config/routeAvailability";
-import { getTextMany, keyVersionToken } from "@/core/kv";
+import { keyVersionToken } from "@/core/kv";
 import { tieredRead } from "@/core/tiered-cache";
+import { parseContextEntry, persistContext, readContextSegments } from "./context.cache";
 import { gatewayCreditCacheKey } from "@/core/gateway-credit-cache";
 import { isDataContributionAccessEnabled } from "@/core/feature-flags";
 import { normalizePrivateModelBaseUrl } from "@/core/private-models";
@@ -37,9 +40,7 @@ import {
 	computeStaticTtl,
 	getProviderPricingKey,
 	isCreditContextLike,
-	isDynamicContextLike,
 	hasConfiguredKeyLimits,
-	isStaticContextLike,
 	isWithinEffectiveWindow,
 	mergeCachedContext,
 	normalizeCapabilityStatus,
@@ -91,11 +92,22 @@ const WORKSPACE_BUNDLE_TTL_S = 300;
 type DynamicContextEntry = Parameters<typeof mergeCachedContext>[0]["dynamic"];
 
 /** A cached workspace bundle for this workspace with at least a minute (the KV minimum TTL) left. */
-function usableWorkspaceBundle(value: unknown, workspaceId: string): WorkspaceBundle | null {
-	const bundle = parseWorkspaceBundle(value);
+async function readWorkspaceBundle(key: string, workspaceId: string): Promise<WorkspaceBundle | null> {
+	const local = readLocalText(key);
+	const raw = local ?? await getCache().get(key, "text");
+	if (!raw) return null;
+	const bundle = parseWorkspaceBundle(parseContextEntry(raw));
 	if (!bundle || bundle.workspaceId !== workspaceId) return null;
 	const ageS = (Date.now() - bundle.at) / 1000;
-	return ageS >= 0 && ageS <= WORKSPACE_BUNDLE_TTL_S - 60 ? bundle : null;
+	if (ageS < 0 || ageS > WORKSPACE_BUNDLE_TTL_S - 60) return null;
+	// A concurrent RPC may have populated this isolate during the KV read.
+	if (local === null && readLocalText(key) === null) rememberWorkspaceBundle(key, raw, bundle);
+	return bundle;
+}
+
+function rememberWorkspaceBundle(key: string, raw: string, bundle: WorkspaceBundle) {
+	writeLocalText(key, raw, Math.min(Date.now() + 30_000,
+		bundle.at + (WORKSPACE_BUNDLE_TTL_S - 60) * 1000));
 }
 
 const PRESET_TTL = 120;      // 2 minutes
@@ -194,11 +206,13 @@ async function fetchFreshCreditContext(args: {
 	endpoint: string;
 	teamEnrichment?: GatewayContextData["teamEnrichment"];
 }): Promise<CreditContextSnapshot> {
-	const { data, error } = await getSupabaseAdmin()
+	const response = await getSupabaseAdmin()
 		.from("wallets")
 		.select("balance_nanos,reserved_nanos")
 		.eq("workspace_id", args.workspaceId)
 		.maybeSingle();
+	checkDatabaseResponse(response);
+	const { data, error } = response;
 	if (error) {
 		throw new Error(`gateway_credit_refresh_failed:${error.message ?? "unknown"}`);
 	}
@@ -364,6 +378,7 @@ async function hydrateByokKeys(
 }
 
 export async function loadWorkspacePrivateModel(args: {
+	versionLookup?: Promise<string | null>;
 	workspaceId: string;
 	model: string;
 	endpoint: string;
@@ -582,7 +597,7 @@ function normalizePromptTrainingPolicy(value: unknown): GatewayProviderSnapshot[
 
 function normalizeDataPolicyTier(value: unknown): GatewayProviderSnapshot["dataPolicyTier"] {
     const normalized = String(value ?? "").trim().toLowerCase();
-    if (normalized === "private" || normalized === "logs" || normalized === "trains") {
+    if (normalized === "private" || normalized === "safety" || normalized === "logs" || normalized === "trains") {
         return normalized;
     }
     return "unknown";
@@ -1163,7 +1178,12 @@ export async function fetchGatewayContext(args: {
         privateModelMs: null,
     };
     const privateStartedAt = performance.now();
-    const privateModelLoad = loadWorkspacePrivateModel(args).then(
+    // Both paths must use the same invalidation token, including a failed (null) read.
+    const versionLookup = args.disableCache ? undefined : getWorkspacePolicyVersionToken(args.workspaceId).then(token => {
+        telemetry.workspaceVersionMs = round3(performance.now() - privateStartedAt);
+        return token;
+    });
+    const privateModelLoad = loadWorkspacePrivateModel({ ...args, versionLookup }).then(
         value => ({ ok: true as const, value }),
         error => ({ ok: false as const, error }),
     ).then(result => {
@@ -1216,14 +1236,18 @@ export async function fetchGatewayContext(args: {
             keyVersionToken("id", args.apiKeyId, {
                 useL1Cache: true,
                 l1TtlMs: CONTEXT_KEY_VERSION_L1_TTL_MS,
+            }).then(token => {
+                telemetry.apiKeyVersionMs = round3(performance.now() - keyVersionStartedAt);
+                return token;
             }),
-            getWorkspacePolicyVersionToken(args.workspaceId),
+            versionLookup,
         ]);
         telemetry.keyVersionMs = round3(performance.now() - keyVersionStartedAt);
         if (keyVersion && workspaceVersion) {
             versionToken = `${keyVersion}.w${workspaceVersion.replace(/^v/, "")}`;
         } else {
             // A counter could not be read, so any cached entry may predate a change.
+            telemetry.missReason = "version_unavailable";
             shouldUseCache = false;
         }
     }
@@ -1246,41 +1270,20 @@ export async function fetchGatewayContext(args: {
     if (shouldUseCache) {
         const cacheReadStartedAt = performance.now();
         try {
-            const cachedValues = await getTextMany([
-                dynamicCacheKey,
-                staticCacheKey,
-                creditCacheKey,
-                ...(useContextBundle && !args.internalOnly ? [workspaceBundleCacheKey] : []),
-            ]);
-            const dynamicCachedRaw = cachedValues[dynamicCacheKey] ?? null;
-            const staticCachedRaw = cachedValues[staticCacheKey] ?? null;
-            const creditCachedRaw = cachedValues[creditCacheKey] ?? null;
-            const workspaceBundleRaw = cachedValues[workspaceBundleCacheKey] ?? null;
-            telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
-            const parseJson = (raw: string | null): unknown => {
-                if (!raw) return null;
-                try { return JSON.parse(raw); } catch { return null; }
-            };
-            const dynamicCandidate = parseJson(dynamicCachedRaw);
-            // Request/cost usage changes after every completion. A cached
-            // snapshot can admit subsequent requests past a configured cap,
-            // so only uncapped keys may use the dynamic context snapshot.
-            const dynamicParsed = isDynamicContextLike(dynamicCandidate) &&
-                dynamicCandidate.workspaceId === args.workspaceId &&
-                !hasConfiguredKeyLimits(dynamicCandidate.keyLimit)
-                ? dynamicCandidate
-                : null;
-            const staticCandidate = parseJson(staticCachedRaw);
-            const staticParsed = isStaticContextLike(staticCandidate) && staticCandidate.workspaceId === args.workspaceId
-                ? staticCandidate
-                : null;
+            const { dynamicParsed, staticParsed, creditCachedRaw } = await readContextSegments(
+                args.workspaceId, dynamicCacheKey, staticCacheKey, creditCacheKey,
+            );
+            if (!dynamicParsed || !staticParsed) {
+                telemetry.missReason = !dynamicParsed && !staticParsed ? "both" : !dynamicParsed ? "key" : "model";
+            }
             const workspaceBundle = dynamicParsed && !staticParsed && useContextBundle && !args.internalOnly
-                ? usableWorkspaceBundle(parseJson(workspaceBundleRaw), args.workspaceId)
+                ? await readWorkspaceBundle(workspaceBundleCacheKey, args.workspaceId)
                 : null;
+            telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
             if (dynamicParsed && (staticParsed || workspaceBundle)) {
                 let cacheStatus: ContextFetchTelemetry["cacheStatus"] = staticParsed ? "hit" : "model_miss";
                 let creditContext: CreditContextSnapshot | null = null;
-                const creditParsed = parseJson(creditCachedRaw);
+                const creditParsed = parseContextEntry(creditCachedRaw);
                 creditContext = isCreditContextLike(creditParsed) ? creditParsed : null;
                 if (!creditContext) {
                     const creditRefreshStartedAt = performance.now();
@@ -1326,7 +1329,9 @@ export async function fetchGatewayContext(args: {
                 }
                 modelMiss = { dynamic: dynamicParsed, credit: creditContext, workspace: workspaceBundle! };
             }
-        } catch {
+        } catch (error) {
+            if (error instanceof DatabaseUnavailable) throw error;
+            telemetry.missReason = "cache_error";
             telemetry.cacheReadMs = round3(performance.now() - cacheReadStartedAt);
             // ignore cache read failures
         }
@@ -1353,10 +1358,12 @@ export async function fetchGatewayContext(args: {
                 api_key_id: args.apiKeyId,
             };
 
-            const { data, error } = await supabase.rpc(
+            const response = await supabase.rpc(
                 "gateway_fetch_request_context_with_reservations",
                 rpcArgs,
             );
+            checkDatabaseResponse(response);
+            const { data, error } = response;
             if (error) throw new Error(`gateway_context_rpc_error:${error.message ?? "unknown"}`);
             const payload = Array.isArray(data) ? (data.length ? data[0] : null) : data;
             if (!payload) throw new Error("gateway_context_rpc_empty");
@@ -1653,7 +1660,7 @@ export async function fetchGatewayContext(args: {
                 : providerIds.length
                 ? supabase
                     .from("v2_providers")
-                    .select("provider_slug,status,routing_enabled,routable,credential_mode,provider_family_slug,offer_scope,offer_label,residency_mode,default_execution_regions,default_data_regions,zero_data_retention,prompt_training_policy,data_policy_tier,data_policy_confidence,data_policy_contract_mode,data_policy_variant,stream_cancellation_support,stream_cancellation_stops_provider_billing,stream_cancellation_usage_recovery,stream_cancellation_evidence_kind,stream_cancellation_source_url,metadata")
+                    .select("provider_slug,status,routing_enabled,routable,credential_mode,provider_family_slug,offer_scope,offer_label,residency_mode,default_execution_regions,default_data_regions,zero_data_retention,trusted_execution,prompt_training_policy,data_policy_tier,data_policy_confidence,data_policy_contract_mode,data_policy_variant,stream_cancellation_support,stream_cancellation_stops_provider_billing,stream_cancellation_usage_recovery,stream_cancellation_evidence_kind,stream_cancellation_source_url,metadata")
                     .in("provider_slug", providerIds)
                 : Promise.resolve({ data: [], error: null } as any);
 			const routeCredentialModeQuery = contextBundle
@@ -1778,6 +1785,7 @@ export async function fetchGatewayContext(args: {
 			const executionRegionsByProvider = new Map<string, string[] | null>();
 			const dataRegionsByProvider = new Map<string, string[] | null>();
 			const zeroDataRetentionByProvider = new Map<string, GatewayProviderSnapshot["zeroDataRetention"]>();
+			const trustedExecutionByProvider = new Map<string, boolean>();
             const promptTrainingPolicyByProvider = new Map<string, GatewayProviderSnapshot["promptTrainingPolicy"]>();
             const dataPolicyTierByProvider = new Map<string, GatewayProviderSnapshot["dataPolicyTier"]>();
             const dataPolicyConfidenceByProvider = new Map<string, GatewayProviderSnapshot["dataPolicyConfidence"]>();
@@ -1849,6 +1857,8 @@ export async function fetchGatewayContext(args: {
 						providerId,
 						row.zero_data_retention === true,
 					);
+					// Snapshots cached before the column existed lack it: not trusted.
+					trustedExecutionByProvider.set(providerId, row.trusted_execution === true);
                     promptTrainingPolicyByProvider.set(
                         providerId,
                         normalizePromptTrainingPolicy(row.prompt_training_policy),
@@ -1910,6 +1920,12 @@ export async function fetchGatewayContext(args: {
                     providerId: provider.providerId,
                     providerModelSlug: provider.providerModelSlug,
                 });
+                // A Bedrock inference profile fixes where this route runs, so it
+                // outranks the provider-wide regions stored in the catalogue.
+                const routeResidency = getRouteResidencyOverride({
+                    providerId: provider.providerId,
+                    providerModelSlug: provider.providerModelSlug,
+                });
                 return {
                     ...provider,
 					credentialMode: credentialModeByProvider.get(provider.providerId) ?? provider.credentialMode ?? "managed_and_byok",
@@ -1951,14 +1967,17 @@ export async function fetchGatewayContext(args: {
                             ? "disabled"
                             : normalizeCapabilityStatus(provider.capabilityStatus),
                     residencyMode:
+						routeResidency?.residencyMode ??
 						residencyModeByProvider.get(provider.providerId) ??
 						provider.residencyMode ??
 						residency.residencyMode,
                     executionRegions:
+						routeResidency?.executionRegions ??
 						executionRegionsByProvider.get(provider.providerId) ??
 						provider.executionRegions ??
 						residency.executionRegions,
 					dataRegions:
+						routeResidency?.dataRegions ??
 						dataRegionsByProvider.get(provider.providerId) ??
 						provider.dataRegions ??
 						residency.dataRegions,
@@ -1966,6 +1985,10 @@ export async function fetchGatewayContext(args: {
 						zeroDataRetentionByProvider.get(provider.providerId) ??
 						provider.zeroDataRetention ??
 						residency.zeroDataRetention,
+					trustedExecution:
+						trustedExecutionByProvider.get(provider.providerId) ??
+						provider.trustedExecution ??
+						false,
                     promptTrainingPolicy:
                         promptTrainingPolicyByProvider.get(provider.providerId) ??
                         provider.promptTrainingPolicy ??
@@ -2035,13 +2058,13 @@ export async function fetchGatewayContext(args: {
             const staticPart = splitContextForCache(parsed).static;
             if (shouldUseCache) {
                 const cacheWriteStartedAt = performance.now();
-                const pricingAwareStaticTtl = computeStaticTtl(parsed);
+                const asOf = Date.now();
+                const pricingAwareStaticTtl = computeStaticTtl(parsed, asOf);
                 // Never let the routes outlive the workspace data (BYOK metadata) they were built from.
-                const workspaceRemainingS = Math.floor(WORKSPACE_BUNDLE_TTL_S - (Date.now() - modelMiss.workspace.at) / 1000);
+                const workspaceRemainingS = Math.floor(WORKSPACE_BUNDLE_TTL_S - (asOf - modelMiss.workspace.at) / 1000);
                 if (pricingAwareStaticTtl !== null && workspaceRemainingS >= 60) {
-                    dispatchBackground(cache.put(staticCacheKey, JSON.stringify(staticPart), {
-                        expirationTtl: clampTtl(Math.min(pricingAwareStaticTtl, workspaceRemainingS)),
-                    }).catch(() => undefined));
+                    dispatchBackground(persistContext(staticCacheKey, staticPart,
+                        clampTtl(Math.min(pricingAwareStaticTtl, workspaceRemainingS)), asOf).catch(() => undefined));
                 }
                 telemetry.cacheWriteMs = round3(performance.now() - cacheWriteStartedAt);
             }
@@ -2062,7 +2085,8 @@ export async function fetchGatewayContext(args: {
             try {
                 const split = splitContextForCache(parsed);
                 const dynamicTtl = clampDynamicTtl(computeAdaptiveTtlForDynamic(parsed));
-                const pricingAwareStaticTtl = computeStaticTtl(parsed);
+                const asOf = Date.now();
+                const pricingAwareStaticTtl = computeStaticTtl(parsed, asOf);
                 const staticTtl = pricingAwareStaticTtl === null
                     ? null
                     : clampTtl(isPreset ? Math.min(PRESET_TTL, pricingAwareStaticTtl) : pricingAwareStaticTtl);
@@ -2071,18 +2095,19 @@ export async function fetchGatewayContext(args: {
                 const backgroundCacheWrites: Promise<void>[] = [
                     ...(hasConfiguredKeyLimits(parsed.keyLimit)
                         ? []
-                        : [cache.put(dynamicCacheKey, JSON.stringify(split.dynamic), { expirationTtl: dynamicTtl })]),
+                        : [persistContext(dynamicCacheKey, split.dynamic, dynamicTtl, asOf)]),
                 ];
                 if (staticTtl !== null) {
                     backgroundCacheWrites.push(
-                        cache.put(staticCacheKey, JSON.stringify(split.static), { expirationTtl: staticTtl }),
+                        persistContext(staticCacheKey, split.static, staticTtl, asOf),
                     );
                 }
                 // Only alongside a dynamic entry: a capped key never uses the model-miss path.
                 if (contextBundle && !contextBundle.workspaceFromCache && !args.internalOnly && !hasConfiguredKeyLimits(parsed.keyLimit)) {
-                    backgroundCacheWrites.push(
-                        cache.put(workspaceBundleCacheKey, JSON.stringify(contextBundle.workspace), { expirationTtl: WORKSPACE_BUNDLE_TTL_S }),
-                    );
+                    const raw = JSON.stringify(contextBundle.workspace);
+                    // Only versioned, uncapped workspaces. Keep the original age check on read.
+                    rememberWorkspaceBundle(workspaceBundleCacheKey, raw, contextBundle.workspace);
+                    backgroundCacheWrites.push(cache.put(workspaceBundleCacheKey, raw, { expirationTtl: WORKSPACE_BUNDLE_TTL_S }));
                 }
                 if (backgroundCacheWrites.length > 0) {
                     dispatchBackground(

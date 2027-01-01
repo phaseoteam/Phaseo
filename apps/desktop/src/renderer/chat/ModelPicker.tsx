@@ -1,7 +1,8 @@
 import { formatDateParts } from "@phaseo/app-kit/format";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronDown, CircleCheck, LoaderCircle, RotateCw, SearchIcon, ShieldCheck, Star, Zap } from "lucide-react";
+import { ChevronDown, CircleCheck, Hourglass, LoaderCircle, Plus, Rocket, RotateCw, SearchIcon, ShieldCheck, Star, Zap } from "lucide-react";
+import { speedColour } from "./speedColour";
 import { runnableHarnesses, type Harness, type ModelOption } from "../../shared/workspace";
 import { usablePhaseoAccounts, useWorkspace } from "../app/workspace";
 import { favouriteModelsKey, mirrorModelPreferences, type ModelSelection } from "../lib/modelPreferences";
@@ -16,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/toolti
 import { ScrollArea } from "../components/ui/scroll-area";
 
 import { harnessNames } from "../../shared/harnessNames";
+import { grokBuildAccountId } from "./retiredHarness";
 export { harnessNames };
 export const MAX_COMPARE = 4;
 
@@ -120,25 +122,23 @@ type Section = { heading: string; entries: Entry[]; harness?: Harness; older?: n
 type Row = { type: "heading"; key: string; heading: string } | { type: "entry"; key: string; entry: Entry } | { type: "older"; key: string; harness: Harness; older: number };
 const rowHeight = (row: Row) => row.type === "heading" ? 30 : 32;
 
-export function ModelPicker({ selections, onChange, multiple, agents, disabled, className, openEvent, settings, footer, hidden }: {
+export function ModelPicker({ selections, onChange, multiple, disabled, className, openEvent, settings, footer, hidden }: {
 	selections: ModelSelection[];
 	onChange: (selections: ModelSelection[]) => void;
 	/** Ctrl/⌘-click adds models alongside the first, to compare their answers. */
 	multiple?: boolean;
-	/** Code mode: also offer agents that only run as coding agents (Grok). Local subscriptions such as Codex and Claude Code show in both modes. */
-	agents?: boolean;
 	disabled?: boolean;
 	className?: string;
 	/** A window event that opens this picker, sent by the composer's / menu. */
 	openEvent?: string;
 	/** The chosen model's effort and other settings: named after the model on the button, chosen in a column beside the list, with speed in the footer. */
-	settings?: { label: string; fast: boolean; column?: (modelName: string) => ReactNode; speed?: ReactNode };
+	settings?: { label: string; fast: boolean; ultrafast?: boolean; flex?: boolean; column?: (modelName: string) => ReactNode; speed?: ReactNode };
 	/** The rest of the footer, such as Permissions in Code. */
 	footer?: ReactNode;
 	/** Agents the chat's project turns off. */
 	hidden?: readonly Harness[];
 }) {
-	const { overview } = useWorkspace();
+	const { overview, openSettings } = useWorkspace();
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [source, setSource] = useState<Source>("phaseo");
@@ -149,8 +149,11 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 	const keepOpen = useRef(false);
 	const connected = useConnectedHarnesses();
 	const phaseoAccount = usablePhaseoAccounts(overview)[0];
+	// Phaseo and Grok Build list models per account: Phaseo's first usable one, and the chosen Grok Build account or the first usable one.
+	const grokBuildAccount = grokBuildAccountId(overview.accounts, selections.find(value => value.harness === "cursor")?.accountId);
+	const catalogAccount = (harness: Harness) => harness === "phaseo" ? phaseoAccount?.id : harness === "cursor" ? grokBuildAccount : undefined;
 	const hiddenKey = hidden?.join() ?? "";
-	const harnesses = useMemo(() => [...(phaseoAccount ? ["phaseo" as const] : []), ...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness) && (agents || harness !== "grok"))].filter(harness => !hiddenKey.split(",").includes(harness)), [connected, agents, phaseoAccount, hiddenKey]);
+	const harnesses = useMemo(() => [...(phaseoAccount ? ["phaseo" as const] : []), ...[...connected].filter(harness => harness !== "phaseo" && harness !== "acp" && runnableHarnesses.includes(harness))].filter(harness => !hiddenKey.split(",").includes(harness)), [connected, phaseoAccount, hiddenKey]);
 	const sources = (["phaseo", "local"] as const).filter(value => harnesses.some(harness => sourceOf(harness) === value));
 	const active: Source = sources.includes(source) ? source : sources[0] ?? "phaseo";
 	const onLoad = useCallback((harness: Harness, state: { entries: Entry[]; loading: boolean; error: string }) => setCatalogs(current => ({ ...current, [harness]: state })), []);
@@ -228,15 +231,20 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 		setFavourites(current => current.includes(entry.key) ? current.filter(value => value !== entry.key) : [...current, entry.key]);
 		mirrorModelPreferences();
 	};
-	const choose = (entry: Entry) => {
+	/**
+	 * A click keeps the picker open, so the model's reasoning and speed can be set next; Escape, clicking outside or the
+	 * button closes it. Enter from the search box (`close`) picks and closes, for a quick keyboard choice.
+	 */
+	const choose = (entry: Entry, close = false) => {
 		const selection = selectionOf(entry);
-		if (!multiple || !keepOpen.current) { onChange([selection]); setOpen(false); setQuery(""); return; }
+		if (!multiple || !keepOpen.current) { onChange([selection]); if (close) { setOpen(false); setQuery(""); } return; }
 		keepOpen.current = false;
 		if (isSelected(entry)) { if (selections.length > 1) onChange(selections.filter(value => !sameSelection(value, selection))); return; }
 		if (selections.length < MAX_COMPARE) onChange([...selections, selection]);
 	};
 	const activate = (row: Row | undefined, compare: boolean) => {
-		if (row?.type === "entry") { keepOpen.current = compare; choose(row.entry); }
+		// Ctrl/⌘ adds to a comparison; where there's none to add to (an existing chat), Enter still picks and closes.
+		if (row?.type === "entry") { keepOpen.current = compare; choose(row.entry, !compare || !multiple); }
 		else if (row?.type === "older") setShowOlder(current => ({ ...current, [row.harness]: !current[row.harness] }));
 	};
 	const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -252,7 +260,7 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 	};
 	const shown = harnesses.filter(harness => sourceOf(harness) === active);
 	const [refreshing, setRefreshing] = useState(false);
-	const refresh = async () => { setRefreshing(true); try { await Promise.all(shown.map(harness => refreshModels(harness, harness === "phaseo" ? phaseoAccount?.id : undefined))); } catch { /* Errors surface through each catalog. */ } finally { setRefreshing(false); } };
+	const refresh = async () => { setRefreshing(true); try { await Promise.all(shown.map(harness => refreshModels(harness, catalogAccount(harness)))); } catch { /* Errors surface through each catalog. */ } finally { setRefreshing(false); } };
 	const loading = shown.filter(harness => !catalogs[harness] || (catalogs[harness]!.loading && !catalogs[harness]!.entries.length));
 	const errors = shown.map(harness => catalogs[harness]?.error ? `${harnessNames[harness]}: ${catalogs[harness]!.error}` : "").filter(Boolean);
 
@@ -260,6 +268,8 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 	const first = selections[0];
 	const openChange = (value: boolean) => { setOpen(value); setQuery(""); if (value) setSource(first ? sourceOf(first.harness) : "phaseo"); };
 	const latestOpen = useRef(openChange); latestOpen.current = openChange;
+	/** The model you want isn't listed: Settings → Accounts connects another agent, API key or sign-in. */
+	const connectProvider = () => { openChange(false); openSettings("accounts"); };
 	useEffect(() => {
 		if (!openEvent || disabled) return;
 		const show = () => latestOpen.current(true);
@@ -267,13 +277,15 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 		return () => window.removeEventListener(openEvent, show);
 	}, [openEvent, disabled]);
 	return <Popover open={open} onOpenChange={openChange}>
-		{harnesses.filter(harness => open || harness === "phaseo").map(harness => <Catalog key={harness} harness={harness} accountId={harness === "phaseo" ? phaseoAccount?.id : undefined} onLoad={onLoad} />)}
+		{harnesses.filter(harness => open || harness === "phaseo").map(harness => <Catalog key={harness} harness={harness} accountId={catalogAccount(harness)} onLoad={onLoad} />)}
 		<PopoverTrigger disabled={disabled} render={<button type="button" aria-label="Choose model" data-composer-model-trigger className={cn("group flex h-7 max-w-64 min-w-0 shrink items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 data-popup-open:bg-muted data-popup-open:text-foreground", className)} />}>
 			{selections.length > 1
 				? <><ModelStack models={selections} /><span className="truncate">{selections.length} models</span></>
 				: first ? <><span className="flex size-4 shrink-0 items-center justify-center [&_img]:size-4 [&_.harness-logo]:size-4"><ModelLogo model={knownModel(first.model) ?? { id: first.model, name: first.model }} harness={first.harness} /></span><span className="truncate">{label(first)}</span>
 					{settings?.label && <span data-model-settings className="-ml-0.5 shrink-0 text-muted-foreground group-hover:text-foreground group-data-popup-open:text-foreground">{settings.label}</span>}
-					{settings?.fast && <Zap aria-label="Fast" className={cn("size-3.5 shrink-0 fill-current", first.harness === "claude" ? "text-[#d97757]" : "text-amber-500")} />}</>
+					{settings?.fast && settings.ultrafast && <Rocket aria-label="Ultrafast" className={cn("size-3.5 shrink-0", speedColour.ultrafast)} />}
+					{settings?.fast && !settings.ultrafast && <Zap aria-label="Fast" className={cn("size-3.5 shrink-0 fill-current", first.harness === "claude" ? speedColour.claude : speedColour.fast)} />}
+					{settings?.flex && <Hourglass aria-label="Flex" className={cn("size-3.5 shrink-0", speedColour.flex)} />}</>
 				: <span className="text-muted-foreground">Choose a model</span>}
 		</PopoverTrigger>
 		{/* Stays above or below the button and shrinks to fit below the title bar, rather than sliding sideways over the composer. */}
@@ -299,10 +311,11 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 					<FilterButton active={filters.new} onClick={() => setFilters(current => ({ ...current, new: !current.new }))}>New</FilterButton>
 				</>}
 				{multiple && <span className="ml-auto text-[11px] text-muted-foreground">{isMac() ? "⌘" : "Ctrl"}-click to compare up to {MAX_COMPARE}</span>}
-				<button type="button" aria-label="Refresh models" title="Refresh models" disabled={refreshing} onClick={() => void refresh()} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60", !multiple && "ml-auto")}><RotateCw className={cn("size-3.5", refreshing && "animate-spin")} /></button>
+				<button type="button" aria-label="Connect a provider" title="Connect a provider or account" onClick={connectProvider} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground", !multiple && "ml-auto")}><Plus className="size-3.5" /></button>
+				<button type="button" aria-label="Refresh models" title="Refresh models" disabled={refreshing} onClick={() => void refresh()} className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"><RotateCw className={cn("size-3.5", refreshing && "animate-spin")} /></button>
 			</div>
 			{!normalized && hiddenNotice && <div className="border-b border-border/70"><AccessNotice>{hiddenNotice}</AccessNotice></div>}
-			{rows.length > 0 && <ScrollArea style={{ height: `min(60vh, 440px, ${virtualizer.getTotalSize() + 12}px)` }} viewportRef={setViewport} viewportClassName="py-1.5 pr-3.5 pl-1.5">
+			{optionCount > 0 && <ScrollArea style={{ height: `min(60vh, 440px, ${virtualizer.getTotalSize() + 12}px)` }} viewportRef={setViewport} viewportClassName="py-1.5 pr-3.5 pl-1.5">
 				<div id="model-picker-list" role="listbox" aria-label="Models" className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
 					{virtualizer.getVirtualItems().map(item => {
 						const row = rows[item.index], highlighted = item.index === activeIndex;
@@ -332,10 +345,10 @@ export function ModelPicker({ selections, onChange, multiple, agents, disabled, 
 					})}
 				</div>
 			</ScrollArea>}
-			{!rows.length && !loading.length && !(normalized && hiddenNotice && !elsewhere) && <p className="py-6 text-center text-sm text-muted-foreground">{!harnesses.length ? "Sign in to Phaseo to choose from hundreds of models."
+			{!optionCount && !loading.length && !(normalized && hiddenNotice && !elsewhere) && <p className="py-6 text-center text-sm text-muted-foreground">{!harnesses.length ? "Sign in to Phaseo to choose from hundreds of models."
 				: elsewhere ? <button type="button" onClick={() => setSource(otherSource)} className="font-semibold text-primary hover:underline">{elsewhere} {elsewhere === 1 ? "match" : "matches"} in {sourceNames[otherSource]}</button>
-				: "No models found."}</p>}
-			{normalized && hiddenNotice && !loading.length && <div className={cn(rows.length ? "border-t border-border/70" : "py-3")}><AccessNotice>{hiddenNotice}</AccessNotice></div>}
+				: <>No models found. <button type="button" onClick={connectProvider} className="font-semibold text-primary hover:underline">Connect a provider</button></>}</p>}
+			{normalized && hiddenNotice && !loading.length && <div className={cn(optionCount ? "border-t border-border/70" : "py-3")}><AccessNotice>{hiddenNotice}</AccessNotice></div>}
 			{loading.map(harness => <div key={harness} className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin" />Loading {harnessNames[harness]} models…</div>)}
 			{errors.map(error => <p key={error} className="px-3 py-2 text-xs text-destructive">{error}</p>)}
 			</div>

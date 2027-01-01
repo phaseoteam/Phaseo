@@ -9,7 +9,57 @@
 //      text goes out as both `reasoning_content` and `reasoning`, the two names Chat
 //      clients read it under.
 
-type ChoiceState = { sawDelta: boolean; sawFinish: boolean };
+import { annotationKey, missingAnnotations } from "@protocols/shared/citations";
+
+type ChoiceState = {
+	annotations: Set<string>;
+	delivered: Map<string, string | null>;
+	argumentsByCall: Map<number, string | null>;
+	retainedCharacters: number;
+	sawFinish: boolean;
+};
+
+const MAX_ARGUMENT_CHARACTERS = 64 * 1024;
+const MAX_TRACKED_CALLS = 1024;
+
+function callIndex(call: any, position: number): number {
+	return Number.isSafeInteger(call?.index) && call.index >= 0 ? call.index : position;
+}
+
+function observeCalls(calls: any[], state: ChoiceState) {
+	const prefixes = state.argumentsByCall;
+	for (const [position, call] of calls.entries()) {
+		const index = callIndex(call, position);
+		const previous = prefixes.get(index);
+		if (previous === null || (previous === undefined && prefixes.size >= MAX_TRACKED_CALLS)) continue;
+		const fragment = call?.function?.arguments ?? "";
+		if (typeof fragment !== "string" || state.retainedCharacters + fragment.length > MAX_ARGUMENT_CHARACTERS) {
+			state.retainedCharacters -= previous?.length ?? 0;
+			prefixes.set(index, null);
+			continue;
+		}
+		state.retainedCharacters += fragment.length;
+		prefixes.set(index, (previous ?? "") + fragment);
+	}
+}
+
+function missingCalls(calls: any[], state: ChoiceState) {
+	const missing = [];
+	for (const [position, call] of calls.entries()) {
+		const index = callIndex(call, position);
+		const prefix = state.argumentsByCall.get(index);
+		if (prefix === undefined) {
+			// After saturation, an untracked call may already have streamed.
+			if (state.argumentsByCall.size < MAX_TRACKED_CALLS) missing.push({ ...call, index });
+			continue;
+		}
+		const args = call?.function?.arguments;
+		if (prefix !== null && typeof args === "string" && args.length > prefix.length && args.startsWith(prefix)) {
+			missing.push({ index, function: { arguments: args.slice(prefix.length) } });
+		}
+	}
+	return missing;
+}
 
 const DELTA_FIELDS = [
 	"content",
@@ -17,10 +67,8 @@ const DELTA_FIELDS = [
 	"reasoning_content",
 	"reasoning",
 	"reasoning_details",
-	"tool_calls",
 	"images",
 	"audios",
-	"annotations",
 ] as const;
 
 // Chunk-level fields copied from the snapshot onto every chunk built from it.
@@ -36,16 +84,25 @@ function hasValue(value: unknown): boolean {
 }
 
 /** The delta a choice would have streamed, built from its snapshot message. */
-function messageToDelta(message: any): Record<string, unknown> | null {
+function messageToDelta(message: any, state: ChoiceState): Record<string, unknown> | null {
 	if (!message || typeof message !== "object") return null;
 	const delta: Record<string, unknown> = {};
+	if (Array.isArray(message.annotations)) {
+		const missing = missingAnnotations(message.annotations, state.annotations);
+		if (missing.length) delta.annotations = missing;
+	}
+	if (Array.isArray(message.tool_calls)) {
+		const calls = missingCalls(message.tool_calls, state);
+		if (calls.length) delta.tool_calls = calls;
+	}
 	for (const field of DELTA_FIELDS) {
 		if (!hasValue(message[field])) continue;
-		if (field === "tool_calls") {
-			delta.tool_calls = (message.tool_calls as any[]).map((call, index) => ({
-				index: typeof call?.index === "number" ? call.index : index,
-				...call,
-			}));
+		const prefix = state.delivered.get(field === "reasoning" ? "reasoning_content" : field);
+		if (prefix !== undefined) {
+			const value = message[field];
+			if (prefix && typeof value === "string" && value.startsWith(prefix) && value.length > prefix.length) {
+				delta[field] = value.slice(prefix.length);
+			}
 			continue;
 		}
 		delta[field] = message[field];
@@ -93,7 +150,7 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 	const stateFor = (index: number): ChoiceState => {
 		let state = choices.get(index);
 		if (!state) {
-			state = { sawDelta: false, sawFinish: false };
+			state = { annotations: new Set(), delivered: new Map(), argumentsByCall: new Map(), retainedCharacters: 0, sawFinish: false };
 			choices.set(index, state);
 		}
 		return state;
@@ -104,7 +161,20 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 		for (const choice of Array.isArray(frame.choices) ? frame.choices : []) {
 			const state = stateFor(typeof choice?.index === "number" ? choice.index : 0);
 			const delta = choice?.delta;
-			if (delta && DELTA_FIELDS.some((field) => hasValue(delta[field]))) state.sawDelta = true;
+			if (Array.isArray(delta?.annotations)) {
+				for (const value of delta.annotations) state.annotations.add(annotationKey(value));
+			}
+			if (Array.isArray(delta?.tool_calls)) observeCalls(delta.tool_calls, state);
+			for (const field of DELTA_FIELDS) {
+				const value = delta?.[field];
+				if (!hasValue(value) || (field === "reasoning" && hasValue(delta.reasoning_content))) continue;
+				const key = field === "reasoning" ? "reasoning_content" : field;
+				const prefix = state.delivered.get(key);
+				// Bound retained text. Non-text and oversized fields only need a delivered marker.
+				const canAppend = typeof value === "string" && prefix !== null &&
+					(prefix?.length ?? 0) + value.length <= 64 * 1024;
+				state.delivered.set(key, canAppend ? (prefix ?? "") + value : null);
+			}
 			if (choice?.finish_reason != null) state.sawFinish = true;
 		}
 		if (frame.usage) sawUsage = true;
@@ -127,8 +197,7 @@ export function createChatStreamTerminal(): ChatStreamTerminal {
 		const out: any[] = [];
 		for (const choice of snapshotChoices) {
 			const index = indexOf(choice);
-			if (stateFor(index).sawDelta) continue;
-			const delta = messageToDelta(choice?.message);
+			const delta = messageToDelta(choice?.message, stateFor(index));
 			if (delta) out.push({ ...base, choices: [{ index, delta, finish_reason: null }] });
 		}
 		const finishes = snapshotChoices

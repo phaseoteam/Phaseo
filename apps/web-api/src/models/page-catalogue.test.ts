@@ -33,12 +33,47 @@ describe("fetchModelsPageCatalogue", () => {
 	it("returns the catalogue without querying deferred weekly metrics", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			if (String(input).includes("get_v2_public_model_weekly_metrics")) throw new Error("slow metrics must not be requested");
+			if (!String(input).includes("get_public_models_page_payload")) return Response.json([]);
 			return new Response(JSON.stringify([{ model_id: "test/model", name: "Model" }]));
 		});
 		vi.stubGlobal("fetch", fetchMock);
 		const result = await fetchModelsPageCatalogue(env, { includeMetrics: false });
 		expect(result.models.map((row) => row.model_id)).toEqual(["test/model"]);
-		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("get_public_models_page_payload"))).toHaveLength(1);
+	});
+
+	it("flags models whose every live route needs the customer's own key", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			if (url.pathname.endsWith("/get_public_models_page_payload")) return Response.json([
+				{ model_id: "anthropic/claude-mythos-5.2", name: "Claude Mythos 5.2" },
+				{ model_id: "anthropic/claude-fable-5.2", name: "Claude Fable 5.2" },
+			]);
+			if (url.pathname.endsWith("/v2_model_provider_routes")) {
+				return Response.json(url.searchParams.get("select") === "model_slug"
+					? [{ model_slug: "anthropic/claude-mythos-5.2" }]
+					: [{ model_slug: "anthropic/claude-mythos-5.2", provider_slug: "anthropic", credential_mode: "byok_only", status: "active", access_scope: "public" }]);
+			}
+			return Response.json([]);
+		}));
+		const result = await fetchModelsPageCatalogue(env, { includeMetrics: false });
+		expect(result.models.find((row) => row.model_id === "anthropic/claude-mythos-5.2")?.gateway_byok_only).toBe(true);
+		expect(result.models.find((row) => row.model_id === "anthropic/claude-fable-5.2")?.gateway_byok_only).toBeUndefined();
+	});
+
+	it("still returns the catalogue when the BYOK-only lookup fails", async () => {
+		const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			if (url.pathname.endsWith("/get_public_models_page_payload")) return Response.json([{ model_id: "test/model", name: "Model" }]);
+			if (url.pathname.endsWith("/v2_providers")) return Response.json({ message: "boom" }, { status: 500 });
+			return Response.json([]);
+		}));
+		try {
+			const result = await fetchModelsPageCatalogue(env, { includeMetrics: false });
+			expect(result.models.map((row) => row.model_id)).toEqual(["test/model"]);
+			expect(result.models[0].gateway_byok_only).toBeUndefined();
+		} finally { errorLog.mockRestore(); }
 	});
 
 	it("excludes hidden model identities from the standalone metrics response", async () => {
@@ -172,10 +207,14 @@ describe("shared models page rows", () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = new URL(String(input));
 			if (url.pathname.endsWith("/gateway_catalogue_revision")) return revision();
+			if (!url.pathname.endsWith("/get_public_models_page_payload")) return Response.json([]);
 			payloadCalls.push(url);
 			payloadBodies.push(String(init?.body ?? ""));
 			return new Response(JSON.stringify([
-				{ model_id: "lab-a/model", name: "A", organisation_id: "lab-a" },
+				{ model_id: "lab-a/model", name: "A", organisation_id: "lab-a", pricing_detail_rows: [
+					{ meter_key: "input_text_tokens", price: 2, unit: "token", unit_quantity: 1000000 },
+					{ meter_key: "output_text_tokens", price: 5, unit: "token", unit_quantity: 1000000 },
+				] },
 				{ model_id: "lab-b/model", name: "B", organisation_id: "lab-b" },
 			]));
 		}));
@@ -189,7 +228,22 @@ describe("shared models page rows", () => {
 		expect(all.models.map((row) => row.model_id)).toEqual(["lab-a/model", "lab-b/model"]);
 		expect(lab.models.map((row) => row.model_id)).toEqual(["lab-b/model"]);
 		expect(payloadCalls).toHaveLength(1);
-		expect([...store.keys()]).toEqual(["https://web-api.internal/models-page-rows/v2/42/"]);
+		const [card] = JSON.parse([...store.values()][0]);
+		expect(card.pricing_summary).toMatchObject({ kind: "tokens", input: 2, output: 5 });
+		expect(JSON.stringify(card.pricing_detail_rows)).not.toContain("meter_key");
+		const warm = await fetchModelsPageCatalogue(env, { organisationId: "lab-a", includeMetrics: false });
+		expect(warm.models[0]).toEqual(all.models[0]);
+		expect([...store.keys()]).toEqual(["https://web-api.internal/models-page-rows/v5/42/"]);
+	});
+
+	it("coalesces cold organisation reads without populating the full catalogue", async () => {
+		const { payloadBodies } = stubCatalogue(() => Response.json("42"));
+		const lab = () => fetchModelsPageCatalogue(env, { organisationId: "lab-a", includeMetrics: false });
+		await Promise.all([lab(), lab()]);
+		await lab();
+		await fetchModelsPageCatalogue(env, { organisationId: "lab-b", includeMetrics: false });
+		await fetchModelsPageCatalogue(env, { includeMetrics: false });
+		expect(payloadBodies.map(body => JSON.parse(body).p_organisation_id)).toEqual(["lab-a", "lab-b", null]);
 	});
 
 	it("rebuilds when the catalogue revision changes", async () => {

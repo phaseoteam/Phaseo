@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 import { parseUsdToNanos, formatUsdFromNanosExact, formatUsdPriceExact, nanosToCentsCeil, priceLineNanosExact } from "./money";
 import { canonicalPricingPlan, normalizePriceCardPlans, requiresExplicitServiceTier, resolveBasePricingPlan } from "./service-tiers";
 import { assignImplicitCacheRead, cacheCountsReportedOutsideInput, cacheHitIsExplicit, managedServerToolFallbackRule, nativeToolFallbackRule, thinkingModeBillsAnswer } from "./meter-semantics";
@@ -26,7 +22,7 @@ const KNOWN_METERS = new Set<string>([
     "output_tokens",
     "output_text_tokens", "output_reasoning_tokens", "output_image_tokens", "output_audio_minutes", "output_audio_seconds", "output_audio_tokens", "output_video_tokens",
     "output_image", "output_video", "output_video_seconds", "output_video_frames",
-    "audio_minutes", "audio_seconds",
+    "audio_minutes", "audio_seconds", "standby_audio_minutes",
     "implicit_cached_input_text_tokens",
     "cached_write_text_tokens", "cached_write_text_tokens_5m", "cached_write_text_tokens_1h",
     "cached_write_image_tokens", "cached_write_audio_tokens", "cached_write_video_tokens",
@@ -496,16 +492,12 @@ function splitUsage(
         meters.input_text_tokens = Math.max(0, inputTextTokens - cachedTokensInsideInput);
     }
 
-    // Anthropic 1M pricing thresholds are based on input + cache read + cache write tokens.
+    // The canonical write total already includes TTL details. Billing meters can overlap.
     context.long_context_input_tokens =
         (meters.input_text_tokens ?? 0) +
         (meters.implicit_cached_input_text_tokens ?? 0) +
         (meters.cached_read_text_tokens ?? 0) +
-        (meters.cached_write_text_tokens ?? 0) +
-        (meters.cached_write_text_tokens_5m ?? 0) +
-        (meters.cached_write_text_tokens_1h ?? 0) +
-        (meters.cached_write_text_tokens_30m ?? 0) +
-        (meters.cached_write_text_tokens_12h ?? 0);
+        Math.max(0, cache.writeTokens ?? 0);
     // Prompt length for `input_tokens` tier conditions (Claude and Gemini long-context rates,
     // OpenAI's 272k tier): the reported input plus cache reads and writes the usage states
     // are reported outside it (Anthropic: "A request's prompt length counts all of its input

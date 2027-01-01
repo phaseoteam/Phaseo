@@ -96,6 +96,27 @@ Gibt die Ausgabe während der Generierung über Server-Sent Events zurück statt
 
 Verwende es für Chat-Oberflächen und lange Antworten. Lass es aus, wenn du eine einzelne JSON-Antwort willst, die sich einfacher wiederholen und parsen lässt. Tool-Aufrufe und strukturierte Ausgabe können je nach Anbieter unterschiedlich gestreamt werden. Siehe [Streaming](../guides/streaming.mdx).
 
+## Bilder und Videos mit Kimi
+
+Für Kimi verwende `provider=moonshotai` und `purpose=image` oder `purpose=video`. Sende eine Base64-Daten-URI oder lade die Datei mit `POST /v1/files?provider=moonshotai` und den Multipart-Feldern `file` und `purpose` hoch (insgesamt 20 MiB). Verwende die ID im selben Arbeitsbereich mit denselben Zugangsdaten. Kimi akzeptiert keine öffentlichen Bild-URLs. Beispiel für `content` in Chat Completions
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } }
+]
+```
+
+Lösche die Datei mit `DELETE /v1/files/{id}`
+
+## Kimi-Anfragesignaturen
+
+Sende bei Chat Completions, Responses oder Messages eine neue UUID in `X-Msh-Request-Nonce`, um den Antwortcache zu umgehen. Lies auch beim Streaming die HTTP-Header `Msh-Request-Timestamp` und `Msh-Request-Signature` aus. Bei verwalteten Tools gilt die Signatur für die erste Anfrage.
+
+[Signatur bei Kimi prüfen](https://platform.kimi.ai/docs/api/signatures-verify)
+
+Verwende einen Kimi-Schlüssel, die Nonce, den Zeitstempel, die Signatur und den ursprünglichen Modellnamen (`kimi-k3.2-flash`). Die Signatur bestätigt die Annahme und deren Zeitpunkt. Inhalt und Vollständigkeit der Antwort bleiben ungeprüft.
+
 ## Sampling
 
 <span id="temperature"></span>
@@ -387,6 +408,7 @@ Schränkt ein, welche Anbieter die Anfrage bedienen können und wie sie gereiht 
 | `required_execution_region` | `string` | Nur in dieser Region ausführen. |
 | `required_data_region` | `string` | Daten nur in dieser Region verarbeiten. |
 | `require_zero_data_retention` | `boolean` | Nur Anbieter, die Zero Data Retention erfüllen. |
+| `require_trusted_execution` | `boolean` | Nur Anbieterrouten, die in einer vertrauenswürdigen Ausführungsumgebung (TEE) laufen. |
 | `max_price` | `object` | Obergrenzen für `prompt`-, `completion`-, `image`-, `audio`- oder `request`-Kosten. |
 | `quantizations` | `string[]` | Nur Angebote, deren Quantisierung im Katalog einem dieser Werte entspricht. |
 

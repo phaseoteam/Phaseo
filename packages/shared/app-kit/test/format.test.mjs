@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatCompactAxisTick, formatRoundedCount } from "../src/format/counts.ts";
 import { formatDuration } from "../src/format/duration.ts";
-import { formatUsd, formatUsdCost, formatUsdHeadlinePrice, formatUsdPrice } from "../src/format/money.ts";
+import { formatUsd, formatUsdCost, formatUsdExact, formatUsdFixed, formatUsdHeadlinePrice, formatUsdPrice } from "../src/format/money.ts";
 import { formatLatency, formatTokenCount, formatTokenCountShort, formatTps } from "../src/format/units.ts";
 import { formatUsageDeltaPercent, formatUsageNumber, formatUsagePercent, formatUsageUsd, formatUsageUsdAxis, usageDeltaPercent } from "../src/format/usage.ts";
 import {
+	differenceInLocalDays,
 	formatAgoShort,
 	formatCalendarDate,
 	formatDate,
@@ -19,6 +20,24 @@ import {
 	formatTime,
 	formatTimestamp,
 } from "../src/format/time.ts";
+
+test("local calendar days span both 23-hour and 25-hour days", (t) => {
+	const original = process.env.TZ;
+	t.after(() => {
+		if (original === undefined) delete process.env.TZ;
+		else process.env.TZ = original;
+	});
+	process.env.TZ = "America/New_York";
+	for (const [month, day, hours] of [[2, 8, 23], [10, 1, 25]]) {
+		const start = new Date(2026, month, day);
+		const late = new Date(2026, month, day, 23, 55);
+		const next = new Date(2026, month, day + 1);
+		assert.equal((next - start) / 3_600_000, hours);
+		assert.equal(differenceInLocalDays(late, start), 0);
+		assert.equal(differenceInLocalDays(next, late), 1);
+		assert.equal(differenceInLocalDays(start, next), -1);
+	}
+});
 
 test("formatUsd: the website's budgets style, $ whatever the language", () => {
 	const cases = [
@@ -39,6 +58,41 @@ test("formatUsd: the website's budgets style, $ whatever the language", () => {
 	for (const [value, expected] of cases) assert.equal(formatUsd(value), expected, `formatUsd(${value})`);
 });
 
+test("formatUsdFixed: a fixed number of decimals, for aligned columns and exports", () => {
+	const cases = [
+		[0, 5, "$0.00000"],
+		[0.0035, 5, "$0.00350"],
+		[0.000004, 6, "$0.000004"],
+		[1234.5, 2, "$1,234.50"],
+		[1234567, 5, "$1,234,567.00000"],
+		[-3, 2, "-$3.00"],
+		[2.999, 2, "$3.00"],
+		[null, 2, "—"],
+		[undefined, 5, "—"],
+		[Number.NaN, 5, "—"],
+	];
+	for (const [value, decimals, expected] of cases) assert.equal(formatUsdFixed(value, decimals), expected, `formatUsdFixed(${value}, ${decimals})`);
+});
+
+test("formatUsdExact: every published digit, whole dollars stay whole", () => {
+	const cases = [
+		[0, "$0"],
+		[8, "$8"],
+		[12.5, "$12.50"],
+		[0.075, "$0.075"],
+		[0.0004255, "$0.0004255"],
+		[0.12345, "$0.12345"],
+		[1234.5, "$1,234.50"],
+		[0.1 + 0.2, "$0.30"],
+		[4.2e-7, "$0.00000042"],
+		[-3, null],
+		[null, null],
+		[undefined, null],
+		[Number.NaN, null],
+	];
+	for (const [value, expected] of cases) assert.equal(formatUsdExact(value), expected, `formatUsdExact(${value})`);
+});
+
 test("formatUsdCost: the website chat's cost, trailing zeros dropped", () => {
 	const cases = [
 		[0, "$0"],
@@ -49,7 +103,10 @@ test("formatUsdCost: the website chat's cost, trailing zeros dropped", () => {
 		[0.0035, "$0.0035"],
 		[0.00004, "$0.00004"],
 		[0.000004, "$0.000004"],
-		[1234.5, "$1234.5"],
+		[1234.5, "$1,234.5"],
+		[1234567.891, "$1,234,567.891"],
+		[100, "$100"],
+		[10, "$10"],
 		["0.25", "$0.25"],
 		[-1, null],
 		[Number.NaN, null],
@@ -78,6 +135,16 @@ test("formatUsdPrice: the website's /models list prices", () => {
 	for (const [value, expected] of cases) assert.equal(formatUsdPrice(value), expected, `formatUsdPrice(${value})`);
 	assert.equal(formatUsdPrice(0), null);
 	assert.equal(formatUsdPrice(0, { allowZero: true }), "$0");
+});
+
+test("count labels and axis ticks retain their precision across locale switches", () => {
+	for (const locale of ["de-DE", "ja-JP", "de-DE"]) {
+		const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2, roundingMode: "floor" });
+		const tick = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 20 });
+		assert.equal(formatRoundedCount(1_234_567, locale), compact.format(1_234_567));
+		assert.equal(formatCompactAxisTick(1_234_567, locale), tick.format(1_234_567));
+		assert.equal(formatCompactAxisTick(0.0006, locale), (0.0006).toLocaleString(locale, { maximumFractionDigits: 20 }));
+	}
 });
 
 test("formatRoundedCount rounds down with English suffixes", () => {
@@ -264,10 +331,18 @@ test("token limits: in full, or short where space is tight", () => {
 	for (const [value, expected] of cases) assert.equal(formatTokenCountShort(value), expected, `formatTokenCountShort(${value})`);
 });
 
+test("interleaved usage rows keep their own count and spend precision", () => {
+	assert.deepEqual([100_000, 999, 123_456, 99_999].map(formatUsageNumber), ["100K", "999", "123.5K", "99,999"]);
+	assert.deepEqual(
+		[-0.00412, 100, 0.01, -100, 0.00001, 0].map(formatUsageUsd),
+		["-$0.00412", "$100", "$0.01", "-$100", "$0.00001", "$0.00"],
+	);
+});
+
 test("usage dashboard formats: the website's usage page", () => {
 	assert.deepEqual([999, 12_345, 99_999, 100_000, 1_234_567].map(formatUsageNumber), ["999", "12,345", "99,999", "100K", "1.2M"]);
 	assert.deepEqual([0, 0.00412, 0.5, 12.5, 99.99, 1_234.5].map(formatUsageUsd), ["$0.00", "$0.00412", "$0.50", "$12.50", "$99.99", "$1,235"]);
-	assert.deepEqual([0, 0.005, 2.5, 1_200].map(formatUsageUsdAxis), ["$0.00", "$0.005", "$2.50", "$1,200"]);
+	assert.deepEqual([0, 0.005, 0.0001, 0.0002, 0.00015, 2.5, 1_200].map(formatUsageUsdAxis), ["$0.00", "$0.005", "$0.0001", "$0.0002", "$0.00015", "$2.50", "$1,200"]);
 	assert.equal(formatUsagePercent(0.1234), "12.3%");
 	assert.equal(formatUsageDeltaPercent(-12.34), "12.3");
 	assert.deepEqual([[150, 100], [50, 100], [5, 0], [0, 0]].map(([current, previous]) => usageDeltaPercent(current, previous)), [50, -50, 100, null]);

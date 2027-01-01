@@ -139,7 +139,11 @@ func (c *Client) WithContext(ctx context.Context) *Client {
 }
 
 func (c *Client) Request(method string, path string, query map[string]string, headers map[string]string, body any) ([]byte, error) {
-	response, err := c.RequestWithOptions(method, path, query, body, &RequestOptions{Context: c.ctx, Headers: headers})
+	return c.RequestWithContext(context.Background(), method, path, query, headers, body)
+}
+
+func (c *Client) RequestWithContext(ctx context.Context, method string, path string, query map[string]string, headers map[string]string, body any) ([]byte, error) {
+	response, err := c.RequestWithOptions(method, path, query, body, &RequestOptions{Context: ctx, Headers: headers})
 	if err != nil {
 		return nil, err
 	}
@@ -207,6 +211,7 @@ func (c *Client) RequestWithOptions(method string, path string, query map[string
 	}
 	started := time.Now()
 	for attempt := 0; ; attempt++ {
+		if err := ctx.Err(); err != nil { return nil, err }
 		req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(bodyBytes))
 		if err != nil {
 			return nil, err
@@ -265,6 +270,12 @@ func (c *Client) RequestWithOptions(method string, path string, query map[string
 		}
 		return response, nil
 	}
+}
+
+func (r *Response) isJSON() bool {
+	mediaType, _, _ := strings.Cut(r.Headers.Get("Content-Type"), ";")
+	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
+	return mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
 }
 
 func DecodeJSON[T any](data []byte, out *T) error {

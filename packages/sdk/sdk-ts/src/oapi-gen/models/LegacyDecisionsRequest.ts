@@ -2,6 +2,7 @@
  * Compatibility format using state, named question maps, and noul questions.
  */
 export interface LegacyDecisionsRequest {
+  audio?: string[];
   debug?: {
     enabled?: boolean;
     return_upstream_request?: boolean;
@@ -50,6 +51,7 @@ export interface LegacyDecisionsRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -58,6 +60,7 @@ export interface LegacyDecisionsRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   provider_options?: {
@@ -91,6 +94,7 @@ export interface LegacyDecisionsRequest {
                 [key: string]: unknown;
               }
             | unknown[];
+          multiple?: boolean;
           type: "choice";
         }
       | {
@@ -111,6 +115,72 @@ export interface LegacyDecisionsRequest {
               }
             | unknown[];
           type: "box";
+        }
+      | {
+          instructions: string;
+          type: "locate";
+        }
+      | {
+          instructions:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | unknown[];
+          type: "text";
+        }
+      | {
+          instructions:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | unknown[];
+          range?: number[];
+          step?: number;
+          type: "number";
+          unit?: string;
+        }
+      | {
+          instructions:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | unknown[];
+          type: "date";
+        }
+      | {
+          instructions:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | unknown[];
+          type: "spans";
+        }
+      | {
+          instructions:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | unknown[];
+          max?: number;
+          type: "boxes";
+        }
+      | {
+          criteria: {
+            [key: string]: string | null;
+          };
+          instructions:
+            | string
+            | {
+                [key: string]: unknown;
+              }
+            | unknown[];
+          top_k?: number;
+          type: "ranking";
         };
   };
   routing?: {
@@ -140,6 +210,7 @@ export interface LegacyDecisionsRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -148,6 +219,7 @@ export interface LegacyDecisionsRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   state:

@@ -1,5 +1,7 @@
-import type { ProviderInfo } from "@/lib/fetchers/models/getModelPricing";
+import type { ProviderInfo, ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import { formatProviderOfferDisplayName } from "@/lib/providers/providerOffers";
+import { getProviderServiceTierLabel } from "./providerServiceTierLabel";
+import { getServiceTierVisualPlan, isBackgroundWindowPlan } from "@/lib/models/backgroundWindows";
 import { normalizeGatewayStatusValue, type CanonicalGatewayStatus } from "./providerGatewayStatus";
 
 export function getProviderListingCategory(provider: ProviderInfo, status: CanonicalGatewayStatus): "routable" | "preview" | "inactive" | "external" {
@@ -8,6 +10,13 @@ export function getProviderListingCategory(provider: ProviderInfo, status: Canon
     if (["active", "deranked"].includes(status)) return "routable";
     if (["coming_soon", "internal_testing"].includes(status)) return "preview";
     return "inactive";
+}
+
+// An external provider that Phaseo cannot route to is shown only as "available there":
+// its data policy and regions describe a platform Phaseo never sends requests to.
+export function isExternalListing(provider: ProviderPricing): boolean {
+    return normalizeGatewayStatusValue(provider.provider.status) === "external" &&
+        !provider.provider_models.some((providerModel) => providerModel.is_active_gateway);
 }
 
 export function getProviderRoutePresentation(provider: ProviderInfo, plan = "standard", nameOverride?: string) {
@@ -20,14 +29,15 @@ export function getProviderRoutePresentation(provider: ProviderInfo, plan = "sta
         offerScope: provider.offer_scope,
     });
     if (region) name = name.replace(/\s*\((?:EU|US)\)$/i, "");
-    const tier = plan !== "standard" && plan !== "free"
-        ? plan === "priority" ? "Fast" : plan.replace(/[_-]+/g, " ").replace(/\b\w/g, character => character.toUpperCase())
+    const semanticPlan = getServiceTierVisualPlan(plan);
+    const tier = semanticPlan !== "standard" && semanticPlan !== "free"
+        ? getProviderServiceTierLabel(provider.service_tier_labels, plan) ?? (semanticPlan === "priority" ? "Fast" : plan.replace(/[_-]+/g, " ").replace(/\b\w/g, character => character.toUpperCase()))
         : null;
     return { name, region, tier };
 }
 
 export function isSelectableServiceTier(plan: string): boolean {
-    return ["priority", "ultrafast", "flex", "batch"].includes(plan);
+    return ["priority", "ultrafast", "flex", "batch"].includes(getServiceTierVisualPlan(plan)) || isBackgroundWindowPlan(plan);
 }
 
 // These sections describe route variants, not live health or availability.

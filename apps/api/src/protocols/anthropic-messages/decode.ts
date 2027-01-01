@@ -42,9 +42,13 @@ export type AnthropicMessagesRequest = {
 	thinking?: {
 		type: "enabled" | "disabled" | "adaptive" | "between_tools";
 		budget_tokens?: number;
-		display?: "summarized" | "omitted";
+		display?: "summarized" | "omitted" | "titles";
+		block_binding?: IRChatRequest["anthropicBlockBinding"];
 	};
+	mcp_servers?: IRChatRequest["anthropicMcpServers"];
+	output_format?: { type: "json_schema"; schema: Record<string, any> };
 	output_config?: {
+		task_budget?: IRChatRequest["anthropicTaskBudget"];
 		effort?: "low" | "medium" | "high" | "xhigh" | "max";
 		format?: { type: "json_schema"; schema: Record<string, any> } | null;
 	};
@@ -82,7 +86,7 @@ export type AnthropicMessage =
 		// Mid-conversation system message: a string or text blocks. With
 		// `output_config.effort` and empty content it is an effort-only message.
 		role: "system";
-		content: string | Array<Extract<AnthropicContentBlock, { type: "text" }>>;
+		content: string | Array<Extract<AnthropicContentBlock, { type: "text" | "tool_addition" | "tool_removal" }>>;
 		output_config?: { effort?: "low" | "medium" | "high" | "xhigh" | "max" };
 	};
 
@@ -94,6 +98,7 @@ export type AnthropicCacheControl = {
 };
 
 export type AnthropicContentBlock =
+	| { type: "tool_addition" | "tool_removal"; tool: Record<string, unknown> }
 	| { type: "text"; text: string; cache_control?: AnthropicCacheControl }
 	| { type: "image"; cache_control?: AnthropicCacheControl; source: { type: "base64" | "url" | "file"; data?: string; url?: string; media_type?: string; file_id?: string } }
 	| { type: "tool_use"; id: string; name: string; input: Record<string, any> }
@@ -159,6 +164,7 @@ export type AnthropicToolChoice = (
  * @returns IR chat request
  */
 export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): IRChatRequest {
+	const format = req.output_config?.format ?? req.output_format;
 	const messages: IRMessage[] = [];
 
 	// Handle system message (can be string or content blocks)
@@ -332,10 +338,10 @@ export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): I
 
 		// Reasoning
 		reasoning: resolveRequestedReasoning(req),
-		responseFormat: req.output_config?.format?.type === "json_schema"
+		responseFormat: format?.type === "json_schema"
 			? {
 				type: "json_schema",
-				schema: req.output_config.format.schema,
+				schema: format.schema,
 				strict: true,
 			}
 			: undefined,
@@ -345,6 +351,10 @@ export function decodeAnthropicMessagesRequest(req: AnthropicMessagesRequest): I
 		metadata: req.metadata,
 		// As on Chat; Claude routes send it as metadata.user_id unless metadata sets one.
 		userId: typeof req.user === "string" && req.user.length > 0 ? req.user : undefined,
+		...(req.mcp_servers ? { anthropicMcpServers: req.mcp_servers } : {}),
+		...(req.output_config?.task_budget ? { anthropicTaskBudget: req.output_config.task_budget } : {}),
+		...(req.thinking?.type === "adaptive" && req.thinking.block_binding ? { anthropicBlockBinding: req.thinking.block_binding } : {}),
+		...(req.thinking?.display ? { anthropicThinkingDisplay: req.thinking.display } : {}),
 		anthropicContextManagement:
 			req.context_management && typeof req.context_management === "object" && !Array.isArray(req.context_management)
 				? { ...req.context_management }
@@ -399,7 +409,7 @@ function isAutoServiceTier(value: unknown): boolean {
 function decodeVendorProviderOptions(providerOptions: Record<string, any> | undefined): IRChatRequest["vendor"] {
 	if (!providerOptions || typeof providerOptions !== "object") return undefined;
 	const vendor: Record<string, Record<string, any>> = {};
-	for (const [key, target] of [["deepinfra", "deepinfra"], ["fireworks", "fireworks"], ["gmicloud", "gmicloud"], ["venice", "venice"], ["zai", "zai"], ["z-ai", "zai"]] as const) {
+	for (const [key, target] of [["deepinfra", "deepinfra"], ["fireworks", "fireworks"], ["gmicloud", "gmicloud"], ["scaledown", "scaledown"], ["venice", "venice"], ["zai", "zai"], ["z-ai", "zai"]] as const) {
 		const value = providerOptions[key];
 		if (value && typeof value === "object" && !Array.isArray(value) && !vendor[target]) vendor[target] = { ...value };
 	}

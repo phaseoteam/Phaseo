@@ -12,16 +12,16 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 		import("@/lib/fetchers/internal/serverAccountContext"),
 		import("@/lib/flags"),
 	]);
-	const initialData = await fetchSettingsLayoutInitialData();
 	const account = await getServerAccountContext();
+	const initialData = await fetchSettingsLayoutInitialData(account);
 	if (!initialData.signedIn) return { signedIn: false as const };
-	const [showWebhooks, showEnterprise, showAutoRouting, showClassifiers, showSlackAgent, showWorkloadIdentity] = await Promise.all([
-		flags.webhookSettingsEnabled(),
+	const [integrations, showEnterprise, showAutoRouting, showClassifiers, showWorkloadIdentity, showAccountSessions] = await Promise.all([
+		flags.settingsSidebarIntegrationFlags(),
 		flags.enterpriseSelfServePreviewEnabled(),
 		flags.autoRoutingFlag(),
 		flags.requestClassifiersFlag().catch(() => false),
-		flags.slackAgentSettingsEnabled(),
 		flags.workloadIdentityFlag().catch(() => false),
+		flags.accountSessionsEnabled(),
 	]);
 	const { isThirdPartyOAuthEnabled } = await import("@/lib/oauth/thirdPartyOAuth");
 	return {
@@ -30,12 +30,13 @@ const loadSettingsLayout = createServerFn({ method: "GET" }).handler(async () =>
 		workspaceId: initialData.workspaceId,
 		workspaceName: initialData.workspaceName,
 		showBroadcast: initialData.showBroadcast,
-		showWebhooks,
+		showWebhooks: integrations.showWebhooks,
 		showEnterprise,
 		showAutoRouting,
 		showClassifiers,
-		showSlackAgent,
+		showSlackAgent: integrations.showSlackAgent,
 		showWorkloadIdentity,
+		showAccountSessions,
 		showOAuthApps: isThirdPartyOAuthEnabled(),
 		showInternal: initialData.accountContext?.isInternalAdmin === true,
 		providerMode: initialData.accountContext?.providerMode === true,
@@ -65,6 +66,7 @@ export const getSettingsInternalAdminStatus = createServerFn({ method: "GET" }).
 });
 
 const SETTINGS_FLAGS = [
+	"accountSessions",
 	"autoRouting",
 	"batchApi",
 	"enterpriseSelfServe",
@@ -90,13 +92,14 @@ export const getSettingsFlag = createServerFn({ method: "GET" })
 	.handler(async ({ data }) => {
 		const flags = await import("@/lib/flags");
 		const read: Record<SettingsFlag, () => Promise<boolean>> = {
+			accountSessions: () => flags.accountSessionsEnabled(),
 			autoRouting: () => flags.autoRoutingFlag(),
 			batchApi: () => flags.batchApiFlag(),
 			enterpriseSelfServe: () => flags.enterpriseSelfServePreviewEnabled(),
 			modelSuccessorRedirect: () => flags.modelSuccessorRedirectFlag(),
 			requestClassifiers: () => flags.requestClassifiersFlag(),
 			slackAgent: () => flags.slackAgentSettingsEnabled(),
-			videoApi: () => flags.videoApiFlag(),
+			videoApi: () => flags.videoApiAccessFlag(),
 			webhooks: () => flags.webhookSettingsEnabled(),
 			workloadIdentity: () => flags.workloadIdentityFlag(),
 		};

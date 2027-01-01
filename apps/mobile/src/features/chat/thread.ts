@@ -28,7 +28,23 @@ export type PreparedThread = {
 const textCache = new Map<string, string>();
 let textCacheChars = 0;
 
-async function textFile(attachment: ChatAttachment) {
+// Concurrent models read the same immutable attachment. Release media and failures as soon as the read settles.
+const pendingReads = new Map<string, Promise<string | null>>();
+
+function readAttachment(attachment: ChatAttachment) {
+  const key = attachment.kind + ":" + attachment.uri;
+  const pending = pendingReads.get(key);
+  if (pending) return pending;
+  const read = loadAttachment(attachment).finally(() => pendingReads.delete(key));
+  pendingReads.set(key, read);
+  return read;
+}
+
+async function loadAttachment(attachment: ChatAttachment) {
+  if (attachment.kind !== "text") {
+    const file = new File(attachment.uri);
+    return file.exists ? file.base64() : null;
+  }
   const cached = textCache.get(attachment.uri);
   if (cached != null) return cached;
   const file = new File(attachment.uri);
@@ -46,7 +62,7 @@ async function textFile(attachment: ChatAttachment) {
 
 const mediaNote = (attachment: ChatAttachment) => `[${attachment.kind === "image" ? "Image" : "Audio"} attached earlier: ${attachment.name}]`;
 
-const fileText = async (attachment: ChatAttachment) => `Attached file ${attachment.name}:\n\`\`\`\n${await textFile(attachment)}\n\`\`\``;
+const fileText = async (attachment: ChatAttachment) => `Attached file ${attachment.name}:\n\`\`\`\n${await readAttachment(attachment)}\n\`\`\``;
 
 /**
  * The text a summary sees for a message. Text files go in full, as requests send them: once the message is
@@ -67,10 +83,10 @@ async function userContent(message: ThreadMessage, latest: boolean): Promise<str
       continue;
     }
     if (!latest) { texts.push(mediaNote(attachment)); continue; }
-    const file = new File(attachment.uri);
-    if (!file.exists) continue;
-    if (attachment.kind === "image") parts.push({ type: "image_url", image_url: { url: `data:${attachment.mimeType};base64,${await file.base64()}` } });
-    else parts.push({ type: "input_audio", input_audio: { data: await file.base64(), format: audioFormat(attachment.mimeType, attachment.name) } });
+    const data = await readAttachment(attachment);
+    if (data === null) continue;
+    if (attachment.kind === "image") parts.push({ type: "image_url", image_url: { url: `data:${attachment.mimeType};base64,${data}` } });
+    else parts.push({ type: "input_audio", input_audio: { data, format: audioFormat(attachment.mimeType, attachment.name) } });
   }
   const text = [message.content, ...texts].filter(Boolean).join("\n\n");
   return parts.length ? [{ type: "text", text }, ...parts] : text;

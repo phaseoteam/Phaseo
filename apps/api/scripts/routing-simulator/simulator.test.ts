@@ -40,6 +40,14 @@ describe("offline routing simulator", () => {
     expect(result.finalHealth["provider-a"].inflight).toBe(0);
     expect(result.requests.every(r => r.success)).toBe(true);
   });
+  test("routing throughput includes the provider wait for the first token", async () => {
+    const result = await simulate(scenario({
+      healthBackend: "coordinated",
+      providers: [provider("provider-a", { latencyMs: 400, generationMs: 600, outputTokens: 100 })],
+    }));
+    expect(result.finalHealth["provider-a"].tp_ewma_60s).toBeCloseTo(100);
+    expect(result.finalHealth["provider-a"].lat_ewma_60s).toBeCloseTo(400);
+  });
   test("fallback uses the real ranked snapshot and accounts for failed-attempt time", async () => {
     const result = await simulate(scenario({
       context: { body: { routing: { order: ["provider-a", "provider-b"] } } },
@@ -139,4 +147,36 @@ describe("offline routing simulator", () => {
   test("enforces request budget without emitting partial results", async () => {
     await expect(simulate(scenario({ maxRequests: 2 }))).rejects.toThrow("exceeds maxRequests");
   });
+});
+
+test("shadow comparisons preserve served traffic, health, retries and costs through a slowdown", async () => {
+  const workload = scenario({
+    durationMs: 60000, sampleMs: 1000, traffic: [{ untilMs: 60000, rps: 20 }],
+    providers: [
+      { id: "provider-a", phases: [
+        { atMs: 0, behavior: { latencyMs: 80, generationMs: 500 } },
+        { atMs: 18000, behavior: { latencyMs: 950, generationMs: 3500, failureRate: 0.08 } },
+        { atMs: 42000, behavior: { latencyMs: 80, generationMs: 500 } },
+      ] },
+      provider("provider-b", { latencyMs: 120, generationMs: 750 }),
+    ],
+  });
+  const events: boolean[] = [];
+  const logger = vi.spyOn(console, "info").mockImplementation((label, data) => {
+    if (label === "[gateway] routing shadow") events.push(data.changed);
+  });
+  try {
+    vi.stubEnv("ROUTING_SIM_ALGORITHM", "v9");
+    const baseline = await simulate(workload);
+    expect(events).toHaveLength(0);
+    vi.stubEnv("ROUTING_SIM_ALGORITHM", "v9-shadow-v11");
+    const shadow = await simulate(workload);
+    expect(shadow).toEqual(baseline);
+    expect(events).toHaveLength(1200);
+    expect(events).toContain(true);
+    expect(events).toContain(false);
+  } finally {
+    logger.mockRestore();
+    vi.unstubAllEnvs();
+  }
 });

@@ -359,32 +359,6 @@ export async function reconcileRateLimitPlans(): Promise<{ workspaces: number; p
 	};
 }
 
-/**
- * Copies a rotated key's rate guardrails to its replacement. Returns whether
- * any was copied; throws if they could not be read or written. Written to
- * key_guardrails, which workspace_guardrail_assignments is copied from.
- */
-export async function copyKeyRateLimitAssignment(args: {
-	workspaceId: string;
-	fromKeyId: string;
-	toKeyId: string;
-	createdBy: string | null;
-}): Promise<boolean> {
-	const supabase = getSupabaseAdmin();
-	const { data, error } = await supabase.from("workspace_guardrail_assignments").select("guardrail_id,workspace_guardrails!inner(kind)")
-		.eq("workspace_id", args.workspaceId).eq("target_type", "key").eq("target_id", args.fromKeyId)
-		.eq("workspace_guardrails.kind", "rate");
-	if (error) throw new Error(error.message || "Failed to read the key's rate guardrails");
-	const guardrailIds = [...new Set(((data ?? []) as Array<{ guardrail_id: string }>).map((row) => row.guardrail_id))];
-	if (!guardrailIds.length) return false;
-	const { error: insertError } = await supabase.from("key_guardrails").upsert(
-		guardrailIds.map((guardrailId) => ({ key_id: args.toKeyId, guardrail_id: guardrailId })),
-		{ onConflict: "key_id,guardrail_id", ignoreDuplicates: true },
-	);
-	if (insertError) throw new Error(insertError.message || "Failed to copy the key's rate guardrails");
-	return true;
-}
-
 /** The workspace's published plan, or null when it has none. Never throws (fails open). */
 export async function readRateLimitPlan(workspaceId: string): Promise<RateLimitPlan | null> {
 	try {
@@ -567,8 +541,9 @@ export function chargeRateLimitPolicyTokens(ctx: PipelineContext, usage: unknown
 	}
 }
 
-async function admitRequest(ctx: PipelineContext): Promise<Response | null> {
-	if (!policyQuotaBindings()) return null;
+// Preload only the plan, never a quota admission. Response-cache hits skip execution.
+export function prepareRateLimitPlan(ctx: PipelineContext) {
+	if (ctx.internal || ctx.classifierSubrequest || !policyQuotaBindings()) return null;
 	let pending = pendingLimits.get(ctx);
 	if (!pending) {
 		pending = resolveRequestLimits(ctx).catch((error) => {
@@ -577,7 +552,11 @@ async function admitRequest(ctx: PipelineContext): Promise<Response | null> {
 		});
 		pendingLimits.set(ctx, pending);
 	}
-	const state = await pending;
+	return pending;
+}
+
+async function admitRequest(ctx: PipelineContext): Promise<Response | null> {
+	const state = await prepareRateLimitPlan(ctx);
 	if (!state) return null;
 	const denial = await admitPolicyQuotas({ scopes: policyScopes(state), admissionId: state.admissionId, leases: ctx.rateLimitConcurrency ?? null });
 	if (!denial) return null;
@@ -702,11 +681,4 @@ export function withRateLimitPolicyHeaders(response: Response, ctx: PipelineCont
 	}
 }
 
-export const RATE_LIMIT_POLICY_HEADERS = [
-	"x-ratelimit-limit-requests",
-	"x-ratelimit-remaining-requests",
-	"x-ratelimit-reset-requests",
-	"x-ratelimit-limit-tokens",
-	"x-ratelimit-remaining-tokens",
-	"x-ratelimit-reset-tokens",
-];
+export { RATE_LIMIT_POLICY_HEADERS } from "@core/gateway-headers";

@@ -92,6 +92,32 @@ describe("prepareServerToolsForTextRequest", () => {
 		expect(body).toEqual(snapshot);
 	});
 
+	it("refuses advisor and subagent max_uses and max_tokens above the sub-model limits", () => {
+		const request = (tools: unknown[]) => prepareServerToolsForTextRequest(
+			{ model: "openai/gpt-5-nano", messages: [{ role: "user", content: "Help." }], tools },
+			"openai.chat.completions",
+		);
+		const prepare = (tools: unknown[]) => {
+			const result = request(tools);
+			if (!result.ok) throw new Error("expected ok");
+			return result.config as any;
+		};
+		expect(request([{ type: "phaseo:advisor", model: "example/a", max_uses: 9 }])).toMatchObject({ ok: false, message: "max_uses can be at most 8." });
+		expect(request([{ type: "phaseo:advisor", model: "example/a", max_tokens: 32_001 }])).toMatchObject({ ok: false, message: "max_tokens can be at most 32000." });
+		expect(request([{ type: "phaseo:subagent", parameters: { model: "example/a", max_completion_tokens: 32_001 } }])).toMatchObject({ ok: false });
+		expect(request([{ type: "phaseo:subagent", parameters: { model: "example/a", max_uses: 9 } }])).toMatchObject({ ok: false });
+		const atLimit = prepare([{ type: "phaseo:advisor", model: "example/a", max_tokens: 32_000, max_uses: 8 }]);
+		expect(atLimit.advisors.phaseo_advisor).toMatchObject({ maxUses: 8, maxTokens: 32_000 });
+
+		// Values inside the limits, and the defaults, are kept.
+		const small = prepare([
+			{ type: "phaseo:advisor", model: "example/a", max_tokens: 4_000, max_uses: 3 },
+			{ type: "phaseo:subagent", parameters: { model: "example/a" } },
+		]);
+		expect(small.advisors.phaseo_advisor).toMatchObject({ maxUses: 3, maxTokens: 4_000 });
+		expect(small.subagent).toMatchObject({ maxUses: 1, maxTokens: 1_400 });
+	});
+
 	it("passes native web search tools through unchanged", () => {
 		const result = prepareServerToolsForTextRequest(
 			{
@@ -333,6 +359,37 @@ describe("prepareServerToolsForTextRequest", () => {
 		);
 		if (!result.ok) throw new Error("Expected prepareServerToolsForTextRequest to succeed");
 		expect(result.body.tools[0].user_location).toEqual({ type: "approximate", city: "London", country: "GB" });
+	});
+
+	it("keeps max_uses on Claude's native search, which enforces it", () => {
+		const result = prepareServerToolsForTextRequest(
+			{
+				model: "anthropic/claude-sonnet-5",
+				tools: [{ type: "phaseo:web_search", parameters: { engine: "native", max_uses: 2 } }],
+			},
+			"anthropic.messages",
+		);
+		if (!result.ok) throw new Error("Expected prepareServerToolsForTextRequest to succeed");
+		expect(result.config.webSearchEnabled).toBe(false);
+		expect(result.body.tools[0]).toMatchObject({ type: "web_search_20250305", max_uses: 2 });
+	});
+
+	it("runs a native search with result caps on Phaseo's search, since Claude's cannot enforce them", () => {
+		const result = prepareServerToolsForTextRequest(
+			{
+				model: "anthropic/claude-sonnet-5",
+				tools: [{ type: "phaseo:web_search", parameters: { engine: "native", max_results: 3, max_total_results: 6 } }],
+			},
+			"anthropic.messages",
+		);
+		if (!result.ok) throw new Error("Expected prepareServerToolsForTextRequest to succeed");
+		expect(result.config).toMatchObject({
+			webSearchEnabled: true,
+			webSearchEngine: "exa",
+			webSearchMaxResults: 3,
+			webSearchMaxTotalResults: 6,
+		});
+		expect(result.body.tools.some((tool: any) => tool.type === "web_search_20250305")).toBe(false);
 	});
 
 	it("rewrites Phaseo web fetch into a callable function tool", () => {
@@ -811,6 +868,86 @@ describe("buildServerToolContinuation", () => {
 		expect(continuation?.usage.datetimeRequests).toBe(0);
 	});
 
+	const exaResults = (count: number) => new Response(
+		JSON.stringify({
+			requestId: "exa_req",
+			results: Array.from({ length: count }, (_, index) => ({ title: `Result ${index}`, url: `https://example.com/${index}` })),
+		}),
+		{ status: 200, headers: { "Content-Type": "application/json" } },
+	);
+	const searchRound = (id: string, args: Record<string, unknown>) => ({
+		choices: [{
+			message: {
+				role: "assistant",
+				content: [],
+				toolCalls: [{ id, name: "phaseo_web_search", arguments: JSON.stringify(args) }],
+			},
+			finishReason: "tool_calls",
+		}],
+	}) as any;
+	const searchConfig = (overrides: Record<string, unknown> = {}) => ({
+		enabled: true,
+		datetimeDefaultTimezones: ["UTC"],
+		webSearchEnabled: true,
+		webSearchMaxResults: 5,
+		webSearchIncludeText: false,
+		webSearchIncludeHighlights: true,
+		webFetchEnabled: false,
+		webFetchMaxChars: 12000,
+		...overrides,
+	});
+
+	it("enforces max_total_results across continuation rounds", async () => {
+		const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+			const body = JSON.parse(String(init?.body));
+			return exaResults(body.numResults);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			const config = searchConfig({ webSearchMaxTotalResults: 8 });
+			const first = await buildServerToolContinuation(searchRound("call_1", { query: "one", max_results: 5 }), config);
+			const second = await buildServerToolContinuation(searchRound("call_2", { query: "two", max_results: 5 }), config);
+			const third = await buildServerToolContinuation(searchRound("call_3", { query: "three", max_results: 5 }), config);
+
+			expect(first?.usage.webSearchResults).toBe(5);
+			expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)).numResults).toBe(3);
+			expect(second?.usage.webSearchResults).toBe(3);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			expect(third?.usage.webSearchResults).toBe(0);
+			expect(JSON.parse(String(third?.toolResults[0]?.content))).toMatchObject({ error: "max_total_results_reached" });
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it.each([
+		["the tool's location", {}, { webSearchUserLocation: { type: "approximate", country: "gb", city: "London" } }, "GB"],
+		["the model's nested location", { user_location: { type: "approximate", approximate: { country: "DE" } } }, {}, "DE"],
+	])("sends Exa %s as a country code", async (_label, args, overrides, expected) => {
+		const fetchMock = vi.fn(async () => exaResults(1));
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			await buildServerToolContinuation(searchRound("call_loc", { query: "weather", ...args }), searchConfig(overrides));
+			expect(JSON.parse(String((fetchMock.mock.calls[0] as any)?.[1]?.body)).userLocation).toBe(expected);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("sends Exa no location when the country is not a two-letter code", async () => {
+		const fetchMock = vi.fn(async () => exaResults(1));
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			await buildServerToolContinuation(
+				searchRound("call_loc", { query: "weather", user_location: { country: "United Kingdom" } }),
+				searchConfig(),
+			);
+			expect(JSON.parse(String((fetchMock.mock.calls[0] as any)?.[1]?.body))).not.toHaveProperty("userLocation");
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("returns datetime results for multiple timezones", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-07-03T09:00:00.123Z"));
@@ -857,6 +994,51 @@ describe("buildServerToolContinuation", () => {
 				],
 			});
 			expect(continuation?.usage.datetimeRequests).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it.each([
+		{
+			name: "uses the timezones the model asks for over the tool defaults",
+			args: { timezones: ["Asia/Tokyo"] },
+			expected: { timezones: [{ timezone: "Asia/Tokyo", datetime: "2026-07-03T18:00:00.123+09:00" }] },
+		},
+		{
+			name: "rejects more than five model timezones",
+			args: { timezones: ["UTC", "Asia/Tokyo", "Europe/Paris", "America/New_York", "Australia/Sydney", "Europe/London"] },
+			expected: { error: "too_many_timezones", max_timezones: 5, message: "timezones must contain at most 5 entries" },
+		},
+	])("$name", async ({ args, expected }) => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-07-03T09:00:00.123Z"));
+
+		try {
+			const continuation = await buildServerToolContinuation(
+				{
+					choices: [{
+						message: {
+							role: "assistant",
+							content: [],
+							toolCalls: [{ id: "call_datetime", name: "gateway_datetime", arguments: JSON.stringify(args) }],
+						},
+						finishReason: "tool_calls",
+					}],
+				} as any,
+				{
+					enabled: true,
+					datetimeDefaultTimezones: ["Europe/London", "UTC"],
+					webSearchEnabled: false,
+					webSearchMaxResults: 5,
+					webSearchIncludeText: false,
+					webSearchIncludeHighlights: true,
+					webFetchEnabled: false,
+					webFetchMaxChars: 12000,
+				},
+			);
+
+			expect(JSON.parse(String(continuation?.toolResults[0]?.content))).toEqual(expected);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -965,7 +1147,7 @@ describe("buildServerToolContinuation", () => {
 		expect(continuation).toBeNull();
 	});
 
-	it("ignores model-provided datetime timezone lists when request defaults are configured", async () => {
+	it("uses model-provided datetime timezone lists over the request defaults", async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-07-03T09:00:00.123Z"));
 
@@ -1007,14 +1189,10 @@ describe("buildServerToolContinuation", () => {
 			const parsed = JSON.parse(String(continuation?.toolResults[0]?.content));
 			expect(parsed).toEqual({
 				timezones: [
-					{
-						timezone: "Europe/London",
-						datetime: "2026-07-03T10:00:00.123+01:00",
-					},
-					{
-						timezone: "UTC",
-						datetime: "2026-07-03T09:00:00.123+00:00",
-					},
+					{ timezone: "UTC", datetime: "2026-07-03T09:00:00.123+00:00" },
+					{ timezone: "Europe/London", datetime: "2026-07-03T10:00:00.123+01:00" },
+					{ timezone: "America/New_York", datetime: "2026-07-03T05:00:00.123-04:00" },
+					{ timezone: "Asia/Tokyo", datetime: "2026-07-03T18:00:00.123+09:00" },
 				],
 			});
 		} finally {
@@ -1156,8 +1334,10 @@ describe("buildServerToolContinuation", () => {
 			expect(continuation?.usage).toEqual({
 				datetimeRequests: 0,
 				webSearchRequests: 1,
+				billableWebSearchRequests: 0,
 				webSearchResults: 2,
 				webSearchExtraResults: 0,
+				billableWebSearchExtraResults: 0,
 				webFetchRequests: 0,
 				advisorRequests: 0,
 				subagentRequests: 0,
@@ -1166,6 +1346,8 @@ describe("buildServerToolContinuation", () => {
 				imageGenerationRequests: 0,
 				applyPatchRequests: 0,
 			});
+			// auto $7 per 1,000 + text and highlights on 2 pages at $1 per 1,000 pages each.
+			expect(continuation?.searchPricing?.total_nanos).toBe(11_000_000);
 			expect(continuation?.toolResults).toHaveLength(1);
 			expect(continuation?.toolResults[0]).toMatchObject({
 				toolCallId: "call_search",
@@ -1917,6 +2099,120 @@ describe("buildServerToolContinuation", () => {
 				provider: "parallel",
 				engine: "parallel",
 				request_id: "parallel_search_123",
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it.each([
+		{
+			name: "rejects model allowed_domains outside the tool's allowed domains",
+			modelDomains: { allowed_domains: ["reddit.com"] },
+			expectedError: "domains_blocked_by_domain_policy",
+			expectedSourcePolicy: undefined,
+		},
+		{
+			name: "lets the model narrow the tool's allowed domains but not drop its exclusions",
+			modelDomains: { allowed_domains: ["3.docs.python.org"], excluded_domains: ["other.com"] },
+			expectedError: undefined,
+			expectedSourcePolicy: {
+				include_domains: ["3.docs.python.org"],
+				exclude_domains: ["beta.3.docs.python.org", "example.com", "other.com"],
+			},
+		},
+	])("$name", async ({ modelDomains, expectedError, expectedSourcePolicy }) => {
+		getBindingsMock.mockReturnValue({ PARALLEL_API_KEY: "parallel_test_key" });
+		const fetchMock = vi.fn(async () =>
+			new Response(JSON.stringify({ search_id: "parallel_search_123", results: [] }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+
+		try {
+			const continuation = await buildServerToolContinuation(
+				{
+					choices: [{
+						message: {
+							role: "assistant",
+							content: [],
+							toolCalls: [{
+								id: "call_parallel",
+								name: "phaseo_web_search",
+								arguments: JSON.stringify({ query: "asyncio news", engine: "parallel", ...modelDomains }),
+							}],
+						},
+						finishReason: "tool_calls",
+					}],
+				} as any,
+				{
+					enabled: true,
+					datetimeDefaultTimezones: ["UTC"],
+					webSearchEnabled: true,
+					webSearchMaxResults: 5,
+					webSearchIncludeText: false,
+					webSearchIncludeHighlights: true,
+					webSearchAllowedDomains: ["docs.python.org"],
+					webSearchExcludedDomains: ["beta.3.docs.python.org", "example.com"],
+					webFetchEnabled: false,
+					webFetchMaxChars: 12000,
+				},
+			);
+
+			if (expectedError) {
+				expect(fetchMock).not.toHaveBeenCalled();
+				expect(JSON.parse(String(continuation?.toolResults[0]?.content))).toMatchObject({ error: expectedError });
+			} else {
+				expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).advanced_settings.source_policy).toEqual(expectedSourcePolicy);
+			}
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("searches only the tool's allowed domains and keeps its exclusions when the model sends none of its own", async () => {
+		getBindingsMock.mockReturnValue({ PARALLEL_API_KEY: "parallel_test_key" });
+		const fetchMock = vi.fn(async () =>
+			new Response(JSON.stringify({ search_id: "parallel_search_123", results: [] }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			}),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+
+		try {
+			await buildServerToolContinuation(
+				{
+					choices: [{
+						message: {
+							role: "assistant",
+							content: [],
+							toolCalls: [{
+								id: "call_parallel",
+								name: "phaseo_web_search",
+								arguments: JSON.stringify({ query: "asyncio news", engine: "parallel", excluded_domains: ["other.com"] }),
+							}],
+						},
+						finishReason: "tool_calls",
+					}],
+				} as any,
+				{
+					enabled: true,
+					datetimeDefaultTimezones: ["UTC"],
+					webSearchEnabled: true,
+					webSearchMaxResults: 5,
+					webSearchIncludeText: false,
+					webSearchIncludeHighlights: true,
+					webSearchExcludedDomains: ["example.com"],
+					webFetchEnabled: false,
+					webFetchMaxChars: 12000,
+				},
+			);
+
+			expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).advanced_settings.source_policy).toEqual({
+				exclude_domains: ["example.com", "other.com"],
 			});
 		} finally {
 			vi.unstubAllGlobals();

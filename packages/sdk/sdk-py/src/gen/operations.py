@@ -128,6 +128,19 @@ def cancelBatchAlias(
 	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
 
 
+def cancelResponse(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> ResponsesResponse:
+	path = path or {}
+	resolved_path = f"/responses/{_path_segment(path.get('response_id', ''))}/cancel"
+	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
+
+
 def cancelVideo(
 	client: Client,
 	*,
@@ -151,6 +164,19 @@ def cancelVideoAlias(
 ) -> Any:
 	path = path or {}
 	resolved_path = f"/video/generations/{_path_segment(path.get('video_id', ''))}/cancel"
+	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
+
+
+def closeLiveSession(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> LiveSessionStatus:
+	path = path or {}
+	resolved_path = f"/live/sessions/{_path_segment(path.get('session_id', ''))}/close"
 	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
 
 
@@ -609,6 +635,19 @@ def createSpendRule(
 	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
 
 
+def createThreeD(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> ThreeDJob:
+	path = path or {}
+	resolved_path = "/3d"
+	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
+
+
 def createTranscription(
 	client: Client,
 	*,
@@ -1009,6 +1048,19 @@ def deleteSpendRule(
 ) -> SpendRuleDeleteResponse:
 	path = path or {}
 	resolved_path = f"/spend-rules/{_path_segment(path.get('id', ''))}"
+	return client.request("DELETE", resolved_path, query=query, headers=headers, body=body)
+
+
+def deleteUserDataFile(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> Dict[str, Any]:
+	path = path or {}
+	resolved_path = f"/files/{_path_segment(path.get('file_id', ''))}"
 	return client.request("DELETE", resolved_path, query=query, headers=headers, body=body)
 
 
@@ -1428,6 +1480,19 @@ def getHealth(
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
+def getLiveSession(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> LiveSessionStatus:
+	path = path or {}
+	resolved_path = f"/live/sessions/{_path_segment(path.get('session_id', ''))}"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
 def getManagementKey(
 	client: Client,
 	*,
@@ -1649,6 +1714,19 @@ def getRateLimitTier(
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
+def getResponse(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> ResponsesResponse:
+	path = path or {}
+	resolved_path = f"/responses/{_path_segment(path.get('response_id', ''))}"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
 def getSpendRule(
 	client: Client,
 	*,
@@ -1659,6 +1737,45 @@ def getSpendRule(
 ) -> SpendRuleResponse:
 	path = path or {}
 	resolved_path = f"/spend-rules/{_path_segment(path.get('id', ''))}"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
+def getThreeDContent(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> ThreeDContent:
+	path = path or {}
+	resolved_path = f"/3d/{_path_segment(path.get('job_id', ''))}/content"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
+def getThreeDJob(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> ThreeDJob:
+	path = path or {}
+	resolved_path = f"/3d/{_path_segment(path.get('job_id', ''))}"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
+def getTranscriptionModel(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> EndpointModel:
+	path = path or {}
+	resolved_path = f"/audio/transcriptions/models/{_path_segment(path.get('author', ''))}/{_path_segment(path.get('slug', ''))}"
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
@@ -2065,6 +2182,19 @@ def listDynamicRoutes(
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
+def listEmbeddingModels(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> EndpointModelsResponse:
+	path = path or {}
+	resolved_path = "/embeddings/models"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
 def listEndpoints(
 	client: Client,
 	*,
@@ -2166,6 +2296,19 @@ def listGuardrails(
 ) -> GuardrailListResponse:
 	path = path or {}
 	resolved_path = "/guardrails"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
+def listImageModels(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> EndpointModelsResponse:
+	path = path or {}
+	resolved_path = "/images/models"
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
@@ -2390,6 +2533,32 @@ def listRateLimitPolicies(
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
+def listRerankModels(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> EndpointModelsResponse:
+	path = path or {}
+	resolved_path = "/rerank/models"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
+def listSpeechModels(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> EndpointModelsResponse:
+	path = path or {}
+	resolved_path = "/audio/speech/models"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
 def listSpendBlocks(
 	client: Client,
 	*,
@@ -2452,6 +2621,19 @@ def listTeamModels(
 ) -> GatewayModelsResponse:
 	path = path or {}
 	resolved_path = "/models/me"
+	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
+
+
+def listTranscriptionModels(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> EndpointModelsResponse:
+	path = path or {}
+	resolved_path = "/audio/transcriptions/models"
 	return client.request("GET", resolved_path, query=query, headers=headers, body=body)
 
 
@@ -3105,6 +3287,19 @@ def saveSuccessorReplacement(
 	return client.request("PUT", resolved_path, query=query, headers=headers, body=body)
 
 
+def sendLiveFunctionCallOutput(
+	client: Client,
+	*,
+	path: Optional[Dict[str, Any]] = None,
+	query: Optional[Dict[str, Any]] = None,
+	headers: Optional[Dict[str, str]] = None,
+	body: Optional[Any] = None,
+) -> Dict[str, Any]:
+	path = path or {}
+	resolved_path = f"/live/sessions/{_path_segment(path.get('session_id', ''))}/function_call_output"
+	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
+
+
 def sendObservabilityDestinationSample(
 	client: Client,
 	*,
@@ -3742,4 +3937,4 @@ def uploadFile(
 	return client.request("POST", resolved_path, query=query, headers=headers, body=body)
 
 
-operations___all__ = ["acceptWorkspaceInvite", "addGuardrailKeys", "addGuardrailMembers", "addWorkspaceMembers", "applyPresetUpstreamVersion", "approveWorkspaceJoinRequest", "calculatePricing", "cancelBatch", "cancelBatchAlias", "cancelVideo", "cancelVideoAlias", "createAnthropicMessage", "createApiKey", "createBatch", "createBatchAlias", "createChatCompletion", "createClassifier", "createCreditTopup", "createDataContributionClassifier", "createDepartmentBudget", "createDynamicRoute", "createEmbedding", "createExtraction", "createGatewayFeedback", "createGatewayObservabilityEvent", "createGuardrail", "createImage", "createImageEdit", "createLiveSession", "createManagementKey", "createModeration", "createOAuthClient", "createObservabilityDestination", "createOcr", "createParse", "createPreset", "createPresetTestRun", "createPrivateModel", "createProviderCredential", "createRateLimitAssignment", "createRateLimitPolicy", "createRealtimeSession", "createRerank", "createResponse", "createSpeech", "createSpendRule", "createTranscription", "createTranslation", "createVideo", "createVideoAlias", "createVideoDownloadUrl", "createVideoDownloadUrlAlias", "createWebhookEndpoint", "createWorkloadIdentityPolicy", "createWorkspace", "createWorkspaceBudget", "createWorkspaceDepartment", "createWorkspaceGroupMapping", "createWorkspaceInvite", "createWorkspaceNotificationDestination", "createWorkspaceScimToken", "deleteApiKey", "deleteClassifier", "deleteDataContributionClassifier", "deleteDepartmentBudget", "deleteDynamicRoute", "deleteGuardrail", "deleteManagementKey", "deleteOAuthClient", "deleteObservabilityDestination", "deletePreset", "deletePresetLabel", "deletePrivateModel", "deleteProviderCredential", "deleteRateLimitAssignment", "deleteRateLimitPolicy", "deleteSpendRule", "deleteVideo", "deleteVideoAlias", "deleteWebhookEndpoint", "deleteWorkloadIdentityPolicy", "deleteWorkspace", "deleteWorkspaceBudget", "deleteWorkspaceDepartment", "deleteWorkspaceDepartmentMember", "deleteWorkspaceGroupMapping", "deleteWorkspaceInvite", "deleteWorkspaceNotificationDestination", "deployDynamicRouteVersion", "exportAnalyticsCsv", "finalizeRealtimeSession", "forkPreset", "generateMusic", "generateMusicAlias", "getActivity", "getActivityAlias", "getApiKey", "getAutoRoutingSettings", "getClassifier", "getCredits", "getCreditTopup", "getCurrentApiKey", "getDataContributionSettings", "getDepartmentBudget", "getDynamicRoute", "getGatewayRequestLog", "getGeneration", "getGuardrail", "getHealth", "getManagementKey", "getMe", "getMusicGeneration", "getMusicGenerationAlias", "getMyProfile", "getOAuthClient", "getObservabilityDestination", "getObservabilityLoggingPolicy", "getPreset", "getPresetPublisher", "getPresetTestRun", "getPrivateModel", "getProviderCredential", "getProviderDerankStatus", "getRateLimitAssignment", "getRateLimitPolicy", "getRateLimitTier", "getSpendRule", "getVideo", "getVideoAlias", "getVideoContent", "getVideoContentAlias", "getWebhookEndpoint", "getWorkloadIdentityPolicy", "getWorkspace", "getWorkspaceBudget", "getWorkspaceDirectory", "getWorkspaceNotificationSettings", "getWorkspaceScim", "getWorkspaceSettings", "getWorkspaceSso", "invalidateApiKeyCache", "liftSpendBlock", "listApiKeys", "listAuthorizedApps", "listBatchCapabilities", "listBatchCapabilitiesAlias", "listBatches", "listBatchesAlias", "listBatchFiles", "listBatchFilesAlias", "listBatchModels", "listBatchModelsAlias", "listBatchRequests", "listBatchRequestsAlias", "listClassifiers", "listDataModels", "listDepartmentBudgets", "listDynamicRoutes", "listEndpoints", "listFiles", "listGatewayFeedback", "listGatewayObservabilityEvents", "listGatewayRequestLogs", "listGuardrailKeys", "listGuardrailMembers", "listGuardrails", "listManagementKeys", "listModelEndpoints", "listModels", "listMyJoinRequests", "listOAuthClients", "listObservabilityDestinations", "listOrganisations", "listPresetLabels", "listPresets", "listPresetTestRuns", "listPresetVersions", "listPricingModels", "listPrivateModels", "listProviderCredentials", "listProviders", "listRateLimitAssignments", "listRateLimitPolicies", "listSpendBlocks", "listSpendRuleHistory", "listSpendRules", "listSuccessorReplacements", "listTeamModels", "listVideoModels", "listVideoModelsAlias", "listVideos", "listVideosAlias", "listWebhookEndpoints", "listWorkloadIdentityPolicies", "listWorkspaceApps", "listWorkspaceAuditEvents", "listWorkspaceBudgets", "listWorkspaceDepartments", "listWorkspaceGroupMappings", "listWorkspaceInvites", "listWorkspaceJoinRequests", "listWorkspaceMembers", "listWorkspaceNotificationDestinations", "listWorkspaceNotificationRoutes", "listWorkspaces", "listWorkspaceScimAuditEvents", "makeDecision", "mergeWorkspaceApp", "previewSpendRule", "publishPresetVersion", "raiseRateLimitTier", "reduceAuthorizedAppScopes", "regenerateOAuthClientSecret", "rejectWorkspaceJoinRequest", "removeGuardrailKeys", "removeGuardrailMembers", "removeSuccessorReplacement", "removeWorkspaceMembers", "reorderProviderCredentials", "replaceDynamicRouteKeys", "replaceGuardrailKeys", "reportLeakedKey", "retrieveBatch", "retrieveBatchAlias", "retrieveBatchFile", "retrieveBatchFileAlias", "retrieveBatchFileContent", "retrieveBatchFileContentAlias", "retrieveBatchResults", "retrieveBatchResultsAlias", "retrieveFile", "retrieveFileContent", "revokeAuthorizedApp", "revokeWorkspaceScimToken", "rotateApiKey", "rotateWebhookEndpointSecret", "rotateWorkspaceNotificationDestinationSecret", "saveSuccessorReplacement", "sendObservabilityDestinationSample", "setPresetLabel", "setWorkspaceDepartmentMember", "summarizeGatewayFeedback", "testClassifier", "testObservabilityDestination", "testObservabilityDestinationConfig", "testSpendRule", "testWebhookEndpoint", "testWorkspaceNotificationDestination", "testWorkspaceNotificationDestinationConfig", "updateApiKey", "updateAutoRoutingSettings", "updateClassifier", "updateDataContributionClassifier", "updateDataContributionConsent", "updateDepartmentBudget", "updateDynamicRoute", "updateGuardrail", "updateManagementKey", "updateMyProfile", "updateOAuthClient", "updateObservabilityDestination", "updateObservabilityLoggingPolicy", "updatePreset", "updatePresetPublisher", "updatePresetTestRun", "updatePrivateModel", "updateProviderCredential", "updateRateLimitAssignment", "updateRateLimitPolicy", "updateSpendRule", "updateWebhookEndpoint", "updateWorkloadIdentityPolicy", "updateWorkspace", "updateWorkspaceApp", "updateWorkspaceBudget", "updateWorkspaceDepartment", "updateWorkspaceDirectoryMember", "updateWorkspaceGroupMapping", "updateWorkspaceMemberRole", "updateWorkspaceNotificationRoute", "updateWorkspaceNotificationSettings", "updateWorkspaceScim", "updateWorkspaceSettings", "updateWorkspaceSso", "uploadBatchFile", "uploadBatchFileAlias", "uploadFile"]
+operations___all__ = ["acceptWorkspaceInvite", "addGuardrailKeys", "addGuardrailMembers", "addWorkspaceMembers", "applyPresetUpstreamVersion", "approveWorkspaceJoinRequest", "calculatePricing", "cancelBatch", "cancelBatchAlias", "cancelResponse", "cancelVideo", "cancelVideoAlias", "closeLiveSession", "createAnthropicMessage", "createApiKey", "createBatch", "createBatchAlias", "createChatCompletion", "createClassifier", "createCreditTopup", "createDataContributionClassifier", "createDepartmentBudget", "createDynamicRoute", "createEmbedding", "createExtraction", "createGatewayFeedback", "createGatewayObservabilityEvent", "createGuardrail", "createImage", "createImageEdit", "createLiveSession", "createManagementKey", "createModeration", "createOAuthClient", "createObservabilityDestination", "createOcr", "createParse", "createPreset", "createPresetTestRun", "createPrivateModel", "createProviderCredential", "createRateLimitAssignment", "createRateLimitPolicy", "createRealtimeSession", "createRerank", "createResponse", "createSpeech", "createSpendRule", "createThreeD", "createTranscription", "createTranslation", "createVideo", "createVideoAlias", "createVideoDownloadUrl", "createVideoDownloadUrlAlias", "createWebhookEndpoint", "createWorkloadIdentityPolicy", "createWorkspace", "createWorkspaceBudget", "createWorkspaceDepartment", "createWorkspaceGroupMapping", "createWorkspaceInvite", "createWorkspaceNotificationDestination", "createWorkspaceScimToken", "deleteApiKey", "deleteClassifier", "deleteDataContributionClassifier", "deleteDepartmentBudget", "deleteDynamicRoute", "deleteGuardrail", "deleteManagementKey", "deleteOAuthClient", "deleteObservabilityDestination", "deletePreset", "deletePresetLabel", "deletePrivateModel", "deleteProviderCredential", "deleteRateLimitAssignment", "deleteRateLimitPolicy", "deleteSpendRule", "deleteUserDataFile", "deleteVideo", "deleteVideoAlias", "deleteWebhookEndpoint", "deleteWorkloadIdentityPolicy", "deleteWorkspace", "deleteWorkspaceBudget", "deleteWorkspaceDepartment", "deleteWorkspaceDepartmentMember", "deleteWorkspaceGroupMapping", "deleteWorkspaceInvite", "deleteWorkspaceNotificationDestination", "deployDynamicRouteVersion", "exportAnalyticsCsv", "finalizeRealtimeSession", "forkPreset", "generateMusic", "generateMusicAlias", "getActivity", "getActivityAlias", "getApiKey", "getAutoRoutingSettings", "getClassifier", "getCredits", "getCreditTopup", "getCurrentApiKey", "getDataContributionSettings", "getDepartmentBudget", "getDynamicRoute", "getGatewayRequestLog", "getGeneration", "getGuardrail", "getHealth", "getLiveSession", "getManagementKey", "getMe", "getMusicGeneration", "getMusicGenerationAlias", "getMyProfile", "getOAuthClient", "getObservabilityDestination", "getObservabilityLoggingPolicy", "getPreset", "getPresetPublisher", "getPresetTestRun", "getPrivateModel", "getProviderCredential", "getProviderDerankStatus", "getRateLimitAssignment", "getRateLimitPolicy", "getRateLimitTier", "getResponse", "getSpendRule", "getThreeDContent", "getThreeDJob", "getTranscriptionModel", "getVideo", "getVideoAlias", "getVideoContent", "getVideoContentAlias", "getWebhookEndpoint", "getWorkloadIdentityPolicy", "getWorkspace", "getWorkspaceBudget", "getWorkspaceDirectory", "getWorkspaceNotificationSettings", "getWorkspaceScim", "getWorkspaceSettings", "getWorkspaceSso", "invalidateApiKeyCache", "liftSpendBlock", "listApiKeys", "listAuthorizedApps", "listBatchCapabilities", "listBatchCapabilitiesAlias", "listBatches", "listBatchesAlias", "listBatchFiles", "listBatchFilesAlias", "listBatchModels", "listBatchModelsAlias", "listBatchRequests", "listBatchRequestsAlias", "listClassifiers", "listDataModels", "listDepartmentBudgets", "listDynamicRoutes", "listEmbeddingModels", "listEndpoints", "listFiles", "listGatewayFeedback", "listGatewayObservabilityEvents", "listGatewayRequestLogs", "listGuardrailKeys", "listGuardrailMembers", "listGuardrails", "listImageModels", "listManagementKeys", "listModelEndpoints", "listModels", "listMyJoinRequests", "listOAuthClients", "listObservabilityDestinations", "listOrganisations", "listPresetLabels", "listPresets", "listPresetTestRuns", "listPresetVersions", "listPricingModels", "listPrivateModels", "listProviderCredentials", "listProviders", "listRateLimitAssignments", "listRateLimitPolicies", "listRerankModels", "listSpeechModels", "listSpendBlocks", "listSpendRuleHistory", "listSpendRules", "listSuccessorReplacements", "listTeamModels", "listTranscriptionModels", "listVideoModels", "listVideoModelsAlias", "listVideos", "listVideosAlias", "listWebhookEndpoints", "listWorkloadIdentityPolicies", "listWorkspaceApps", "listWorkspaceAuditEvents", "listWorkspaceBudgets", "listWorkspaceDepartments", "listWorkspaceGroupMappings", "listWorkspaceInvites", "listWorkspaceJoinRequests", "listWorkspaceMembers", "listWorkspaceNotificationDestinations", "listWorkspaceNotificationRoutes", "listWorkspaces", "listWorkspaceScimAuditEvents", "makeDecision", "mergeWorkspaceApp", "previewSpendRule", "publishPresetVersion", "raiseRateLimitTier", "reduceAuthorizedAppScopes", "regenerateOAuthClientSecret", "rejectWorkspaceJoinRequest", "removeGuardrailKeys", "removeGuardrailMembers", "removeSuccessorReplacement", "removeWorkspaceMembers", "reorderProviderCredentials", "replaceDynamicRouteKeys", "replaceGuardrailKeys", "reportLeakedKey", "retrieveBatch", "retrieveBatchAlias", "retrieveBatchFile", "retrieveBatchFileAlias", "retrieveBatchFileContent", "retrieveBatchFileContentAlias", "retrieveBatchResults", "retrieveBatchResultsAlias", "retrieveFile", "retrieveFileContent", "revokeAuthorizedApp", "revokeWorkspaceScimToken", "rotateApiKey", "rotateWebhookEndpointSecret", "rotateWorkspaceNotificationDestinationSecret", "saveSuccessorReplacement", "sendLiveFunctionCallOutput", "sendObservabilityDestinationSample", "setPresetLabel", "setWorkspaceDepartmentMember", "summarizeGatewayFeedback", "testClassifier", "testObservabilityDestination", "testObservabilityDestinationConfig", "testSpendRule", "testWebhookEndpoint", "testWorkspaceNotificationDestination", "testWorkspaceNotificationDestinationConfig", "updateApiKey", "updateAutoRoutingSettings", "updateClassifier", "updateDataContributionClassifier", "updateDataContributionConsent", "updateDepartmentBudget", "updateDynamicRoute", "updateGuardrail", "updateManagementKey", "updateMyProfile", "updateOAuthClient", "updateObservabilityDestination", "updateObservabilityLoggingPolicy", "updatePreset", "updatePresetPublisher", "updatePresetTestRun", "updatePrivateModel", "updateProviderCredential", "updateRateLimitAssignment", "updateRateLimitPolicy", "updateSpendRule", "updateWebhookEndpoint", "updateWorkloadIdentityPolicy", "updateWorkspace", "updateWorkspaceApp", "updateWorkspaceBudget", "updateWorkspaceDepartment", "updateWorkspaceDirectoryMember", "updateWorkspaceGroupMapping", "updateWorkspaceMemberRole", "updateWorkspaceNotificationRoute", "updateWorkspaceNotificationSettings", "updateWorkspaceScim", "updateWorkspaceSettings", "updateWorkspaceSso", "uploadBatchFile", "uploadBatchFileAlias", "uploadFile"]

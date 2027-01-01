@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "@/lib/navigation";
 import { useTranslations } from "@/i18n/react";
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import { ChatConversationComposer } from "@/components/(chat)/ChatConversationComposer";
+import { ReviewGate } from "@/features/account-review/AccountUnderReview";
 import { ChatConversationMessages } from "@/components/(chat)/ChatConversationMessages";
 import {
 	ChatMessageNavigationRail,
@@ -48,6 +49,7 @@ import type {
 	ChatResponseLayout,
 	ModelOption,
 } from "@/components/(chat)/playground/chat-playground-core";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export type ChatSendPayload = {
 	content: string;
@@ -613,30 +615,7 @@ export function ChatConversation({
 	const handleCopy = useCallback(async (text: string) => {
 		const value = text ?? "";
 		if (!value.trim()) return false;
-		try {
-			await navigator.clipboard.writeText(value);
-			return true;
-		} catch {
-			// fall through to legacy fallback
-		}
-		try {
-			const textArea = document.createElement("textarea");
-			textArea.value = value;
-			textArea.setAttribute("readonly", "");
-			textArea.style.position = "fixed";
-			textArea.style.left = "-9999px";
-			textArea.style.top = "0";
-			textArea.style.opacity = "0";
-			document.body.appendChild(textArea);
-			textArea.focus();
-			textArea.select();
-			textArea.setSelectionRange(0, textArea.value.length);
-			const copied = document.execCommand("copy");
-			document.body.removeChild(textArea);
-			return copied;
-		} catch {
-			return false;
-		}
+		return writeClipboardText(value);
 	}, []);
 
 	const applyReasoningSelection = useCallback(
@@ -923,7 +902,7 @@ export function ChatConversation({
 	);
 
 	return (
-		<main
+		<div
 			className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
 			onDragEnter={handleFileDragEnter}
 			onDragOver={handleFileDragOver}
@@ -1035,6 +1014,8 @@ export function ChatConversation({
 					</MessageScroller.Button>
 				</MessageScroller.Root>
 			</MessageScroller.Provider>
+			{/* A restricted workspace can read its conversations but not send. */}
+			<ReviewGate className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-3xl">
 			<ChatConversationComposer
 				sendGateType={effectiveSendGateType}
 				isSending={isSending}
@@ -1096,8 +1077,9 @@ export function ChatConversation({
 				}
 				onFileSelect={handleFileSelect}
 			/>
+			</ReviewGate>
 
 			{/* Metadata now handled via per-message popovers */}
-		</main>
+		</div>
 	);
 }

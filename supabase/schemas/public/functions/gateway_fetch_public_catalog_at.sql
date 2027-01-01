@@ -102,7 +102,7 @@ begin
 
   select coalesce(jsonb_agg(to_jsonb(p)),'[]'::jsonb) into v_provider_rows from (
     select provider_slug,status,routing_enabled,routable,credential_mode,provider_family_slug,offer_scope,offer_label,
-      residency_mode,default_execution_regions,default_data_regions,zero_data_retention,prompt_training_policy,
+      residency_mode,default_execution_regions,default_data_regions,zero_data_retention,trusted_execution,prompt_training_policy,
       data_policy_tier,data_policy_confidence,data_policy_contract_mode,data_policy_variant,stream_cancellation_support,
       stream_cancellation_stops_provider_billing,stream_cancellation_usage_recovery,stream_cancellation_evidence_kind,
       stream_cancellation_source_url,jsonb_build_object('availability',metadata->'availability') as metadata

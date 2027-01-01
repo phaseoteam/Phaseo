@@ -335,7 +335,10 @@ function describeConditions(match: unknown): string | null {
 const CONDITION_OPS = new Set<CompareViewCondition["op"]>(["eq", "ne", "lt", "lte", "gt", "gte", "in"]);
 
 function conditionList(match: unknown): CompareViewCondition[] {
-	return rows(match).flatMap((condition): CompareViewCondition[] => {
+	const parts = rows(match);
+	// A flat list can only represent a conjunction. Never send a partial predicate.
+	if (!Array.isArray(match) || parts.length !== match.length || new Set(parts.map((part) => part.or_group ?? 1)).size > 1) return [];
+	const conditions = parts.flatMap((condition): CompareViewCondition[] => {
 		const field = text(condition.path).split(".").at(-1) ?? "";
 		const op = text(condition.op) as CompareViewCondition["op"];
 		const raw = condition.value;
@@ -344,6 +347,7 @@ function conditionList(match: unknown): CompareViewCondition[] {
 			: typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean" ? raw : null;
 		return field && CONDITION_OPS.has(op) && value !== null ? [{ field, op, value }] : [];
 	});
+	return conditions.length === parts.length ? conditions : [];
 }
 
 function displayLabel(rule: Row): string | null {
@@ -356,7 +360,9 @@ function displayLabel(rule: Row): string | null {
 function tierRows(rules: Row[]): Record<string, CompareViewPriceRow[]> {
 	const tiers: Record<string, CompareViewPriceRow[]> = {};
 	const seen = new Set<string>();
-	for (const rule of rules) {
+	const priorities = new Map<string, number>();
+	// Resolve duplicate predicates by gateway priority before sorting for display.
+	for (const rule of [...rules].sort((a, b) => Number(b.priority) - Number(a.priority))) {
 		const unitPrice = pricePerUnit(rule);
 		if (unitPrice === null) continue;
 		const plan = text(rule.pricing_plan).toLowerCase() || "standard";
@@ -364,9 +370,13 @@ function tierRows(rules: Row[]): Record<string, CompareViewPriceRow[]> {
 		const unit = text(rule.unit).toLowerCase() || "token";
 		const per = displayPer(unit);
 		const condition = hasConditions(rule) ? describeConditions(rule.match) : null;
-		const key = `${plan}|${meter}|${condition ?? ""}`;
-		if (seen.has(key)) continue;
-		seen.add(key);
+		const key = `${plan}|${meter}|${JSON.stringify(rule.match)}`;
+		const priority = Number(rule.priority);
+		if ((priorities.get(key) ?? -Infinity) > priority) continue;
+		priorities.set(key, priority);
+		const priceKey = `${key}|${unitPrice}`;
+		if (seen.has(priceKey)) continue;
+		seen.add(priceKey);
 		(tiers[plan] ??= []).push({
 			meter,
 			kind: priceRowKind(meter),
@@ -558,6 +568,11 @@ function benchmarkType(value: unknown): CompareViewBenchmark["type"] {
 
 const SOURCE_ORDER: Record<CompareViewBenchmark["source"], number> = { epoch: 0, "artificial-analysis": 1, independent: 2, lab: 3 };
 
+/** Percentages on the 0-100 scale. Synced leaderboard results (source_id set) are stored in points already; hand-entered ones may be fractions. */
+function comparableScore(score: number, type: CompareViewBenchmark["type"], sourceId: unknown): number {
+	return type === "percentage" && !sourceId && score !== 0 && Math.abs(score) <= 1 ? score * 100 : score;
+}
+
 function composeBenchmarks(models: Row[]): CompareViewBenchmark[] {
 	const benchmarks = new Map<string, CompareViewBenchmark>();
 	const raw = new Map<string, Array<{ modelId: string; result: Row }>>();
@@ -584,17 +599,20 @@ function composeBenchmarks(models: Row[]): CompareViewBenchmark[] {
 	}
 	for (const [benchmarkId, entries] of raw) {
 		const benchmark = benchmarks.get(benchmarkId)!;
-		if (benchmark.source === "independent" && entries.some(({ result }) => Boolean(result.is_self_reported))) benchmark.source = "lab";
+		// Only a board made entirely of developer claims is a lab board; one claim among independent results is not.
+		if (benchmark.source === "independent" && entries.every(({ result }) => Boolean(result.is_self_reported))) benchmark.source = "lab";
 		for (const { modelId, result } of entries) {
-			const variant = parseVariant(result.other_info, benchmark.source);
+			// Scraped results carry effort, harness and configuration in their own columns.
+			const columns = [text(result.effort), text(result.harness), text(result.config)].filter(Boolean).join(", ");
+			const variant = columns || parseVariant(result.other_info, benchmark.source);
 			const list = benchmark.results[modelId] ??= [];
-			const score = number(result.score)!;
+			const score = comparableScore(number(result.score)!, benchmark.type, result.source_id);
 			// Identical rows from repeated imports add nothing.
 			if (list.some((item) => item.score === score && item.variant === variant)) continue;
 			list.push({
 				score,
 				variant,
-				effort: parseEffort(variant),
+				effort: parseEffort(nullableText(result.effort)) ?? parseEffort(variant),
 				ci: parseConfidenceInterval(result.other_info),
 				selfReported: Boolean(result.is_self_reported),
 				sourceLink: nullableText(result.source_link),

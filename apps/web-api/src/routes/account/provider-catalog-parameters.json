@@ -76,6 +76,7 @@
   ],
   "responses": [
     "background",
+    "background_options",
     "frequency_penalty",
     "imageConfig",
     "image_config",
@@ -161,6 +162,7 @@
   "text.generate": [
     "allow_logging",
     "background",
+    "background_options",
     "context_management",
     "custom_timeout",
     "custom_token_bans",
@@ -255,6 +257,7 @@
     "top_n"
   ],
   "decisions.make": [
+    "audio",
     "echo_upstream_request",
     "questions",
     "routing",
@@ -308,7 +311,8 @@
     "chunking_strategy",
     "known_speaker_names",
     "known_speaker_references",
-    "language"
+    "language",
+    "transcript_mode"
   ],
   "audio.translations": [
     "audio_b64",
@@ -364,6 +368,13 @@
     "echo_upstream_request",
     "elevenlabs",
     "format",
+    "input_audio",
     "suno"
+  ],
+  "3d.generate": [
+    "enable_pbr",
+    "face_count",
+    "image_url",
+    "output_format"
   ]
 }

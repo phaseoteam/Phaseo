@@ -24,6 +24,14 @@ export function unsupportedImageOption(ir: IRImageGenerationRequest): string | u
 	return undefined;
 }
 
+// The image decoder keeps these controls on rawRequest, outside the common IR fields.
+export function unsupportedTextToImageControl(ir: IRImageGenerationRequest): string | undefined {
+	return ["width", "height", "resolution", "complexity", "frame_count", "frame_duration_ms", "svg",
+		"prompt_optimizer", "negative_prompt", "steps", "num_inference_steps", "guidance", "guidance_scale",
+		"prompt_extend", "prompt_upsampling", "disable_prompt_enhanced", "watermark", "safety_tolerance", "area",
+		"styles", "image_style_references", "moodboards", "image_url"].find(key => ir.rawRequest?.[key] != null);
+}
+
 export async function imageResultData(urls: string[], responseFormat?: string, upstreamTiming?: ExecutorUpstreamTiming): Promise<IRImageGenerationResponse["data"]> {
 	const data: IRImageGenerationResponse["data"] = [];
 	for (const url of urls) {

@@ -23,6 +23,7 @@ import {
 	DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { CopyButton } from "@/components/ui/copy-button";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function CreateTeamInviteDialog({
 	currentUserId,
@@ -70,9 +71,9 @@ export default function CreateTeamInviteDialog({
 		setLoading(true);
 		try {
 			// The server generates the code and keeps only its encrypted form and fingerprint.
-			const invite = await createTeamInviteAction(
+			const invite = await runWithStepUp(() => createTeamInviteAction(
 				{ data: { workspaceId: selectedTeam, creatorUserId: currentUserId, role, expiresInDays: expiresIn, maxUses: maxUses ?? null } }
-			);
+			));
 			setGeneratedCode(invite.token);
 			router.refresh();
 		} catch {

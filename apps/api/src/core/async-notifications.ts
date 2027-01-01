@@ -26,12 +26,18 @@ import {
 } from "@core/webhook-endpoints";
 import { readResponsePreview } from "@core/bounded-stream";
 
-export type SupportedAsyncNotificationKind = "video" | "batch";
+// "response": a background Responses request (POST /v1/responses with background: true).
+export type SupportedAsyncNotificationKind = "video" | "batch" | "response";
 export type AsyncNotificationPhase = "created" | "status_changed" | "progress" | "completed" | "failed" | "cancelled" | "expired";
+/** The phases a background response sends: no created, progress or expired event. */
+export const RESPONSE_NOTIFICATION_PHASES = ["status_changed", "completed", "failed", "cancelled"] as const;
+export type ResponseNotificationPhase = (typeof RESPONSE_NOTIFICATION_PHASES)[number];
 export type AsyncNotificationEventType =
 	| `job.${AsyncNotificationPhase}`
 	| `video.${AsyncNotificationPhase}`
-	| `batch.${AsyncNotificationPhase}`;
+	| `batch.${AsyncNotificationPhase}`
+	| `response.${ResponseNotificationPhase}`;
+export const ASYNC_NOTIFICATION_KINDS: readonly SupportedAsyncNotificationKind[] = ["video", "batch", "response"];
 
 const DEFAULT_ASYNC_WEBHOOK_EVENTS: AsyncNotificationEventType[] = [
 	"job.status_changed",
@@ -310,8 +316,9 @@ function normalizeWebhookEvent(kind: SupportedAsyncNotificationKind, value: unkn
 	const matchPhase = supportedPhases.find((phase) => phase === normalizedText);
 	if (matchPhase) return `job.${matchPhase}`;
 	if (normalizedText.startsWith("job.") || normalizedText.startsWith(`${kind}.`)) {
-		const [, phase] = normalizedText.split(".", 2);
-		if (phase && supportedPhases.includes(phase as AsyncNotificationPhase)) {
+		const [prefix, phase] = normalizedText.split(".", 2);
+		const kindPhases: readonly string[] = prefix === "response" ? RESPONSE_NOTIFICATION_PHASES : supportedPhases;
+		if (phase && kindPhases.includes(phase)) {
 			return normalizedText as AsyncNotificationEventType;
 		}
 	}
@@ -547,7 +554,7 @@ function normalizeProgressBucket(progress: number | null | undefined): number | 
 
 function resolveKind(value: unknown): SupportedAsyncNotificationKind | null {
 	const text = normalizeText(value)?.toLowerCase();
-	return text === "video" || text === "batch" ? text : null;
+	return text === "video" || text === "batch" || text === "response" ? text : null;
 }
 
 export function resolveAsyncNotificationKind(value: unknown): SupportedAsyncNotificationKind | null {
@@ -844,6 +851,8 @@ function isBatchCancelSupportedProvider(value: unknown): boolean {
 export function toAsyncLifecycleStatus(status: string): AsyncJobLifecycleStatus {
 	switch (status.trim().toLowerCase()) {
 		case "completed":
+		// A background response that stopped early (max_output_tokens, content filter) is finished.
+		case "incomplete":
 			return "completed";
 		case "failed":
 			return "failed";
@@ -992,6 +1001,84 @@ function buildBatchJobData(baseUrl: string, record: AsyncOperationRecord, meta: 
 	};
 }
 
+function toPublicResponseStatus(value: unknown): "queued" | "in_progress" | "completed" | "incomplete" | "failed" | "cancelled" {
+	const status = normalizeText(value)?.toLowerCase() ?? "";
+	if (status === "completed" || status === "incomplete" || status === "failed" || status === "in_progress") return status;
+	if (status === "cancelled" || status === "canceled") return "cancelled";
+	return "queued";
+}
+
+function buildResponseUrl(baseUrlOrRequestUrl: string, id: string, suffix = ""): string {
+	return new URL(
+		`/v1/responses/${encodeURIComponent(id)}${suffix}`,
+		resolveNotificationBaseUrl(baseUrlOrRequestUrl),
+	).toString();
+}
+
+function resolveResponseBilling(record: AsyncOperationRecord, meta: AsyncNotificationMeta, finished: boolean) {
+	const costNanos = toFiniteNumber(meta.costNanos ?? meta.cost_nanos);
+	const reservedNanos = toFiniteNumber(meta.reservedNanos ?? meta.reserved_nanos);
+	const charged = toBoolean(meta.charged);
+	const billed = Boolean(record.billedAt);
+	// A failed or cancelled response is still charged for the tokens the provider reports.
+	const settledNanos = billed ? (costNanos ?? 0) : null;
+	const usd = (nanos: number | null) => (nanos != null ? (nanos / 1e9).toFixed(2) : null);
+	return {
+		currency: "usd",
+		estimated_user_cost: usd(reservedNanos && reservedNanos > 0 ? reservedNanos : null),
+		settled_user_cost: usd(settledNanos),
+		state: billed
+			? (settledNanos && settledNanos > 0 ? "settled" : "void")
+			: finished || !reservedNanos
+				? "pending"
+				: "estimated",
+		billable: charged === true || (billed && settledNanos != null && settledNanos > 0),
+		total_nanos: billed ? settledNanos : null,
+		reserved_nanos: reservedNanos,
+		reservation_id: normalizeText(meta.reservationId ?? meta.reservation_id),
+		reservation_status: normalizeText(meta.reservationStatus ?? meta.reservation_status),
+		pricing_plan: normalizeText(meta.pricingPlan ?? meta.pricing_plan),
+		charge_reason: normalizeText(meta.billingReason ?? meta.billing_reason),
+		charged,
+		...(record.billedAt ? { billed_at: record.billedAt } : {}),
+	};
+}
+
+function buildResponseJobData(baseUrl: string, record: AsyncOperationRecord, meta: AsyncNotificationMeta) {
+	const status = toPublicResponseStatus(record.status);
+	const finished = status !== "queued" && status !== "in_progress";
+	const webhook = buildPublicAsyncWebhook("response", meta);
+	return {
+		id: record.internalId,
+		object: "response",
+		kind: "response",
+		status,
+		lifecycle_status: toAsyncLifecycleStatus(status),
+		progress: finished ? 100 : 0,
+		request_id: normalizeText(record.requestId),
+		native_id: normalizeText(record.nativeId),
+		session_id: normalizeText(record.sessionId),
+		app_id: normalizeText(record.appId),
+		provider: normalizeText(record.provider),
+		model: normalizeText(record.model) ?? normalizeText(meta.gatewayModel),
+		completion_window: normalizeText(meta.completionWindow ?? meta.completion_window),
+		polling_url: buildResponseUrl(baseUrl, record.internalId),
+		websocket_url: buildAsyncWebSocketUrl(baseUrl, "response", record.internalId),
+		cancel_url: finished ? null : buildResponseUrl(baseUrl, record.internalId, "/cancel"),
+		...(webhook ? { webhook } : {}),
+		key_source: normalizeText(meta.keySource ?? meta.key_source),
+		byok_key_id: normalizeText(meta.byokKeyId ?? meta.byok_key_id),
+		reservation_id: normalizeText(meta.reservationId ?? meta.reservation_id),
+		reservation_status: normalizeText(meta.reservationStatus ?? meta.reservation_status),
+		next_webhook_retry_at: normalizeIsoDate(meta.nextWebhookRetryAt ?? meta.next_webhook_retry_at),
+		last_webhook_dispatched_at: normalizeIsoDate(meta.lastWebhookDispatchedAt ?? meta.last_webhook_dispatched_at),
+		finalized_at: normalizeIsoDate(meta.finalizedAt ?? meta.finalized_at),
+		billing: resolveResponseBilling(record, meta, finished),
+		created_at: record.createdAt,
+		updated_at: record.updatedAt,
+	};
+}
+
 export async function buildAsyncNotificationData(args: {
 	baseUrl?: string | null;
 	record: AsyncOperationRecord;
@@ -1006,6 +1093,9 @@ export async function buildAsyncNotificationData(args: {
 	}
 	if (kind === "batch") {
 		return buildBatchJobData(baseUrl, args.record, meta, args.progress);
+	}
+	if (kind === "response") {
+		return buildResponseJobData(baseUrl, args.record, meta);
 	}
 	return null;
 }
@@ -1635,7 +1725,7 @@ export async function runAsyncWebhookRetriesJob(args?: {
 		}
 	};
 
-	for (const kind of ["video", "batch"] as const) {
+	for (const kind of ASYNC_NOTIFICATION_KINDS) {
 		for (let page = 0; page < maxPagesPerKind && dueDeliveries.length < maxDeliveries; page += 1) {
 			const records = await listAsyncOperations({
 				kind,

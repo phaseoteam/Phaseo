@@ -1,0 +1,287 @@
+---
+title: "November"
+description: "November 2026 product updates and model releases across Phaseo."
+"og:image": "https://phaseo.app/og/dynamic?title=November&description=November%202026%20product%20updates%20and%20model%20releases%20across%20Phaseo.&pathname=/docs/v1/changelog/2026-11"
+---
+
+import { ChangelogFilters } from "/snippets/changelog-filters.jsx";
+
+<ChangelogFilters labels={{"product":"Product","api":"API & SDKs","models":"Models"}} clearLabel="Clear" />
+
+<Update label="November 30, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Liquid AI: D1.3 Ultra](https://phaseo.app/models/liquid-ai/d1.3-ultra)
+
+</div>
+
+</Update>
+
+<Update label="November 28, 2026">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API & SDKs</p>
+
+- `POST /v1/decisions` takes `ranking` questions, which order the options best first or return the best `top_k`, on decision models that return choice probabilities; see [Make a decision](../api-reference/endpoint/decisions.mdx) ([#3830](https://github.com/phaseoteam/Phaseo/pull/3830)).
+
+</div>
+
+</Update>
+
+<Update label="November 20, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Base Labs: Bison-1](https://phaseo.app/models/baselabs/bison-1)
+- [Base Labs: Groundhog-1](https://phaseo.app/models/baselabs/groundhog-1)
+
+</div>
+
+</Update>
+
+<Update label="November 19, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Cloudflare: Clairic Flash](https://phaseo.app/models/cloudflare/clairic-flash)
+
+</div>
+
+</Update>
+
+<Update label="November 18, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Google: Gemini 4 Neon](https://phaseo.app/models/google/gemini-4-neon)
+
+</div>
+
+</Update>
+
+<Update label="November 17, 2026">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API & SDKs</p>
+
+- `@phaseo/cli` `0.4.0` prints lists as tables, shows input, output and cache-read prices in `phaseo pricing models`, and adds `phaseo pricing get <model>`; see [Phaseo CLI](../guides/integrations/phaseo-cli.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774), [#3780](https://github.com/phaseoteam/Phaseo/pull/3780)).
+- `@phaseo/cli` `0.4.0` adds commands for every `/v1` management route, including `spend-rules`, `budgets`, `byok`, `rate-limits` and `classifiers` ([#3312](https://github.com/phaseoteam/Phaseo/pull/3312), [#3323](https://github.com/phaseoteam/Phaseo/pull/3323)).
+- `phaseo mcp` runs the Phaseo MCP server for local agents with your `phaseo login`, read-only unless you pass `--manage` ([#3659](https://github.com/phaseoteam/Phaseo/pull/3659)).
+- Coding-agent setup, such as `phaseo codex`, asks you to approve its API key in the dashboard instead of creating it with your CLI sign-in ([#3584](https://github.com/phaseoteam/Phaseo/pull/3584)).
+- `GET /v1/pricing/models` returns each entry's `service_tier`; see [List model pricing](../api-reference/endpoint/pricing-models.mdx) ([#3774](https://github.com/phaseoteam/Phaseo/pull/3774)).
+- `GET /v1/analytics` returns provider names as Phaseo shows them, such as `Liquid AI` ([#3777](https://github.com/phaseoteam/Phaseo/pull/3777)).
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [OpenAI: GPT-6.2 Astra](https://phaseo.app/models/openai/gpt-6.2-astra)
+- [OpenAI: GPT-6.2 Sol](https://phaseo.app/models/openai/gpt-6.2-sol)
+- [OpenAI: GPT-6.2 Astra Pro](https://phaseo.app/models/openai/gpt-6.2-astra-pro)
+- [OpenAI: GPT-6.2 Sol Pro](https://phaseo.app/models/openai/gpt-6.2-sol-pro)
+- [Meta: Muse Spark Open](https://phaseo.app/models/meta/muse-spark-open)
+- [dealign.ai: DeepSeek V4.1 Flash 1017 Uncensored](https://phaseo.app/models/dealignai/deepseek-v4.1-flash-1017-uncensored)
+- [dealign.ai: GLM 5.3 Flash Uncensored](https://phaseo.app/models/dealignai/glm-5.3-flash-uncensored)
+
+</div>
+
+</Update>
+
+<Update label="November 16, 2026">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API & SDKs</p>
+
+- `POST /v1/decisions` takes audio clips plus text, number, date, span, box and multi-choice questions on `liquid-ai/d1.2` and `liquid-ai/d1.2-ultra`; see [Make a decision](../api-reference/endpoint/decisions.mdx) ([#3758](https://github.com/phaseoteam/Phaseo/pull/3758)).
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Qwen: Qwen 4 Max](https://phaseo.app/models/qwen/qwen4-max)
+- [Liquid AI: D1](https://phaseo.app/models/liquid-ai/d1)
+- [Liquid AI: D1.1](https://phaseo.app/models/liquid-ai/d1.1)
+- [Liquid AI: D1 Ultra](https://phaseo.app/models/liquid-ai/d1-ultra)
+- [Liquid AI: D1.2](https://phaseo.app/models/liquid-ai/d1.2)
+- [Liquid AI: D1.2 Ultra](https://phaseo.app/models/liquid-ai/d1.2-ultra)
+
+</div>
+
+</Update>
+
+<Update label="November 12, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Google: Gemini 4 Hydrogen](https://phaseo.app/models/google/gemini-4-hydrogen)
+
+</div>
+
+</Update>
+
+<Update label="November 11, 2026">
+
+<div data-changelog-category="product">
+
+<p className="changelog-category">Product</p>
+
+- **Beta:** Realtime voice is now available to every user in [Chat → Realtime](https://phaseo.app/chat/realtime), with voice models from OpenAI, Google, xAI and ElevenLabs; see [Realtime voice in Chat](https://phaseo.app/blog/realtime-voice-in-chat) ([#3675](https://github.com/phaseoteam/Phaseo/pull/3675)).
+
+</div>
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API & SDKs</p>
+
+- `POST /v1/decisions` accepts up to 1,000 questions on `google/gemini-decision-1`; other models default to 128 and some accept fewer, and a request over a model's limit returns `400`; see [Make a decision](../api-reference/endpoint/decisions.mdx) ([#3682](https://github.com/phaseoteam/Phaseo/pull/3682)).
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+- [Google: Gemini Decision 1](https://phaseo.app/models/google/gemini-decision-1)
+- [ElevenLabs: Scribe V3](https://phaseo.app/models/eleven-labs/scribe-v3)
+- [ElevenLabs: Scribe V3 Live](https://phaseo.app/models/eleven-labs/scribe-v3-live)
+
+</div>
+
+</Update>
+
+<Update label="November 10, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+![Gemini 4 Carbon model release artwork](../../images/model-releases/2026-11-10--google--gemini-4-carbon.png)
+
+- [Google: Gemini 4 Carbon](https://phaseo.app/models/google/gemini-4-carbon)
+- [MiniMax: MiniMax H3-Image](https://phaseo.app/models/minimax/minimax-h3-image)
+- [MiniMax: MiniMax H3-Image Highspeed](https://phaseo.app/models/minimax/minimax-h3-image-highspeed)
+
+</div>
+
+</Update>
+
+<Update label="November 9, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+![Claude Fable 5.2 model release artwork](../../images/model-releases/2026-11-09--anthropic--claude-fable-5.2.png)
+
+- [Anthropic: Claude Fable 5.2](https://phaseo.app/models/anthropic/claude-fable-5.2)
+- [Parallel: Decisions Fast](https://phaseo.app/models/parallel/decisions-fast)
+- [Meta: Muse Ember 1.0](https://phaseo.app/models/meta/muse-ember-1.0)
+
+</div>
+
+</Update>
+
+<Update label="November 5, 2026">
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API & SDKs</p>
+
+- GPT Image 2.6 requests accept `complexity`, animated GIF output, SVG output written by the OpenAI model named in `svg.model`, and `markup`-guided edits; see [Generate an image](../api-reference/endpoint/images-generations.mdx) ([#3571](https://github.com/phaseoteam/Phaseo/pull/3571)).
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+![Inkling 2 Small model release artwork](../../images/model-releases/2026-11-05--thinking-machines--inkling-2-small.png)
+
+- [Thinking Machines: Inkling 2 Small](https://phaseo.app/models/thinking-machines/inkling-2-small)
+- [Google: Gemini Omni 1.2 Flash](https://phaseo.app/models/google/gemini-omni-1.2-flash)
+
+</div>
+
+</Update>
+
+<Update label="November 4, 2026">
+
+<div data-changelog-category="product">
+
+<p className="changelog-category">Product</p>
+
+- Rankings adds a [Decisions](https://phaseo.app/rankings/decisions) page that ranks decision models by token volume, and text rankings no longer count decision requests ([#3527](https://github.com/phaseoteam/Phaseo/pull/3527)).
+
+</div>
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+![GPT Image 2.6 model release artwork](../../images/model-releases/2026-11-04--openai--gpt-image-2.6.png)
+
+- [OpenAI: GPT Image 2.6 Flare](https://phaseo.app/models/openai/gpt-image-2.6-flare)
+- [OpenAI: GPT Image 2.6 Sunburst](https://phaseo.app/models/openai/gpt-image-2.6-sunburst)
+- [Ricursive Intelligence: Ripple 65B Preview](https://phaseo.app/models/ricursive/ripple-65b-preview)
+- [OpenAI: GPT-6.1 Terra Pro](https://phaseo.app/models/openai/gpt-6.1-terra-pro)
+- [Cohere: Rerank 5 Fast](https://phaseo.app/models/cohere/rerank-v5.0-fast)
+- [Cohere: Rerank 5 Pro](https://phaseo.app/models/cohere/rerank-v5.0-pro)
+- [Morph: Reflex](https://phaseo.app/models/morph/reflex)
+
+</div>
+
+</Update>
+
+<Update label="November 3, 2026">
+
+<div data-changelog-category="product">
+
+<p className="changelog-category">Product</p>
+
+- Model pages count tool-call and structured-output success only from replies Phaseo checked; before, failed requests counted as valid JSON and hours without data showed 100% ([#3475](https://github.com/phaseoteam/Phaseo/pull/3475)).
+- Output speed on model pages leaves out hidden reasoning done before the answer and shows no value when the answer arrives in one piece; see [Measure Pricing and Performance](../exploring/pricing-performance.mdx) ([#3465](https://github.com/phaseoteam/Phaseo/pull/3465), [#3476](https://github.com/phaseoteam/Phaseo/pull/3476)).
+
+</div>
+
+<div data-changelog-category="api">
+
+<p className="changelog-category">API & SDKs</p>
+
+- Streamed Google AI Studio requests to Gemini 2.5, 3 and 3.1 text models, Gemini 3.5 to 3.8 Flash and Gemma 4 now arrive token by token, not all at once ([#3483](https://github.com/phaseoteam/Phaseo/pull/3483)).
+
+</div>
+
+</Update>
+
+<Update label="November 2, 2026">
+
+<div data-changelog-category="models">
+
+<p className="changelog-category">Models</p>
+
+![GLM 5.3 FlashX Legal model release artwork](../../images/model-releases/2026-11-02--z-ai--glm-5.3-flashx-legal.png)
+
+- [z.AI: GLM 5.3 FlashX Legal](https://phaseo.app/models/z-ai/glm-5.3-flashx-legal)
+- [Meituan: LongCat 2.5](https://phaseo.app/models/meituan/longcat-2.5)
+
+</div>
+
+</Update>

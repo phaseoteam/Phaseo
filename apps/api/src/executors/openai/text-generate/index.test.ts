@@ -50,6 +50,22 @@ afterAll(() => {
 });
 
 describe("openai text executor HTTP mode", () => {
+	it("requires an eligible customer key and routes GPT-6.2 Cyber through Responses", async () => {
+		const args = buildArgs({ model: "openai/gpt-6.2-cyber" });
+		args.protocol = "openai.chat.completions";
+		args.providerModelSlug = "gpt-6.2-cyber";
+		const mock = installFetchMock([{
+			match: url => url === "https://api.openai.com/v1/responses",
+			response: jsonResponse({ id: "resp_cyber", status: "completed", output: [] }),
+		}]);
+		try {
+			expect((await executor(args)).upstream.status).toBe(403);
+			expect(mock.calls).toHaveLength(0);
+			args.byokMeta = [{ key: "customer-key", id: "test" } as any];
+			await executor(args);
+			expect(mock.calls[0].bodyJson).toMatchObject({ model: "gpt-6.2-cyber", access_programs: { cyber: "daybreak_red" } });
+		} finally { mock.restore(); }
+	});
 	it("uses HTTP responses endpoint for OpenAI even when websocket beta flag is set", async () => {
 		const mock = installFetchMock([{
 			match: (url) => url === "https://api.openai.com/v1/responses",
@@ -976,6 +992,100 @@ describe("openai text executor HTTP mode", () => {
 			effort: "max",
 			mode: "pro",
 		});
+	});
+
+	it.each(["gpt-6.2-sol", "gpt-6.2-astra"])("routes %s-pro through Responses with pro reasoning and keeps max effort", async (base) => {
+		const mock = installFetchMock([{
+			match: (url) => url === "https://api.openai.com/v1/responses",
+			response: jsonResponse({
+				id: `resp_${base}_pro`,
+				object: "response",
+				created_at: Math.floor(Date.now() / 1000),
+				model: base,
+				status: "completed",
+				output: [{
+					type: "message",
+					role: "assistant",
+					content: [{ type: "output_text", text: "ok" }],
+				}],
+				usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
+			}, { status: 200 }),
+		}]);
+
+		const result = await executor({
+			...buildArgs({
+				model: `openai/${base}-pro`,
+				reasoning: { effort: "max" },
+			}),
+			providerModelSlug: `${base}-pro`,
+			capabilityParams: {
+				request: {
+					allowlist: ["reasoning.effort", "reasoning.mode", "max_tokens"],
+				},
+			},
+		});
+		mock.restore();
+
+		expect(result.kind).toBe("completed");
+		expect(mock.calls).toHaveLength(1);
+		expect(mock.calls[0]?.bodyJson?.model).toBe(base);
+		expect(mock.calls[0]?.bodyJson?.reasoning).toMatchObject({
+			effort: "max",
+			mode: "pro",
+		});
+	});
+
+	it.each([
+		["gpt-6.2-sol-pro", "gpt-6.2-sol"],
+		["gpt-6.1-sol-pro", "gpt-6.1-sol"],
+	])("keeps pro mode for %s when the allowlist omits reasoning.mode", async (proModel, base) => {
+		const mock = installFetchMock([{
+			match: (url) => url === "https://api.openai.com/v1/responses",
+			response: jsonResponse({
+				id: "resp_pro_allowlist",
+				object: "response",
+				created_at: Math.floor(Date.now() / 1000),
+				model: base,
+				status: "completed",
+				output: [],
+				usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
+			}, { status: 200 }),
+		}]);
+
+		await executor({
+			...buildArgs({ model: `openai/${proModel}`, reasoning: { effort: "high" } }),
+			providerModelSlug: proModel,
+			capabilityParams: { request: { allowlist: ["reasoning.effort", "max_tokens"] } },
+		});
+		mock.restore();
+
+		expect(mock.calls[0]?.bodyJson?.model).toBe(base);
+		expect(mock.calls[0]?.bodyJson?.reasoning).toMatchObject({ effort: "high", mode: "pro" });
+	});
+
+	it.each(["gpt-6.2-sol", "gpt-6.2-astra"])("keeps xhigh effort for %s and lifts none to low", async (model) => {
+		const responseBody = {
+			id: "resp_62_effort",
+			object: "response",
+			created_at: Math.floor(Date.now() / 1000),
+			model,
+			status: "completed",
+			output: [],
+			usage: { input_tokens: 2, output_tokens: 1, total_tokens: 3 },
+		};
+		for (const [requested, sent] of [["xhigh", "xhigh"], ["none", "low"]] as const) {
+			const mock = installFetchMock([{
+				match: (url) => url === "https://api.openai.com/v1/responses",
+				response: jsonResponse(responseBody, { status: 200 }),
+			}]);
+			await executor({
+				...buildArgs({ model: `openai/${model}`, reasoning: { effort: requested } }),
+				providerModelSlug: model,
+			});
+			mock.restore();
+			expect(mock.calls[0]?.bodyJson?.model).toBe(model);
+			expect(mock.calls[0]?.bodyJson?.reasoning).toMatchObject({ effort: sent });
+		}
 	});
 
 	it("routes GPT-6.1 Sol Pro through Responses with pro reasoning", async () => {

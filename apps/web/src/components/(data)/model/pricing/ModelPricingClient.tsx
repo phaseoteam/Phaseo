@@ -1,6 +1,7 @@
 import { formatLatency, formatTps } from "@phaseo/app-kit/format";
-import { currentCatalogDataPolicy } from "@/lib/providers/catalogDataPolicy";
+import { currentCatalogDataPolicy, resolveRouteContract } from "@/lib/providers/catalogDataPolicy";
 import { GroupedInputPrice } from "./GroupedInputPrice";
+import { RoutingExplanation, RoutingShareCell, routingShares } from "./ModelRoutingShare";
 
 import React, {
     useCallback,
@@ -93,15 +94,17 @@ import type {
 	PricingRuntimeStatsMap as ProviderRuntimeStatsMap,
 } from "./pricingRuntimeStats";
 import type { ProviderRoutingStatusMap } from "@/lib/fetchers/models/getModelProviderRoutingHealth";
+import { backgroundWindowHours, isAsynchronousServiceTier } from "@/lib/models/backgroundWindows";
 import ProviderCard, {
 	getPricingPlanTranslationKey,
+	getPricingPlanTranslationValues,
 	getProviderTableDiscountBadge,
 	UptimeKey,
 } from "@/components/(data)/model/pricing/ProviderCard";
 import ProviderInfoHoverIcons from "@/components/(data)/model/ProviderInfoHoverIcons";
 import { ProviderRouteName } from "./ProviderRouteName";
 import { ProviderRouteSeparator } from "./ProviderRouteSeparator";
-import { getProviderListingCategory, isProviderRouteVariant } from "./providerRoutePresentation";
+import { getProviderListingCategory, isExternalListing, isProviderRouteVariant } from "./providerRoutePresentation";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/lib/utils";
 import { normalizeProviderPromptTrainingPolicy } from "@/lib/providers/promptTrainingPolicy";
@@ -131,6 +134,7 @@ import ModelPercentileSelect, {
 	type ModelPercentile,
 } from "@/components/(data)/models/ModelPercentileSelect";
 import { publishProviderView } from "@/components/(data)/model/pricing/providerViewSync";
+import { getProviderServiceTierLabel } from "@/components/(data)/model/pricing/providerServiceTierLabel";
 import {
 	MOBILE_NAME_CELL,
 	MOBILE_ROW,
@@ -170,6 +174,7 @@ export function resolveRuntimeStatsPercentileAfterError(
 
 type StaticSortOption =
     | "provider"
+    | "share"
     | "input"
     | "output"
     | "cache_read"
@@ -198,6 +203,7 @@ type WorkspacePrivacySettings = {
     accountProviderRestrictionProviderIds?: string[];
 };
 const DEFAULT_SORT_DIRECTIONS: Record<StaticSortOption, SortDirection> = {
+    share: "desc",
     provider: "asc",
     input: "asc",
     output: "asc",
@@ -380,6 +386,7 @@ function parseSortOption(value: string | null): SortOption {
     if (value === "throughput") return "throughput";
     if (value === "latency") return "latency";
     if (value === "uptime") return "uptime";
+    if (value === "share") return "share";
     return "default";
 }
 
@@ -610,7 +617,15 @@ function ProviderServiceTierInfoIcons({
 	const format = useDisplayFormatters();
 	const providerModels = getProviderModelScopeForPlan(provider, plan);
 	const planKey = getPricingPlanTranslationKey(plan);
-	const planLabel = planKey ? tQuickstart(planKey as never) : formatServiceTierLabel(plan);
+	const genericPlanLabel = planKey
+		? tQuickstart(planKey as never, getPricingPlanTranslationValues(plan) as never)
+		: formatServiceTierLabel(plan);
+	const providerPlanLabel = getProviderServiceTierLabel(provider.provider.service_tier_labels, plan);
+	// "Highspeed (Fast)": the provider's own name, then ours for the same tier.
+	const planLabel =
+		providerPlanLabel && providerPlanLabel.toLowerCase() !== genericPlanLabel.toLowerCase()
+			? `${providerPlanLabel} (${genericPlanLabel})`
+			: (providerPlanLabel ?? genericPlanLabel);
 	const endsOn = getEarliestEffectiveTo(providerModels, pricingTimeMs);
 	const statusKey = chooseGatewayStatus(
 		providerModels.map((providerModel) =>
@@ -636,8 +651,10 @@ function ProviderServiceTierInfoIcons({
 	const dataPolicy = (policies.length > 0 ? policies : [null]).map((policy) => ({
 		tier: policy?.tier ?? provider.provider.data_policy_tier ?? null,
 		confidence: policy?.confidence ?? provider.provider.data_policy_confidence ?? null,
-		contractMode: provider.provider.data_policy_contract_mode ?? null,
-		contractNotes: provider.provider.data_policy_contract_notes ?? null,
+		...resolveRouteContract(policy, {
+			contractMode: provider.provider.data_policy_contract_mode,
+			contractNotes: provider.provider.data_policy_contract_notes,
+		}),
 		notes: policy?.reason ?? provider.provider.prompt_training_notes ?? null,
 		sourceUrl: policy?.evidenceUrl ?? provider.provider.prompt_training_source_url ?? null,
 		promptTrainingPolicy: getProviderPromptTrainingPolicy(provider, plan),
@@ -653,7 +670,7 @@ function ProviderServiceTierInfoIcons({
 				planLabel={planLabel}
 				endsOn={statusKey === "active" && endsOn ? format.calendarDate(endsOn) : null}
 			/>
-			<ProviderInfoHoverIcons
+			{isExternalListing(provider) ? null : <ProviderInfoHoverIcons
 				providerId={provider.provider.api_provider_id}
 				providerModelSlugs={providerModels.map((providerModel) => providerModel.provider_model_slug)}
 				apiModelIds={providerModels.map((providerModel) => providerModel.model_id)}
@@ -670,12 +687,13 @@ function ProviderServiceTierInfoIcons({
 				]}
 				showQuantizationTrigger={false}
 				showModelMappingTrigger={false}
-			/>
+			/>}
 		</div>
 	);
 }
 
 function ProviderServiceTierRow({
+	routingShare,
 	provider,
 	plan,
 	pricingTimeMs,
@@ -685,6 +703,7 @@ function ProviderServiceTierRow({
 	runtimeStats,
 	showDisclosureGutter,
 }: {
+	routingShare?: number | null;
 	provider: ProviderPricing;
 	plan: string;
 	pricingTimeMs: number;
@@ -724,39 +743,47 @@ function ProviderServiceTierRow({
 	};
 
 	return (
+		// The whole row opens the tier for pointer users. Keyboard and screen
+		// reader users get one real button, because the row also contains links
+		// and help buttons that cannot sit inside a button (WCAG 4.1.2).
 		<TableRow
-			role="button"
-			tabIndex={0}
-			aria-pressed={isActive}
-			aria-label={`Open ${providerName} ${formatServiceTierLabel(plan)} service tier`}
-			onClick={openTier}
-			onKeyDown={(event) => {
-				if (event.key !== "Enter" && event.key !== " ") return;
-				event.preventDefault();
+			onClick={(event) => {
+				// The row isn't focusable, so a keyboard click (detail 0) here came from a help
+				// button inside it, such as the input price or tier help. That should only show its tip.
+				if (event.detail === 0 && event.target !== event.currentTarget) return;
 				openTier();
 			}}
 			className={cn(
-				"group cursor-pointer hover:bg-zinc-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-zinc-900/30",
+				"group cursor-pointer hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30",
 				isActive && "bg-primary/[0.06]",
 				MOBILE_ROW,
 			)}
 		>
-			<TableCell className={cn("relative min-w-[280px] py-1 pl-3 pr-2", MOBILE_NAME_CELL)}>
+			<TableCell className={cn("relative py-1 pl-3 pr-2", routingShare === undefined ? "min-w-[280px]" : "min-w-60", MOBILE_NAME_CELL)}>
 				{isActive ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" /> : null}
 				<div className="flex items-center gap-1.5 whitespace-nowrap">
-					{showDisclosureGutter ? <span aria-hidden="true" className="size-5 shrink-0 max-sm:hidden" /> : null}
+					{showDisclosureGutter ? <span aria-hidden="true" className="size-6 shrink-0 max-sm:hidden" /> : null}
 					<span className="inline-flex w-max shrink-0 items-center gap-2.5 font-semibold text-foreground max-sm:w-auto max-sm:shrink max-sm:flex-wrap">
-						<span className="relative flex size-6 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 bg-background transition-colors group-hover:border-zinc-300 dark:border-zinc-800 dark:group-hover:border-zinc-700">
+						<button
+							type="button"
+							aria-pressed={isActive}
+							aria-label={`Open ${providerName} ${getProviderServiceTierLabel(provider.provider.service_tier_labels, plan) ?? formatServiceTierLabel(plan)} service tier`}
+							onClick={(event) => {
+								event.stopPropagation();
+								openTier();
+							}}
+							className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border border-zinc-200/80 bg-background transition-colors group-hover:border-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-zinc-800 dark:group-hover:border-zinc-700"
+						>
 							<span className="relative size-3.5">
 								<Logo
 									id={logoProviderId}
-									alt={`${providerName} logo`}
+									alt=""
 									className="object-contain"
 									fill
 									sizes="18px"
 								/>
 							</span>
-						</span>
+						</button>
 						<ProviderRouteName provider={provider.provider} plan={plan} showTierHelp />
 						<ProviderServiceTierInfoIcons provider={provider} plan={plan} pricingTimeMs={pricingTimeMs} />
 						{discountBadge ? (
@@ -767,6 +794,7 @@ function ProviderServiceTierRow({
 					</span>
 				</div>
 			</TableCell>
+			<RoutingShareCell share={routingShare} />
 			{priceColumns.map((column) => (
 				<TableCell
 					key={column.key}
@@ -783,13 +811,13 @@ function ProviderServiceTierRow({
 				</TableCell>
 			))}
 			<TableCell data-label={tProvider("latency")} className={cn("py-1 pl-2 pr-4 text-right tabular-nums whitespace-nowrap", MOBILE_STAT_CELL, MOBILE_PERF_ROW_START, MOBILE_PERF_ORDER)}>
-				{plan === "batch" ? "--" : formatTierLatency(runtimeStats?.latencyMs30m)}
+				{isAsynchronousServiceTier(plan) ? "--" : formatTierLatency(runtimeStats?.latencyMs30m)}
 			</TableCell>
 			<TableCell data-label={tProvider("throughput")} className={cn("py-1 pl-2 pr-4 text-right tabular-nums whitespace-nowrap", MOBILE_STAT_CELL, MOBILE_PERF_ORDER)}>
-				{plan === "batch" ? "--" : formatTierThroughput(runtimeStats?.throughput30m)}
+				{isAsynchronousServiceTier(plan) ? "--" : formatTierThroughput(runtimeStats?.throughput30m)}
 			</TableCell>
 			<TableCell data-label={tProvider("uptime")} className={cn("py-1 pl-2 pr-4 text-right tabular-nums whitespace-nowrap", MOBILE_STAT_CELL, MOBILE_PERF_ORDER)}>
-				{plan === "batch" ? "--" : formatTierUptime(runtimeStats)}
+				{isAsynchronousServiceTier(plan) ? "--" : formatTierUptime(runtimeStats)}
 			</TableCell>
 		</TableRow>
 	);
@@ -835,9 +863,10 @@ export default function ModelPricingClient({
 }) {
 	const tProvider = useTranslations("Catalogue.modelDetail.providerTable");
 	const tSortState = useTranslations("Common.ui.finalSharedCopy");
+	const tShare = useTranslations("Catalogue.modelDetail.routingShare");
 	const tPricingEmpty = useTranslations("Catalogue.modelDetail.emptyStates");
     const pricingTimeMs = usePricingClock(initialPricingTimeMs);
-	const pricingPath = `/api/_web/models/${encodeURIComponent(modelId)}/pricing` as const;
+	const pricingPath = `/api/_web/models/${encodeURIComponent(modelId)}/pricing?include_external=true` as const;
 	const pricingQuery = useQuery<ProviderPricing[]>({
 		queryKey: webQueryKeys.public.modelPricing(modelId),
 		queryFn: async ({ signal }) => {
@@ -920,19 +949,20 @@ export default function ModelPricingClient({
         (provider) =>
             provider.provider_models.length > 0 || provider.pricing_rules.length > 0
     );
+    // Refresh against the same source IDs as SSR, before the table merges sibling offers.
     const providerIds = useMemo(
-        () => displayProviders.map((provider) => provider.provider.api_provider_id),
-        [displayProviders],
+        () => providers.map((provider) => provider.provider.api_provider_id),
+        [providers],
     );
     const modelAliases = useMemo(
         () =>
-            displayProviders.flatMap((provider) =>
+            providers.flatMap((provider) =>
                 provider.provider_models.flatMap((providerModel) => [
                     providerModel.model_id,
                     providerModel.provider_model_slug ?? "",
                 ]),
             ),
-        [displayProviders],
+        [providers],
     );
 	const successfulPercentileRef = useRef<ModelPercentile>(
 		DEFAULT_MODEL_PERCENTILE,
@@ -969,6 +999,9 @@ export default function ModelPricingClient({
 			5_000,
 	});
 	const liveRuntimeStats = runtimeStatsQuery.data ?? runtimeStats;
+	const shareFor = useMemo(() => refreshPricing && !internalOnly
+		? routingShares(providers, displayProviders, liveRuntimeStats)
+		: null, [refreshPricing, internalOnly, providers, displayProviders, liveRuntimeStats]);
 	const isLoadingPercentile = runtimeStatsQuery.isFetching;
 	useEffect(() => {
 		if (
@@ -1364,7 +1397,10 @@ export default function ModelPricingClient({
 			if (plan === "ultrafast") return 2;
 			if (plan === "flex") return 3;
 			if (plan === "batch") return 4;
-			return 5;
+			// Background windows follow Batch, shortest window first.
+			const windowHours = backgroundWindowHours(plan);
+			if (windowHours != null) return 5 + windowHours / 1000;
+			return 6;
 		};
 		const offeringName = (offering: ProviderOffering) =>
 			getProviderServiceTierDisplayName(offering.provider);
@@ -1398,6 +1434,13 @@ export default function ModelPricingClient({
 			if (sort === "provider") {
 				return sortDirection === "asc" ? fallback : -fallback;
 			}
+			if (sort === "share") {
+				return metricCompare(
+					shareFor?.(a.provider.provider.api_provider_id, a.plan) ?? null,
+					shareFor?.(b.provider.provider.api_provider_id, b.plan) ?? null,
+					fallback,
+				);
+			}
 			const aStats = getProviderRuntimeStats(
 				liveRuntimeStats,
 				a.provider.provider.api_provider_id,
@@ -1410,22 +1453,22 @@ export default function ModelPricingClient({
 			);
 			if (sort === "latency") {
 				return metricCompare(
-					a.plan === "batch" ? null : finitePositive(aStats?.latencyMs30m),
-					b.plan === "batch" ? null : finitePositive(bStats?.latencyMs30m),
+					isAsynchronousServiceTier(a.plan) ? null : finitePositive(aStats?.latencyMs30m),
+					isAsynchronousServiceTier(b.plan) ? null : finitePositive(bStats?.latencyMs30m),
 					fallback,
 				);
 			}
 			if (sort === "throughput") {
 				return metricCompare(
-					a.plan === "batch" ? null : finitePositive(aStats?.throughput30m),
-					b.plan === "batch" ? null : finitePositive(bStats?.throughput30m),
+					isAsynchronousServiceTier(a.plan) ? null : finitePositive(aStats?.throughput30m),
+					isAsynchronousServiceTier(b.plan) ? null : finitePositive(bStats?.throughput30m),
 					fallback,
 				);
 			}
 			if (sort === "uptime") {
 				return metricCompare(
-					a.plan === "batch" ? null : getDisplayedProviderUptime(aStats),
-					b.plan === "batch" ? null : getDisplayedProviderUptime(bStats),
+					isAsynchronousServiceTier(a.plan) ? null : getDisplayedProviderUptime(aStats),
+					isAsynchronousServiceTier(b.plan) ? null : getDisplayedProviderUptime(bStats),
 					fallback,
 				);
 			}
@@ -1438,7 +1481,7 @@ export default function ModelPricingClient({
 				fallback,
 			);
 		});
-	}, [liveRuntimeStats, pricingTimeMs, privacyFilter, requestedProviderId, sort, sortDirection, visibleProviders, workspacePrivacySettings]);
+	}, [liveRuntimeStats, pricingTimeMs, privacyFilter, requestedProviderId, shareFor, sort, sortDirection, visibleProviders, workspacePrivacySettings]);
 	const isGroupedProviderView = sort === "default";
 	const { displayedOfferings, firstVariantIndex, firstExternalIndex } = useMemo(() => {
 		const primaryOfferings = new Map(
@@ -1479,13 +1522,13 @@ export default function ModelPricingClient({
 		);
 		return buildProviderTablePriceColumns(sectionsByOffering).map((column) => ({
 			...column,
+			label: column.usage ? tProvider("usagePriceColumn") : column.label,
 			sort: `price:${column.key}` as PriceColumnSortOption,
 		}));
-	}, [visibleOfferings, pricingTimeMs]);
+	}, [visibleOfferings, pricingTimeMs, tProvider]);
 	const providerTableMinWidth = 696 + visiblePriceColumns.length * 112;
+	const tableColumnCount = visiblePriceColumns.length + (shareFor ? 5 : 4);
     const providerTableViewportRef = useRef<HTMLDivElement>(null);
-    const [providerTableOverflows, setProviderTableOverflows] = useState<boolean | null>(null);
-    const [providerTableThumbWidth, setProviderTableThumbWidth] = useState<number | null>(null);
 
     useLayoutEffect(() => {
         const viewport = providerTableViewportRef.current;
@@ -1498,12 +1541,12 @@ export default function ModelPricingClient({
                 next && viewport.scrollWidth > 0
                     ? Math.max(40, (viewport.clientWidth * viewport.clientWidth) / viewport.scrollWidth)
                     : null;
-            setProviderTableOverflows((current) =>
-                current === next ? current : next
-            );
-            setProviderTableThumbWidth((current) =>
-                current === nextThumbWidth ? current : nextThumbWidth
-            );
+            // Written straight to the scroll area, not held in state: both change as the page
+            // resizes, and re-rendering this component re-renders every provider row.
+            const scrollArea = viewport.closest<HTMLElement>("[data-slot=\"scroll-area\"]");
+            if (scrollArea) scrollArea.dataset.overflows = String(next);
+            if (nextThumbWidth) scrollArea?.style.setProperty("--provider-table-scrollbar-thumb-width", `${nextThumbWidth}px`);
+            else scrollArea?.style.removeProperty("--provider-table-scrollbar-thumb-width");
         };
         const measure = () => {
             if (frame) window.cancelAnimationFrame(frame);
@@ -1645,7 +1688,7 @@ export default function ModelPricingClient({
 		const labelNode = (
 			<span
 				className={cn(
-					option === "uptime" &&
+					(option === "uptime" || option === "share") &&
 						"underline decoration-dotted underline-offset-4",
 				)}
 			>
@@ -1663,12 +1706,17 @@ export default function ModelPricingClient({
             <ChevronsUpDown className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         );
 		const wrapHeader = (button: React.ReactElement) => {
-			if (option !== "uptime") return button;
+			if (option !== "uptime" && option !== "share") return button;
 			return (
 				<HoverCard openDelay={120} closeDelay={80}>
 					<HoverCardTrigger asChild openOnTap={false}>{button}</HoverCardTrigger>
 					<HoverCardContent align="end" className="w-72 space-y-2.5 text-left font-normal">
-						<UptimeHeaderHoverContent />
+						{option === "share" ? (
+							<>
+								<HoverCardHeader title={tShare("window")} />
+								<HoverCardNote>{tShare("scope")}</HoverCardNote>
+							</>
+						) : <UptimeHeaderHoverContent />}
 					</HoverCardContent>
 				</HoverCard>
 			);
@@ -1683,7 +1731,7 @@ export default function ModelPricingClient({
                         "group inline-flex w-full items-center gap-1.5 text-left text-xs font-medium transition-colors hover:text-foreground justify-start",
                         isActive ? "text-foreground" : "text-muted-foreground"
                     )}
-                    aria-label={tProvider("sortBy", { metric: label })}
+                    aria-label={`${label}${subLabel ? ` ${subLabel}` : ""}, ${tProvider("sortBy", { metric: label })}`}
                 >
                     {labelNode}
                     {icon}
@@ -1699,7 +1747,7 @@ export default function ModelPricingClient({
                     "group inline-flex w-full items-center justify-end gap-1.5 text-right text-xs font-medium transition-colors hover:text-foreground",
                     isActive ? "text-foreground" : "text-muted-foreground"
                 )}
-                aria-label={tProvider("sortBy", { metric: label })}
+                aria-label={`${label}${subLabel ? ` ${subLabel}` : ""}, ${tProvider("sortBy", { metric: label })}`}
             >
                 {icon}
                 {labelNode}
@@ -1721,6 +1769,7 @@ export default function ModelPricingClient({
 	// The active metric shows an arrow for the current direction.
 	const mobileSortPriceKeys = getMobilePriceColumnKeys(visiblePriceColumns);
 	const mobileSortOptions: Array<{ option: Exclude<SortOption, "default">; label: string }> = [
+		...(shareFor ? [{ option: "share" as const, label: tShare("title") }] : []),
 		...mobileSortPriceKeys
 			.map((key) => visiblePriceColumns.find((column) => column.key === key))
 			.filter((column): column is (typeof visiblePriceColumns)[number] => Boolean(column))
@@ -1808,7 +1857,7 @@ export default function ModelPricingClient({
                                 <Filter className="size-3.5" />
                                 {tProvider("filterButton")}
                                 {activeFilterCount > 0 ? (
-                                    <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">
+                                    <span className="rounded-[4px] bg-primary/10 px-1.5 text-[10px] font-semibold text-primary">
                                         {activeFilterCount}
                                     </span>
                                 ) : null}
@@ -1943,36 +1992,28 @@ export default function ModelPricingClient({
             <section className="space-y-4">
                 {visibleOfferings.length > 0 ? (
                     <div className="space-y-2">
+                        {shareFor ? <RoutingExplanation /> : null}
                         <div className="overflow-hidden rounded-md border border-zinc-200/80 bg-background dark:border-zinc-800">
                             <ScrollArea
                                 className={cn(
-                                    "w-full",
-                                    providerTableOverflows === true
-                                        ? "[&_[data-orientation=horizontal]]:h-2 [&_[data-orientation=horizontal]]:border-t-0 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:min-w-[var(--provider-table-scrollbar-thumb-width,2.5rem)] [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 [&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 dark:focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90"
-                                        : "[&_[data-orientation=horizontal]]:hidden"
-                                )}
+                                    "w-full", "data-[overflows=true]:[&_[data-orientation=horizontal]]:h-2 data-[overflows=true]:[&_[data-orientation=horizontal]]:border-t-0 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:min-w-[var(--provider-table-scrollbar-thumb-width,2.5rem)] data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/70 data-[overflows=true]:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:transition-colors data-[overflows=true]:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-500/80 data-[overflows=true]:dark:hover:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 data-[overflows=true]:dark:focus-within:[&_[data-orientation=horizontal]_[data-slot=scroll-area-thumb]]:bg-zinc-400/90 data-[overflows=true]:[&_[data-slot=scroll-area-viewport]]:pb-1.5 not-data-[overflows=true]:[&_[data-orientation=horizontal]]:hidden")}
                                 keepScrollbarMounted
                                 scrollBarOrientation="horizontal"
-                                style={
-                                    providerTableThumbWidth
-                                        ? ({
-                                              "--provider-table-scrollbar-thumb-width": `${providerTableThumbWidth}px`,
-                                          } as React.CSSProperties)
-                                        : undefined
-                                }
-                                viewportClassName={providerTableOverflows === true ? "pb-1.5" : undefined}
                                 viewportRef={providerTableViewportRef}
                             >
 								<Table
 									className={cn(
 										"table-auto sm:min-w-[var(--provider-table-min-width)] lg:min-w-full",
+										// Let the metrics size to their content so Share doesn't push Uptime off screen.
+										shareFor && "sm:[&_:is(th,td):not(:first-child)]:px-1 sm:[&_:is(th,td):last-child]:pr-3 sm:[&_th:not(:first-child)]:min-w-0 sm:[&_:is(col,th):not(:first-child)]:w-auto sm:[&_th_button]:gap-0.5",
 										MOBILE_TABLE_BLOCK,
 									)}
 									style={{ "--provider-table-min-width": `${providerTableMinWidth}px` } as React.CSSProperties}
 									wrapInContainer={false}
 								>
 									<colgroup className="max-sm:hidden">
-										<col className="w-72" />
+										<col className={shareFor ? "w-60" : "w-72"} />
+										{shareFor ? <col className="w-28" /> : null}
 										{visiblePriceColumns.map((column) => (
 											<col key={column.key} className="w-28" />
 										))}
@@ -1982,9 +2023,14 @@ export default function ModelPricingClient({
 									</colgroup>
 									<TableHeader className="max-sm:hidden">
 										<TableRow className="hover:bg-transparent">
-											<TableHead className="h-8 min-w-[280px] px-3 whitespace-nowrap">
+											<TableHead className={cn("h-8 px-3 whitespace-nowrap", shareFor ? "min-w-60" : "min-w-[280px]")}>
 												{renderTableSortHead(tProvider("provider"), "provider", "left")}
 											</TableHead>
+											{shareFor ? (
+												<TableHead className="h-8 w-28 min-w-28 pl-2 pr-4 text-right whitespace-nowrap">
+													{renderTableSortHead(tShare("column"), "share")}
+												</TableHead>
+											) : null}
 											{visiblePriceColumns.map((column) => (
 												<TableHead
 													key={column.key}
@@ -2018,6 +2064,7 @@ export default function ModelPricingClient({
 
                                             const row = !isPrimary ? (
 											<ProviderServiceTierRow
+												routingShare={shareFor?.(providerId, plan)}
 												key={`${providerId}-${plan}`}
 												provider={prov}
 												plan={plan}
@@ -2032,6 +2079,7 @@ export default function ModelPricingClient({
 												/>
 										) : (
 											<ProviderCard
+												routingShare={shareFor?.(providerId, plan)}
 												key={`${providerId}-${plan}`}
 												provider={prov}
 												defaultPlan={plan}
@@ -2060,10 +2108,10 @@ export default function ModelPricingClient({
                                         return (
                                             <React.Fragment key={providerId + "-" + plan}>
                                                 {index === firstVariantIndex ? (
-													<ProviderRouteSeparator colSpan={visiblePriceColumns.length + 4} />
+													<ProviderRouteSeparator colSpan={tableColumnCount} />
                                                 ) : null}
                                                 {index === firstExternalIndex ? (
-													<ProviderRouteSeparator colSpan={visiblePriceColumns.length + 4} kind="external" />
+													<ProviderRouteSeparator colSpan={tableColumnCount} kind="external" />
                                                 ) : null}
                                                 {row}
                                             </React.Fragment>

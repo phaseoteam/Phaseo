@@ -1,0 +1,41 @@
+---
+title: "Generate a 3D asset"
+sidebarTitle: "Generate a 3D asset"
+description: "Submit a prompt or reference image. Poll the job until it completes, then request a download link."
+"og:image": "https://phaseo.app/og/dynamic?title=Generate%20a%203D%20asset&description=Submit%20a%20prompt%20or%20reference%20image.%20Poll%20the%20job%20until%20it%20completes%2C%20then%20request%20a%20download%20link.&pathname=/docs/v1/api-reference/endpoint/three-d-generate"
+openapi: "/openapi/v1/openapi.yaml POST /3d"
+---
+
+Beta availability depends on the model and pricing. Credits are reserved on submission and charged on success.
+
+Supply exactly one of prompt and image_url. Additional views require image_url. Public HTTPS or base64 PNG or JPEG data URL. Up to 4 MiB per image. Use each view role at most once.
+
+```bash
+curl https://api.phaseo.app/v1/3d \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"tencent/hy-3d-3.6","prompt":"A ceramic teapot shaped like a pear"}'
+```
+
+```json
+{
+  "model": "tencent/hy-3d-3.6",
+  "image_url": "https://example.com/front.png",
+  "images": [{"role": "left_view", "url": "https://example.com/left.png"}],
+  "output_format": "glb"
+}
+```
+
+```typescript
+const job = await client.threeD.generateAndWait({
+  model: "tencent/hy-3d-3.6", prompt: "A ceramic teapot"
+});
+const { url } = await client.threeD.content(job.id);
+```
+
+```python
+job = client.three_d.generate_and_wait({
+    "model": "tencent/hy-3d-3.6", "prompt": "A ceramic teapot"
+})
+url = client.three_d.content(job["id"])["url"]
+```

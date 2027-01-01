@@ -1,6 +1,17 @@
 import type { SlackAgentAdminBinding } from "@/lib/slack-agent-admin";
 
 export type Env = {
+	EGRESS_BATCHES?: DurableObjectNamespace;
+	SECURITY_ALERTS?: DurableObjectNamespace;
+	SECURITY_DISCORD_WEBHOOK?: string;
+	SECURITY_SLACK_WEBHOOK?: string;
+	SECURITY_ALERT_EMAIL?: string;
+	SECURITY_RESEND_API_KEY?: string;
+	SECURITY_GITHUB_WEBHOOK_SECRET?: string;
+	PLATFORM_ADMIN_REQUIRE_MFA?: string;
+	PROVIDER_EXPERIMENTS?: DurableObjectNamespace;
+	PROVIDER_SCHEDULES?: DurableObjectNamespace;
+	PROVIDER_HUB_PUBLISH_ENABLED?: string;
 	PLATFORM_TELEMETRY_ENABLED?: string;
 	GRAFANA_OTLP_ENDPOINT?: string;
 	GRAFANA_OTLP_AUTHORIZATION?: string;
@@ -49,6 +60,8 @@ export type Env = {
 	FEEDBACK_REWARD_CAP?: string;
 	/** PostHog project API key (the public phc_ key the browser also uses). Feedback answers are sent with it. */
 	POSTHOG_PROJECT_API_KEY?: string;
+	/** Comma-separated test, partner and demo workspace IDs omitted from growth snapshots. */
+	GROWTH_EXCLUDED_WORKSPACE_IDS?: string;
 	/** PostHog ingestion host. Defaults to https://eu.i.posthog.com. */
 	POSTHOG_HOST?: string;
 	DISCORD_BILLING_WEBHOOK_URL?: string;

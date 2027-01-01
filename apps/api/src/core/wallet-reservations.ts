@@ -133,8 +133,8 @@ function normalizeResult(data: unknown, successStatus?: "held" | "captured" | "r
 				? "captured"
 				: reason === "already_released" || (successStatus === "released" && row.ok === true)
 					? "released"
-					: reason === "reservation_exceeded"
-						? "reservation_exceeded"
+					: successStatus === "released" && reason === "reservation_not_found"
+						? "not_found"
 						: normalizeStatus(reason);
 	return {
 		applied: row.applied === true,

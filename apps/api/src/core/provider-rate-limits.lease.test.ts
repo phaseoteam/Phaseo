@@ -191,7 +191,6 @@ describe("provider rate-limit leases", () => {
 	});
 
 	it("never exceeds request or token caps across concurrently admitting isolates", async () => {
-		vi.useRealTimers();
 		const limits = config({ requestsPerMinute: 200, tokensPerMinute: 50_000, headroomBps: 1_000 });
 		const isolates = Array.from({ length: 6 }, () => isolate(limits, undefined, 1));
 		let allowedRequests = 0, allowedTokens = 0, denied = 0;
@@ -202,8 +201,10 @@ describe("provider rate-limit leases", () => {
 			pending.push(node.admit(tokens).then((result) => {
 				if (result.allowed) { allowedRequests++; allowedTokens += tokens; } else denied++;
 			}));
-			if (i % 25 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+			// Let acquisitions overlap without crossing the fixed minute being measured.
+			if (i % 25 === 0) await vi.advanceTimersByTimeAsync(1);
 		}
+		await vi.runAllTimersAsync();
 		await Promise.all(pending);
 		await flush();
 		expect(denied).toBeGreaterThan(0);

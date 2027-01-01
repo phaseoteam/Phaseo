@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, File, Folder, FolderOpen } from "lucide-react";
+import { ContextMenu } from "@base-ui/react/context-menu";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, File, Folder, FolderOpen, MessageSquarePlus } from "lucide-react";
 import type { ProjectFile } from "../../shared/workspace";
 import { useWorkspace } from "../app/workspace";
 import { cn } from "../lib/utils";
 import { ScrollArea } from "../components/ui/scroll-area";
+import { DropdownMenuContent, DropdownMenuItem } from "../components/ui/dropdown-menu";
+import { addFileToChat } from "../chat/composerAttach";
 import { onProjectChange } from "./events";
 import { FileTreeLoading, ipcError, RefreshIcon, SURFACE_HEADER_CLASS, ToolbarButton } from "./surfaceChrome";
 
@@ -11,7 +14,7 @@ const parentOf = (path: string) => path.includes("/") ? path.slice(0, path.lastI
 
 /**
  * The file explorer: the project as a lazily loaded tree (Git-ignored files hidden), a search field
- * and Expand all. Choosing a file calls `onOpenFile`.
+ * and Expand all. Choosing a file calls `onOpenFile`; right-clicking one offers Open and Add to chat.
  */
 export function FileBrowserSurface({ projectId, onOpenFile, selectedPath, className }: { projectId: string; onOpenFile: (path: string) => void; selectedPath?: string; className?: string }) {
 	const api = window.phaseoDesktop?.workspace;
@@ -85,7 +88,7 @@ export function FileBrowserSurface({ projectId, onOpenFile, selectedPath, classN
 
 	const row = (entry: ProjectFile, depth: number, showPath = false) => {
 		const open = expanded.has(entry.path), selected = entry.path === selectedPath;
-		return <button key={entry.path} type="button" role="treeitem" aria-expanded={entry.directory ? open : undefined} aria-selected={selected} title={entry.path}
+		const button = <button key={entry.path} type="button" role="treeitem" aria-expanded={entry.directory ? open : undefined} aria-selected={selected} title={entry.path}
 			onClick={() => { if (!entry.directory) onOpenFile(entry.path); else if (showPath) { setQuery(""); revealFolder(entry.path); } else toggle(entry.path); }}
 			style={{ paddingLeft: `${depth * 12 + (entry.directory ? 6 : 22)}px` }}
 			className={cn("flex h-6 w-full items-center gap-1.5 rounded-md pr-2 text-left text-xs", selected ? "bg-accent text-foreground" : "text-foreground/90 hover:bg-accent/60")}>
@@ -94,6 +97,14 @@ export function FileBrowserSurface({ projectId, onOpenFile, selectedPath, classN
 			<span className="min-w-0 truncate">{entry.name}</span>
 			{showPath && parentOf(entry.path) && <span className="min-w-0 truncate text-muted-foreground">{parentOf(entry.path)}</span>}
 		</button>;
+		if (entry.directory) return button;
+		return <ContextMenu.Root key={entry.path}>
+			<ContextMenu.Trigger render={button} />
+			<DropdownMenuContent className="w-44">
+				<DropdownMenuItem onClick={() => onOpenFile(entry.path)}><File />Open</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => addFileToChat(entry.path)}><MessageSquarePlus />Add to chat</DropdownMenuItem>
+			</DropdownMenuContent>
+		</ContextMenu.Root>;
 	};
 	const branch = (directory: string, depth: number): ReactNode[] => (children.get(directory) ?? []).flatMap(entry => [row(entry, depth), ...(entry.directory && expanded.has(entry.path) ? branch(entry.path, depth + 1) : [])]);
 	const loaded = children.has("");

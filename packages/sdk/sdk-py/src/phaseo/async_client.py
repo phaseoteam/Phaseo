@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import asynccontextmanager, aclosing, ExitStack
+from contextlib import suppress, asynccontextmanager, aclosing, ExitStack
 import inspect
 import json
 import os
@@ -14,7 +14,7 @@ from urllib.parse import quote
 import httpx
 
 from .auth import ApiKeyProvider, has_authorization, resolve_async
-from .helpers import check_capabilities, check_parameter_support, parse_output, _batch_line, _accumulate_event
+from .helpers import check_capabilities, check_parameter_support, parse_output, _batch_chunk, _batch_line, _accumulate_event
 from .jobs import JobFailedError, JobTimeoutError, job_status, _validate_options
 from .transport import APIResponse, PhaseoHTTPError, RawResponse, RequestHook, decode_response, request_trace_url, retry_after, validate_controls
 from .media import upload_input, form_fields
@@ -265,8 +265,8 @@ class AsyncJobs(AsyncResource):
     create_and_wait = generate_and_wait
 
     async def cancel(self, job_id: str) -> APIResponse:
-        if self.kind == "music":
-            raise NotImplementedError("Remote cancellation is not supported for music")
+        if self.kind in ("music", "3d"):
+            raise NotImplementedError(f"Remote cancellation is not supported for {self.kind}")
         return await self.client.request("POST", f"{self.path}/{quote(job_id, safe='')}/cancel")
 
     async def stream_content(self, job_id: str) -> AsyncIterator[bytes]:
@@ -284,20 +284,18 @@ class AsyncJobs(AsyncResource):
                 yield chunk
 
     async def results(self, job_id: str) -> AsyncIterator[dict[str, Any]]:
-        pending = b""
+        pending = bytearray()
         async with aclosing(self.stream_results(job_id)) as source:
             async for chunk in source:
-                pending += chunk
-                while b"\n" in pending:
-                    line, pending = pending.split(b"\n", 1)
-                    if len(line) > 10 * 1024 * 1024:
-                        raise ValueError("Batch result line exceeds size limit")
-                    if line.strip():
-                        yield _batch_line(line)
-                if len(pending) > 10 * 1024 * 1024:
-                    raise ValueError("Batch result line exceeds size limit")
-        if pending.strip():
+                for row in _batch_chunk(pending, chunk):
+                    yield row
+        if pending and not pending.isspace():
             yield _batch_line(pending)
+
+
+class AsyncThreeD(AsyncJobs):
+    async def content(self, job_id: str) -> APIResponse:
+        return await self.client.request("GET", f"{self.path}/{quote(job_id, safe='')}/content")
 
 
 class AsyncListableJobs(AsyncJobs):
@@ -356,6 +354,7 @@ class AsyncPhaseo:
         self.extractions = AsyncExtractions(self)
         self.models = AsyncModels(self, "/models")
         self.files = AsyncFiles(self, "/batches/files")
+        self.three_d = AsyncThreeD(self, "/3d", "3d")
         self.music = AsyncJobs(self, "/music/generate", "music")
         self.videos = AsyncListableJobs(self, "/videos", "video")
         self.batches = AsyncListableJobs(self, "/batches", "batch")
@@ -407,7 +406,12 @@ class AsyncPhaseo:
                 await asyncio.sleep(wait)
                 continue
             if self.on_response:
-                self.on_response({"method": method.upper(), "attempt": attempt, "status_code": response.status_code, "headers": response.headers})
+                try:
+                    self.on_response({"method": method.upper(), "attempt": attempt, "status_code": response.status_code, "headers": response.headers})
+                except BaseException:
+                    with suppress(Exception):
+                        await context.__aexit__(None, None, None)
+                    raise
             try:
                 if not response.is_success:
                     await response.aread()
@@ -533,11 +537,17 @@ class AsyncPhaseo:
 
 async def collect_async_stream(events: AsyncIterator[dict[str, Any]]) -> dict[str, Any]:
     state: dict[str, Any] = {"text": "", "usage": None, "last_event": None, "final_response": None}
+    text = ""
     try:
         async for event in events:
-            _accumulate_event(state, event)
+            delta, replace = _accumulate_event(state, event)
+            if replace:
+                text = delta
+            else:
+                text += delta
     finally:
         close = getattr(events, "aclose", None)
         if close:
             await close()
+    state["text"] = text
     return state

@@ -62,14 +62,15 @@ describe("public gateway catalogue", () => {
 				{ sku_id: "sku-1", meter_key: "output_text_tokens", unit_quantity: 1_000_000, price_nanos: 8_000_000_000 },
 				{ sku_id: "sku-flex", meter_key: "input_text_tokens", unit_quantity: 1_000_000, price_nanos: 1_000_000_000 },
 			]), { status: 200 });
-			if (url.includes("v2_providers")) return new Response(JSON.stringify([{ api_provider_id: "openai", api_provider_name: "OpenAI" }]), { status: 200 });
+			if (url.includes("v2_providers")) return new Response(JSON.stringify([{ api_provider_id: "openai", api_provider_name: "OpenAI", service_tier_labels: { priority: "Highspeed", flex: "" } }]), { status: 200 });
 			if (url.includes("v2_labs")) return new Response(JSON.stringify([{ lab_slug: "openai", name: "OpenAI" }]), { status: 200 });
 			return new Response(JSON.stringify([{ model_id: "openai/gpt-test", name: "GPT Test", status: "Available", organisation_id: "openai" }]), { status: 200 });
 		}));
 		const response = await app.request("https://phaseo.app/api/_web/gateway/models", {}, env);
 		expect(response.status).toBe(200);
-		const catalogue = await response.clone().json() as { models: Array<{ serviceTiers: string[] }> };
+		const catalogue = await response.clone().json() as { models: Array<{ serviceTiers: string[]; serviceTierLabels: Record<string, string> | null }> };
 		expect(catalogue.models[0].serviceTiers).toEqual(["flex", "priority", "standard"]);
+		expect(catalogue.models[0].serviceTierLabels).toEqual({ priority: "Highspeed" });
 		expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("public, max-age=300");
 		expect(response.headers.get("cache-control")).toBe("public, max-age=0");
 		expect(response.headers.get("cache-tag")).toBe("web-api-models,web-api-gateway-models");
@@ -214,5 +215,66 @@ describe("public gateway catalogue", () => {
 		expect(response.status).toBe(200);
 		const modelRequests = fetchMock.mock.calls.filter(([input]) => String(input).includes("/v2_models?"));
 		expect(modelRequests).toHaveLength(2);
+	});
+
+	it("builds the gateway model list once per catalogue revision for every ids filter", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		let revision = "7";
+		let routeReads = 0;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/rpc/gateway_catalogue_revision")) return Response.json(revision);
+			if (url.includes("v2_model_provider_routes")) {
+				routeReads += 1;
+				return Response.json(["a", "b"].map((name) => ({ provider_api_model_id: `pm-${name}`, provider_id: "acme", api_model_id: `lab/${name}`, model_id: `lab/${name}`, is_active_gateway: true })));
+			}
+			if (url.includes("v2_route_capabilities")) return Response.json(["a", "b"].map((name) => ({ provider_api_model_id: `pm-${name}`, capability_id: "text.generate", status: "active" })));
+			if (url.includes("v2_providers")) return Response.json([{ api_provider_id: "acme", api_provider_name: "Acme" }]);
+			if (url.includes("v2_labs")) return Response.json([{ lab_slug: "lab", name: "Lab" }]);
+			if (url.includes("v2_models")) return Response.json(["a", "b"].map((name) => ({ model_id: `lab/${name}`, name, status: "active", organisation_id: "lab" })));
+			return Response.json([]);
+		}));
+		const ids = async (query: string) => {
+			const response = await app.request(`https://phaseo.app/api/_web/gateway/models?${query}`, {}, env);
+			expect(response.status).toBe(200);
+			return ((await response.json()) as { models: Array<{ modelId: string }> }).models.map((model) => model.modelId);
+		};
+
+		expect(await ids("ids=lab/a")).toEqual(["lab/a"]);
+		expect(await ids("ids=lab/b")).toEqual(["lab/b"]);
+		expect(await ids("ids=lab/a,lab/b")).toEqual(["lab/a", "lab/b"]);
+		expect(routeReads).toBe(1);
+
+		revision = "8";
+		store.delete("https://web-api.internal/shared-payload/catalogue-revision/v1");
+		expect(await ids("ids=lab/a")).toEqual(["lab/a"]);
+		expect(routeReads).toBe(2);
+	});
+
+	it("reads lab names live, since lab edits do not move the catalogue revision", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		let labName = "Lab";
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/rpc/gateway_catalogue_revision")) return Response.json("7");
+			if (url.includes("v2_model_provider_routes")) return Response.json([{ provider_api_model_id: "pm-a", provider_id: "acme", api_model_id: "lab/a", model_id: "lab/a", is_active_gateway: true }]);
+			if (url.includes("v2_route_capabilities")) return Response.json([{ provider_api_model_id: "pm-a", capability_id: "text.generate", status: "active" }]);
+			if (url.includes("v2_labs")) return Response.json([{ lab_slug: "lab", name: labName }]);
+			if (url.includes("v2_models")) return Response.json([{ model_id: "lab/a", name: "A", status: "active", organisation_id: "lab" }]);
+			return Response.json([]);
+		}));
+		const organisation = async () => ((await (await app.request("https://phaseo.app/api/_web/gateway/models", {}, env)).json()) as { models: Array<{ organisationName: string }> }).models[0].organisationName;
+
+		expect(await organisation()).toBe("Lab");
+		labName = "Lab Renamed";
+		expect(await organisation()).toBe("Lab Renamed");
 	});
 });

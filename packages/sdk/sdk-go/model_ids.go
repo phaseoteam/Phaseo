@@ -383,6 +383,9 @@ const (
 	// Model ID: deepseek/deepseek-v4-pro-0813
 	// Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813
 	ModelIDDeepseekDeepseekV4Pro0813 gen.ModelId = "deepseek/deepseek-v4-pro-0813"
+	// Model ID: deepseek/deepseek-v4.1-flash-1017
+	// Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017
+	ModelIDDeepseekDeepseekV41Flash1017 gen.ModelId = "deepseek/deepseek-v4.1-flash-1017"
 	// Model ID: deepseek/deepseek-v4.1-flash-beta
 	// Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta
 	ModelIDDeepseekDeepseekV41FlashBeta gen.ModelId = "deepseek/deepseek-v4.1-flash-beta"
@@ -536,6 +539,9 @@ const (
 	// Model ID: google/lyria-3-pro-preview
 	// Model page: https://phaseo.app/models/google/lyria-3-pro-preview
 	ModelIDGoogleLyria3ProPreview gen.ModelId = "google/lyria-3-pro-preview"
+	// Model ID: google/lyria-4
+	// Model page: https://phaseo.app/models/google/lyria-4
+	ModelIDGoogleLyria4 gen.ModelId = "google/lyria-4"
 	// Model ID: google/veo-3.1
 	// Model page: https://phaseo.app/models/google/veo-3.1
 	ModelIDGoogleVeo31 gen.ModelId = "google/veo-3.1"
@@ -2180,6 +2186,7 @@ var KnownModelIDs = []gen.ModelId{
 	ModelIDDeepseekDeepseekV4FlashVisionExp,
 	ModelIDDeepseekDeepseekV4Pro,
 	ModelIDDeepseekDeepseekV4Pro0813,
+	ModelIDDeepseekDeepseekV41Flash1017,
 	ModelIDDeepseekDeepseekV41FlashBeta,
 	ModelIDDeepseekDeepseekV41FlashPreview,
 	ModelIDEarlyAccessEa29bA4b,
@@ -2231,6 +2238,7 @@ var KnownModelIDs = []gen.ModelId{
 	ModelIDGoogleImagen40Preview,
 	ModelIDGoogleLyria3ClipPreview,
 	ModelIDGoogleLyria3ProPreview,
+	ModelIDGoogleLyria4,
 	ModelIDGoogleVeo31,
 	ModelIDGoogleVeo31Fast,
 	ModelIDGoogleVeo31FastPreview,

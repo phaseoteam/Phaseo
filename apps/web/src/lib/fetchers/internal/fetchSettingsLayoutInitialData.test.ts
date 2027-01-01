@@ -44,7 +44,7 @@ describe("fetchSettingsLayoutInitialData", () => {
 	it("uses the authenticated workspace instead of a stale cookie selection", async () => {
 		await fetchSettingsLayoutInitialData();
 
-		expect(resolveAccessibleWorkspaceIdMock).toHaveBeenCalledWith({ throwOnFailure: true });
+		expect(resolveAccessibleWorkspaceIdMock).toHaveBeenCalledWith({ throwOnFailure: true, accessToken: "access-token" });
 		expect(fetchAccountWebApiMock).toHaveBeenCalledWith(
 			"/api/account/settings/layout?workspaceId=accessible-workspace",
 			"access-token",

@@ -91,6 +91,37 @@ test("extracts all frontend models, including ones absent from the default page 
 	assert.equal(result.dataUrl, "https://artificialanalysis.ai/data/abc123.txt");
 	assert.throws(() => extractFullPublicModels(page, encrypt({ models: [model, model] }), source, "now"), /duplicate/);
 });
+test("keeps full-dataset rows that omit evaluation and token fields", () => {
+	const page = html(`a:${JSON.stringify({ initialModels: [model], manifest })}\n`);
+	const unscored = { id: "source-3", name: "Unscored model", slug: "unscored-model", intelligenceIndex: null, deprecated: false };
+	const result = extractFullPublicModels(page, encrypt({ models: [model, unscored] }), source, "now");
+	assert.equal(result.models.length, 2);
+	assert.equal(result.models[1].intelligenceIndex, null);
+	assert.equal(result.models[1].evaluations, null);
+	assert.equal(result.models[1].totalTokens, null);
+	// The page-selection path still ignores rows without those fields.
+	assert.equal(extractPublicModels(html(`a:${JSON.stringify([model, unscored])}\n`), source, null).models.length, 1);
+});
+test("ignores past versions in raw and escaped release summaries but requires independent version evidence", () => {
+	const release = { summary: "Intelligence Index v5.0.2 \u2192 v5.1: FrontierPhysics replaces CritPt" };
+	const page = html("a:" + JSON.stringify([model]) + "\nb:" + JSON.stringify(release) + "\n").replace("v4.3.2", "v5.1");
+	assert.deepEqual(extractPublicModels(page + JSON.stringify(release), source, null).methodologyVersions, ["5.1"]);
+	assert.deepEqual(extractPublicModels(page.replace("<title>Intelligence Index v5.1</title>", ""), source, null).methodologyVersions, []);
+});
+
+test("ignores past index versions named in embedded article titles", () => {
+	const articles = [{ slug: "artificial-analysis-intelligence-index-v4-3", title: "Announcing the Artificial Analysis Intelligence Index v4.3", created: "2026-09-07" }, { slug: "v4-1", title: "Artificial Analysis Intelligence Index v4.1: a shift toward agentic workloads" }];
+	const page = html(`a:${JSON.stringify([model])}\nb:${JSON.stringify({ articles })}\n`).replace("v4.3.2", "v5.0.2") + `<p>Intelligence Index v5.0.2 incorporates 9 evaluations</p>`;
+	assert.deepEqual(extractPublicModels(page, source, null).methodologyVersions, ["5.0.2"]);
+	const versions = (extra: string) => extractPublicModels(html(`a:${JSON.stringify([model])}\n`).replace("v4.3.2", "v5.0.2") + extra, source, null).methodologyVersions;
+	// Long titles and quoted words inside titles, both raw and escaped in the RSC stream.
+	const longTitle = { title: `${"x".repeat(400)} "new" Intelligence Index v4.3` };
+	assert.deepEqual(versions(`<script>${JSON.stringify(longTitle)}</script>`), ["5.0.2"]);
+	assert.deepEqual(versions(`<script>self.__next_f.push(${JSON.stringify([1, `c:${JSON.stringify(longTitle)}\n`])})</script>`), ["5.0.2"]);
+	// Other fields still count: subtitle is not title, and a match cannot start in a title and take the next field's version.
+	assert.deepEqual(versions(`<script>${JSON.stringify({ subtitle: "Intelligence Index v4.3" })}</script>`), ["5.0.2", "4.3"]);
+	assert.deepEqual(versions(`<script>${JSON.stringify({ title: "Intelligence Index", x: "Current version: v4.3" })}</script>`), ["5.0.2", "4.3"]);
+});
 test("rejects corrupt data and malformed full datasets", () => {
 	const data = encrypt({ models: [model] });
 	data[0] ^= 1;

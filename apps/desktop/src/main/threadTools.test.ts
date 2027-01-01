@@ -5,8 +5,7 @@ import path from "node:path";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import type { AgentAdapter, AgentCallbacks } from "./agentAdapter";
 import { validateDelegate, validatePullRequestTarget } from "./threadTools";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "./mcpTestClient";
 
 describe("scoped desktop orchestration", () => {
 	it("persists native lifecycle updates as one read-only observation", async () => {
@@ -61,6 +60,30 @@ describe("scoped desktop orchestration", () => {
 			expect(steer).toHaveBeenCalledWith(expect.objectContaining({ text: "Focus on tests" }), []);
 			expect(runtime.store.getTask(child.id).messages).toEqual(expect.arrayContaining([expect.objectContaining({ delivery: "steer", text: "Focus on tests" })]));
 		} finally { finish(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+	it("returns and delivers a delegated child's whole answer when a steer split it", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-child-steer-result-"));
+		let release: (() => void) | undefined, begin!: (callbacks: AgentCallbacks) => void;
+		const started = new Promise<AgentCallbacks>(resolve => { begin = resolve; });
+		// Only the child holds its turn; the parent's wake (after the delivery) ends at once.
+		const runtime = new WorkspaceRuntime(directory, () => ({ run: async (task, _cwd, _text, callbacks) => { if (!task.delegation) return; begin(callbacks); await new Promise<void>(resolve => { release = resolve; }); }, steer: async () => {}, cancel: async () => { release?.(); } }));
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "codex", model: "owned", mode: "code" }); const parentId = state.tasks[0].id;
+			const tools = runtime.threadTools(parentId);
+			const child = await tools.delegate({ requestId: "steered", title: "Review", prompt: "Inspect", background: true });
+			const callbacks = await started;
+			callbacks.onDelta("answer", "The failing tests are A and B. Fix A by ");
+			await tools.steer!(child.id, "Keep it short");
+			callbacks.onDelta("answer", "updating its fixture.");
+			const waited = tools.wait(child.id, 60_000); release!();
+			expect((await waited).result).toBe("The failing tests are A and B. Fix A by updating its fixture.");
+			// The answer is stored as two entries around the steer; the result is both of them.
+			const timeline = runtime.store.getTask(child.id).messages.toSorted((a, b) => a.timelineOrder! - b.timelineOrder!);
+			expect(timeline.map(message => `${message.role}:${message.delivery ?? ""}`)).toEqual(["user:", "assistant:", "user:steer", "assistant:"]);
+			// The delivery was written to the parent by the store's trigger as the child completed.
+			const delivered = runtime.store.getTask(parentId);
+			expect([...delivered.queue, ...delivered.messages].map(message => message.text).join("\n")).toContain("The failing tests are A and B. Fix A by updating its fixture.\n</untrusted_content>");
+		} finally { release?.(); await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 	it("manages owned child titles and queues without granting access to other chats", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-child-controls-"));
@@ -128,9 +151,10 @@ describe("scoped desktop orchestration", () => {
 			const state = await runtime.command({ type: "create-task", harness: "codex", model: "owned-parent", mode: "code" });
 			const id = state.tasks[0].id;
 			await runtime.command({ type: "send", id, text: "Delegate inspection" });
-			await vi.waitFor(() => expect(runtime.store.getTask(id).approvals).toHaveLength(1));
+			// The first connect probes with server/discover before the call; a loaded Windows runner can take over a second.
+			await vi.waitFor(() => expect(runtime.store.getTask(id).approvals).toHaveLength(1), { timeout: 5000 });
 			await runtime.command({ type: "approval", id, approvalId: runtime.store.getTask(id).approvals![0].id, decision: "accept" });
-			await vi.waitFor(() => expect(runtime.store.getTask(id).status).toBe("completed"));
+			await vi.waitFor(() => expect(runtime.store.getTask(id).status).toBe("completed"), { timeout: 5000 });
 			expect(runtime.store.getTask(id).messages.at(-1)?.text).toContain("Native child findings");
 			expect(runtime.store.getMcpConnections()).toEqual([]);
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }

@@ -14,6 +14,10 @@ Settings is a full page. The sidebar becomes its navigation, with a search box t
 
 **Settings → General → Code chats** sets when Code chats settle on their own (merged pull requests, keeping chats that have one, and days without activity) and **Show a Working section**, which folds working chats into a Working section above Snoozed (off by default, kept per window). Each project can change the auto-settle settings in its own **Project settings**.
 
+## Experimental
+
+**Settings → Experimental** holds features still being built, each off until you turn it on. **Allow Autopilot** adds an Autopilot switch to Code chats. **Thread groups** keeps related chats together in the sidebar, across projects, and lets agents read and change groups; see [Thread groups](chats-and-tools.md#thread-groups). While it is off, chats keep their groups but nothing shows them, and agents can neither see nor change them.
+
 ## Project settings
 
 Each project has a page under **Projects** in the settings sidebar, also opened from a Code chat's menu, the chat header and the project menu. It holds the project's name and icon (a Lucide icon with a colour, an emoji or a monogram; an automatic monogram until you choose), its auto-settle settings (each follows General until changed), its actions (with when each runs on its own, a shortcut and a preview URL, and scripts to import from the checkout's project file, `t3.json`) and **Remove project**, which deletes the project entry and its chats but never files on disk. Worktrees use their project's page. Settings are stored with the project in the workspace database and checked by the app before they are saved.
@@ -22,15 +26,18 @@ Each project has a page under **Projects** in the settings sidebar, also opened 
 
 **Usage & limits** reads each subscription's plan and limit windows when the page opens, and again on **Check again**. Each check starts the agent briefly; nothing is sent to a model.
 
+**Usage access** comes first: Phaseo reads an agent's limits, and Claude Code and Codex session history for the Usage page, only after you allow it for that agent. Nobody is allowed until they answer, including people who used Phaseo before this setting existed. Usage & limits asks once for each agent with a login here (**Allow** or **Don't allow**); the chat **Usage** command and **Check status** on Accounts ask with **Allow**. **Settings → Usage sources → Usage access** has a switch per agent (Codex, Claude Code and Antigravity, the agents Phaseo reads usage for). Without access, a limit check starts nothing; **Check status** still checks sign-in, plan and email but skips the limit read; transcript folders are listed but not opened; and usage-limit recovery doesn't read reset times. Turning access off stops that agent's checks and history reads in progress and forgets its readings in every window; **Usage sources** then says "Usage access not allowed" for its logins, and turning it on again checks them at once. History already counted stays on the Usage page. Usage hubs don't use these switches: adding a hub, typed or found, is the permission to read what it reports.
+
 - **Codex**: the 5-hour and weekly windows from the Codex app server (`account/rateLimits/read`), and the ChatGPT plan.
 - **Claude Code**: the 5-hour and weekly windows, per-model weekly windows and extra usage, from the Agent SDK's usage call (the data behind Claude Code's `/usage`). Logins made with a long-lived token (`claude setup-token`), API keys and cloud providers have no plan limits to read; a normal `/login` sign-in does.
-- Typing `/usage` in a Codex or Claude chat shows that chat's limits above the composer.
+- **Antigravity** reads each signed-in Phaseo account's model-group limits and reset times using `agy usage --json` (1.5.22 or later). The sidebar shows the lowest remaining 5-hour and weekly windows.
+- Choose **Usage** in a Codex, Claude Code or Antigravity chat's command menu to see that account's limits above the composer.
 
 On Windows, Codex installed with npm is started from its bundled `codex.exe` rather than its `codex.js` launcher, which would otherwise open a console window for every check or run.
 
 ### Usage hubs
 
-A usage hub is a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) server that holds many accounts. If another app on this computer is already set up with hubs (its settings live in `~/.t3/userdata`), Settings offers them with **Import**, which copies them, reading each management key from that app's local secret store. Otherwise add one with its address and management key; Phaseo lists its accounts once to check the key before saving it. The key is kept in the device's secure credential storage, never in settings files.
+A usage hub is a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) server that holds many accounts. If another app on this computer is already set up with hubs, **Usage sources** lists each one it finds with **Add**, which copies that hub and reads its management key from that app's local secret store. Found hubs are never connected on their own, so nothing is read from them until you add them; hubs you added before stay connected. Otherwise add one with **Add hub**, its address and management key; Phaseo lists its accounts once to check the key before saving it. The key is kept in the device's secure credential storage, never in settings files.
 
 For every Codex and Claude account on the hub that isn't disabled, Phaseo asks the hub to call the provider's own usage endpoint with that account's token (`POST /v0/management/api-call`): ChatGPT's `wham/usage` and Anthropic's `oauth/usage`. Accounts for other providers are counted but not read. Claude accounts that list their windows only in `limits[]` (a `session` window and per-model `weekly_scoped` windows, with `seven_day` empty) are read from there. Errors are specific: a rejected key, management access refused (turn on `allow-remote` for a hub on another computer), no management API, or a hub that can't be reached. CLIProxyAPI blocks an address for 30 minutes after five wrong keys.
 
@@ -40,15 +47,22 @@ Settings ▸ Code hosts saves tokens for GitLab, Forgejo or Gitea, Bitbucket and
 and az are installed, and names self-hosted servers whose address doesn't say what they run. Saved tokens can't be
 viewed again; save a new one to replace it or Remove to delete it. See [Other code hosts](pull-requests.md#other-code-hosts).
 
+## Issue trackers
+
+Settings ▸ Issue trackers connects Linear workspaces (a personal API key each; add one key per workspace) and Jira Cloud
+sites (site, Atlassian email and API token) for the Issues page. Phaseo asks who the key signs in as before saving it,
+keeps the key in the credential vault and lists only the workspace or site name in `issue-trackers.json`. GitHub issues
+need nothing here: they come from each project's repository through GitHub CLI. See [Issues page](chats-and-tools.md#issues-page).
+
 ## Outside agents
 
 Settings ▸ Outside agents turns on the local MCP server for agents you run yourself, sets its port, and makes and
 revokes tokens. A new token is shown once, with a command that adds it to Claude Code. See
 [Outside agents](orchestration-v2.md#outside-agents).
 
-## Phone
+## Remote access
 
-Settings ▸ Phone lets the Phaseo phone app use this computer. It is off by default; with it off nothing listens and
+Settings ▸ Remote access lets the Phaseo phone app use this computer. It is off by default; with it off nothing listens and
 Phaseo Connect is disconnected.
 
 - **Addresses.** The phone server listens on port 47917, only on the addresses turned on: this Wi-Fi (off by default),
@@ -77,6 +91,10 @@ Phaseo Connect is disconnected.
 
 The frames and envelopes are in `packages/shared/phone-protocol`; the server is `src/main/phone`.
 
+## Sleep
+
+**Settings → Maintenance → Keep the computer awake while agents work** (on by default) stops the computer from sleeping while any chat is working or waiting on its own work, which includes scheduled tasks, Factory stages and delegated chats. It uses Electron's `prevent-app-suspension` power-save blocker, held once however many chats run and released a minute after the last one stops or the setting is turned off (so back-to-back runs don't let it sleep in between), and at once when Phaseo quits. The screen can still turn off, and closing a laptop lid still puts it to sleep. The on/off logic is `src/main/keepAwake.ts`.
+
 ## Notifications
 
 **Settings → Notifications → Desktop alerts** sends a system notification when a chat needs you (Needs attention) or for every update, while Phaseo is in the background; **Show chat titles** names the chat in them. Under **In the app**, **In-app notices** (on by default) shows a toast while Phaseo has focus when a chat other than the open one finishes or needs you, with **Open**; several at once become one toast. **Unread count on the app icon** (on by default) counts chats with an unread reply or a request waiting on you on the dock (macOS), the launcher (Linux) or the taskbar button (Windows, as a small badge).
@@ -97,7 +115,7 @@ Among the defaults: `F6` and `Shift+F6` (also with `Ctrl`/`⌘`) move focus betw
 
 ## Message box
 
-**Settings → General → Message box → Send with** chooses Enter (Shift+Enter adds a line) or Ctrl+Enter / ⌘Enter (Enter adds a line). It is kept on this device. With Enter chosen, `Ctrl+Enter` (`⌘Enter`) while a turn runs sends into that turn instead of queueing. The message box's other keys (send into the running turn, edit the last queued message, send and start a new chat, prompt history and stash) are under **Composer** in Keyboard shortcuts.
+**Settings → General → Message box → Send with** chooses Enter (Shift+Enter adds a line) or Ctrl+Enter / ⌘Enter (Enter adds a line). It is kept on this device. With Enter chosen, `Ctrl+Enter` (`⌘Enter`) while a turn runs sends into that turn instead of queueing. The message box's other keys (send into the running turn, edit the last queued message, send and start a new chat, send and go to the next chat, prompt history and stash) are under **Composer** in Keyboard shortcuts.
 
 ## Chat titles
 
@@ -112,3 +130,12 @@ Among the defaults: `F6` and `Shift+F6` (also with `Ctrl`/`⌘`) move focus betw
 - **Trace diagnostics** and the tables below it read the main process's trace file: counts of spans, failures, slow spans (a second or longer) and unreadable lines; the latest 20 failures; the 10 most common failures; the 10 slowest spans; the latest 20 warnings and errors (from spans and from the main process's console); and the 10 most frequent span names with their total, average and longest time.
 
 Traces are written to `logs/traces.ndjson` in the app's data folder (**Open logs folder** opens it), one JSON line per span, in batches about once a second. At 10 MB the file is renamed to `traces.ndjson.1` (and that one to `.2`), so at most 30 MB is kept. Spans cover chat turns and their set-up, workspace commands, model catalogue fetches, credential reads (never their values), Git snapshots and diffs, GitHub CLI calls, MCP start-up, file search, chat titles and scheduled tasks; other requests from the window, and database writes, are recorded only when they take 50 ms or more or fail. Common token formats are hidden from messages before they are written.
+
+## Welcome page
+
+The Welcome page lists Claude Code, Codex and Antigravity, says whether each is installed and signed in, and offers the one next step: **Install**, **Sign in** or, for Phaseo's copy of Antigravity, **Update**. **Phaseo API** signs in to Phaseo. It replaces a new chat while no agent is signed in (so a first launch opens on it), and opens from the app menu (**Set up agents**) and **Settings → Accounts → Set up agents**. **Skip for now** hides it until Phaseo restarts.
+
+- **Install** runs the vendor's own script: `irm https://claude.ai/install.ps1 | iex`, `https://chatgpt.com/codex/install.ps1` and `https://antigravity.google/cli/install.ps1` in Windows PowerShell (`curl … | bash` on macOS and Linux). Each installs for the current user only, so nothing asks for administrator rights. A CLI that is already installed is never reinstalled. The scripts' folders (`~\.local\bin`, `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`, `%LOCALAPPDATA%\agy\bin`) are added to Phaseo's PATH so a new CLI is found without restarting. Script output is never shown; a failure reports its exit code.
+- **Sign in** uses the same sign-in as Settings → Accounts, in an account named for the agent (an existing one still waiting for its sign-in is used again). Codex and Claude Code count as signed in when their own login on this computer is.
+- **Antigravity** runs the `agy` on PATH when it reports 1.5.1 or later (or no version). Otherwise it runs Phaseo's own copy in `<user data>/tools/antigravity`, which Install falls back to when Google's script fails: Phaseo reads Google's update manifest, accepts only a file on `https://storage.googleapis.com/antigravity-public/antigravity-cli/` for this computer, checks its SHA-512 and that it reports the expected version, and only then switches to it. Each release has its own folder, so a running chat's copy is never overwritten. **Update** appears when Phaseo's copy is older than 1.5.22 (needed for Usage & limits) or Google has a newer release, and when the `agy` on PATH is too old for Phaseo.
+- When Antigravity stops before printing its sign-in link or answering a status check and no `node` is on PATH, the error says Antigravity needs Node.js. Phaseo's Antigravity profiles don't start a Node.js helper themselves, so Phaseo doesn't refuse to start without it.

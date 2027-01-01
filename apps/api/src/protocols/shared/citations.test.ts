@@ -19,6 +19,16 @@ const claudeWebCitation = {
 const claudeDocumentCitation = { type: "char_location", cited_text: "quote", document_index: 0, start_char_index: 0, end_char_index: 5 };
 
 describe("citation shapes", () => {
+	it("keeps only normalized URL fields without sharing input objects", () => {
+		const raw = { ...responsesCitation, title: "", end_index: Infinity, extra: true };
+		const expected = { url: raw.url, start_index: 0 };
+		const flat = toResponsesAnnotations([raw]);
+		expect(flat).toStrictEqual([{ type: "url_citation", ...expected }]);
+		expect(flat[0]).not.toBe(raw);
+		expect(toChatAnnotations([{ type: "url_citation", url_citation: raw }]))
+			.toStrictEqual([{ type: "url_citation", url_citation: expected }]);
+	});
+
 	it("reads Chat, Responses and Claude citations into one IR form", () => {
 		expect(toIRAnnotations([chatCitation, responsesCitation, claudeWebCitation, claudeDocumentCitation, { type: "unknown" }, null]))
 			.toEqual([responsesCitation, responsesCitation, claudeWebCitation, claudeDocumentCitation]);
@@ -58,6 +68,16 @@ describe("citation shapes", () => {
 		for (const citation of toAnthropicCitations([chatCitation, responsesCitation, claudeWebCitation, ...geminiCitations])) {
 			for (const field of required) expect(citation).toHaveProperty(field);
 		}
+	});
+
+	it("retains separate ranges for one Gemini URL and discards redundant fallbacks", () => {
+		const uri = "https://example.org";
+		const first = { uri, startIndex: 0, endIndex: 3 };
+		const second = { uri, startIndex: 4, endIndex: 7 };
+		expect(geminiGroundingToAnnotations({
+			groundingMetadata: { groundingChunks: [{ web: { uri } }] },
+			citationMetadata: { citationSources: [first, second, first, { uri }] },
+		})).toMatchObject([{ start_index: 0, end_index: 3 }, { start_index: 4, end_index: 7 }]);
 	});
 
 	it("turns Gemini grounding metadata into URL citations with the supported span", () => {

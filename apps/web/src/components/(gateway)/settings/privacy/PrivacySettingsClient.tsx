@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { settingsStringKey } from "@/i18n/settings-string-keys";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +32,8 @@ import {
 import { Info, Shield } from "lucide-react";
 import type { DataContributionSettings } from "@/lib/fetchers/internal/settingsTypes";
 import { DataContributionSettingsCard } from "./DataContributionSettingsCard";
+import { ToggleRow } from "../ToggleRow";
+import { getProviderLogoId } from "@/lib/providerLogoId";
 
 import {
 	updateGlobalGuardrailsSettings,
@@ -75,16 +78,6 @@ function summarizeList(values: string[], allLabel: string, limit = 3): string {
 	if (!values.length) return allLabel;
 	if (values.length <= limit) return values.join(", ");
 	return `${values.slice(0, limit).join(", ")} +${values.length - limit}`;
-}
-
-function getProviderLogoId(providerId: string): string {
-	const id = String(providerId ?? "").trim();
-	if (!id) return "cloudflare";
-	const normalized = id.toLowerCase();
-	if (normalized === "bedrock" || normalized.includes("bedrock")) {
-		return "amazon-bedrock";
-	}
-	return normalized;
 }
 
 function applyProviderRestriction(
@@ -200,9 +193,10 @@ function SelectionDialog(props: {
 													</div>
 												</div>
 											</div>
-											<button
+											<Button
 												type="button"
-												className="rounded-md border px-2 py-1 text-xs hover:bg-muted"
+												variant="outline"
+												size="xs"
 												onClick={() => {
 													setDraft((prev) => {
 														if (prev.includes(opt.value)) {
@@ -213,7 +207,7 @@ function SelectionDialog(props: {
 												}}
 											>
 										{checked ? s("Selected") : s("Select")}
-											</button>
+											</Button>
 										</li>
 									);
 								})}
@@ -241,23 +235,6 @@ function SelectionDialog(props: {
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
-	);
-}
-
-function ToggleRow(props: {
-	label: string;
-	description: string;
-	checked: boolean;
-	onCheckedChange: (checked: boolean) => void;
-}) {
-	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/10 px-3 py-2">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">{props.label}</p>
-				<p className="text-xs text-muted-foreground">{props.description}</p>
-			</div>
-			<Switch checked={props.checked} onCheckedChange={props.onCheckedChange} />
-		</div>
 	);
 }
 
@@ -391,7 +368,7 @@ function EligibilityHero(props: {
 						providerRows.map((p) => (
 							<div
 								key={p.providerId}
-								className="flex shrink-0 items-center gap-2 rounded-full border bg-background/70 px-3 py-2"
+								className="flex shrink-0 items-center gap-2 rounded-md border bg-background/70 px-3 py-2"
 							>
 								<Logo
 									id={p.logoId}
@@ -686,18 +663,22 @@ export default function PrivacySettingsClient(props: {
 							/>
 							{global.ioLoggingEnabled ? (
 								<div className="grid gap-3 rounded-lg border bg-muted/10 p-3 md:grid-cols-2">
-									<label className="space-y-1 text-sm">
+									<div className="space-y-1 text-sm">
 										<span className="font-medium">{s("Retention")}</span>
-										<select
-											className="flex h-9 w-full rounded-md border bg-background px-3 text-sm"
+										<Select
 											value={String(global.ioLoggingRetentionDays)}
-											onChange={(event) =>
-												setGlobal((prev) => ({ ...prev, ioLoggingRetentionDays: Number(event.target.value) }))
+											onValueChange={(value) =>
+												setGlobal((prev) => ({ ...prev, ioLoggingRetentionDays: Number(value) }))
 											}
 										>
-										<option value="90">{s("90 days")}</option>
-										</select>
-									</label>
+											<SelectTrigger className="w-full" aria-label={s("Retention")}>
+												<SelectValue>{global.ioLoggingRetentionDays === 90 ? s("90 days") : String(global.ioLoggingRetentionDays)}</SelectValue>
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="90">{s("90 days")}</SelectItem>
+											</SelectContent>
+										</Select>
+									</div>
 									<ToggleRow
 										label={s("Include provider payloads")}
 										description={s("phraseAlsoRetainTheUpstreamProviderRequestAndResponse")}
@@ -886,9 +867,11 @@ export default function PrivacySettingsClient(props: {
 										))}
 									</div>
 								) : (
-									<div className="rounded-xl border border-dashed bg-background/60 px-4 py-4 text-sm text-muted-foreground">
-										{tEligibility("noProvidersSelected")}
-									</div>
+									<Empty size="compact" className="rounded-md border border-dashed border-border/80">
+										<EmptyHeader>
+											<EmptyDescription>{tEligibility("noProvidersSelected")}</EmptyDescription>
+										</EmptyHeader>
+									</Empty>
 								)
 							) : null}
 						</div>

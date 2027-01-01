@@ -7,6 +7,16 @@ function nodeProcess(): NodeJS.Process | undefined {
   return typeof process === "undefined" ? undefined : process;
 }
 
+// Only pending writes need to keep a capture reachable from the process.
+const pendingFlushes = new Set<() => void>();
+function flushPending(): void {
+  for (const flush of pendingFlushes) flush();
+}
+function flushAndExit(): void {
+  flushPending();
+  nodeProcess()?.exit(0);
+}
+
 /**
  * Telemetry capture for TypeScript SDK
  * Captures API requests asynchronously with minimal performance impact
@@ -59,9 +69,6 @@ export class TelemetryCapture {
       platform: nodeProcess()?.platform,
       node_version: nodeProcess()?.version
     });
-
-    // Start flush interval
-    this.startFlushInterval();
   }
 
   /**
@@ -89,6 +96,7 @@ export class TelemetryCapture {
     if (this.queue.length >= this.maxQueueSize) {
       this.flushSync();
     }
+    if (this.queue.length && this.flushTimer === null) this.startFlushInterval();
   }
 
   /**
@@ -173,11 +181,13 @@ export class TelemetryCapture {
     const id = randomUUID();
     const startTime = Date.now();
     const chunks: T[] = [];
+    let chunkCount = 0;
     let error: Error | null = null;
 
     try {
       for await (const chunk of generator) {
-        chunks.push(chunk);
+        chunkCount++;
+        if (extractMetadata) chunks.push(chunk);
         yield chunk;
       }
     } catch (err) {
@@ -193,7 +203,7 @@ export class TelemetryCapture {
         timestamp: startTime,
         duration_ms: duration,
         request: getRequest(),
-        response: error ? errorResponse : { chunks: chunks.length },
+        response: error ? errorResponse : { chunks: chunkCount },
         error: error
           ? {
               message: error.message,
@@ -204,7 +214,7 @@ export class TelemetryCapture {
           : null,
         metadata: {
           stream: true,
-          chunk_count: chunks.length,
+          chunk_count: chunkCount,
           ...(error
             ? extractErrorMetadata(error, errorResponse)
             : extractMetadata?.(chunks))
@@ -221,27 +231,33 @@ export class TelemetryCapture {
     return this.writer.saveAsset(type, id, data);
   }
 
-  /**
-   * Start periodic flush
-   */
+  private readonly flush = () => this.flushSync();
+
   private startFlushInterval(): void {
-    this.flushTimer = setInterval(() => {
-      this.flushSync();
-    }, this.flushIntervalMs);
+    this.flushTimer = setInterval(this.flush, this.flushIntervalMs);
     this.flushTimer.unref?.();
 
     // Ensure flush on process exit. Workers and browsers have no exit or signal events.
     const host = nodeProcess();
     if (!host || typeof host.on !== "function") return;
-    host.on("exit", () => this.flushSync());
-    host.on("SIGINT", () => {
-      this.flushSync();
-      host.exit(0);
-    });
-    host.on("SIGTERM", () => {
-      this.flushSync();
-      host.exit(0);
-    });
+    if (pendingFlushes.size === 0) {
+      host.on("exit", flushPending);
+      host.on("SIGINT", flushAndExit);
+      host.on("SIGTERM", flushAndExit);
+    }
+    pendingFlushes.add(this.flush);
+  }
+
+  private stopFlushInterval(): void {
+    if (this.flushTimer === null) return;
+    clearInterval(this.flushTimer);
+    this.flushTimer = null;
+    if (pendingFlushes.delete(this.flush) && pendingFlushes.size === 0) {
+      const host = nodeProcess();
+      host?.removeListener?.("exit", flushPending);
+      host?.removeListener?.("SIGINT", flushAndExit);
+      host?.removeListener?.("SIGTERM", flushAndExit);
+    }
   }
 
   /**
@@ -260,16 +276,14 @@ export class TelemetryCapture {
       // Re-add to queue on error
       this.queue.push(...entries);
     }
+    if (!this.queue.length) this.stopFlushInterval();
   }
 
   /**
    * Stop telemetry capture and flush remaining entries
    */
   shutdown(): void {
-    if (this.flushTimer) {
-      clearInterval(this.flushTimer);
-      this.flushTimer = null;
-    }
+    this.stopFlushInterval();
     this.flushSync();
   }
 }

@@ -26,6 +26,7 @@ import {
 } from "@providers/openai-compatible/config";
 import { upstreamTestHeaders } from "@providers/shared/testing";
 import { canReplayReasoning } from "@core/reasoning-state";
+import { getBatchFileMeta } from "@core/batch-jobs";
 
 type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -85,7 +86,12 @@ const OPENAI_REASONING_EFFORT_SUPPORT: Record<string, Set<ReasoningEffort>> = {
 	// https://developers.openai.com/api/docs/models/gpt-6.1-terra
 	"gpt-6.1-terra": new Set(["none", "low", "medium", "high", "xhigh", "max"]),
 	"gpt-6.1-terra-pro": new Set(["low", "medium", "high", "xhigh", "max"]),
-	"o1": new Set(["low", "medium", "high"]),
+	// https://developers.openai.com/api/docs/guides/reasoning: GPT-6.2 rejects "none".
+	"gpt-6.2-astra": new Set(["low", "medium", "high", "xhigh", "max"]),
+	"gpt-6.2-astra-pro": new Set(["low", "medium", "high", "xhigh", "max"]),
+	"gpt-6.2-sol": new Set(["low", "medium", "high", "xhigh", "max"]),
+	"gpt-6.2-sol-pro": new Set(["low", "medium", "high", "xhigh", "max"]),
+	"o1":new Set(["low", "medium", "high"]),
 	"o1-preview": new Set(["low", "medium", "high"]),
 	"o1-mini": new Set(["low", "medium", "high"]),
 	"o3-mini": new Set(["low", "medium", "high"]),
@@ -103,346 +109,10 @@ const OPENAI_GPT6_RESPONSES_TOOL_MODELS = /^gpt-6-(?:astra|sol|luna)(?:-\d{4}-\d
 // (https://raw.githubusercontent.com/openai/openai-openapi/main/openapi.yaml).
 const OPENAI_CHAT_ONLY_FIELDS = ["stop", "seed", "frequency_penalty", "presence_penalty", "logit_bias"] as const;
 
-const OPENAI_WEBSOCKET_RECOVERABLE_ERRORS = new Set([
-	"session_timeout",
-	"concurrency_limit_exceeded",
-	"websocket_connection_limit_reached",
-]);
-const OPENAI_WEBSOCKET_MAX_RECONNECTS = 1;
-const OPENAI_WEBSOCKET_HANDSHAKE_MAX_RETRIES = 1;
 const OPENAI_INTERNAL_REQUEST_ID_METADATA_KEY = "phaseo_request_id";
 
 function isOpenAIProviderOffer(providerId: string): boolean {
 	return providerId === "openai" || providerId === "openai-eu";
-}
-
-function buildOpenAIResponsesWebSocketUrl(providerId: string): string {
-	// Cloudflare Workers WebSocket fetch upgrade expects https:// URL.
-	return openAICompatUrl(providerId, "/responses");
-}
-
-function normalizeResponsesRequestForWebSocket(request: Record<string, any>): Record<string, any> {
-	const next: Record<string, any> = { ...request };
-	// WebSocket mode is realtime by default and rejects these HTTP-oriented flags.
-	delete next.stream;
-	delete next.stream_options;
-	delete next.background;
-	// Enforce non-store for ZDR-style behavior in gateway-managed mode.
-	next.store = false;
-	return next;
-}
-
-async function decodeWebSocketMessageData(data: unknown): Promise<string | null> {
-	if (typeof data === "string") return data;
-	if (data instanceof ArrayBuffer) {
-		return new TextDecoder().decode(new Uint8Array(data));
-	}
-	if (ArrayBuffer.isView(data)) {
-		return new TextDecoder().decode(
-			new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-		);
-	}
-	if (typeof Blob !== "undefined" && data instanceof Blob) {
-		return await data.text();
-	}
-	return null;
-}
-
-function resolveWebSocketErrorCode(payload: any): string | null {
-	if (!payload || typeof payload !== "object") return null;
-	if (typeof payload.code === "string") return payload.code;
-	if (typeof payload.error?.code === "string") return payload.error.code;
-	return null;
-}
-
-async function createOpenAIResponsesWebSocketStream(args: {
-	executorArgs: ExecutorExecuteArgs;
-	providerId: string;
-	key: string;
-	request: Record<string, any>;
-	initialBill: Bill;
-}): Promise<{
-	ok: true;
-	upstream: Response;
-	usageFinalizer: () => Promise<Bill | null>;
-	mappedRequestBody: string;
-} | {
-	ok: false;
-	upstream: Response;
-	mappedRequestBody: string;
-}> {
-	const wsRequest = normalizeResponsesRequestForWebSocket(args.request);
-	const wsEnvelope = {
-		type: "response.create",
-		...wsRequest,
-	};
-	const mappedRequestBody = JSON.stringify(wsEnvelope);
-
-	const connectWebSocket = async (): Promise<{
-		handshake: Response;
-		upstreamId?: string;
-		ws?: WebSocket;
-	}> => {
-		const baseUrl = buildOpenAIResponsesWebSocketUrl(args.providerId);
-		for (let attempt = 0; attempt <= OPENAI_WEBSOCKET_HANDSHAKE_MAX_RETRIES; attempt += 1) {
-			const handshake = await fetchUpstream(args.executorArgs, baseUrl, {
-				headers: {
-					Authorization: `Bearer ${args.key}`,
-					Upgrade: "websocket",
-				},
-			});
-			const ws = (handshake as Response & { webSocket?: WebSocket }).webSocket;
-			if (handshake.status === 101 && ws) {
-				ws.accept();
-				return {
-					handshake,
-					upstreamId: handshake.headers.get("x-request-id") || undefined,
-					ws,
-				};
-			}
-
-			const retryable = handshake.status >= 500;
-			const hasAttemptsLeft = attempt < OPENAI_WEBSOCKET_HANDSHAKE_MAX_RETRIES;
-			if (!retryable || !hasAttemptsLeft) {
-				return { handshake };
-			}
-
-			await new Promise((resolve) => setTimeout(resolve, 50));
-		}
-
-		// Unreachable; loop always returns.
-		return { handshake: new Response(null, { status: 500 }) };
-	};
-
-	const initialConnection = await connectWebSocket();
-	if (!initialConnection.ws) {
-		return {
-			ok: false,
-			upstream: initialConnection.handshake,
-			mappedRequestBody,
-		};
-	}
-	let upstreamId = initialConnection.upstreamId;
-
-	let settled = false;
-	let finalResponsePayload: any = null;
-	let finishReason: string | null = null;
-	let reconnectAttempts = 0;
-	let activeWs: WebSocket | null = initialConnection.ws;
-
-	let resolveBillPromise: (value: Bill | null) => void = () => { };
-	const billPromise = new Promise<Bill | null>((resolve) => {
-		resolveBillPromise = resolve;
-	});
-
-	const settle = () => {
-		if (settled) return;
-		settled = true;
-
-		const bill: Bill = {
-			...args.initialBill,
-			upstream_id:
-				(typeof finalResponsePayload?.id === "string" && finalResponsePayload.id) ||
-				upstreamId ||
-				args.initialBill.upstream_id ||
-				null,
-			finish_reason: finishReason ?? args.initialBill.finish_reason ?? null,
-		};
-
-		const usageMeters = normalizeTextUsageForPricing(finalResponsePayload?.usage);
-		if (usageMeters) {
-			bill.usage = usageMeters;
-		}
-
-		resolveBillPromise(bill);
-	};
-
-	const encoder = new TextEncoder();
-	const stream = new ReadableStream<Uint8Array>({
-		start(controller) {
-			const emitFrame = (payload: any) => {
-				if (!payload) return;
-				const eventName = typeof payload?.type === "string" ? payload.type : null;
-				const encoded = JSON.stringify(payload);
-				const frame = eventName
-					? `event: ${eventName}\ndata: ${encoded}\n\n`
-					: `data: ${encoded}\n\n`;
-				try {
-					controller.enqueue(encoder.encode(frame));
-				} catch {
-					// Downstream closed; ignore.
-				}
-			};
-
-			const closeStream = () => {
-				if (!settled) {
-					try {
-						controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-					} catch {
-						// Ignore if downstream is already closed.
-					}
-				}
-				try {
-					controller.close();
-				} catch {
-					// Ignore duplicate closes.
-				}
-				settle();
-			};
-
-			const attachSocket = (socket: WebSocket) => {
-				socket.addEventListener("message", (event: MessageEvent) => {
-					void (async () => {
-						if (socket !== activeWs) return;
-						const text = await decodeWebSocketMessageData((event as MessageEvent).data);
-						if (!text) return;
-
-						let payload: any;
-						try {
-							payload = JSON.parse(text);
-						} catch {
-							return;
-						}
-
-						emitFrame(payload);
-
-						const type = typeof payload?.type === "string" ? payload.type : "";
-						// response.incomplete (max_output_tokens, content filter) ends the
-						// response just like response.completed.
-						if ((type === "response.completed" || type === "response.incomplete") && payload?.response) {
-							finalResponsePayload = payload.response;
-							try {
-								const ir = openAIResponsesToIR(
-									payload.response,
-									args.executorArgs.requestId,
-									(args.executorArgs.ir as IRChatRequest).model,
-									args.executorArgs.providerId,
-								);
-								finishReason = ir?.choices?.[0]?.finishReason ?? null;
-							} catch {
-								finishReason = null;
-							}
-							closeStream();
-							try {
-								socket.close(1000, "response_completed");
-							} catch {
-								// no-op
-							}
-							return;
-						}
-
-						if (type === "response.failed") {
-							finishReason = "error";
-							closeStream();
-							try {
-								socket.close(1011, "response_failed");
-							} catch {
-								// no-op
-							}
-							return;
-						}
-
-						if (type === "error") {
-							const errorCode = resolveWebSocketErrorCode(payload);
-							const canReconnect =
-								typeof errorCode === "string" &&
-								OPENAI_WEBSOCKET_RECOVERABLE_ERRORS.has(errorCode) &&
-								reconnectAttempts < OPENAI_WEBSOCKET_MAX_RECONNECTS;
-
-							if (canReconnect) {
-								reconnectAttempts += 1;
-								const reconnect = await connectWebSocket();
-								if (reconnect.ws) {
-									const previous = activeWs;
-									activeWs = reconnect.ws;
-									if (reconnect.upstreamId) {
-										upstreamId = reconnect.upstreamId;
-									}
-									attachSocket(reconnect.ws);
-									try {
-										reconnect.ws.send(mappedRequestBody);
-									} catch {
-										finishReason = "error";
-										closeStream();
-										try {
-											reconnect.ws.close(1011, "reconnect_send_failed");
-										} catch {
-											// no-op
-										}
-									}
-									try {
-										previous?.close(1000, "reconnecting");
-									} catch {
-										// no-op
-									}
-									return;
-								}
-							}
-
-							finishReason = "error";
-							closeStream();
-							try {
-								socket.close(1011, "response_error");
-							} catch {
-								// no-op
-							}
-						}
-					})();
-				});
-
-				socket.addEventListener("close", () => {
-					if (socket !== activeWs) return;
-					closeStream();
-				});
-
-				socket.addEventListener("error", () => {
-					if (socket !== activeWs) return;
-					finishReason = "error";
-					closeStream();
-				});
-			};
-
-			if (!activeWs) {
-				finishReason = "error";
-				closeStream();
-				return;
-			}
-
-			attachSocket(activeWs);
-			try {
-				activeWs.send(mappedRequestBody);
-			} catch {
-				finishReason = "error";
-				closeStream();
-				try {
-					activeWs.close(1011, "send_failed");
-				} catch {
-					// no-op
-				}
-			}
-		},
-		cancel() {
-			settle();
-			try {
-				activeWs?.close(1000, "client_cancelled");
-			} catch {
-				// no-op
-			}
-		},
-	});
-
-	return {
-		ok: true,
-		upstream: new Response(stream, {
-			status: 200,
-			headers: {
-				"Content-Type": "text/event-stream",
-				"Cache-Control": "no-store",
-			},
-		}),
-		usageFinalizer: () => billPromise,
-		mappedRequestBody,
-	};
 }
 
 function normalizeModelName(model?: string | null): string {
@@ -459,7 +129,7 @@ function normalizeOpenAIProModelSlug(model?: string | null): {
 } {
 	const normalized = normalizeModelName(model);
 	if (!normalized) return { model: model ?? null, proMode: false };
-	const match = normalized.match(/^(gpt-5\.6-(?:sol|terra|luna)|gpt-6-(?:sol|luna|astra)|gpt-6\.1-(?:sol|terra))-pro$/i);
+	const match = normalized.match(/^(gpt-5\.6-(?:sol|terra|luna)|gpt-6-(?:sol|luna|astra)|gpt-6\.1-(?:sol|terra)|gpt-6\.2-(?:sol|astra))-pro$/i);
 	if (!match) return { model: model ?? null, proMode: false };
 	return { model: match[1].toLowerCase(), proMode: true };
 }
@@ -537,6 +207,12 @@ function normalizeOpenAIReasoning(
 	if (!reasoning) return undefined;
 	const normalized: IRReasoning = { ...reasoning };
 	const maxTokens = typeof maxReasoningTokens === "number" ? maxReasoningTokens : undefined;
+	if (normalized.persistentDeadline) {
+		delete normalized.effort;
+		delete normalized.enabled;
+		delete normalized.maxTokens;
+		return normalized;
+	}
 
 	if (normalized.enabled === false) {
 		normalized.effort = "none";
@@ -787,6 +463,7 @@ function cherryPickIRParams(
 	if (ir.reasoning && !next.reasoning) {
 		next.reasoning = ir.reasoning;
 	}
+	if (ir.reasoning?.persistentDeadline && next.reasoning) next.reasoning.persistentDeadline = ir.reasoning.persistentDeadline;
 
 	return next;
 }
@@ -821,12 +498,43 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 		providerId: args.providerId,
 		byokMeta: args.byokMeta,
 	} as any);
+	// Files uploaded with the shared OpenAI credential belong to a workspace.
+	// A provider file ID alone must never grant another workspace access.
+	if (keyInfo.source === "gateway") {
+		const fileRefs = (args.ir as IRChatRequest).messages.flatMap((message) =>
+			message.role === "tool" ? [] : message.content.flatMap<readonly [string, boolean]>((part) =>
+				part.type === "responses_media" && typeof part.block.file_id === "string"
+					? [[part.block.file_id, true] as const]
+					: (part.type === "file" || part.type === "image") && part.source === "id"
+						? [[part.data, false] as const] : []));
+		const fileIds = new Map<string, boolean>();
+		for (const [id, media] of fileRefs) fileIds.set(id, media || fileIds.get(id) === true);
+		for (const [fileId, mediaReference] of fileIds) {
+			let file;
+			try {
+				file = await getBatchFileMeta(args.workspaceId, fileId);
+			} catch {
+				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_ownership_unavailable", message: "Unable to verify ownership of the input file." } }), { status: 503, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
+			}
+			if (file?.provider !== "openai" || file.keySource === "byok" || (mediaReference && file.purpose !== "user_data") || file.status === "deleted") {
+				return { kind: "completed", ir: undefined, bill: { cost_cents: 0, currency: "USD" }, upstream: new Response(JSON.stringify({ error: { type: "file_not_found_or_not_owned", message: "The input file was not found or is not owned by this workspace." } }), { status: 404, headers: { "Content-Type": "application/json" } }), keySource: keyInfo.source, byokKeyId: keyInfo.byokId };
+			}
+		}
+	}
 
 	const requestedRoutingModel = args.providerModelSlug ?? (args.ir as IRChatRequest).model;
 	const normalizedRoutingModel = normalizeOpenAIProModelSlug(requestedRoutingModel);
 	const modelForRouting = normalizedRoutingModel.model ?? requestedRoutingModel;
 	const normalizedModel = normalizeModelName(modelForRouting).toLowerCase();
-	const requiresResponsesRoute = normalizedModel === "gpt-6.1-sol" ||
+	const isCyber62 = isOpenAIProviderOffer(args.providerId) && normalizedModel === "gpt-6.2-cyber";
+	if (isCyber62 && (keyInfo.source !== "byok" || args.meta.forceGatewayKey)) {
+		return {
+			kind: "completed", terminal: true, localClientError: true,
+			upstream: Response.json({ error: { type: "invalid_request_error", code: "byok_required", message: "GPT-6.2 Cyber requires your own OpenAI key with Daybreak Red access." } }, { status: 403 }),
+			bill: { cost_cents: 0, currency: "USD" },
+		};
+	}
+	const requiresResponsesRoute = isCyber62 || normalizedModel === "gpt-6.1-sol" ||
 		OPENAI_RESPONSES_ONLY_MODELS.test(normalizedModel) ||
 		(normalizedModel === "gpt-6-astra" && (args.ir as IRChatRequest).serviceTier === "ultrafast");
 	// GPT-6 Astra takes tools only on Responses. GPT-6 Sol and Luna take function tools on
@@ -869,6 +577,8 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 		? irToOpenAIResponses(irWithRequestMetadata, modelForRouting, args.providerId, args.capabilityParams)
 		: irToOpenAIChat(irWithRequestMetadata, modelForRouting, args.providerId, args.capabilityParams);
 
+	if (isCyber62) requestPayload.access_programs = { cyber: "daybreak_red" };
+
 	if (route === "responses" && isOpenAIProviderOffer(args.providerId) && args.protocol === "openai.chat.completions") {
 		// Chat requests rerouted to /v1/responses (Responses-only models, reasoning) can carry
 		// Chat-only fields that OpenAI's CreateResponse does not define. Logprobs have a
@@ -893,11 +603,16 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 	// (https://developers.openai.com/api/docs/guides/audio-chat-completions), so a
 	// non-streaming audio request is sent as one: its JSON body is read by bufferStreamToIR.
 	const chatAudioOutput = route === "chat" && requestsChatAudioOutput(irWithRequestMetadata);
-	const upstreamStreams = !(chatAudioOutput && !irWithRequestMetadata.stream);
+	// A buffered background request is answered at once with a queued response (JSON). Streaming
+	// it would hold the connection until the job finishes, and the 2h / 8h windows reject stream.
+	const backgroundSubmit = route === "responses" && irWithRequestMetadata.background === true && !irWithRequestMetadata.stream;
+	const upstreamStreams = !(chatAudioOutput && !irWithRequestMetadata.stream) && !backgroundSubmit;
 	requestPayload.stream = upstreamStreams;
 	// Responses requests always go upstream with store: false (documented on the
 	// Responses endpoint page). Chat Completions does not store by default, so
 	// store is only sent there when the client set it, and then as false.
+	// Background mode keeps store: false too: OpenAI holds a background response temporarily
+	// (encrypted) until it is retrieved either way (probed 2026-11-19: store:false job retrievable).
 	if (route === "responses" || (args.ir as IRChatRequest).store !== undefined) requestPayload.store = false;
 	if (
 		route === "responses"
@@ -1000,6 +715,30 @@ async function executeOpenAIProvider(args: ExecutorExecuteArgs): Promise<Executo
 		};
 	}
 
+	if (backgroundSubmit) {
+		const json = await res.json();
+		const ir = openAIResponsesToIR(json, args.requestId, (args.ir as IRChatRequest).model, args.providerId);
+		(ir as any).rawResponse = json;
+		const usageMeters = normalizeTextUsageForPricing(ir?.usage ?? json?.usage);
+		if (usageMeters) bill.usage = usageMeters;
+		return {
+			kind: "completed",
+			ir,
+			bill,
+			upstream: res,
+			keySource: keyInfo.source,
+			byokKeyId: keyInfo.byokId,
+			mappedRequest,
+			rawResponse: json,
+			timing: {
+				generationMs: Math.max(0, Date.now() - selectedDispatchAtMs),
+				requestBuildMs,
+				upstreamFetchStartMs: upstreamHeadersStartMs,
+				upstreamHeadersMs,
+			},
+		};
+	}
+
 	const { ir, usage, rawResponse, firstByteMs, totalMs } = await bufferStreamToIR(
 		res,
 		args,
@@ -1047,5 +786,14 @@ export const executor: ProviderExecutor = async (execArgs: ExecutorExecuteArgs) 
 		execArgs.capabilityParams,
 	);
 	const processed = cherryPickIRParams(normalized, execArgs.capabilityParams);
-	return executeOpenAIProvider({ ...execArgs, ir: processed });
+	// A Pro alias routes to the base model, so reasoning.mode is its only Pro signal. The
+	// allowlist rebuilds `reasoning` from listed leaves and may omit "mode"; re-apply it so a
+	// Pro alias never silently runs as the base model.
+	const isProAlias = isOpenAIProviderOffer(execArgs.providerId) &&
+		(normalizeOpenAIProModelSlug(execArgs.providerModelSlug ?? null).proMode ||
+			normalizeOpenAIProModelSlug((execArgs.ir as IRChatRequest).model).proMode);
+	const ir = isProAlias && processed.reasoning?.mode !== "pro"
+		? { ...processed, reasoning: { ...(processed.reasoning ?? {}), mode: "pro" as const } }
+		: processed;
+	return executeOpenAIProvider({ ...execArgs, ir });
 };

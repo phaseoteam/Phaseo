@@ -260,7 +260,9 @@ func (c *Phaseo) RequestWithResponse(ctx context.Context, method string, path st
 		options = &gen.RequestOptions{}
 	}
 	if options.Context == nil {
-		options.Context = ctx
+		opts := *options
+		opts.Context = ctx
+		options = &opts
 	}
 	return c.raw.RequestWithOptions(method, path, query, body, options)
 }
@@ -405,8 +407,7 @@ func (c *Phaseo) fetchModelLifecycle(
 	ctx context.Context,
 	modelID string,
 ) (*ModelLifecycleInfo, error) {
-	payload, err := gen.ListModels(
-		c.raw.WithContext(ctx),
+	payload, err := gen.ListModelsWithContext(ctx, c.raw,
 		nil,
 		map[string]string{
 			"model_id": modelID,
@@ -436,49 +437,49 @@ func (c *Phaseo) fetchModelLifecycle(
 // GetModels calls /models.
 func (c *Phaseo) GetModels(ctx context.Context, query map[string]string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "models.list", query, false, func() (map[string]interface{}, error) {
-		return gen.ListModels(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListModelsWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // ListProviders calls /providers.
 func (c *Phaseo) ListProviders(ctx context.Context, query map[string]string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "providers", query, false, func() (map[string]interface{}, error) {
-		return gen.ListProviders(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListProvidersWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // GetAnalytics calls /analytics.
 func (c *Phaseo) GetAnalytics(ctx context.Context, query map[string]string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "analytics", query, false, func() (map[string]interface{}, error) {
-		return gen.GetActivityAlias(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.GetActivityAliasWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // GetCredits calls /credits.
 func (c *Phaseo) GetCredits(ctx context.Context, query map[string]string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "credits", query, false, func() (map[string]interface{}, error) {
-		return gen.GetCredits(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.GetCreditsWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // GetActivity calls /activity.
 func (c *Phaseo) GetActivity(ctx context.Context, query map[string]string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "activity", query, false, func() (map[string]interface{}, error) {
-		return gen.GetActivity(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.GetActivityWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
-// GetGeneration calls /generations?id=...
+// GetGeneration calls /generation?id=...
 func (c *Phaseo) GetGeneration(ctx context.Context, generationID string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "generations.retrieve", map[string]any{"id": generationID}, false, func() (map[string]interface{}, error) {
-		return gen.GetGeneration(c.raw.WithContext(ctx), nil, map[string]string{"id": generationID}, nil, nil)
+		return gen.GetGenerationWithContext(ctx, c.raw, nil, map[string]string{"id": generationID}, nil, nil)
 	})
 }
 
 // Health calls /health.
 func (c *Phaseo) Health(ctx context.Context) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "health", nil, false, func() (map[string]interface{}, error) {
-		raw, err := c.raw.WithContext(ctx).Request("GET", "/health", nil, nil, nil)
+		raw, err := c.raw.RequestWithContext(ctx, "GET", "/health", nil, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -524,7 +525,7 @@ func (c *Phaseo) GenerateText(ctx context.Context, req gen.ChatCompletionsReques
 		body["provider"] = req.Provider
 	}
 	return withLifecycleAndTelemetry(c, ctx, "chat.completions", body, true, func() (map[string]interface{}, error) {
-		return gen.CreateChatCompletion(c.raw.WithContext(ctx), nil, nil, nil, body)
+		return gen.CreateChatCompletionWithContext(ctx, c.raw, nil, nil, nil, body)
 	})
 }
 
@@ -542,7 +543,7 @@ func (c *Phaseo) GenerateResponse(ctx context.Context, req gen.ResponsesRequest)
 		return zero, err
 	}
 
-	raw, err := gen.CreateResponse(c.raw.WithContext(ctx), nil, nil, nil, req)
+	raw, err := gen.CreateResponseWithContext(ctx, c.raw, nil, nil, nil, req)
 	if err != nil {
 		c.telemetry.captureError("responses", req, err, time.Since(started))
 		var zero gen.ResponsesResponse
@@ -568,7 +569,7 @@ func (c *Phaseo) CreateResponse(ctx context.Context, req gen.ResponsesRequest) (
 // GenerateEmbedding calls /embeddings.
 func (c *Phaseo) GenerateEmbedding(ctx context.Context, req any) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "embeddings", req, true, func() (map[string]interface{}, error) {
-		return gen.CreateEmbedding(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateEmbeddingWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
@@ -580,7 +581,7 @@ func (c *Phaseo) CreateEmbedding(ctx context.Context, req any) (map[string]inter
 // GenerateModeration calls /moderations.
 func (c *Phaseo) GenerateModeration(ctx context.Context, req any) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "moderations", req, true, func() (map[string]interface{}, error) {
-		return gen.CreateModeration(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateModerationWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
@@ -592,42 +593,42 @@ func (c *Phaseo) CreateModeration(ctx context.Context, req any) (map[string]inte
 // CreateAnthropicMessage calls /messages.
 func (c *Phaseo) CreateAnthropicMessage(ctx context.Context, req any) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "messages", req, true, func() (map[string]interface{}, error) {
-		return gen.CreateAnthropicMessage(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateAnthropicMessageWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
 // CreateImage calls /images/generations.
 func (c *Phaseo) CreateImage(ctx context.Context, req any) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "images.generations", req, true, func() (map[string]interface{}, error) {
-		return gen.CreateImage(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateImageWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
 // CreateImageEdit calls /images/edits.
 func (c *Phaseo) CreateImageEdit(ctx context.Context, req any) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "images.edits", req, true, func() (map[string]interface{}, error) {
-		return gen.CreateImageEdit(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateImageEditWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
 // CreateVideo calls /videos.
 func (c *Phaseo) CreateVideo(ctx context.Context, req any) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.generations", req, true, func() (map[string]interface{}, error) {
-		return gen.CreateVideo(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateVideoWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
 // GetVideo calls /videos/{video_id}.
 func (c *Phaseo) GetVideo(ctx context.Context, videoID string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.retrieve", map[string]any{"video_id": videoID}, false, func() (map[string]interface{}, error) {
-		return gen.GetVideo(c.raw.WithContext(ctx), map[string]string{"video_id": videoID}, nil, nil, nil)
+		return gen.GetVideoWithContext(ctx, c.raw, map[string]string{"video_id": videoID}, nil, nil, nil)
 	})
 }
 
 // CancelVideo calls /videos/{video_id}/cancel.
 func (c *Phaseo) CancelVideo(ctx context.Context, videoID string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.cancel", map[string]any{"video_id": videoID}, false, func() (map[string]interface{}, error) {
-		raw, err := c.raw.WithContext(ctx).Request("POST", "/videos/"+url.PathEscape(videoID)+"/cancel", nil, nil, nil)
+		raw, err := c.raw.RequestWithContext(ctx, "POST", "/videos/"+url.PathEscape(videoID)+"/cancel", nil, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -645,28 +646,28 @@ func (c *Phaseo) CancelVideo(ctx context.Context, videoID string) (map[string]in
 // DeleteVideo calls /videos/{video_id}.
 func (c *Phaseo) DeleteVideo(ctx context.Context, videoID string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.delete", map[string]any{"video_id": videoID}, false, func() (map[string]interface{}, error) {
-		return gen.DeleteVideo(c.raw.WithContext(ctx), map[string]string{"video_id": videoID}, nil, nil, nil)
+		return gen.DeleteVideoWithContext(ctx, c.raw, map[string]string{"video_id": videoID}, nil, nil, nil)
 	})
 }
 
 // ListVideoModels calls /videos/models.
 func (c *Phaseo) ListVideoModels(ctx context.Context) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.models", nil, false, func() (map[string]interface{}, error) {
-		return gen.ListVideoModels(c.raw.WithContext(ctx), nil, nil, nil, nil)
+		return gen.ListVideoModelsWithContext(ctx, c.raw, nil, nil, nil, nil)
 	})
 }
 
 // ListVideos calls /videos.
 func (c *Phaseo) ListVideos(ctx context.Context, query map[string]string) (map[string]interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.list", query, false, func() (map[string]interface{}, error) {
-		return gen.ListVideos(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListVideosWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // CreateSpeech calls /audio/speech.
 func (c *Phaseo) CreateSpeech(ctx context.Context, req any) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "audio.speech", req, true, func() (interface{}, error) {
-		return gen.CreateSpeech(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateSpeechWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
@@ -678,7 +679,7 @@ func (c *Phaseo) CreateTranscription(ctx context.Context, req any) (map[string]i
 		return nil, err
 	}
 	return withLifecycleAndTelemetry(c, ctx, "audio.transcriptions", summary, true, func() (map[string]interface{}, error) {
-		return gen.CreateTranscription(c.raw.WithContext(ctx), nil, nil, nil, body)
+		return gen.CreateTranscriptionWithContext(ctx, c.raw, nil, nil, nil, body)
 	})
 }
 
@@ -690,28 +691,28 @@ func (c *Phaseo) CreateTranslation(ctx context.Context, req any) (map[string]int
 		return nil, err
 	}
 	return withLifecycleAndTelemetry(c, ctx, "audio.translations", summary, true, func() (map[string]interface{}, error) {
-		return gen.CreateTranslation(c.raw.WithContext(ctx), nil, nil, nil, body)
+		return gen.CreateTranslationWithContext(ctx, c.raw, nil, nil, nil, body)
 	})
 }
 
 // CreateBatch calls /batches.
 func (c *Phaseo) CreateBatch(ctx context.Context, req any) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "batches.create", req, true, func() (interface{}, error) {
-		return gen.CreateBatch(c.raw.WithContext(ctx), nil, nil, nil, req)
+		return gen.CreateBatchWithContext(ctx, c.raw, nil, nil, nil, req)
 	})
 }
 
 // RetrieveBatch calls /batches/{batch_id}.
 func (c *Phaseo) RetrieveBatch(ctx context.Context, batchID string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "batches.retrieve", map[string]any{"batch_id": batchID}, false, func() (interface{}, error) {
-		return gen.RetrieveBatch(c.raw.WithContext(ctx), map[string]string{"batch_id": batchID}, nil, nil, nil)
+		return gen.RetrieveBatchWithContext(ctx, c.raw, map[string]string{"batch_id": batchID}, nil, nil, nil)
 	})
 }
 
 // CancelBatch calls /batches/{batch_id}/cancel.
 func (c *Phaseo) CancelBatch(ctx context.Context, batchID string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "batches.cancel", map[string]any{"batch_id": batchID}, false, func() (interface{}, error) {
-		return gen.CancelBatch(c.raw.WithContext(ctx), map[string]string{"batch_id": batchID}, nil, nil, nil)
+		return gen.CancelBatchWithContext(ctx, c.raw, map[string]string{"batch_id": batchID}, nil, nil, nil)
 	})
 }
 
@@ -759,91 +760,91 @@ func (c *Phaseo) GetVideoWebSocketURL(videoID string, options *AsyncJobWebSocket
 // ListFiles calls /files.
 func (c *Phaseo) ListFiles(ctx context.Context, query map[string]string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "files.list", query, false, func() (interface{}, error) {
-		return gen.ListFiles(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListFilesWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // ListEndpoints calls /endpoints.
 func (c *Phaseo) ListEndpoints(ctx context.Context) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "endpoints.list", nil, false, func() (interface{}, error) {
-		return gen.ListEndpoints(c.raw.WithContext(ctx), nil, nil, nil, nil)
+		return gen.ListEndpointsWithContext(ctx, c.raw, nil, nil, nil, nil)
 	})
 }
 
 // ListOrganisations calls /organisations.
 func (c *Phaseo) ListOrganisations(ctx context.Context, query map[string]string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "organisations.list", query, false, func() (interface{}, error) {
-		return gen.ListOrganisations(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListOrganisationsWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // ListPricingModels calls /pricing/models.
 func (c *Phaseo) ListPricingModels(ctx context.Context, query map[string]string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "pricing.models", query, false, func() (interface{}, error) {
-		return gen.ListPricingModels(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListPricingModelsWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // CalculatePricing calls /pricing/calculate.
 func (c *Phaseo) CalculatePricing(ctx context.Context, payload map[string]interface{}) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "pricing.calculate", payload, false, func() (interface{}, error) {
-		return gen.CalculatePricing(c.raw.WithContext(ctx), nil, nil, nil, payload)
+		return gen.CalculatePricingWithContext(ctx, c.raw, nil, nil, nil, payload)
 	})
 }
 
 // ListApiKeys calls /keys.
 func (c *Phaseo) ListApiKeys(ctx context.Context, query map[string]string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.keys.list", query, false, func() (interface{}, error) {
-		return gen.ListApiKeys(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListApiKeysWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // CreateApiKey calls /keys.
 func (c *Phaseo) CreateApiKey(ctx context.Context, payload map[string]interface{}) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.keys.create", payload, false, func() (interface{}, error) {
-		return gen.CreateApiKey(c.raw.WithContext(ctx), nil, nil, nil, payload)
+		return gen.CreateApiKeyWithContext(ctx, c.raw, nil, nil, nil, payload)
 	})
 }
 
 // GetApiKey calls /keys/{id}.
 func (c *Phaseo) GetApiKey(ctx context.Context, keyID string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.keys.get", map[string]any{"id": keyID}, false, func() (interface{}, error) {
-		return gen.GetApiKey(c.raw.WithContext(ctx), map[string]string{"id": keyID}, nil, nil, nil)
+		return gen.GetApiKeyWithContext(ctx, c.raw, map[string]string{"id": keyID}, nil, nil, nil)
 	})
 }
 
 // UpdateApiKey calls /keys/{id}.
 func (c *Phaseo) UpdateApiKey(ctx context.Context, keyID string, payload map[string]interface{}) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.keys.update", map[string]any{"id": keyID, "body": payload}, false, func() (interface{}, error) {
-		return gen.UpdateApiKey(c.raw.WithContext(ctx), map[string]string{"id": keyID}, nil, nil, payload)
+		return gen.UpdateApiKeyWithContext(ctx, c.raw, map[string]string{"id": keyID}, nil, nil, payload)
 	})
 }
 
 // DeleteApiKey calls /keys/{id}.
 func (c *Phaseo) DeleteApiKey(ctx context.Context, keyID string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.keys.delete", map[string]any{"id": keyID}, false, func() (interface{}, error) {
-		return gen.DeleteApiKey(c.raw.WithContext(ctx), map[string]string{"id": keyID}, nil, nil, nil)
+		return gen.DeleteApiKeyWithContext(ctx, c.raw, map[string]string{"id": keyID}, nil, nil, nil)
 	})
 }
 
 // ListWorkspaces calls /workspaces.
 func (c *Phaseo) ListWorkspaces(ctx context.Context, query map[string]string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.workspaces.list", query, false, func() (interface{}, error) {
-		return gen.ListWorkspaces(c.raw.WithContext(ctx), nil, query, nil, nil)
+		return gen.ListWorkspacesWithContext(ctx, c.raw, nil, query, nil, nil)
 	})
 }
 
 // GetWorkspace calls /workspaces/{id}.
 func (c *Phaseo) GetWorkspace(ctx context.Context, id string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.workspaces.get", map[string]any{"id": id}, false, func() (interface{}, error) {
-		return gen.GetWorkspace(c.raw.WithContext(ctx), map[string]string{"id": id}, nil, nil, nil)
+		return gen.GetWorkspaceWithContext(ctx, c.raw, map[string]string{"id": id}, nil, nil, nil)
 	})
 }
 
 // CreateWorkspace calls /workspaces.
 func (c *Phaseo) CreateWorkspace(ctx context.Context, body map[string]interface{}) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.workspaces.create", body, false, func() (interface{}, error) {
-		return gen.CreateWorkspace(c.raw.WithContext(ctx), nil, nil, nil, body)
+		return gen.CreateWorkspaceWithContext(ctx, c.raw, nil, nil, nil, body)
 	})
 }
 
@@ -854,42 +855,42 @@ func (c *Phaseo) UpdateWorkspace(ctx context.Context, id string, body map[string
 		payload[key] = value
 	}
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.workspaces.update", payload, false, func() (interface{}, error) {
-		return gen.UpdateWorkspace(c.raw.WithContext(ctx), map[string]string{"id": id}, nil, nil, body)
+		return gen.UpdateWorkspaceWithContext(ctx, c.raw, map[string]string{"id": id}, nil, nil, body)
 	})
 }
 
 // DeleteWorkspace calls /workspaces/{id}.
 func (c *Phaseo) DeleteWorkspace(ctx context.Context, id string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "provisioning.workspaces.delete", map[string]any{"id": id}, false, func() (interface{}, error) {
-		return gen.DeleteWorkspace(c.raw.WithContext(ctx), map[string]string{"id": id}, nil, nil, nil)
+		return gen.DeleteWorkspaceWithContext(ctx, c.raw, map[string]string{"id": id}, nil, nil, nil)
 	})
 }
 
 // GetCurrentApiKey calls /key.
 func (c *Phaseo) GetCurrentApiKey(ctx context.Context) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "key.current", nil, false, func() (interface{}, error) {
-		return gen.GetCurrentApiKey(c.raw.WithContext(ctx), nil, nil, nil, nil)
+		return gen.GetCurrentApiKeyWithContext(ctx, c.raw, nil, nil, nil, nil)
 	})
 }
 
 // RetrieveFile calls /files/{file_id}.
 func (c *Phaseo) RetrieveFile(ctx context.Context, fileID string) (interface{}, error) {
 	return withLifecycleAndTelemetry(c, ctx, "files.retrieve", map[string]any{"file_id": fileID}, false, func() (interface{}, error) {
-		return gen.RetrieveFile(c.raw.WithContext(ctx), map[string]string{"file_id": fileID}, nil, nil, nil)
+		return gen.RetrieveFileWithContext(ctx, c.raw, map[string]string{"file_id": fileID}, nil, nil, nil)
 	})
 }
 
 // RetrieveFileContent calls /files/{file_id}/content.
 func (c *Phaseo) RetrieveFileContent(ctx context.Context, fileID string) ([]byte, error) {
 	return withLifecycleAndTelemetry(c, ctx, "files.content", map[string]any{"file_id": fileID}, false, func() ([]byte, error) {
-		return c.raw.WithContext(ctx).Request("GET", "/files/"+url.PathEscape(fileID)+"/content", nil, nil, nil)
+		return c.raw.RequestWithContext(ctx, "GET", "/files/"+url.PathEscape(fileID)+"/content", nil, nil, nil)
 	})
 }
 
 // RetrieveVideoContent calls /videos/{video_id}/content.
 func (c *Phaseo) RetrieveVideoContent(ctx context.Context, videoID string) ([]byte, error) {
 	return withLifecycleAndTelemetry(c, ctx, "video.content", map[string]any{"video_id": videoID}, false, func() ([]byte, error) {
-		return c.raw.WithContext(ctx).Request("GET", "/videos/"+url.PathEscape(videoID)+"/content", nil, nil, nil)
+		return c.raw.RequestWithContext(ctx, "GET", "/videos/"+url.PathEscape(videoID)+"/content", nil, nil, nil)
 	})
 }
 
@@ -902,7 +903,7 @@ func (c *Phaseo) GetVideoDownloadURL(ctx context.Context, videoID string, params
 		"video_id": videoID,
 		"body":     params,
 	}, false, func() (map[string]any, error) {
-		raw, err := c.raw.WithContext(ctx).Request("POST", "/videos/"+url.PathEscape(videoID)+"/download_url", nil, nil, params)
+		raw, err := c.raw.RequestWithContext(ctx, "POST", "/videos/"+url.PathEscape(videoID)+"/download_url", nil, nil, params)
 		if err != nil {
 			return nil, err
 		}
@@ -977,6 +978,8 @@ func asSlice(value any) []any {
 
 func asMap(value any) map[string]any {
 	switch typed := value.(type) {
+	case nil:
+		return nil
 	case map[string]any:
 		return typed
 	default:

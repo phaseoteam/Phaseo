@@ -129,6 +129,11 @@ describe("public rankings routes", () => {
 		const response = await app.request("https://phaseo.app/api/_web/rankings/benchmarks/openai%2Fgpt-test", {}, env);
 
 		expect(response.status).toBe(200);
+		// Benchmark-first order lets each page walk v2_benchmark_results_benchmark_result_scored_idx.
+		const indexPages = fetchMock.mock.calls.map(([input]) => decodeURIComponent(String(input)))
+			.filter((url) => url.includes("/v2_benchmark_results?") && url.includes("score_numeric=not.is.null"));
+		expect(indexPages.length).toBeGreaterThan(0);
+		for (const url of indexPages) expect(url).toContain("order=benchmark_id.asc,result_id.asc");
 		expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("public, max-age=900, stale-while-revalidate=900, stale-if-error=3600");
 		expect(response.headers.get("cache-tag")).toBe("web-api-ranking-metadata,web-api-benchmarks,web-api-model-benchmarks");
 		await expect(response.json()).resolves.toEqual({
@@ -387,6 +392,36 @@ it("lists the AA Progress Index after the four index metrics with every configur
 });
 
 describe("ranking query validation", () => {
+	it("rejects cost ranking before querying the redacted public rollup", async () => {
+		const fetchMock = vi.fn(async () => Response.json([]));
+		vi.stubGlobal("fetch", fetchMock);
+		const response = await app.request("/api/_web/rankings/models?metric=cost&limit=2", {}, env);
+		expect(response.status).toBe(400);
+		await expect(response.json()).resolves.toEqual({ error: "invalid_ranking_metric" });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["", "tokens", 50],
+		["?metric=tokens&limit=2", "tokens", 2],
+		["?metric=requests&limit=999", "requests", 250],
+	] as const)("preserves ranked rows and limits for models%s", async (query, metric, limit) => {
+		const rows = [
+			{ model_id: "z", rank: 1, total_cost_usd: null, prev_rank: null },
+			{ model_id: "a", rank: 2, total_cost_usd: 0, prev_rank: 1 },
+			{ model_id: "b", rank: 3, total_cost_usd: 2.75, prev_rank: 2 },
+		];
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).endsWith("/get_public_model_rankings")) return Response.json([]);
+			const body = JSON.parse(String(init?.body));
+			expect(body).toEqual({ p_metric: metric, p_time_range: "week", p_limit: limit });
+			return Response.json(rows.slice(0, body.p_limit));
+		});
+		const response = await app.request(`/api/_web/rankings/models${query}`, {}, env);
+		expect(response.status).toBe(200);
+		await expect(response.json()).resolves.toMatchObject({ rankings: rows.slice(0, limit) });
+	});
+
 	// Every distinct URL misses the edge cache, so free-text values must never reach the database.
 	it.each([
 		"/rankings/timeseries?time_range=buster-1",
@@ -404,11 +439,21 @@ describe("ranking query validation", () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
-	it.each(["today", "24h", "week", "month", "year", "all"])("still accepts time_range=%s", async (range) => {
-		const fetchMock = vi.fn(async () => new Response("[]"));
-		vi.stubGlobal("fetch", fetchMock);
-		const response = await app.request(`https://phaseo.app/api/_web/rankings/timeseries?time_range=${range}&bucket_size=day`, {}, env);
-		expect(response.status).toBe(200);
-		expect(fetchMock).toHaveBeenCalled();
-	});
+	for (const range of ["today", "24h", "week", "4w", "month", "year", "all"]) {
+		it.each(["15m", "hour", "day", "week", "month"])(`validates ${range}/%s before querying`, async (bucket) => {
+			const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response("[]"));
+			vi.stubGlobal("fetch", fetchMock);
+			const response = await app.request(`https://phaseo.app/api/_web/rankings/timeseries?time_range=${range}&bucket_size=${bucket}&top_n=999`, {}, env);
+			const valid = range !== "all" && bucket !== "15m" &&
+				(bucket !== "hour" || ["today", "24h", "week"].includes(range));
+			expect(response.status).toBe(valid ? 200 : 400);
+			expect(fetchMock).toHaveBeenCalledTimes(valid ? 1 : 0);
+			if (valid) {
+				expect(String(fetchMock.mock.calls[0]?.[0])).toContain("get_public_usage_timeseries_json");
+				expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+					p_time_range: range, p_bucket_size: bucket, p_top_n: 100,
+				});
+			}
+		});
+	}
 });

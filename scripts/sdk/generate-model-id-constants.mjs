@@ -175,7 +175,8 @@ function enrichAliasEntry(id, usedUpperRegistry, usedPascalRegistry) {
 async function writeFile(relativePath, contents) {
 	if (goOnly && relativePath !== "packages/sdk/sdk-go/model_ids.go") return;
 	if (cppOnly && relativePath !== "packages/sdk/sdk-cpp/src/gen/model_ids.hpp") return;
-	const fullPath = path.join(repoRoot, relativePath);
+	const outputRoot = cppOnly && process.argv[3] === "--output-root" ? path.resolve(process.argv[4]) : repoRoot;
+	const fullPath = path.join(outputRoot, relativePath);
 	await fs.mkdir(path.dirname(fullPath), { recursive: true });
 	await fs.writeFile(fullPath, contents, "utf8");
 }

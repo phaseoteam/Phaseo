@@ -25,7 +25,7 @@ function renderPricing(rows = tiers, locale = "en-GB") {
 test("renders each lifetime once with its own short and long context prices", () => {
 	const $ = renderPricing();
 	expect($("h5").map((_, el) => $(el).text()).get()).toEqual(["30 minutes", "12 hours"]);
-	expect($("dl").map((_, el) => $(el).find("dd").map((__, row) => $(row).text()).get()).get()).toEqual(["$2.5", "$5", "$5", "$10"]);
+	expect($("dl").map((_, el) => $(el).find("dd").map((__, row) => $(row).text()).get()).get()).toEqual(["$2.50", "$5", "$5", "$10"]);
 	expect($("dt").map((_, el) => $(el).text()).get()).toEqual([
 		"≤ 272k input tokens", "> 272k input tokens", "≤ 272k input tokens", "> 272k input tokens",
 	]);
@@ -37,8 +37,8 @@ test("keeps promotional base prices and free prices inside the matching lifetime
 	const $ = renderPricing(tiers.map((tier): TokenTier => tier.ruleId === "cache-1"
 		? { ...tier, per1M: 0, basePer1M: 2.5, comparisonKind: "discount" }
 		: tier));
-	expect($("dl").first().find("s").text()).toBe("$2.5");
-	expect($("dl").first().find("dd").first().text()).toBe("$2.5Free");
+	expect($("dl").first().find("s").text()).toBe("$2.50");
+	expect($("dl").first().find("dd").first().text()).toBe("$2.50Free");
 	expect($("dl").last().find("s")).toHaveLength(0);
 });
 

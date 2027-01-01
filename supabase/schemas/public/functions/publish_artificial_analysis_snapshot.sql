@@ -7,6 +7,11 @@ DECLARE
   fetched timestamptz := (p_snapshot->>'fetched_at')::timestamptz;
   expected_ids text[];
   managed_ids text[];
+  capability_ids constant text[] := ARRAY[
+    'aa-capability-finance-and-accounting-index', 'aa-capability-strategy-and-ops-index',
+    'aa-capability-legal-index', 'aa-capability-healthcare-and-medical-index',
+    'aa-capability-engineering-index', 'aa-capability-economics-index'
+  ];
   previous_payload jsonb;
 BEGIN
   -- Serialize publishers; failures roll back the snapshot and compatibility rows together.
@@ -32,9 +37,14 @@ BEGIN
   THEN RAISE EXCEPTION 'Refusing stale Artificial Analysis snapshot'; END IF;
   expected_ids := ARRAY['aa-intelligence-index-v' || major, 'aa-coding-index-v' || major,
     'aa-agentic-index-v' || major, 'aa-intelligence-index-cost-v' || major];
+  -- A legacy feed has four boards. Capability feeds must include all six
+  -- definitions, even when an index has no remaining scored configurations.
+  IF jsonb_array_length(p_snapshot->'benchmarks') = 10 THEN
+    expected_ids := expected_ids || capability_ids;
+  END IF;
   managed_ids := expected_ids || ARRAY['aa-intelligence-index', 'aa-coding-index', 'aa-agentic-index', 'aa-intelligence-index-cost'];
-  IF jsonb_array_length(p_snapshot->'benchmarks') <> 4
-    OR (SELECT count(DISTINCT b->>'benchmark_id') FROM jsonb_array_elements(p_snapshot->'benchmarks') b WHERE b->>'benchmark_id' = ANY(expected_ids)) <> 4
+  IF jsonb_array_length(p_snapshot->'benchmarks') <> cardinality(expected_ids)
+    OR (SELECT count(DISTINCT b->>'benchmark_id') FROM jsonb_array_elements(p_snapshot->'benchmarks') b WHERE b->>'benchmark_id' = ANY(expected_ids)) <> cardinality(expected_ids)
     OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_snapshot->'results') r
       WHERE coalesce(r->>'benchmark_id', '') <> ALL(expected_ids)
         OR nullif(r->>'result_id', '') IS NULL OR nullif(r->>'model_slug', '') IS NULL
@@ -43,7 +53,7 @@ BEGIN
         OR nullif(r->>'score_numeric', '') IS NULL
         OR (r->>'score_numeric')::numeric IN ('NaN'::numeric, 'Infinity'::numeric, '-Infinity'::numeric)
         OR (r->>'score')::numeric IS DISTINCT FROM (r->>'score_numeric')::numeric
-        OR substring(r->>'other_info' FROM 'Intelligence Index v([0-9]+\.[0-9]+(?:\.[0-9]+)?)') IS DISTINCT FROM p_snapshot->>'methodology_version'
+        OR (r->>'benchmark_id' <> ALL(capability_ids) AND substring(r->>'other_info' FROM 'Intelligence Index v([0-9]+\.[0-9]+(?:\.[0-9]+)?)') IS DISTINCT FROM p_snapshot->>'methodology_version')
         OR nullif(substring(r->>'other_info' FROM 'Artificial Analysis ID ([^;]+)'), '') IS NULL
         OR p_snapshot->'source_owners'->>substring(r->>'other_info' FROM 'Artificial Analysis ID ([^;]+)') IS DISTINCT FROM r->>'model_slug')
     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_snapshot->'results') r WHERE r->>'benchmark_id' = expected_ids[1])
@@ -80,9 +90,14 @@ BEGIN
   )
   UPDATE public.v2_benchmark_results old SET effective_to = least(fetched, now()), updated_at = fetched
   WHERE old.effective_to IS NULL AND old.benchmark_id = ANY(managed_ids)
-    AND (p_snapshot->'model_slugs' ? old.model_slug
+    AND CASE WHEN old.benchmark_id = ANY(capability_ids) THEN
+      -- Only retire imported configurations with a current owner. Keep
+      -- unmatched sources and manual results even on a matched model.
+      (p_snapshot->'source_owners' ? substring(old.other_info FROM 'Artificial Analysis ID ([^;]+)'))
+      AND old.result_key = old.model_slug || ':' || old.benchmark_id || ':' || substring(old.other_info FROM 'Artificial Analysis ID ([^;]+)')
+    ELSE (p_snapshot->'model_slugs' ? old.model_slug
       OR (p_snapshot->'source_owners' ? substring(old.other_info FROM 'Artificial Analysis ID ([^;]+)')
-        AND p_snapshot->'source_owners'->>substring(old.other_info FROM 'Artificial Analysis ID ([^;]+)') <> old.model_slug))
+        AND p_snapshot->'source_owners'->>substring(old.other_info FROM 'Artificial Analysis ID ([^;]+)') <> old.model_slug)) END
     AND NOT EXISTS (SELECT 1 FROM incoming_ids r WHERE r.result_id = old.result_id);
   RETURN snapshot_uuid;
 END;

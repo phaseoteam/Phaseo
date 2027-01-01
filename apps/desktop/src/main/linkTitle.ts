@@ -1,4 +1,5 @@
 import { lookup } from "node:dns/promises";
+import type { IncomingMessage } from "node:http";
 import { get } from "node:https";
 import { BlockList } from "node:net";
 import { removeAll } from "../shared/removeAll";
@@ -11,22 +12,34 @@ export function titleFromHtml(html: string) {
 	return title && removeAll(title, /<[^>]+>/g).replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name] ?? "").replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
 }
 
-async function readTitle(value: string, redirects = 0): Promise<string | undefined> {
+/**
+ * A GET of a public https address: no credentials or other ports, every resolved IPv4 address public, at most three
+ * redirects (each checked the same way), the socket given up after 5 s idle. Undefined when the address is not allowed.
+ */
+export async function publicHttpsGet(value: string, headers: Record<string, string>, redirects = 0): Promise<IncomingMessage | undefined> {
 	const url = new URL(value);
 	if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") || redirects > 3) return;
 	const addresses = await lookup(url.hostname, { family: 4, all: true });
 	if (!addresses.length || addresses.some(item => !publicTitleAddress(item.address))) return;
 	return new Promise((resolve, reject) => {
-		const request = get(url, { agent: false, family: 4, lookup: (_host, _options, done) => done(null, addresses[0].address, 4), headers: { Accept: "text/html", "User-Agent": "Phaseo-Desktop-Link-Preview" } }, response => {
+		const request = get(url, { agent: false, family: 4, lookup: (_host, _options, done) => done(null, addresses[0].address, 4), headers }, response => {
 			if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-				response.resume(); void readTitle(new URL(response.headers.location, url).href, redirects + 1).then(resolve, reject); return;
+				response.resume(); void publicHttpsGet(new URL(response.headers.location, url).href, headers, redirects + 1).then(resolve, reject); return;
 			}
-			if (response.statusCode !== 200 || !response.headers["content-type"]?.includes("text/html")) { response.resume(); resolve(undefined); return; }
-			const chunks: Buffer[] = []; let bytes = 0;
-			response.on("data", (chunk: Buffer) => { const remaining = 128 * 1024 - bytes; chunks.push(chunk.subarray(0, remaining)); bytes += chunk.length; if (bytes >= 128 * 1024) { resolve(titleFromHtml(Buffer.concat(chunks).toString("utf8"))); response.destroy(); } });
-			response.on("end", () => resolve(titleFromHtml(Buffer.concat(chunks).toString("utf8")))); response.on("error", reject);
+			resolve(response);
 		});
-		request.setTimeout(5000, () => request.destroy(new Error("Link title timed out."))); request.on("error", reject);
+		request.setTimeout(5000, () => request.destroy(new Error("The request timed out."))); request.on("error", reject);
+	});
+}
+
+async function readTitle(value: string): Promise<string | undefined> {
+	const response = await publicHttpsGet(value, { Accept: "text/html", "User-Agent": "Phaseo-Desktop-Link-Preview" });
+	if (!response) return;
+	if (response.statusCode !== 200 || !response.headers["content-type"]?.includes("text/html")) { response.resume(); return; }
+	return new Promise((resolve, reject) => {
+		const chunks: Buffer[] = []; let bytes = 0;
+		response.on("data", (chunk: Buffer) => { const remaining = 128 * 1024 - bytes; chunks.push(chunk.subarray(0, remaining)); bytes += chunk.length; if (bytes >= 128 * 1024) { resolve(titleFromHtml(Buffer.concat(chunks).toString("utf8"))); response.destroy(); } });
+		response.on("end", () => resolve(titleFromHtml(Buffer.concat(chunks).toString("utf8")))); response.on("error", reject);
 	});
 }
 

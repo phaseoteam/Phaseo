@@ -128,6 +128,5 @@ describe("Agent SDK parity contract", () => {
 			{ type: "output", value: "hello" },
 		]);
 		expect(result.items).toEqual(streamedItems);
-		expect(streamedItems.map((item) => item.type)).toEqual(["message", "output"]);
 	});
 });

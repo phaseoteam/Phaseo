@@ -431,7 +431,8 @@ function createResponsesReencoder(ctx: EncodeContext): StreamReencoder {
 		finished = true;
 		ensureCreated(out);
 		closeItems(out);
-		const { status, incompleteDetails } = responsesStatusFor(normalizeFinishReason(pendingStop).finishReason);
+		const finish = normalizeFinishReason(pendingStop);
+		const { status, incompleteDetails } = responsesStatusFor(finish.finishReason, finish.finishDetail);
 		const eventName = status === "incomplete" ? "response.incomplete" : status === "failed" ? "response.failed" : "response.completed";
 		push(out, eventName, {
 			response: {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { passthroughWithPricing } from "./streaming";
 
 // An upstream that ends with no stop and no final snapshot (a provider disconnect
@@ -41,6 +41,28 @@ async function run(protocol: string, upstream: Response, provider = "groq") {
 	});
 	return { blocks: parseBlocks(await response.text()), usageInfo };
 }
+
+it("keeps a quiet Claude 5.6 stream alive without producing model output", async () => {
+	vi.useFakeTimers();
+	const source = new TransformStream<Uint8Array, Uint8Array>();
+	const writer = source.writable.getWriter();
+	try {
+		const response = await passthroughWithPricing({
+			upstream: new Response(source.readable, { headers: { "Content-Type": "text/event-stream" } }),
+			ctx: { ...baseCtx("openai.responses"), model: "anthropic/claude-opus-5.6" },
+			provider: "anthropic", priceCard: null, onFinalUsage: () => {},
+		});
+		const text = response.text();
+		await vi.advanceTimersByTimeAsync(31000);
+		await writer.close();
+		const result = await text;
+		expect(result.match(/: keep-alive/g)).toHaveLength(2);
+		expect(result).toContain("response.failed");
+		expect(result).not.toContain("response.output_text.delta");
+	} finally {
+		vi.useRealTimers();
+	}
+});
 
 const partialChat: SourceFrame[] = [
 	{ data: { id: "c", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: "Hel" }, finish_reason: null }] } },
@@ -141,5 +163,47 @@ describe("passthroughWithPricing when the upstream ends without a stop", () => {
 		])}data: [DONE]\n\n`));
 		expect(blocks.at(-1)?.data).toBe("[DONE]");
 		expect(blocks.some((block) => block.data?.error)).toBe(false);
+	});
+});
+
+describe("multi-choice Chat completion", () => {
+	const chunk = (...choices: any[]) => ({ data: { id: "c", object: "chat.completion.chunk", choices } });
+	const start = chunk({ index: 0, delta: { content: "A" } }, { index: 1, delta: { role: "assistant" } });
+	const stop = (index: number) => chunk({ index, delta: {}, finish_reason: "stop" });
+	const chat = (frames: SourceFrame[]) => run("openai.chat.completions", sseResponse(sseText(frames)));
+
+	it.each([0, 1])("requires both stops when choice %i finishes first", async (first) => {
+		const partial = await chat([start, stop(first)]);
+		expect(partial.blocks.at(-1)?.data).toMatchObject({ error: { code: "upstream_stream_failure" } });
+		expect(partial.usageInfo).toEqual([{ aborted: true, sawFinalUsage: false }]);
+		const complete = await chat([start, stop(first), stop(1 - first)]);
+		expect(complete.blocks.at(-1)?.data).toBe("[DONE]");
+		expect(complete.usageInfo[0].aborted).toBe(false);
+	});
+
+	it("fails on a transport reset with one open choice", async () => {
+		let sent = false;
+		const upstream = new Response(new ReadableStream<Uint8Array>({
+			pull(controller) {
+				if (sent) return controller.error(new Error("connection reset"));
+				sent = true;
+				controller.enqueue(new TextEncoder().encode(sseText([start, stop(0)])));
+			},
+		}), { headers: { "Content-Type": "text/event-stream" } });
+		const result = await run("openai.chat.completions", upstream);
+		expect(result.blocks.at(-1)?.data).toMatchObject({ error: { code: "upstream_stream_failure" } });
+		expect(result.usageInfo[0].aborted).toBe(true);
+	});
+
+	it("includes choices first seen after a stop", async () => {
+		const result = await chat([stop(0), chunk({ index: 1, delta: { content: "B" } })]);
+		expect(result.usageInfo[0].aborted).toBe(true);
+	});
+
+	it("accepts a whole response snapshot after one stop", async () => {
+		const result = await chat([start, stop(1), { data: { object: "chat.completion",
+			choices: [{ index: 0, message: { content: "A" }, finish_reason: "stop" }] } }]);
+		expect(result.blocks.at(-1)?.data).toBe("[DONE]");
+		expect(result.usageInfo[0].aborted).toBe(false);
 	});
 });

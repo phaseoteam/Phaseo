@@ -41,7 +41,7 @@ export function fixtureModels(now = Date.now()) {
 /**
  * Seeds `<profile>/workspace/workspace.sqlite`. Options: `demo` (chats talk to the stand-in gateway on `gatewayPort`),
  * `gateway` (another gateway URL), `repo` (a real checkout as a project), `stress` (chats of history to add),
- * `transcripts` ({ claude, codex } folders), `now` (the clock the fixtures are dated from).
+ * `transcripts` ({ claude, codex } folders), `now` (the clock the fixtures are dated from), `images` (a chat whose reply shows an image).
  */
 export async function seedPreviewWorkspace(profile, options = {}) {
 	const demo = Boolean(options.demo), now = options.now ?? Date.now();
@@ -72,8 +72,11 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 	const user = (id, text, age, seconds = 41) => ({ id, role: "user", text, createdAt: at(age), startedAt: at(age), completedAt: new Date(Date.parse(at(age)) + seconds * 1000).toISOString() });
 	const reply = (id, text, age) => ({ id, role: "assistant", text, createdAt: at(age) });
 
+	// A thread group of three chats across two projects (shown with Thread groups on), and a comparison of three models.
+	const signIn = { id: "signin-usage", name: "Sign-in usage fix", since: at(6) };
+	const pricing = { id: "compare-pricing", name: "Compare Opus 5.5 and GPT-6 pricing", kind: "compare", since: at(30) };
 	task("usage-fix", {
-		title: "Fix usage undercount after re-sign-in", projectId: "phaseo", mode: "code", status: "waiting", age: 1,
+		title: "Fix usage undercount after re-sign-in", projectId: "phaseo", mode: "code", status: "waiting", age: 1, group: signIn,
 		messages: [
 			user("u1", "Usage drops to zero after I sign in again each week. Can you scope the desktop usage query by the OAuth grant instead of the current key?", 3),
 			reply("a1", "The route filtered on `key_id`, so each weekly re-sign-in started a new key and hid earlier requests. It now filters on the OAuth client and user, which covers every key the grant has issued.\n\n```ts\nconst rows = await supabase\n  .from(\"gateway_requests\")\n  .select(USAGE_COLUMNS)\n  .eq(\"oauth_client_id\", identity.clientId)\n  .eq(\"oauth_user_id\", identity.userId);\n```\n\nI added a test with two rotated keys. Shall I run it?", 2),
@@ -89,28 +92,35 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 		approvals: [{ id: "approval-1", method: "run_project_command", description: "pnpm --filter @phaseo/gateway-api exec vitest run src/routes/desktop-usage.test.ts" }],
 	});
 	// Two chats in Autopilot (one still running, one handed back) and a failed run, for the Inbox.
-	task("revoke", { title: "Revoke key on sign-out", projectId: "phaseo", mode: "code", status: "running", age: 4, permissionMode: "full-access", autopilot: { capNanos: 5_000_000_000, since: at(12) }, usageTotals: { tokens: 48_200, costNanos: 1_240_000_000 } });
+	task("revoke", { title: "Revoke key on sign-out", projectId: "phaseo", mode: "code", status: "running", age: 4, group: signIn, model: "openai/gpt-6.1-sol", permissionMode: "full-access", autopilot: { capNanos: 5_000_000_000, since: at(12) }, usageTotals: { tokens: 48_200, costNanos: 1_240_000_000 } });
 	task("ci", { title: "Desktop CI workflow", projectId: "phaseo", mode: "code", age: 70, permissionMode: "full-access", usageTotals: { tokens: 91_400, costNanos: 2_870_000_000 },
 		autopilot: { capNanos: null, since: at(95), handback: { reason: "blocked", summary: "The deploy step needs a Cloudflare API token with Workers edit access. Add it as CLOUDFLARE_API_TOKEN in the repository's secrets, then reply here.", at: at(70) } } });
+	task("signin-docs", { title: "Document the weekly re-sign-in fix", projectId: "blog", mode: "code", age: 6, group: signIn });
 	task("icymi", { title: "ICYMI October outline", projectId: "blog", mode: "code", status: "failed", error: "The model provider stopped responding.", age: 2900 });
 	task("pricing", {
-		title: "Compare Opus 5.5 and GPT-6 pricing", age: 30,
+		title: "Compare Opus 5.5 and GPT-6 pricing", age: 30, group: pricing,
 		messages: [user("p1", "What does a 10k-token prompt with a 2k-token answer cost on Claude Opus 5.5 compared with GPT-6?", 32, 6), reply("p2", "On Phaseo list prices:\n\n| Model | Input | Output | Total |\n| --- | --- | --- | --- |\n| Claude Opus 5.5 | $0.050 | $0.050 | **$0.100** |\n| GPT-6 | $0.030 | $0.024 | **$0.054** |\n\nGPT-6 is about 46% cheaper for this shape of request. Opus 5.5 tends to need fewer retries on long, multi-step work, so the gap narrows on agentic tasks.", 31)],
 		activities: [{ id: "p1:usage:0", type: "usage", title: "Usage", text: JSON.stringify({ prompt_tokens: 61, completion_tokens: 188, total_tokens: 249, pricing: { total_nanos: 5_005_000, currency: "USD" } }) }],
 	});
 	task("pricing-gpt", {
-		title: "Compare Opus 5.5 and GPT-6 pricing", model: "openai/gpt-6", age: 30,
+		title: "Compare Opus 5.5 and GPT-6 pricing", model: "openai/gpt-6", age: 30, group: pricing,
 		messages: [user("g1", "What does a 10k-token prompt with a 2k-token answer cost on Claude Opus 5.5 compared with GPT-6?", 32, 4), reply("g2", "Using current Phaseo prices:\n\n- **Claude Opus 5.5:** 10k × $5/M + 2k × $25/M = **$0.10**\n- **GPT-6:** 10k × $3/M + 2k × $12/M = **$0.054**\n\nSo GPT-6 costs a little over half as much for this request.", 31)],
 	});
 	task("pricing-gemini", {
-		title: "Compare Opus 5.5 and GPT-6 pricing", model: "google/gemini-3.5-pro", age: 30,
+		title: "Compare Opus 5.5 and GPT-6 pricing", model: "google/gemini-3.5-pro", age: 30, group: pricing,
 		messages: [user("m1", "What does a 10k-token prompt with a 2k-token answer cost on Claude Opus 5.5 compared with GPT-6?", 32, 3), reply("m2", "| | Claude Opus 5.5 | GPT-6 |\n| --- | --- | --- |\n| 10k input | $0.050 | $0.030 |\n| 2k output | $0.050 | $0.024 |\n| **Total** | **$0.100** | **$0.054** |\n\nGPT-6 is roughly 46% cheaper here.", 31)],
 	});
 	task("rfc", { title: "Summarise the rate limit RFC", age: 95, pinned: true });
-	task("notes", { title: "Draft release notes for SDK 3.1", model: "openai/gpt-6", age: 60 * 26 });
-	task("french", { title: "Translate onboarding email to French", model: "google/gemini-3.5-flash", age: 60 * 50 });
+	const sdk = { id: "sdk-launch", name: "SDK 3.1 launch", since: at(60 * 50) };
+	task("notes", { title: "Draft release notes for SDK 3.1", model: "openai/gpt-6", age: 60 * 26, group: sdk });
+	task("french", { title: "Translate onboarding email to French", model: "google/gemini-3.5-flash", age: 60 * 50, group: sdk });
 	task("pgvector", { title: "Explain pgvector index options", age: 60 * 24 * 4 });
 	task("offsite", { title: "Plan a Lisbon offsite agenda", model: "openai/gpt-6", age: 60 * 24 * 12 });
+	if (options.images) {
+		const bars = [38, 64, 52, 88, 71].map((height, index) => `<rect x="${40 + index * 64}" y="${200 - height * 2}" width="40" height="${height * 2}" rx="4" fill="#6d8cf5"/>`).join("");
+		const chart = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240"><rect width="400" height="240" fill="#f7f7f8"/>${bars}<line x1="24" y1="200" x2="376" y2="200" stroke="#9a9aa2"/></svg>`).toString("base64")}`;
+		task("chart", { title: "Sketch weekly usage chart", age: 8, messages: [user("c1", "Sketch a bar chart of last week's requests per day.", 9, 5), reply("c2", `Here is the chart:\n\n![Weekly requests](${chart})\n\nThursday was the busiest day.`, 8)] });
+	}
 
 	// --stress[=chats] adds a year of history (default 2,000 chats, a tenth archived) and four very long chats, to check loading times.
 	const stress = options.stress ?? 0;
@@ -193,5 +203,7 @@ export async function seedPreviewWorkspace(profile, options = {}) {
 			const [turn, harness, harnessModel, harnessProject] = harnessTurns[Math.floor(random() * harnessTurns.length)], size = 0.5 + random();
 			fixtureStore.recordHarnessUsage({ id: demoId(turn), harness, model: "default", projectId: harnessProject }, { key: `${harness}:demo-${daysAgo}-${hour}`, model: harnessModel, input: Math.round(2_000 * size), cached: Math.round(900_000 * size), cacheWrite: Math.round(40_000 * size), output: Math.round(16_000 * size), reasoning: Math.round(4_000 * size) }, false, time.toISOString());
 		}
+	// --groups turns on Thread groups (Settings → Experimental), so the sidebar shows the fixture's groups.
+		if (options.groups) fixtureStore.savePreferences({ ...fixtureStore.getPreferences(), threadGroups: true });
 	} finally { fixtureStore.close(); }
 }

@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { renderImageResponse } from "@/lib/og/imageResponse";
 
-import { montserratBoldPromise, montserratRegularPromise, montserratSemiboldPromise } from "@/lib/og/ogAssets";
+import { montserratBoldPromise, montserratRegularPromise, montserratSemiboldPromise, wordmarkDataUrlPromise } from "@/lib/og/ogAssets";
 import { fetchFrontendOgPayload } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import { promotionDetailLines, type OgEntity } from "@/lib/fetchers/frontend/getOgPayload";
-import { resolveLogo } from "@/lib/logos";
+import { loadOgLogo } from "@/lib/og/loadOgLogo";
 
-const brandLogoPath = "/wordmark_light.svg";
 const OG_CACHE_CONTROL =
 	"public, max-age=0, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400";
 const OG_CDN_CACHE_CONTROL =
@@ -23,11 +22,6 @@ const OG_ENTITIES = new Set<OgEntity>([
 	"countries",
 	"subscription-plans",
 ]);
-const ASSET_BASE_URL =
-	process.env.PUBLIC_WEBSITE_URL ??
-	process.env.WEBSITE_URL ??
-	"http://localhost:3100";
-
 
 function isoToFlagEmoji(iso2: string): string {
 	const base = 0x1f1e6;
@@ -36,26 +30,6 @@ function isoToFlagEmoji(iso2: string): string {
 		base + (a.charCodeAt(0) - 65),
 		base + (b.charCodeAt(0) - 65),
 	);
-}
-
-function absoluteAsset(src: string | undefined, assetBaseUrl = ASSET_BASE_URL): string | undefined {
-	if (!src) return undefined;
-	if (!src.startsWith("/") || src.startsWith("//")) return undefined;
-	try {
-		return new URL(src, assetBaseUrl).toString();
-	} catch {
-		return undefined;
-	}
-}
-
-function getLogoUrl(logoId: string | undefined, assetBaseUrl: string): string | undefined {
-	if (!logoId) return undefined;
-	const resolved = resolveLogo(logoId, {
-		variant: "auto",
-		theme: "light",
-		fallbackToColor: true,
-	}) as any;
-	return absoluteAsset(resolved?.src, assetBaseUrl);
 }
 
 function titleCaseLabel(value: string): string {
@@ -114,14 +88,13 @@ async function handleGet(
 
 	if (!payload) return new Response("Not found", { status: 404, headers: OG_NO_STORE_HEADERS });
 
-	const [montserratRegular, montserratSemibold, montserratBold] = await Promise.all([
+	const [montserratRegular, montserratSemibold, montserratBold, brandLogoSrc, primaryLogoSrc] = await Promise.all([
 		montserratRegularPromise,
 		montserratSemiboldPromise,
 		montserratBoldPromise,
+		wordmarkDataUrlPromise,
+		loadOgLogo(isCountry ? undefined : payload.logoId),
 	]);
-	const assetBaseUrl = ASSET_BASE_URL;
-	const primaryLogoSrc = !isCountry ? getLogoUrl(payload.logoId, assetBaseUrl) : undefined;
-	const brandLogoSrc = absoluteAsset(brandLogoPath, assetBaseUrl);
 	const stats = (payload.stats ?? []).slice(0, 4);
 	const promotion = payload.promotion ?? null;
 	const promotionDetails = promotion ? promotionDetailLines(promotion) : [];

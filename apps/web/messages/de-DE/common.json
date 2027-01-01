@@ -32,7 +32,8 @@
 		"releaseAnnouncement": "Phaseo Gateway ist da",
 		"newRelease": "Neue Version",
 		"readDocs": "Dokumentation lesen",
-		"manageCatalog": "Katalog verwalten"
+		"manageCatalog": "Katalog verwalten",
+		"skipToContent": "Zum Inhalt springen"
 	},
 	"footer": {
 		"models": "Modelle",
@@ -58,6 +59,7 @@
 		"quickstart": "Schnellstart",
 		"sdks": "SDKs",
 		"migrationGuides": "Migrationsleitfäden",
+		"learn": "Kurse",
 		"methodology": "Methodik",
 		"about": "Über uns",
 		"trustCentre": "Vertrauenszentrum",
@@ -94,6 +96,7 @@
 		"apiProviders": "API-Anbieter",
 		"labs": "Labore",
 		"benchmarks": "Vergleichstests",
+		"benchmarkPublisher": "Benchmark-Herausgeber",
 		"onThisPage": "Auf dieser Seite",
 		"quickActions": "Schnellaktionen",
 		"pinned": "Angeheftet",
@@ -212,6 +215,7 @@
 				"nav-providers": "API-Anbieter",
 				"nav-organisations": "Labore",
 				"nav-benchmarks": "Vergleichstests",
+				"nav-benchmark-publishers": "Benchmark-Herausgeber",
 				"nav-families": "Modellfamilien",
 				"nav-countries": "Länder",
 				"nav-plans": "Abonnementtarife",
@@ -263,6 +267,7 @@
 				"nav-settings-broadcast": "Weiterleitung",
 				"nav-settings-webhooks": "Webhooks",
 				"nav-help": "Hilfe-Center",
+				"nav-learn": "Kurse",
 				"nav-blog": "Blog",
 				"nav-announcements": "Ankündigungen",
 				"nav-methodology": "Methodik",
@@ -346,7 +351,8 @@
 				"nav-how-phaseo-tracks-provider-availability": "Wie Anbieterverfügbarkeit erfasst wird",
 				"nav-chat-decisions": "Entscheidungen",
 				"nav-settings-account-providers": "Anbieter-Onboarding",
-				"nav-settings-budgets": "Budgets"
+				"nav-settings-budgets": "Budgets",
+				"nav-settings-account-sessions": "Angemeldete Sitzungen"
 			}
 		},
 		"searchDataUnavailable": "Suchdaten konnten nicht geladen werden.",
@@ -683,6 +689,9 @@
 		"lastYear": "Letztes Jahr"
 	},
 	"ui": {
+		"tokenInput": {
+			"suggestions": "{count, plural, one {# Vorschlag} other {# Vorschläge}}. Mit Pfeil nach oben und unten auswählen, mit Eingabe einfügen."
+		},
 		"subscriptionCatalog": {
 			"view_plan": "Tarif ansehen",
 			"on_login": "Bei Anmeldung",
@@ -757,7 +766,15 @@
 			"published_limits": "Veröffentlichte Limits",
 			"selectable": "Auswählbar",
 			"example": "Beispiel",
-			"unverified": "Unverifiziert"
+			"unverified": "Unverifiziert",
+			"included": "Inklusive",
+			"automatic": "Wird automatisch verwendet",
+			"usage_other_providers": "Auch in Plänen von {count} weiteren Anbietern enthalten",
+			"usage_show_all_plans": "Alle {count} Pläne anzeigen",
+			"usage_show_fewer_plans": "Weniger Pläne anzeigen",
+			"usage_per_million": "≈ {price} pro 1 Mio. Tokens",
+			"usage_times_cheaper": "{value}× günstiger",
+			"usage_source_note": "Die Nutzungsschätzungen stammen von <link>real-api-pricing</link>, das Daten von Awesome Coding Plan (CC BY 4.0) enthält. Echte Limits hängen von Workload, Kontextlänge und Caching ab."
 		},
 		"openui": {
 			"title": "Interaktive Antworten",
@@ -823,6 +840,15 @@
 			"removeBenchmark": "Benchmark {index} entfernen",
 			"detailsHeading": "Modelldetails",
 			"linksHeading": "Modelllinks",
+			"linksDescription": "Füge jeden Link mit dem Titel hinzu, den Nutzer sehen sollen. Die Art bestimmt das Ersatzsymbol und die Vergleichsspalte.",
+			"noLinks": "Noch keine Links.",
+			"addLink": "Link hinzufügen",
+			"linkUrl": "URL",
+			"linkTitle": "Titel",
+			"linkKind": "Art",
+			"moveLinkUp": "Nach oben",
+			"moveLinkDown": "Nach unten",
+			"removeLink": "Link entfernen",
 			"detailFields": {
 				"input_context_length": {
 					"label": "Eingabe-Kontextlänge",
@@ -847,12 +873,19 @@
 			},
 			"linkFields": {
 				"announcement": "Ankündigung",
-				"api_reference": "API-Referenz",
 				"model_card": "Modellkarte",
 				"paper": "Fachartikel",
-				"playground": "Spielwiese",
+				"weights": "Gewichte",
 				"repository": "Repository",
-				"weights": "Gewichte"
+				"documentation": "Dokumentation",
+				"api_reference": "API-Referenz",
+				"playground": "Spielwiese",
+				"pricing": "Preise",
+				"benchmark": "Benchmark",
+				"website": "Website",
+				"provider": "Anbieter",
+				"deprecation": "Einstellungshinweis",
+				"license": "Lizenz"
 			},
 			"subscriptionPlansTitle": "Abonnementpläne",
 			"subscriptionPlansDescription": "Dieses Modell zu Abonnementplänen hinzufügen oder daraus entfernen.",
@@ -1670,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "Abspielen",
+			"pause": "Pause",
+			"mute": "Stummschalten",
+			"unmute": "Ton einschalten",
+			"seekAudio": "Wiedergabeposition",
+			"realtimeUnavailable": "Dieses Modell ist für Echtzeitsitzungen nicht verfügbar.",
 			"pictureInPicture": "Bild im Bild",
 			"playbackSpeed": "Wiedergabegeschwindigkeit",
 			"disableLoop": "Wiederholung deaktivieren",
@@ -2490,6 +2529,7 @@
 			"serviceTierLineStyles": "Linienstile der Servicestufen",
 			"inAudience": "In {audience}",
 			"usOnlyInference": "Inferenz nur in den USA",
+			"withKeyterms": "Mit Schlüsselbegriffen",
 			"regionOnlyInference": "Inferenz nur in {region}"
 		},
 		"publicModelCopy": {
@@ -2608,6 +2648,30 @@
 			"latency": "Latenz",
 			"agreements": "Übereinstimmungen",
 			"uniqueInsight": "Eigene Erkenntnis"
+		},
+		"messageChips": {
+			"kindSuffix": ", {kind}",
+			"kinds": {
+				"file": "Datei",
+				"folder": "Ordner",
+				"link": "Link",
+				"chat": "Chat",
+				"commit": "Commit",
+				"branch": "Branch",
+				"local": "lokaler Server"
+			},
+			"chatFallback": "Chat",
+			"pullRequest": "PR #{number}",
+			"issue": "Issue #{number}",
+			"clickToCopy": "Zum Kopieren klicken",
+			"pathCopied": "Pfad kopiert",
+			"commitCopied": "Commit kopiert",
+			"branchCopied": "Branch kopiert",
+			"copyFailed": "Kopieren fehlgeschlagen"
+		},
+		"numberInput": {
+			"decrease": "Verringern",
+			"increase": "Erhöhen"
 		}
 	},
 	"deprecationNotice": {

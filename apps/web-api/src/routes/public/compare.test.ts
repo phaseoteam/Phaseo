@@ -10,6 +10,30 @@ const env = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("public compare routes", () => {
+	it("shares a model's benchmark and subscription reads across comparisons", async () => {
+		const cache = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => cache.has(key) ? new Response(cache.get(key)) : undefined,
+			put: async (key: string, value: Response) => { cache.set(key, await value.text()); },
+		} });
+		const reads: string[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = new URL(String(input));
+			if (url.pathname.endsWith("/get_public_read_revision")) return Response.json("a".repeat(32));
+			if (url.pathname.endsWith("/v2_benchmark_results")) reads.push("bench:" + url.searchParams.get("model_slug"));
+			if (url.pathname.endsWith("/get_v2_subscription_catalogue")) reads.push("plans:" + JSON.parse(String(init?.body)).p_model_slug);
+			if (url.pathname.endsWith("/v2_models")) return Response.json([{ model_slug: "lab/a", name: "A", status: "active" }]);
+			return Response.json([]);
+		}));
+		for (const peer of ["b", "c"]) {
+			const result = await app.request("https://phaseo.app/api/_web/compare/view?ids=lab%2Fa,lab%2F" + peer, {}, env);
+			expect(result.status).toBe(200);
+		}
+		expect(reads.filter(key => key === "bench:eq.lab/a")).toHaveLength(1);
+		expect(reads.filter(key => key === "plans:lab/a")).toHaveLength(1);
+		expect(reads).toHaveLength(6);
+	});
+
 	it("returns final compare usage from one cached Worker request", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
@@ -134,10 +158,17 @@ describe("public compare routes", () => {
 				output_modalities: ["text"],
 				lab: { lab_slug: "openai", name: "OpenAI" },
 			}]), { status: 200 });
+			// Answer with only the requested top-level columns, so a select that drops source_id fails below.
+			const selected = (url.searchParams.get("select") ?? "").split(",").map((column) => column.split(":").pop()!.split("(")[0]);
+			const only = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([key]) => key === "benchmark" || selected.includes(key)));
 			if (url.pathname.endsWith("/v2_benchmark_results")) return new Response(JSON.stringify([{
 				result_id: 1, model_slug: "openai/gpt-test", benchmark_id: "mmlu", score: 90, is_self_reported: true, other_info: "With Thinking",
 				benchmark: { benchmark_id: "mmlu", name: "MMLU", category: "knowledge", ascending_order: true, benchmark_type: "percentage" },
-			}]), { status: 200 });
+			}, {
+				// A synced leaderboard stores 0.21% as 0.21 points; it must not be read as a fraction.
+				result_id: 2, model_slug: "openai/gpt-test", benchmark_id: "arc-agi-3", score: "0.21", is_self_reported: false, source_id: "arc-prize",
+				benchmark: { benchmark_id: "arc-agi-3", name: "ARC-AGI-3", category: "reasoning", ascending_order: true, benchmark_type: "percentage" },
+			}].map(only)), { status: 200 });
 			return new Response("[]", { status: 200 });
 		});
 		vi.stubGlobal("fetch", fetchMock);
@@ -146,10 +177,10 @@ describe("public compare routes", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get("cache-tag")).toContain("web-api-model-pricing");
-		await expect(response.json()).resolves.toMatchObject({
-			models: [{ id: "openai/gpt-test", lab: { id: "openai", name: "OpenAI" }, pricing: null, providers: [], otherListings: [] }],
-			benchmarks: [{ id: "mmlu", source: "lab", higherIsBetter: true, results: { "openai/gpt-test": [{ score: 90, variant: "With Thinking" }] } }],
-		});
+		const body = await response.json() as { models: unknown[]; benchmarks: Array<{ id: string }> };
+		expect(body).toMatchObject({ models: [{ id: "openai/gpt-test", lab: { id: "openai", name: "OpenAI" }, pricing: null, providers: [], otherListings: [] }] });
+		expect(body.benchmarks.find((benchmark) => benchmark.id === "mmlu")).toMatchObject({ source: "lab", higherIsBetter: true, results: { "openai/gpt-test": [{ score: 90, variant: "With Thinking" }] } });
+		expect(body.benchmarks.find((benchmark) => benchmark.id === "arc-agi-3")).toMatchObject({ results: { "openai/gpt-test": [{ score: 0.21 }] } });
 		const invalid = await app.request("https://phaseo.app/api/_web/compare/view?ids=a,b,c,d,e", {}, env);
 		expect(invalid.status).toBe(400);
 	});

@@ -1,5 +1,7 @@
 name = "phaseo-gateway"
-main = "src/index.ts"
+main = "dist/gateway/global/index.js"
+no_bundle = true
+find_additional_modules = true
 compatibility_date = "2025-10-01"
 compatibility_flags = ["global_fetch_strictly_public", "web_socket_auto_reply_to_close", "nodejs_als"]
 workers_dev = false
@@ -7,6 +9,15 @@ preview_urls = false
 
 [version_metadata]
 binding = "CF_VERSION_METADATA"
+
+[build]
+command = "node scripts/build-gateway.mjs global"
+watch_dir = ["src", "scripts/build-gateway.mjs", "../../packages/shared/observability"]
+
+[[rules]]
+type = "ESModule"
+globs = ["chunks/*.js"]
+fallthrough = false
 
 [vars]
 GOOGLE_VERTEX_PROJECT_NUMBER = "916177560808"
@@ -63,6 +74,10 @@ BATCH_RECONCILIATION_ENABLED = "true"
 BATCH_RECONCILIATION_LIMIT = "500"
 BATCH_RECONCILIATION_CONCURRENCY = "12"
 BATCH_RECONCILIATION_LEASE_SECONDS = "300"
+RESPONSE_RECONCILIATION_ENABLED = "true"
+RESPONSE_RECONCILIATION_LIMIT = "200"
+RESPONSE_RECONCILIATION_CONCURRENCY = "8"
+RESPONSE_RECONCILIATION_LEASE_SECONDS = "120"
 BATCH_API_PREVIEW_PROVIDERS = "openai,anthropic,google-ai-studio,google-vertex,mistral,together"
 BATCH_PROVIDER_WEBHOOK_REPLAY_ENABLED = "true"
 BATCH_PROVIDER_WEBHOOK_REPLAY_LIMIT = "100"
@@ -92,9 +107,6 @@ FEEDBACK_REQUEST_EMAILS_ENABLED = "true"
 MOBILE_PUSH_ENABLED = "true"
 FEEDBACK_REQUEST_FROM_EMAIL = "Daniel at Phaseo <daniel@phaseo.app>"
 VIDEO_API_ENABLED = "true"
-PRICING_MONITOR_ENABLED = "false"
-PRICING_PAGE_MONITOR_ENABLED = "true"
-ENTERPRISE_INVOICING_ENABLED = "true"
 GATEWAY_PUBLIC_BASE_URL = "https://api.phaseo.app"
 PHASEO_THIRD_PARTY_OAUTH_ENABLED = "true"
 GATEWAY_IO_LOGS_BUCKET_NAME = "phaseo-gateway-io-logs"
@@ -104,7 +116,6 @@ GATEWAY_IO_RETENTION_BILLING_LIMIT = "100"
 GATEWAY_IO_RETENTION_GRACE_DAYS = "14"
 GATEWAY_IO_RETENTION_PRICE_PER_MILLION_UNITS_NANOS = "0"
 GATEWAY_IO_RETENTION_PRUNE_LIMIT = "250"
-DATA_CONTRIBUTIONS_BUCKET_NAME = "phaseo-data-contributions"
 DATA_CONTRIBUTIONS_MAX_BYTES = "1048576"
 DATA_CONTRIBUTION_CLASSIFIER_ENABLED = "true"
 DATA_CONTRIBUTION_CLASSIFIER_LIMIT = "100"
@@ -190,6 +201,16 @@ namespace_id = "41003"
 limit = 60
 period = 60
 
+# Weighted per-credential budget for the management API (routes/v1/control/request-budget.ts).
+# Requests draw 1-10 units each and are refused over budget. Set CONTROL_API_RATE_LIMIT_MODE to "shadow" or "off" to stop refusing.
+[[ratelimits]]
+name = "CONTROL_API_RATE_LIMITER"
+namespace_id = "41004"
+
+[ratelimits.simple]
+limit = 200
+period = 60
+
 # The relay runs in phaseo-realtime (wrangler.realtime.toml) so gateway deploys
 # don't end live calls. This Worker still exports the class and keeps its
 # migration, leaving its old, unused namespace in place.
@@ -233,3 +254,12 @@ class_name = "SpendLimitDurableObject"
 [[migrations]]
 tag = "v5-spend-limits"
 new_sqlite_classes = ["SpendLimitDurableObject"]
+
+# Inert unless operations registers reviewed same-model aliases in PROVIDER_EXPERIMENT_PAIRS.
+[[durable_objects.bindings]]
+name = "PROVIDER_EXPERIMENTS"
+class_name = "ProviderExperimentDurableObject"
+
+[[migrations]]
+tag = "v6-provider-experiments"
+new_sqlite_classes = ["ProviderExperimentDurableObject"]

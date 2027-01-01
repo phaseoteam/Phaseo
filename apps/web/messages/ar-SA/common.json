@@ -32,7 +32,8 @@
 		"releaseAnnouncement": "نقدم Phaseo Gateway",
 		"newRelease": "إصدار جديد",
 		"readDocs": "اقرأ الوثائق",
-		"manageCatalog": "إدارة الكتالوج"
+		"manageCatalog": "إدارة الكتالوج",
+		"skipToContent": "تخطَّ إلى المحتوى"
 	},
 	"footer": {
 		"models": "النماذج",
@@ -58,6 +59,7 @@
 		"quickstart": "البدء السريع",
 		"sdks": "SDKs",
 		"migrationGuides": "أدلة الترحيل",
+		"learn": "الدورات",
 		"methodology": "المنهجية",
 		"about": "من نحن",
 		"trustCentre": "مركز الثقة",
@@ -93,6 +95,7 @@
 		"apiProviders": "مزوّدو API",
 		"labs": "المختبرات",
 		"benchmarks": "المعايير",
+		"benchmarkPublisher": "ناشر معايير الأداء",
 		"onThisPage": "في هذه الصفحة",
 		"quickActions": "إجراءات سريعة",
 		"pinned": "مثبّت",
@@ -212,6 +215,7 @@
 				"nav-providers": "مزوّدو API",
 				"nav-organisations": "المختبرات",
 				"nav-benchmarks": "المعايير",
+				"nav-benchmark-publishers": "ناشرو معايير الأداء",
 				"nav-families": "عائلات النماذج",
 				"nav-countries": "البلدان",
 				"nav-plans": "خطط الاشتراك",
@@ -263,6 +267,7 @@
 				"nav-settings-broadcast": "البث",
 				"nav-settings-webhooks": "Webhooks",
 				"nav-help": "مركز المساعدة",
+				"nav-learn": "الدورات",
 				"nav-blog": "المدونة",
 				"nav-announcements": "الإعلانات",
 				"nav-methodology": "المنهجية",
@@ -346,7 +351,8 @@
 				"nav-how-phaseo-tracks-provider-availability": "كيفية تتبع توفر المزودين",
 				"nav-chat-decisions": "القرارات",
 				"nav-settings-account-providers": "تهيئة المزوّدين",
-				"nav-settings-budgets": "الميزانيات"
+				"nav-settings-budgets": "الميزانيات",
+				"nav-settings-account-sessions": "الجلسات المسجّل دخولها"
 			}
 		},
 		"searchDataUnavailable": "تعذّر تحميل بيانات البحث.",
@@ -683,6 +689,9 @@
 		"lastYear": "العام الماضي"
 	},
 	"ui": {
+		"tokenInput": {
+			"suggestions": "{count, plural, zero {لا اقتراحات} one {اقتراح واحد} two {اقتراحان} few {# اقتراحات} many {# اقتراحًا} other {# اقتراح}}. استخدم السهمين لأعلى ولأسفل للاختيار، وEnter للإدراج."
+		},
 		"subscriptionCatalog": {
 			"view_plan": "عرض الخطة",
 			"on_login": "عند تسجيل الدخول",
@@ -757,7 +766,15 @@
 			"published_limits": "الحدود المنشورة",
 			"selectable": "قابل للاختيار",
 			"example": "مثال",
-			"unverified": "غير متحقق"
+			"unverified": "غير متحقق",
+			"included": "مضمَّن",
+			"automatic": "يُستخدم تلقائيًا",
+			"usage_other_providers": "مضمّن أيضًا في خطط {count} مزوّدين آخرين",
+			"usage_show_all_plans": "عرض كل الخطط ({count})",
+			"usage_show_fewer_plans": "عرض خطط أقل",
+			"usage_per_million": "≈ {price} لكل مليون رمز",
+			"usage_times_cheaper": "أرخص بـ {value}×",
+			"usage_source_note": "تأتي تقديرات الاستخدام من <link>real-api-pricing</link>، الذي يتضمن بيانات من Awesome Coding Plan ‏(CC BY 4.0). تختلف الحدود الفعلية حسب نوع العمل وطول السياق والتخزين المؤقت."
 		},
 		"openui": {
 			"title": "إجابات تفاعلية",
@@ -823,6 +840,15 @@
 			"removeBenchmark": "إزالة إدخال المعيار {index}",
 			"detailsHeading": "تفاصيل النموذج",
 			"linksHeading": "روابط النموذج",
+			"linksDescription": "أضف كل رابط بالعنوان الذي يجب أن يراه الناس. يحدد النوع الأيقونة البديلة وعمود المقارنة.",
+			"noLinks": "لا توجد روابط بعد.",
+			"addLink": "إضافة رابط",
+			"linkUrl": "عنوان URL",
+			"linkTitle": "العنوان",
+			"linkKind": "النوع",
+			"moveLinkUp": "نقل لأعلى",
+			"moveLinkDown": "نقل لأسفل",
+			"removeLink": "إزالة الرابط",
 			"detailFields": {
 				"input_context_length": {
 					"label": "طول سياق الإدخال",
@@ -847,12 +873,19 @@
 			},
 			"linkFields": {
 				"announcement": "إعلان",
-				"api_reference": "مرجع API",
 				"model_card": "بطاقة النموذج",
 				"paper": "ورقة بحثية",
-				"playground": "ساحة التجربة",
+				"weights": "الأوزان",
 				"repository": "مستودع",
-				"weights": "الأوزان"
+				"documentation": "التوثيق",
+				"api_reference": "مرجع API",
+				"playground": "ساحة التجربة",
+				"pricing": "الأسعار",
+				"benchmark": "معيار الأداء",
+				"website": "الموقع",
+				"provider": "المزوّد",
+				"deprecation": "إشعار الإيقاف",
+				"license": "الترخيص"
 			},
 			"subscriptionPlansTitle": "خطط الاشتراك",
 			"subscriptionPlansDescription": "إضافة هذا النموذج إلى خطط الاشتراك أو إزالته منها.",
@@ -1670,6 +1703,12 @@
 			}
 		},
 		"media": {
+			"play": "تشغيل",
+			"pause": "إيقاف مؤقت",
+			"mute": "كتم الصوت",
+			"unmute": "إلغاء الكتم",
+			"seekAudio": "موضع التشغيل",
+			"realtimeUnavailable": "هذا النموذج غير متاح للجلسات المباشرة.",
 			"pictureInPicture": "صورة داخل صورة",
 			"playbackSpeed": "سرعة التشغيل",
 			"disableLoop": "تعطيل التكرار",
@@ -2490,6 +2529,7 @@
 			"serviceTierLineStyles": "أنماط خطوط مستويات الخدمة",
 			"inAudience": "في {audience}",
 			"usOnlyInference": "استدلال داخل الولايات المتحدة فقط",
+			"withKeyterms": "مع المصطلحات الرئيسية",
 			"regionOnlyInference": "استدلال داخل {region} فقط"
 		},
 		"publicModelCopy": {
@@ -2608,6 +2648,30 @@
 			"latency": "زمن الاستجابة",
 			"agreements": "نقاط الاتفاق",
 			"uniqueInsight": "رؤية فريدة"
+		},
+		"messageChips": {
+			"kindSuffix": "، {kind}",
+			"kinds": {
+				"file": "ملف",
+				"folder": "مجلد",
+				"link": "رابط",
+				"chat": "محادثة",
+				"commit": "إيداع",
+				"branch": "فرع",
+				"local": "خادم محلي"
+			},
+			"chatFallback": "محادثة",
+			"pullRequest": "طلب سحب #{number}",
+			"issue": "مشكلة #{number}",
+			"clickToCopy": "انقر للنسخ",
+			"pathCopied": "تم نسخ المسار",
+			"commitCopied": "تم نسخ الإيداع",
+			"branchCopied": "تم نسخ الفرع",
+			"copyFailed": "تعذّر النسخ"
+		},
+		"numberInput": {
+			"decrease": "تقليل",
+			"increase": "زيادة"
 		}
 	},
 	"deprecationNotice": {

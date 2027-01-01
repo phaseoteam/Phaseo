@@ -1,7 +1,3 @@
-// Purpose: Pipeline module for the gateway request lifecycle.
-// Why: Keeps stage-specific logic isolated and testable.
-// How: Exposes helpers used by before/execute/after orchestration.
-
 // Types for the "before" stage of the gateway pipeline
 // These types represent data structures used for authentication, authorization,
 // and context building before processing requests
@@ -132,6 +128,7 @@ export type PresetConfig = {
         requiredExecutionRegion?: string | null;
         requiredDataRegion?: string | null;
         requireZeroDataRetention?: boolean | null;
+        requireTrustedExecution?: boolean | null;
         maxPrice?: {
             prompt?: number | string | null;
             completion?: number | string | null;
@@ -196,7 +193,7 @@ export type RoutingStatus =
 
 export type CapabilityRoutingStatus = RoutingStatus | "internal_testing" | "coming_soon";
 
-export type DataPolicyTier = "unknown" | "private" | "logs" | "trains";
+export type DataPolicyTier = "unknown" | "private" | "safety" | "logs" | "trains";
 export type ZdrEligibility = "unknown" | "eligible" | "ineligible" | "conditional";
 export type DataRetentionMode = "unknown" | "none" | "transient" | "fixed" | "until_deleted";
 
@@ -242,6 +239,8 @@ export type GatewayProviderSnapshot = {
     executionRegions?: string[] | null;
     dataRegions?: string[] | null;
     zeroDataRetention?: boolean | null;
+    /** Runs requests in a hardware-attested trusted execution environment (v2_providers.trusted_execution). */
+    trustedExecution?: boolean | null;
     promptTrainingPolicy?:
         | "unknown"
         | "no_train"
@@ -249,7 +248,7 @@ export type GatewayProviderSnapshot = {
         | "opt_out_available"
         | "enterprise_no_train"
         | null;
-    dataPolicyTier?: "unknown" | "private" | "logs" | "trains" | null;
+    dataPolicyTier?: "unknown" | "private" | "safety" | "logs" | "trains" | null;
     dataPolicyConfidence?: "unknown" | "confirmed" | "maybe" | null;
     dataPolicyContractMode?:
         | "none"
@@ -339,6 +338,8 @@ export type KeyEnrichment = {
 };
 
 export type ContextFetchTelemetry = {
+    missReason?: "cache_error" | "version_unavailable" | "key" | "model" | "both";
+    spendPath?: "footprint" | "coordinator" | "lease" | "timeout" | "unavailable";
     catalogReadMs?: number;
     catalogCacheStatus?: "hit" | "miss" | "bypass";
     presetAccessMs?: number | null;
@@ -347,6 +348,8 @@ export type ContextFetchTelemetry = {
     /** model_miss: workspace and key data came from cache; only the model's routes and prices were loaded. */
     cacheStatus: "hit" | "miss" | "bypass" | "credit_refresh" | "model_miss";
     totalMs: number;
+    workspaceVersionMs?: number | null;
+    apiKeyVersionMs?: number | null;
     keyVersionMs?: number | null;
     cacheReadMs?: number | null;
     creditRefreshMs?: number | null;
@@ -410,6 +413,8 @@ export type ProviderCandidate = {
     executionRegions?: string[] | null;
     dataRegions?: string[] | null;
     zeroDataRetention?: boolean | null;
+    /** Runs requests in a hardware-attested trusted execution environment (v2_providers.trusted_execution). */
+    trustedExecution?: boolean | null;
     promptTrainingPolicy?:
         | "unknown"
         | "no_train"
@@ -417,7 +422,7 @@ export type ProviderCandidate = {
         | "opt_out_available"
         | "enterprise_no_train"
         | null;
-    dataPolicyTier?: "unknown" | "private" | "logs" | "trains" | null;
+    dataPolicyTier?: "unknown" | "private" | "safety" | "logs" | "trains" | null;
     dataPolicyConfidence?: "unknown" | "confirmed" | "maybe" | null;
     dataPolicyContractMode?:
         | "none"
@@ -500,7 +505,8 @@ export type ProviderEnablementDiagnostics = {
             | "adapter_missing"
             | "pricing_missing"
             | "service_tier_unsupported"
-            | "hosted_tool_unsupported";
+            | "hosted_tool_unsupported"
+            | "background_window_unsupported";
     }>;
 };
 
@@ -571,6 +577,10 @@ export type WorkspacePolicy = {
 	privacyEnableFreeMayTrain?: boolean;
 	privacyEnableInputOutputLogging?: boolean;
 	privacyZdrOnly?: boolean;
+	/** Whether routes that keep prompts only for safety monitoring may be used. Default true. */
+	privacyEnableSafetyRetention?: boolean;
+	/** With privacyZdrOnly, whether safety-retention routes may also be used. Default false. */
+	privacyZdrAllowSafetyRetention?: boolean;
 	/** The key's `never_store_content`: no request or response content is kept or forwarded. */
 	neverStoreContent?: boolean;
 	accountPolicyApplied?: boolean;

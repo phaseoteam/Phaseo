@@ -41,6 +41,40 @@ describe("getChatThreadActivityTime", () => {
 		);
 	});
 
+	it("ignores invalid dates and finds the latest activity even out of order", () => {
+		const latest = "2026-07-11T11:00:00+01:00";
+		const thread = createThread(
+			["invalid", latest, "2026-07-11T09:59:00Z"].map((createdAt, index) => ({
+				id: String(index),
+				role: "user",
+				content: "",
+				createdAt,
+			})),
+		);
+		expect(getChatThreadActivityTime(thread)).toBe(Date.parse(latest));
+	});
+
+	it("falls back to thread dates only when no message date is valid", () => {
+		const thread = createThread([
+			{ id: "1", role: "user", content: "", createdAt: "invalid" },
+		]);
+		thread.createdAt = "invalid";
+		expect(getChatThreadActivityTime(thread)).toBe(Date.parse(thread.updatedAt));
+		thread.updatedAt = "invalid";
+		expect(getChatThreadActivityTime(thread)).toBeNull();
+	});
+
+	it("handles histories larger than the function argument limit", () => {
+		const message = {
+			id: "1",
+			role: "user" as const,
+			content: "",
+			createdAt: "1969-12-31T23:59:59Z",
+		};
+		const thread = createThread(Array(200_000).fill(message));
+		expect(getChatThreadActivityTime(thread)).toBe(-1000);
+	});
+
 	it("uses the creation time for an empty thread", () => {
 		expect(getChatThreadActivityTime(createThread([]))).toBe(
 			Date.parse("2026-07-11T09:00:00.000Z"),

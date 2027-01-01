@@ -1,6 +1,7 @@
+import { capabilityBoards } from "./capability-indexes";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { databaseModelMappings, fetchModels, matchModel, matchModels, mergeResults, methodologyVersionFromHtml, reasoningVariant, reassignedArtificialAnalysisResultIds, resultsFor, resultsForConfigurations, type SourceModel } from "./core";
+import { databaseModelMappings, fetchModels, matchModel, matchModels, matchModelsWithConflicts, mergeResults, methodologyVersionFromHtml, reasoningVariant, reassignedArtificialAnalysisResultIds, resultsFor, resultsForConfigurations, type SourceModel } from "./core";
 import { writeBenchmarks } from "./catalog";
 
 const source = (overrides: Partial<SourceModel> = {}): SourceModel => ({
@@ -135,7 +136,60 @@ test("a source shared by catalog aliases requires explicit mapping", () => {
 	assert.deepEqual(matchModels([model, alias], [source()], config).map((match) => match.status), ["ambiguous", "ambiguous"]);
 	const mapped = matchModels([model, alias], [source()], { ...config, models: { [model.model_id]: "aa-1" } });
 	assert.deepEqual(mapped.map((match) => match.status), ["matched", "ambiguous"]);
-	assert.throws(() => matchModels([model, alias], [source()], { ...config, models: { [model.model_id]: "aa-1", [alias.model_id]: "aa-1" } }), /only one explicit/);
+});
+
+test("two models pinned to one source are skipped and reported without blocking the others", () => {
+	const alias = { ...model, model_id: "openai/example_1" };
+	const other = { model_id: "openai/other", organisation_id: "openai", name: "Other" };
+	const sources = [source(), source({ id: "aa-2", name: "Other", slug: "other" })];
+	const { matches, conflicts } = matchModelsWithConflicts([model, alias, other], sources, { ...config, models: { [model.model_id]: "aa-1", [alias.model_id]: "aa-1" } });
+	assert.deepEqual(conflicts, [{ sourceId: "aa-1", models: [alias.model_id, model.model_id].sort() }]);
+	assert.deepEqual(matches.map((match) => match.status), ["ambiguous", "ambiguous", "matched"]);
+	assert.deepEqual(matches[0].sources, []);
+	assert.equal(matches[2].source?.id, "aa-2");
+	assert.deepEqual(matchModelsWithConflicts([model, other], sources, config).conflicts, []);
+	// A model that only matches the contested source by name does not quietly take it over.
+	const bystander = { ...model, model_id: "openai/example-one-more" };
+	const [, , taken] = matchModelsWithConflicts([model, alias, bystander], [source()], { ...config, models: { [model.model_id]: "aa-1", [alias.model_id]: "aa-1" } }).matches;
+	assert.equal(taken.status, "ambiguous");
+});
+
+test("two models whose mapped families overlap are skipped and reported", () => {
+	// "medium" belongs to both families and neither model owns it directly.
+	const variants = ["low", "medium", "high"].map((effort) => source({ id: `aa-${effort}`, name: `Example 1 (${effort})`, slug: `example-1-${effort}` }));
+	const twin = { ...model, model_id: "openai/example-1-twin" };
+	const { matches, conflicts } = matchModelsWithConflicts([model, twin], variants, { ...config, models: { [model.model_id]: "aa-low", [twin.model_id]: "aa-high" } });
+	assert.deepEqual(matches.map((match) => match.status), ["ambiguous", "ambiguous"]);
+	assert.deepEqual(conflicts, [{ sourceId: "aa-medium", models: [twin.model_id, model.model_id].sort() }]);
+});
+
+test("a pin to a source AA no longer lists is skipped and reported without blocking the others", () => {
+	const pin = (id: string) => ({ model_id: `openai/${id}`, organisation_id: "openai", name: id });
+	const [a, b, c] = ["a", "b", "c"].map(pin);
+	const sources = [source({ id: "aa-a", name: "a", slug: "a" }), source({ id: "aa-b", name: "b", slug: "b" })];
+	const { matches, missingMappings, conflicts } = matchModelsWithConflicts([a, b, c], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-b", [c.model_id]: "aa-gone" } });
+	assert.deepEqual(matches.map((match) => match.status), ["matched", "matched", "unmatched"]);
+	assert.deepEqual(matches[2].sources, []);
+	assert.deepEqual(missingMappings, [{ model_id: c.model_id, sourceId: "aa-gone" }]);
+	assert.deepEqual(conflicts, []);
+	assert.deepEqual(matchModelsWithConflicts([a, b], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-b" } }).missingMappings, []);
+	// A null pin opts a model out and is never counted as missing.
+	assert.deepEqual(matchModelsWithConflicts([a, c], sources, { ...config, models: { [a.model_id]: "aa-a", [c.model_id]: null } }).missingMappings, []);
+});
+
+test("losing most pinned sources at once fails closed", () => {
+	const pin = (id: string) => ({ model_id: `openai/${id}`, organisation_id: "openai", name: id });
+	const [a, b, c] = ["a", "b", "c"].map(pin);
+	const sources = [source({ id: "aa-a", name: "a", slug: "a" })];
+	assert.throws(() => matchModelsWithConflicts([a, b, c], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-x", [c.model_id]: "aa-y" } }), /2 of 3 Artificial Analysis mappings refer to missing source IDs/);
+	// Exactly half is tolerated, as for Epoch.
+	assert.equal(matchModelsWithConflicts([a, b], sources, { ...config, models: { [a.model_id]: "aa-a", [b.model_id]: "aa-x" } }).missingMappings.length, 1);
+	// Models skipped for an overlapping reasoning family do not count towards the pins that remain: 2 of 3, not 2 of 5.
+	const variants = ["low", "medium", "high"].map((effort) => source({ id: `aa-${effort}`, name: `Example 1 (${effort})`, slug: `example-1-${effort}` }));
+	const twin = { ...model, model_id: "openai/example-1-twin" };
+	const models = [model, twin, a, b, c];
+	const pins = { [model.model_id]: "aa-low", [twin.model_id]: "aa-high", [a.model_id]: "aa-a", [b.model_id]: "aa-x", [c.model_id]: "aa-y" };
+	assert.throws(() => matchModelsWithConflicts(models, [...variants, source({ id: "aa-a", name: "a", slug: "a" })], { ...config, models: pins }), /2 of 3 Artificial Analysis mappings refer to missing source IDs/);
 });
 
 test("a separately catalogued reasoning configuration stays with its canonical model", () => {
@@ -228,4 +282,56 @@ test("rejects a major-version transition partway through the API pages", async (
 	await assert.rejects(() => fetchModels("key", async () => ++request === 1
 		? page([source()], 1, true, 4.3)
 		: page([source({ id: "aa-next" })], 2, false, 5)), /inconsistent/);
+});
+
+test("v5.1 accepts retired fields as null or absent and keeps capability scores separate", async () => {
+	assert.equal(methodologyVersionFromHtml("<strong>Current version: v5.1.</strong>", 5.1), "5.1");
+	for (const retired of [{}, { artificial_analysis_coding_index: null, artificial_analysis_agentic_index: null }] as Record<string, null>[]) {
+		const model = source({ evaluations: { ...retired, artificial_analysis_intelligence_index: 0, artificial_analysis_engineering_index: 84 } });
+		const snapshot = await fetchModels("key", async () => page([model], 1, false, 5.1));
+		assert.deepEqual(resultsFor(model, snapshot.version, snapshot.models).map(row => [row.benchmark_id, row.score]), [
+			["aa-intelligence-index-v5", 0], ["aa-intelligence-index-cost-v5", 12.34],
+		]);
+	}
+	await assert.rejects(fetchModels("key", async () => page([source({ evaluations: {} })], 1, false, 5.1)), /Invalid artificial_analysis_intelligence_index/);
+});
+
+const capabilityScores = {
+	artificial_analysis_finance_and_accounting_index: 42,
+	artificial_analysis_strategy_and_ops_index: 47,
+	artificial_analysis_legal_index: 36,
+	artificial_analysis_healthcare_and_medical_index: 39,
+	artificial_analysis_engineering_index: 38,
+	artificial_analysis_economics_index: 39,
+};
+
+test("maps all six capability scores independently of Intelligence Index and cost", () => {
+	const boards = capabilityBoards([source({ evaluations: capabilityScores })], new Map([["aa-1", model.model_id]]));
+	assert.deepEqual(boards.map(({ id, rows }) => [id, rows[0].score_numeric]), [
+		["aa-capability-finance-and-accounting-index", 42],
+		["aa-capability-strategy-and-ops-index", 47],
+		["aa-capability-legal-index", 36],
+		["aa-capability-healthcare-and-medical-index", 39],
+		["aa-capability-engineering-index", 38],
+		["aa-capability-economics-index", 39],
+	]);
+	assert.equal(new Set(boards.map(({ rows }) => rows[0].result_key)).size, 6);
+	assert.ok(boards.every(({ rows }) => !rows[0].other_info.includes("Intelligence Index")));
+});
+
+test("ranks configurations against all scored sources, preserving ties, zero and null coverage", () => {
+	const models = [73, 60.25, 60.25, 0, null].map((score, i) => source({
+		id: String(i), name: i === 1 ? "Example (High)" : "Example (Low)",
+		evaluations: { ...capabilityScores, artificial_analysis_legal_index: score },
+	}));
+	const owners = new Map(["1", "2", "3", "4"].map(id => [id, model.model_id]));
+	const board = capabilityBoards(models, owners)[2];
+	assert.equal(board.total, 4);
+	assert.deepEqual(board.rows.map(row => [row.rank, row.score_numeric, row.variant]), [[2, 60.25, "high"], [2, 60.25, "low"], [4, 0, "low"]]);
+});
+
+test("skips older feeds and rejects partial or invalid capability schemas before publication", () => {
+	assert.deepEqual(capabilityBoards([source()], new Map()), []);
+	assert.throws(() => capabilityBoards([source({ evaluations: { artificial_analysis_legal_index: 1 } })], new Map()), /Invalid artificial_analysis_finance/);
+	assert.throws(() => capabilityBoards([source({ evaluations: { ...capabilityScores, artificial_analysis_legal_index: NaN } })], new Map()), /Invalid artificial_analysis_legal/);
 });

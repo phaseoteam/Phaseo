@@ -23,6 +23,8 @@ function questionBody(name: string, question: IRDecisionQuestion): Record<string
 	switch (question.type) {
 		case "box":
 			throw new Error("Box questions are unsupported on OpenAI Decisions routes.");
+		case "locate":
+			throw new Error("Locate questions are unsupported on OpenAI Decisions routes.");
 		case "noul":
 			return {
 				name, type: "predicate",
@@ -92,14 +94,31 @@ export const executor: ProviderExecutor = async args => {
 		upstream: Response.json({ error: "unsupported_decision_request", message, request_id: args.requestId }, { status: 400 }),
 		bill: { cost_cents: 0, currency: "USD" },
 	});
-	if (args.providerId !== "openai" || args.providerModelSlug !== "gpt-6-luna") {
+	const tinfoil = args.providerId === "tinfoil";
+	if (tinfoil) {
+		// Tinfoil implements the OpenAI Decisions wire format for text input only.
+		if (!["decision-large", "decision-medium", "decision-small"].includes(args.providerModelSlug ?? "")) {
+			return invalid("Tinfoil Decisions requires a configured decision model.");
+		}
+		if (ir.images?.length || (ir.decisionContext && typeof ir.decisionContext.input !== "string") ||
+			ir.decisionContext?.safety_identifier != null) {
+			return invalid("Tinfoil Decisions accepts text input without safety_identifier.");
+		}
+	} else if (args.providerId !== "openai" || args.providerModelSlug !== "gpt-6-luna") {
 		return invalid("OpenAI Decisions requires the gpt-6-luna provider route.");
 	}
-	if (ir.audio?.length || ir.videos?.length) return invalid("OpenAI Decisions does not support audio or video inputs.");
+	if (ir.audio?.length || ir.videos?.length) return invalid(tinfoil ? "Tinfoil Decisions accepts text input only." : "OpenAI Decisions does not support audio or video inputs.");
 	if (!(ir.decisionContext ? NativeDecisionsBodySchema.safeParse(ir.decisionContext) : DecisionsSchema.safeParse(ir)).success) {
 		return invalid("Invalid Phaseo decision request.");
 	}
 	const entries = Object.entries(ir.questions);
+	if (tinfoil && (entries.length > 64 || entries.some(([, question]) =>
+		question.type === "box" || question.type === "locate" ||
+		(question.type === "choice" && Object.keys(question.criteria ?? {}).length > 26)) ||
+		ir.decisionContext?.questions.some(q => q.type === "box" || q.type === "locate" ||
+			(q.type === "choice" && q.choices.length > 26)))) {
+		return invalid("Tinfoil supports up to 64 predicate, choice or score questions with at most 26 choices.");
+	}
 	// Undocumented controls must not be silently dropped.
 	const unsupportedControl = [
 		"stream", "service_tier", "reasoning", "reasoning_effort",
@@ -107,7 +126,7 @@ export const executor: ProviderExecutor = async args => {
 		...(!ir.decisionContext ? ["safety_identifier"] : []),
 	].find(key => ir.rawRequest?.[key] != null);
 	if (unsupportedControl) {
-		return invalid(`The ${unsupportedControl} control is not supported by the Phaseo OpenAI Decisions contract.`);
+		return invalid(`The ${unsupportedControl} control is not supported by the Phaseo ${tinfoil ? "Tinfoil" : "OpenAI"} Decisions contract.`);
 	}
 	const inputText = text(ir.state);
 	const input = ir.images?.length ? [{
@@ -144,7 +163,7 @@ export const executor: ProviderExecutor = async args => {
 	if (!upstream.ok) return { ...common, upstream };
 	const malformed = (rawResponse: unknown): ExecutorResult => ({
 		...common,
-		upstream: Response.json({ error: "invalid_decisions_response", message: "OpenAI returned an invalid decision response.", request_id: args.requestId }, { status: 502 }),
+		upstream: Response.json({ error: "invalid_decisions_response", message: tinfoil ? "Tinfoil returned an invalid decision response." : "OpenAI returned an invalid decision response.", request_id: args.requestId }, { status: 502 }),
 		rawResponse,
 	});
 	let rawBody: string;

@@ -1,0 +1,48 @@
+diff --git a/v3/types.js b/v3/types.js
+--- a/v3/types.js
++++ b/v3/types.js
+@@ -1772,5 +1772,5 @@
+                     message: def.exactLength.message,
+                 });
+-                status.dirty();
++                return INVALID;
+             }
+         }
+@@ -1798,5 +1798,5 @@
+                     message: def.maxLength.message,
+                 });
+-                status.dirty();
++                return INVALID;
+             }
+         }
+@@ -2821,5 +2821,5 @@
+                     message: def.maxSize.message,
+                 });
+-                status.dirty();
++                return INVALID;
+             }
+         }
+diff --git a/v3/types.cjs b/v3/types.cjs
+--- a/v3/types.cjs
++++ b/v3/types.cjs
+@@ -1793,5 +1793,5 @@
+                     message: def.exactLength.message,
+                 });
+-                status.dirty();
++                return parseUtil_js_1.INVALID;
+             }
+         }
+@@ -1819,5 +1819,5 @@
+                     message: def.maxLength.message,
+                 });
+-                status.dirty();
++                return parseUtil_js_1.INVALID;
+             }
+         }
+@@ -2850,5 +2850,5 @@
+                     message: def.maxSize.message,
+                 });
+-                status.dirty();
++                return parseUtil_js_1.INVALID;
+             }
+         }

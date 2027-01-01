@@ -78,30 +78,30 @@ function advanceBucket(date: Date, range: ObservabilityRange): Date {
 	return d;
 }
 
-function formatBucketLabel(date: Date, range: ObservabilityRange, locale: string): string {
+function bucketLabelFormatter(range: ObservabilityRange, locale: string): Intl.DateTimeFormat {
 	if (range === "1h") {
 		return new Intl.DateTimeFormat(locale, {
 			hour: "2-digit",
 			minute: "2-digit",
-		}).format(date);
+		});
 	}
 	if (range === "1d") {
 		return new Intl.DateTimeFormat(locale, {
 			hour: "2-digit",
 			day: "numeric",
 			month: "short",
-		}).format(date);
+		});
 	}
 	if (range === "1w" || range === "1m") {
 		return new Intl.DateTimeFormat(locale, {
 			day: "numeric",
 			month: "short",
-		}).format(date);
+		});
 	}
 	return new Intl.DateTimeFormat(locale, {
 		month: "short",
 		year: "numeric",
-	}).format(date);
+	});
 }
 
 function buildEmptySeries(args: {
@@ -113,6 +113,7 @@ function buildEmptySeries(args: {
 	const from = new Date(args.from);
 	const to = new Date(args.to);
 	if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return [];
+	const formatter = bucketLabelFormatter(args.range, args.locale);
 	const points: ObservabilitySeriesPoint[] = [];
 	for (
 		let cursor = floorToBucket(from, args.range);
@@ -121,7 +122,7 @@ function buildEmptySeries(args: {
 	) {
 		points.push({
 			bucket: cursor.toISOString(),
-			label: formatBucketLabel(cursor, args.range, args.locale),
+			label: formatter.format(cursor),
 			value: 0,
 		});
 	}
@@ -135,18 +136,31 @@ function cellBucket(cell: UsageCell, range: ObservabilityRange): string | null {
 	return Number.isNaN(start.getTime()) ? null : floorToBucket(start, range).toISOString();
 }
 
+function createSeriesContext(args: { range: ObservabilityRange; locale: string; from: string; to: string }) {
+	const template = buildEmptySeries(args);
+	const buckets = new Map<string, string | null>();
+	function bucketFor(cell: UsageCell) {
+		if (!cell.bucket) return null;
+		const cached = buckets.get(cell.bucket);
+		if (cached !== undefined) return cached;
+		const bucket = cellBucket(cell, args.range);
+		buckets.set(cell.bucket, bucket);
+		return bucket;
+	}
+	return { template, bucketFor };
+}
+
+type SeriesContext = ReturnType<typeof createSeriesContext>;
+
 function sumByBucket(args: {
 	cells: UsageCell[];
-	range: ObservabilityRange;
-	locale: string;
-	from: string;
-	to: string;
+	context: SeriesContext;
 	getValue: (cell: UsageCell) => number;
 }): ObservabilitySeriesPoint[] {
-	const points = buildEmptySeries(args);
+	const points = args.context.template.map((point) => ({ ...point }));
 	const pointMap = new Map(points.map((point) => [point.bucket, point]));
 	for (const cell of args.cells) {
-		const point = pointMap.get(cellBucket(cell, args.range) ?? "");
+		const point = pointMap.get(args.context.bucketFor(cell) ?? "");
 		if (point) point.value += args.getValue(cell);
 	}
 	return points;
@@ -155,10 +169,7 @@ function sumByBucket(args: {
 /** A rate per bucket, such as cached tokens over all tokens; zero where the bucket has none. */
 function ratioByBucket(args: {
 	cells: UsageCell[];
-	range: ObservabilityRange;
-	locale: string;
-	from: string;
-	to: string;
+	context: SeriesContext;
 	numerator: (cell: UsageCell) => number;
 	denominator: (cell: UsageCell) => number;
 	scale?: number;
@@ -188,10 +199,7 @@ function makeKpi(args: {
 function makeRankedItems(args: {
 	cells: UsageCell[];
 	previousCells: UsageCell[];
-	range: ObservabilityRange;
-	locale: string;
-	from: string;
-	to: string;
+	context: SeriesContext;
 	getId: (cell: UsageCell) => string | null;
 	getLabel: (id: string) => string;
 	getSubtitle?: (id: string) => string | null | undefined;
@@ -218,6 +226,8 @@ function makeRankedItems(args: {
 	}
 
 	return Array.from(current.entries())
+		.sort((a, b) => b[1].tokens - a[1].tokens)
+		.slice(0, args.limit ?? 6)
 		.map(([id, values]) => ({
 			id,
 			label: args.getLabel(id),
@@ -229,24 +239,16 @@ function makeRankedItems(args: {
 			previousTokens: previous.get(id) ?? 0,
 			deltaPercent: deltaPercent(values.tokens, previous.get(id) ?? 0),
 			sparkline: sumByBucket({
-				locale: args.locale,
+				context: args.context,
 				cells: args.cells.filter((cell) => args.getId(cell) === id),
-				range: args.range,
-				from: args.from,
-				to: args.to,
 				getValue: (cell) => cell.tokens,
 			}),
-		}))
-		.sort((a, b) => b.tokens - a.tokens)
-		.slice(0, args.limit ?? 6);
+		}));
 }
 
 function buildTimeSeriesBreakdown(args: {
 	cells: UsageCell[];
-	range: ObservabilityRange;
-	locale: string;
-	from: string;
-	to: string;
+	context: SeriesContext;
 	getId: (cell: UsageCell) => string | null;
 	getLabel: (id: string) => string;
 	getValue: (cell: UsageCell) => number;
@@ -285,7 +287,7 @@ function buildTimeSeriesBreakdown(args: {
 	const seriesIdBySourceId = new Map(
 		series.map((item) => [item.sourceId, item.id]),
 	);
-	const points = buildEmptySeries(args).map((point) => {
+	const points = args.context.template.map((point) => {
 		const row: Record<string, string | number> = {
 			bucket: point.bucket,
 			label: point.label,
@@ -300,7 +302,7 @@ function buildTimeSeriesBreakdown(args: {
 			? seriesIdBySourceId.get(sourceId) ?? (hasOther ? "other" : null)
 			: null;
 		if (!id) continue;
-		const point = pointMap.get(cellBucket(cell, args.range) ?? "");
+		const point = pointMap.get(args.context.bucketFor(cell) ?? "");
 		if (!point) continue;
 		point[id] = Number(point[id] ?? 0) + args.getValue(cell);
 	}
@@ -312,14 +314,11 @@ function buildTimeSeriesBreakdown(args: {
 
 function buildFixedTimeSeries(args: {
 	cells: UsageCell[];
-	range: ObservabilityRange;
-	locale: string;
-	from: string;
-	to: string;
+	context: SeriesContext;
 	series: Array<{ id: string; label: string; color?: string }>;
 	getValues: (cell: UsageCell) => Record<string, number>;
 }): ObservabilityTimeSeriesChart {
-	const points = buildEmptySeries(args).map((point) => {
+	const points = args.context.template.map((point) => {
 		const row: Record<string, string | number> = {
 			bucket: point.bucket,
 			label: point.label,
@@ -329,7 +328,7 @@ function buildFixedTimeSeries(args: {
 	});
 	const pointMap = new Map(points.map((point) => [String(point.bucket), point]));
 	for (const cell of args.cells) {
-		const point = pointMap.get(cellBucket(cell, args.range) ?? "");
+		const point = pointMap.get(args.context.bucketFor(cell) ?? "");
 		if (!point) continue;
 		const values = args.getValues(cell);
 		for (const item of args.series) {
@@ -348,11 +347,12 @@ function buildExploreRows(args: {
 	appLabel: (id: string | null) => string;
 	modelLabel: (id: string | null) => string;
 }): ObservabilityExploreRow[] {
+	const formatter = bucketLabelFormatter(args.range, args.locale);
 	const grouped = new Map<string, ObservabilityExploreRow>();
 	for (const cell of args.cells) {
 		const bucketStart = cellBucket(cell, args.range);
 		if (!bucketStart) continue;
-		const bucket = formatBucketLabel(new Date(bucketStart), args.range, args.locale);
+		const bucket = formatter.format(new Date(bucketStart));
 		const model = args.modelLabel(cell.modelId);
 		const apiKey = args.keyLabel(cell.keyId);
 		const app = args.appLabel(cell.appId);
@@ -538,7 +538,7 @@ const ObservabilityView = memo(function ObservabilityView({ snapshot: { initial,
 	};
 	const currentTotals = totals(cells);
 	const previousTotals = totals(previousCells);
-	const series = { cells, range, locale, from, to };
+	const series = { cells, context: createSeriesContext({ range, locale, from, to }) };
 
 	const kpis: ObservabilityKpi[] = [
 		makeKpi({
@@ -698,8 +698,13 @@ const ObservabilityView = memo(function ObservabilityView({ snapshot: { initial,
 		}),
 	};
 
+	const blocks = [];
+	for (const cell of cells) {
+		if (!cell.bucket || cell.guardrailBlocked <= 0) continue;
+		blocks.push({ bucket: cell.bucket, blocked: cell.guardrailBlocked });
+	}
 	const guardrailMetrics: GuardrailEnforcementMetricsResult = buildGuardrailBlockMetrics({
-		blocks: cells.flatMap((cell) => cell.bucket ? [{ bucket: cell.bucket, blocked: cell.guardrailBlocked }] : []),
+		blocks,
 		timeRange: { from, to },
 		range,
 	});

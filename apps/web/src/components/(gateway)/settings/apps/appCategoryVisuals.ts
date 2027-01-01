@@ -7,7 +7,7 @@ import {
 	GraduationCap,
 	Search,
 	ShoppingBag,
-	Sparkles,
+	Shapes,
 } from "lucide-react";
 import type { AppCategory } from "@/lib/appCategories";
 
@@ -69,7 +69,7 @@ export const APP_CATEGORY_VISUALS = {
 			"border-lime-500/25 bg-lime-500/10 text-lime-700 dark:text-lime-300",
 	},
 	other: {
-		Icon: Sparkles,
+		Icon: Shapes,
 		iconClassName:
 			"text-muted-foreground group-hover/category:text-foreground group-focus/category:text-foreground",
 		badgeClassName: "border-border/70 bg-muted/30 text-muted-foreground",

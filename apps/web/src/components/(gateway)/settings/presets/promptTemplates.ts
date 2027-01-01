@@ -604,11 +604,16 @@ function checkValue(spec: PromptVariableSpec, value: unknown): string | null {
 	}
 }
 
-function approximateJsonBytes(value: unknown): number {
+function exceedsVariableByteLimit(value: unknown): boolean {
 	try {
-		return JSON.stringify(value)?.length ?? 0;
+		const json = JSON.stringify(value);
+		const limit = PROMPT_TEMPLATE_LIMITS.maxVariablesBytes;
+		// UTF-8 uses one to three bytes per UTF-16 code unit, or four per pair.
+		if (json.length > limit) return true;
+		if (json.length * 3 <= limit) return false;
+		return new TextEncoder().encode(json).byteLength > limit;
 	} catch {
-		return Number.POSITIVE_INFINITY;
+		return true;
 	}
 }
 
@@ -627,7 +632,7 @@ export function resolvePromptVariables(
 		return { ok: false, issues: [{ path: basePath, keyword: "template_variables_invalid", message: `"variables" must be an object keyed by variable name` }] };
 	}
 	const values = (input ?? {}) as Record<string, unknown>;
-	if (approximateJsonBytes(values) > PROMPT_TEMPLATE_LIMITS.maxVariablesBytes) {
+	if (exceedsVariableByteLimit(values)) {
 		return { ok: false, issues: [{ path: basePath, keyword: "template_limit_exceeded", message: `"variables" is larger than ${PROMPT_TEMPLATE_LIMITS.maxVariablesBytes} bytes`, params: { limit: "maxVariablesBytes" } }] };
 	}
 	const issues: PromptTemplateIssue[] = [];

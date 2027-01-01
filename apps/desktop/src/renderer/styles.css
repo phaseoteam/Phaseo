@@ -234,6 +234,11 @@
 ::highlight(chat-find) { background-color: #fde68a; color: #1c1917; }
 ::highlight(chat-find-current) { background-color: #f59e0b; color: #1c1917; }
 :root.dark ::highlight(chat-find) { background-color: #713f12; color: #fefce8; }
+/* Read aloud marks the sentence and word being read the same way (chat/ReadAloud.tsx). */
+::highlight(read-aloud-sentence) { background-color: color-mix(in srgb, var(--primary) 18%, transparent); }
+::highlight(read-aloud-word) { background-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+:root.dark ::highlight(read-aloud-sentence) { background-color: color-mix(in srgb, var(--primary) 32%, transparent); }
+:root.dark ::highlight(read-aloud-word) { background-color: color-mix(in srgb, var(--primary) 70%, transparent); color: #fff; }
 .code-token { color: var(--code-light, inherit); }
 :root[data-theme="dark"] .code-token { color: var(--code-dark, inherit); }
 .task-activity { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 12px 0; }

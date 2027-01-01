@@ -50,6 +50,7 @@ const protectedRpcs = ['approve_workspace_join_request', 'get_workspace_key_usag
   'redeem_credit_code', 'reject_workspace_join_request'];
 const unprotectedRpcs = new Set([
   'catalog_model_is_public', 'is_public_api_app', // public catalogue / public app checks, anon can call them
+  'get_public_model_performance', // anonymous rankings aggregate over visible, publicly reportable requests
   'is_active_invite_for_workspace', 'is_team_owner', 'is_workspace_admin', 'is_workspace_member', // RLS policy helpers
   'mfa_satisfied', // the check itself
   'reserve_provider_onboarding_submission_slot', // rate-limit counter for the caller's own submissions, no workspace data
@@ -92,7 +93,7 @@ const policyFor = (table) => `CREATE POLICY "${policyName}" ON "public"."${table
 
 // Public catalogue and content tables: anon reads them anyway, and signed-in users can't write them.
 const publicTables = new Set([
-  'public_model_task_daily', 'updates', 'v2_benchmark_results', 'v2_benchmarks', 'v2_lab_links', 'v2_labs',
+  'public_model_task_daily', 'updates', 'v2_benchmark_results', 'v2_benchmark_sources', 'v2_benchmarks', 'v2_lab_links', 'v2_labs',
   'v2_meter_definitions', 'v2_model_aliases', 'v2_model_details', 'v2_model_families', 'v2_model_links',
   'v2_model_page_notices', 'v2_model_provider_routes', 'v2_models', 'v2_pricing_sku_meters', 'v2_pricing_skus',
   'v2_provider_regions', 'v2_providers', 'v2_public_effective_pricing_daily', 'v2_public_provider_health_daily',
@@ -165,6 +166,10 @@ try {
     create function public.is_workspace_member(p uuid) returns boolean language sql stable security definer set search_path = ''
       as $$ select exists (select 1 from public.workspace_members m where m.workspace_id = p and m.user_id = auth.uid()) $$;
     grant execute on function public.is_workspace_admin(uuid), public.is_workspace_member(uuid) to authenticated;
+    -- approve_workspace_join_request also asks for "Confirm it's you" before a members change; here the
+    -- settings don't ask (step-up-actions.test.mjs covers the check).
+    create function public.step_up_required(uuid, uuid, text) returns boolean language sql stable as $$ select false $$;
+    create function public.step_up_session_confirmed() returns boolean language sql stable as $$ select true $$;
     create table public.workspace_invites (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, email text,
       role public.workspace_role, expires_at timestamptz, max_uses integer, uses_count integer not null default 0);
     create table public.keys (id uuid primary key default gen_random_uuid(), workspace_id uuid not null, status text not null default 'active');

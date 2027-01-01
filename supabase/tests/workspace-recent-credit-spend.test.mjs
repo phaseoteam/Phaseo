@@ -32,6 +32,7 @@ await db.exec(`
     -- ...but not an older charge, a top-up, or another workspace.
     ('${workspace}', 'charge', -6000, '2026-10-01T00:00:00Z'),
     ('${workspace}', 'top_up', 50000, '2026-10-12T09:00:00Z'),
+    ('${workspace}', 'refund', 900, '2026-10-12T09:00:00Z'),
     ('${other}', 'charge', -7000, '2026-10-12T09:00:00Z');
   grant select on public.gateway_request_charges, public.credit_ledger to service_role;
 `);

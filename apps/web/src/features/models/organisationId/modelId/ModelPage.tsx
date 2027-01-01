@@ -7,11 +7,11 @@ import {
 	fetchFrontendModelSubscriptionPlans,
 } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import type { ModelOverviewPage } from "@/lib/fetchers/models/getModel";
-import ModelOverviewSections, {
-	ModelCreatorModelsSection,
+import ModelOverviewSections, { ModelCreatorModelsSection } from "@/components/(data)/model/overview/ModelOverviewSections";
+import {
 	ModelCreatorModelsSkeleton,
 	ModelOverviewSectionsSkeleton,
-} from "@/components/(data)/model/overview/ModelOverviewSections";
+} from "@/components/(data)/model/overview/ModelOverviewSectionsSkeleton";
 import ModelDetailShell from "@/components/(data)/model/ModelDetailShell";
 import { DiscordComponentEmbed } from "@/components/metadata/DiscordComponentEmbed";
 import ModelPageToc, {
@@ -21,9 +21,13 @@ import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { absoluteUrl, buildMetadata } from "@/lib/seo";
 import {
 	getModelPath,
+	getModelIdFromParams,
 	getModelMetadataIdentity,
 	type ModelRouteParams,
 } from "@/components/(data)/model/model-route-helpers";
+import { isAdminViewer } from "@/lib/auth/getViewerRole";
+import { fetchAdminModelSource } from "@/lib/fetchers/internal/fetchAdminModelSource";
+import { toAdminModelOverview } from "@/lib/models/adminModelOverview";
 import {
 	buildModelOverviewMetadataDescription,
 	buildModelOverviewMetadataTitle,
@@ -230,16 +234,34 @@ function getModelPageTocItems({
 }
 
 export async function getModelMetadata({ params }: RouteMetadataInput): Promise<PageMetadata> {
-	const identity = await getModelMetadataIdentity(
-		{ organisationId: params.organisationId, modelId: params.modelId },
-		false,
-	);
+	const routeParams = { organisationId: params.organisationId, modelId: params.modelId };
+	const identity = await getModelMetadataIdentity(routeParams, false);
 	const { modelId, modelName, organisationName, modelDescription } = identity;
 	// Social metadata must only describe models in the public catalogue, even
 	// when an administrator or private-model owner visits this page.
 	const model = await fetchFrontendModelOverview(modelId).catch(() => null);
 	if (!model && !isFreeRouterModelId(modelId)) {
 		const t = await getTranslations("Catalogue.catalogNotFound");
+		const requestedModelId = getModelIdFromParams(routeParams);
+		const adminModel = await isAdminViewer().catch(() => false)
+			? await fetchAdminModelSource(requestedModelId)
+				.then((source) => toAdminModelOverview(source))
+				.catch(() => null)
+			: null;
+		if (adminModel) {
+			return buildMetadata({
+				title: adminModel.name,
+				description: buildModelOverviewMetadataDescription({
+					modelName: adminModel.name,
+					organisationName: adminModel.organisation?.name,
+					modelDescription: adminModel.description ? markdownToPlainText(adminModel.description) : null,
+				}),
+				path: getModelPath(adminModel.model_id ?? modelId),
+				openGraph: { title: "Phaseo", description: t("modelDescription"), images: [] },
+				twitter: { card: "summary", title: "Phaseo", description: t("modelDescription"), images: [] },
+				robots: { index: false, follow: false },
+			});
+		}
 		return buildMetadata({
 			title: t("modelUnavailableTitle"),
 			description: t("modelDescription"),
@@ -274,8 +296,9 @@ export async function getModelMetadata({ params }: RouteMetadataInput): Promise<
 				modelDetails: model.model_details,
 				modelLinks: model.model_links,
 				benchmarkCount: benchmarks.length,
-				providerCount,
-				activeProviderCount,
+				// A failed gateway lookup is unknown, not zero providers.
+				providerCount: gatewayMetadata ? providerCount : undefined,
+				activeProviderCount: gatewayMetadata ? activeProviderCount : undefined,
 				pricingRuleCount: pricing.flatMap((entry) => entry.pricing_rules).length,
 				contextLengths: gatewayMetadata?.providers.map((entry) => entry.context_length),
 				supportedParameters: Object.values(

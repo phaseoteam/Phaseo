@@ -43,7 +43,7 @@ const WORKSPACE_EVENT_LIMIT = 200;
 const TERMINAL_EXPO_ERRORS = new Set(["DeviceNotRegistered", "MessageTooBig"]);
 
 // One push as claim_mobile_push_deliveries returns it. A grouped push carries `deliveries` rows
-// and counts `group_count` items, including those already sent to the device today.
+// and counts `group_count` items, including earlier sends today only for price and provider groups.
 export type ClaimedMobilePush = {
 	id: string;
 	attempts: number;

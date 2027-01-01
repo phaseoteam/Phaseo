@@ -242,6 +242,7 @@ println!("{}", response.body["text"]);
 | `response_format` | `json`、`text`、`srt`、`verbose_json`、`vtt`、`diarized_json` のいずれか。 |
 | `timestamp_granularities` | `word` と `segment` のどちらか、または両方。 |
 | `stream` | モデルが対応している場合、生成されるそばから文字起こしをストリーミングします。 |
+| `transcript_mode` | Cohere Transcribe モデル専用です。`verbatim`（発話どおり）または `clean`（フィラーや言い直しを除去）。`clean` には Cohere Transcribe 2 が必要です。 |
 
 完全なスキーマは [Transcriptions API リファレンス](/ja/v1/api-reference/endpoint/audio-transcriptions)にあります。
 

@@ -6,7 +6,10 @@ const FIELDS = new Set([
   'error_summary', 'error_cause_name', 'error_cause_code', 'error_cause_stack',
   'provider', 'model', 'duration_ms', 'ttft_ms', 'provider_ttft_ms', 'attempt_count',
   'attempt_number', 'retryable', 'disconnected', 'job', 'scheduled_at', 'success_at',
+  'cache_hit', 'cache_miss', 'cache_invalidated', 'cache_coalesced', 'cache_fallback', 'cache_unconfirmed', 'cache_write_error',
   'pending_count', 'oldest_pending_seconds', 'failed_count', 'processed_count',
+  'ram_available_bytes', 'ram_total_bytes', 'committed_bytes', 'swap_free_bytes', 'swap_total_bytes',
+  'swap_in_pages', 'swap_out_pages', 'oom_kills', 'boot_seconds',
   'reason', 'signal', 'release', 'sample_rate', 'attempts_truncated',
 ]);
 
@@ -98,12 +101,21 @@ export function logPayload(config, events, now = Date.now()) {
   return { resourceLogs: [{ resource: { attributes }, scopeLogs: [{ scope: { name: 'phaseo.platform', version: '1.0.0' }, logRecords }] }] };
 }
 
+const MAX_PAYLOAD_BYTES = 128 * 1024;
+
+function exceedsPayloadLimit(body) {
+  // UTF-8 uses one to three bytes per UTF-16 code unit (four per surrogate pair).
+  if (!body || body.length * 3 <= MAX_PAYLOAD_BYTES) return false;
+  if (body.length > MAX_PAYLOAD_BYTES) return true;
+  return new TextEncoder().encode(body).byteLength > MAX_PAYLOAD_BYTES;
+}
+
 export async function sendOtlp(config, signal, payload, fetcher = fetch) {
   const endpoint = telemetryEndpoint(config, signal);
   if (!endpoint) return { state: 'disabled' };
   try {
     const body = JSON.stringify(payload);
-    if (new TextEncoder().encode(body).byteLength > 128 * 1024) return { state: 'failed', reason: 'payload_limit' };
+    if (exceedsPayloadLimit(body)) return { state: 'failed', reason: 'payload_limit' };
     const response = await fetcher(endpoint, {
       method: 'POST', headers: { Authorization: config.authorization, 'Content-Type': 'application/json' },
       // Workers supports manual redirects; never forward ingest credentials.

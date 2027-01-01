@@ -72,7 +72,7 @@ describe("customer rate-limit tier publisher", () => {
 		const first = await publish();
 		expect(first).toMatchObject({ workspaces: 4, written: 3, unchanged: 1, deferred: 0, complete: true });
 		expect(first.tiers).toEqual({ standard: 1, new: 1, enterprise: 1, trusted: 1 });
-		expect(published(1)).toEqual({ tier: "standard" });
+		expect(published(1)).toEqual({ tier: "standard", unpaid: true });
 		expect(published(2)).toBeUndefined(); // The plain new tier is the meaning of a missing key.
 		expect(published(3)).toEqual({ tier: "enterprise" });
 		expect(published(4)).toEqual({ tier: "trusted" });
@@ -94,7 +94,7 @@ describe("customer rate-limit tier publisher", () => {
 		const expiresAt = new Date(now + 3_600_000).toISOString();
 		mocks.rows = [row(5, { created_at: daysAgo(1), override_requests_per_minute: 400, override_expires_at: expiresAt })];
 		expect((await publish()).tiers).toEqual({ override: 1 });
-		expect(published(5)).toEqual({ tier: "new", override: { requestsPerMinute: 400, expiresAt: now + 3_600_000 } });
+		expect(published(5)).toEqual({ tier: "new", unpaid: true, override: { requestsPerMinute: 400, expiresAt: now + 3_600_000 } });
 		mocks.rows = [row(5, { created_at: daysAgo(1), override_requests_per_minute: 400, override_expires_at: daysAgo(1) })];
 		expect(await publish()).toMatchObject({ deleted: 1 });
 		expect(published(5)).toBeUndefined();
@@ -140,7 +140,7 @@ describe("customer rate-limit tier publisher", () => {
 			.mockImplementationOnce(async () => ({ data: null, error: { message: "db down" } }));
 		await expect(publish({ maxWrites: 5000 })).rejects.toThrow("db down");
 		// Workspaces 1 and 2 were not seen, but deletions wait for a complete scan.
-		expect(published(1)).toEqual({ tier: "standard" });
+		expect(published(1)).toEqual({ tier: "standard", unpaid: true });
 		mocks.puts.length = 0;
 		expect(await publish({ maxWrites: 5000 })).toMatchObject({ written: 1, unchanged: 1000, deleted: 2, complete: true });
 	});
@@ -183,13 +183,13 @@ describe("request-path tier lookup", () => {
 		await publish();
 		__resetTieredCacheForTests();
 		mocks.gets.length = 0;
-		expect(await readCustomerLimits(id(1), undefined)).toEqual({ tier: "enterprise", requestsPerMinute: 120, freeRequestsPerDay: 1500 });
+		expect(await readCustomerLimits(id(1), undefined)).toEqual({ tier: "enterprise", requestsPerMinute: 120, freeRequestsPerDay: 1500, unpaid: false, paidFreeRequestsPerDay: 1500 });
 		expect(await readCustomerLimits(id(1), undefined)).toMatchObject({ tier: "enterprise" });
 		expect(mocks.gets).toEqual([`customer-quota:v2:${id(1)}`]);
 	});
 
 	it("treats a missing key as the new tier without writing it back", async () => {
-		expect(await readCustomerLimits(id(9), undefined)).toEqual({ tier: "new", requestsPerMinute: 10, freeRequestsPerDay: 1500 });
+		expect(await readCustomerLimits(id(9), undefined)).toEqual({ tier: "new", requestsPerMinute: 10, freeRequestsPerDay: 50, unpaid: true, paidFreeRequestsPerDay: 1500 });
 		await Promise.all(mocks.background);
 		expect(mocks.puts).toEqual([]);
 	});
@@ -198,7 +198,7 @@ describe("request-path tier lookup", () => {
 		mocks.store.set(`customer-quota:v2:${id(7)}`, JSON.stringify({ v: { tier: "standard", override: { freeRequestsPerDay: 9000 } }, at: now }));
 		mocks.store.set(`customer-quota:v2:${id(8)}`, JSON.stringify({ v: { tier: "bogus" }, at: now }));
 		expect(await readCustomerLimits(id(7), "{\"tiers\":{\"standard\":{\"requestsPerMinute\":30}}}"))
-			.toEqual({ tier: "standard", requestsPerMinute: 30, freeRequestsPerDay: 9000 });
+			.toEqual({ tier: "standard", requestsPerMinute: 30, freeRequestsPerDay: 9000, unpaid: false, paidFreeRequestsPerDay: 1500 });
 		expect(await readCustomerLimits(id(8), undefined)).toMatchObject({ tier: "new" });
 	});
 });

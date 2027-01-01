@@ -38,13 +38,18 @@ type AnalyticsResponse struct {
 
 type AnthropicContentBlock struct {
 	CacheControl *map[string]interface{} `json:"cache_control,omitempty"`
-	Content *string `json:"content,omitempty"`
+	Content interface{} `json:"content,omitempty"`
+	Data *string `json:"data,omitempty"`
 	Id *string `json:"id,omitempty"`
 	Input *map[string]interface{} `json:"input,omitempty"`
+	McpServerName *string `json:"mcp_server_name,omitempty"`
 	Name *string `json:"name,omitempty"`
+	Signature *string `json:"signature,omitempty"`
 	Source *map[string]interface{} `json:"source,omitempty"`
 	Text *string `json:"text,omitempty"`
+	Thinking *string `json:"thinking,omitempty"`
 	ToolUseId *string `json:"tool_use_id,omitempty"`
+	Tools *[]map[string]interface{} `json:"tools,omitempty"`
 	Type *string `json:"type,omitempty"`
 }
 
@@ -59,11 +64,14 @@ type AnthropicMessagesRequest struct {
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	MaxTokens int `json:"max_tokens"`
+	McpServers *[]map[string]interface{} `json:"mcp_servers,omitempty"`
 	Messages []interface{} `json:"messages"`
 	Meta *bool `json:"meta,omitempty"`
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
+	OutputConfig *map[string]interface{} `json:"output_config,omitempty"`
+	OutputFormat *map[string]interface{} `json:"output_format,omitempty"`
 	Plugins *[]interface{} `json:"plugins,omitempty"`
 	Prompt *map[string]interface{} `json:"prompt,omitempty"`
 	PromptCacheKey *string `json:"prompt_cache_key,omitempty"`
@@ -76,6 +84,7 @@ type AnthropicMessagesRequest struct {
 	Stream *bool `json:"stream,omitempty"`
 	System interface{} `json:"system,omitempty"`
 	Temperature *float64 `json:"temperature,omitempty"`
+	Thinking *map[string]interface{} `json:"thinking,omitempty"`
 	ToolChoice interface{} `json:"tool_choice,omitempty"`
 	Tools *[]interface{} `json:"tools,omitempty"`
 	TopK *int `json:"top_k,omitempty"`
@@ -88,8 +97,10 @@ type AnthropicMessagesResponse struct {
 	Content *[]map[string]interface{} `json:"content,omitempty"`
 	ContextManagement *map[string]interface{} `json:"context_management,omitempty"`
 	Id *string `json:"id,omitempty"`
+	InputTransformations *[]map[string]interface{} `json:"input_transformations,omitempty"`
 	Model *string `json:"model,omitempty"`
 	Role *string `json:"role,omitempty"`
+	StopDetails *map[string]interface{} `json:"stop_details,omitempty"`
 	StopReason *string `json:"stop_reason,omitempty"`
 	StopSequence *string `json:"stop_sequence,omitempty"`
 	Type *string `json:"type,omitempty"`
@@ -113,6 +124,7 @@ type AnthropicTool struct {
 	Description *string `json:"description,omitempty"`
 	InputSchema *map[string]interface{} `json:"input_schema,omitempty"`
 	Name string `json:"name"`
+	Strict *bool `json:"strict,omitempty"`
 }
 
 type AnthropicUsage struct {
@@ -358,6 +370,7 @@ type AudioTranscriptionRequest struct {
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
 	Provider *map[string]interface{} `json:"provider,omitempty"`
+	TranscriptMode *string `json:"transcript_mode,omitempty"`
 }
 
 type AudioTranscriptionResponse struct {
@@ -1370,6 +1383,18 @@ type ChatImageOutputPart struct {
 	Type string `json:"type"`
 }
 
+type ChatInputContentPart = interface{}
+
+type ChatInputImagePart struct {
+	ImageUrl interface{} `json:"image_url"`
+	Type string `json:"type"`
+}
+
+type ChatInputVideoPart struct {
+	Type string `json:"type"`
+	VideoUrl interface{} `json:"video_url"`
+}
+
 type ChatMessage struct {
 	Audio *map[string]interface{} `json:"audio,omitempty"`
 	Audios *[]map[string]interface{} `json:"audios,omitempty"`
@@ -1669,6 +1694,12 @@ type DecisionBoxAnswer struct {
 	Type string `json:"type"`
 }
 
+type DecisionBoxesQuestion struct {
+	Instructions interface{} `json:"instructions"`
+	Max *int `json:"max,omitempty"`
+	Type string `json:"type"`
+}
+
 type DecisionBoxQuestion struct {
 	Instructions string `json:"instructions"`
 	Name *string `json:"name,omitempty"`
@@ -1686,12 +1717,18 @@ type DecisionChoiceAnswer struct {
 type DecisionChoiceQuestion struct {
 	Criteria map[string]interface{} `json:"criteria"`
 	Instructions interface{} `json:"instructions"`
+	Multiple *bool `json:"multiple,omitempty"`
 	Type string `json:"type"`
 }
 
 type DecisionCreateRequest = interface{}
 
 type DecisionCreateResponse = interface{}
+
+type DecisionDateQuestion struct {
+	Instructions interface{} `json:"instructions"`
+	Type string `json:"type"`
+}
 
 type DecisionImage struct {
 	Base64 string `json:"base64"`
@@ -1700,6 +1737,18 @@ type DecisionImage struct {
 
 type DecisionInputAudio struct {
 	InputAudio map[string]interface{} `json:"input_audio"`
+	Type string `json:"type"`
+}
+
+type DecisionInputFile = interface{}
+
+type DecisionInputFileData struct {
+	FileData string `json:"file_data"`
+	Type string `json:"type"`
+}
+
+type DecisionInputFileUrl struct {
+	FileUrl string `json:"file_url"`
 	Type string `json:"type"`
 }
 
@@ -1727,10 +1776,37 @@ type DecisionInputVideo struct {
 
 type DecisionInstructions = interface{}
 
+type DecisionLocateAnswer struct {
+	Name *string `json:"name"`
+	Spans []map[string]interface{} `json:"spans"`
+	Type string `json:"type"`
+}
+
+type DecisionLocateQuestion struct {
+	Instructions string `json:"instructions"`
+	Name *string `json:"name,omitempty"`
+	Type string `json:"type"`
+}
+
+type DecisionLocateSpan struct {
+	End int `json:"end"`
+	Score float64 `json:"score"`
+	Start int `json:"start"`
+	Text string `json:"text"`
+}
+
 type DecisionNoulQuestion struct {
 	Criteria *map[string]interface{} `json:"criteria,omitempty"`
 	Instructions interface{} `json:"instructions"`
 	Type string `json:"type"`
+}
+
+type DecisionNumberQuestion struct {
+	Instructions interface{} `json:"instructions"`
+	Range *[]float64 `json:"range,omitempty"`
+	Step *float64 `json:"step,omitempty"`
+	Type string `json:"type"`
+	Unit *string `json:"unit,omitempty"`
 }
 
 type DecisionPredicateAnswer struct {
@@ -1747,6 +1823,13 @@ type DecisionPredicateQuestion struct {
 
 type DecisionProviderOptions struct {
 	Typesafe *map[string]interface{} `json:"typesafe,omitempty"`
+}
+
+type DecisionRankingQuestion struct {
+	Criteria map[string]interface{} `json:"criteria"`
+	Instructions interface{} `json:"instructions"`
+	TopK *int `json:"top_k,omitempty"`
+	Type string `json:"type"`
 }
 
 type DecisionRefusalAnswer struct {
@@ -1768,7 +1851,13 @@ type DecisionScoreQuestion struct {
 	Type string `json:"type"`
 }
 
+type DecisionSpansQuestion struct {
+	Instructions interface{} `json:"instructions"`
+	Type string `json:"type"`
+}
+
 type DecisionsRequest struct {
+	Audio *[]string `json:"audio,omitempty"`
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	Images *[]interface{} `json:"images,omitempty"`
@@ -1797,6 +1886,11 @@ type DecisionsUsage struct {
 	OutputTokens *int `json:"output_tokens,omitempty"`
 	OutputTokensDetails *map[string]interface{} `json:"output_tokens_details,omitempty"`
 	TotalTokens *int `json:"total_tokens,omitempty"`
+}
+
+type DecisionTextQuestion struct {
+	Instructions interface{} `json:"instructions"`
+	Type string `json:"type"`
 }
 
 type DeletedResponse struct {
@@ -1874,6 +1968,7 @@ type DynamicRouteAction struct {
 	ProviderIgnore *[]string `json:"providerIgnore,omitempty"`
 	ProviderOnly *[]string `json:"providerOnly,omitempty"`
 	ProviderOrder *[]string `json:"providerOrder,omitempty"`
+	RequireTrustedExecution *bool `json:"requireTrustedExecution,omitempty"`
 	RoutingMode *string `json:"routingMode,omitempty"`
 }
 
@@ -2009,6 +2104,49 @@ type EndpointCatalogueResponse struct {
 	SampleModels []string `json:"sample_models"`
 }
 
+type EndpointModel struct {
+	Endpoints *[]string `json:"endpoints,omitempty"`
+	Id *string `json:"id,omitempty"`
+	InputModalities *[]string `json:"input_modalities,omitempty"`
+	InputTypes *[]string `json:"input_types,omitempty"`
+	Limits *map[string]interface{} `json:"limits,omitempty"`
+	Model *string `json:"model,omitempty"`
+	Name *string `json:"name,omitempty"`
+	Object *string `json:"object,omitempty"`
+	Organization *map[string]interface{} `json:"organization,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
+	OutputTypes *[]string `json:"output_types,omitempty"`
+	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
+	Pricing *map[string]interface{} `json:"pricing,omitempty"`
+	Providers *[]map[string]interface{} `json:"providers,omitempty"`
+	Status *string `json:"status,omitempty"`
+	SupportedParameters *[]string `json:"supported_parameters,omitempty"`
+	SupportedParametersDetail *map[string]interface{} `json:"supported_parameters_detail,omitempty"`
+	SupportedParams *[]string `json:"supported_params,omitempty"`
+	SupportedParamsDetail *map[string]interface{} `json:"supported_params_detail,omitempty"`
+}
+
+type EndpointModelProvider struct {
+	Endpoints *[]string `json:"endpoints,omitempty"`
+	Id *string `json:"id,omitempty"`
+	InputModalities *[]string `json:"input_modalities,omitempty"`
+	Name *string `json:"name,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
+	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
+	Pricing *map[string]interface{} `json:"pricing,omitempty"`
+	Routable *bool `json:"routable,omitempty"`
+	Status *string `json:"status,omitempty"`
+	SupportedParameters *[]string `json:"supported_parameters,omitempty"`
+	SupportedParametersDetail *map[string]interface{} `json:"supported_parameters_detail,omitempty"`
+	SupportedParams *[]string `json:"supported_params,omitempty"`
+	SupportedParamsDetail *map[string]interface{} `json:"supported_params_detail,omitempty"`
+}
+
+type EndpointModelsResponse struct {
+	Data *[]map[string]interface{} `json:"data,omitempty"`
+	Object *string `json:"object,omitempty"`
+}
+
 type ErrorFailureSampleItem struct {
 	Provider *string `json:"provider,omitempty"`
 	Retryable *bool `json:"retryable,omitempty"`
@@ -2099,6 +2237,11 @@ type ExtractionDatetimeField struct {
 	Type string `json:"type"`
 }
 
+type ExtractionDocument struct {
+	Base64 string `json:"base64"`
+	ContentType string `json:"content_type"`
+}
+
 type ExtractionDurationField struct {
 	Decimals *int `json:"decimals,omitempty"`
 	Instructions *string `json:"instructions,omitempty"`
@@ -2143,6 +2286,7 @@ type ExtractionNumberField struct {
 }
 
 type ExtractionRequest struct {
+	Documents *[]map[string]interface{} `json:"documents,omitempty"`
 	Fields map[string]interface{} `json:"fields"`
 	Images *[]map[string]interface{} `json:"images,omitempty"`
 	Input string `json:"input"`
@@ -2176,7 +2320,7 @@ type ExtractionTimeField struct {
 
 type ExtractionUsage struct {
 	InputTokens int `json:"input_tokens"`
-	OutputTokens string `json:"output_tokens"`
+	OutputTokens int `json:"output_tokens"`
 	TotalTokens int `json:"total_tokens"`
 }
 
@@ -2506,6 +2650,7 @@ type GatewayWebSearchToolDefinition struct {
 	IncludeText *bool `json:"include_text,omitempty"`
 	Language *string `json:"language,omitempty"`
 	MaxResults *int `json:"max_results,omitempty"`
+	Mode *string `json:"mode,omitempty"`
 	Page *int `json:"page,omitempty"`
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
 	Type string `json:"type"`
@@ -2550,6 +2695,8 @@ type Guardrail struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacy_enable_free_may_train,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacy_enable_input_output_logging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacy_enable_paid_may_train,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacy_enable_safety_retention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacy_zdr_allow_safety_retention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacy_zdr_only,omitempty"`
 	PromptInjectionAction *string `json:"prompt_injection_action,omitempty"`
 	PromptInjectionEnabled *bool `json:"prompt_injection_enabled,omitempty"`
@@ -2573,6 +2720,8 @@ type GuardrailCreateRequest struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacyEnableFreeMayTrain,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacyEnableInputOutputLogging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacyEnablePaidMayTrain,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacyEnableSafetyRetention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacyZdrAllowSafetyRetention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacyZdrOnly,omitempty"`
 	PromptInjectionAction *string `json:"promptInjectionAction,omitempty"`
 	PromptInjectionEnabled *bool `json:"promptInjectionEnabled,omitempty"`
@@ -2654,6 +2803,8 @@ type GuardrailPolicyInput struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacyEnableFreeMayTrain,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacyEnableInputOutputLogging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacyEnablePaidMayTrain,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacyEnableSafetyRetention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacyZdrAllowSafetyRetention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacyZdrOnly,omitempty"`
 	PromptInjectionAction *string `json:"promptInjectionAction,omitempty"`
 	PromptInjectionEnabled *bool `json:"promptInjectionEnabled,omitempty"`
@@ -2683,6 +2834,8 @@ type GuardrailUpdateRequest struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacyEnableFreeMayTrain,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacyEnableInputOutputLogging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacyEnablePaidMayTrain,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacyEnableSafetyRetention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacyZdrAllowSafetyRetention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacyZdrOnly,omitempty"`
 	PromptInjectionAction *string `json:"promptInjectionAction,omitempty"`
 	PromptInjectionEnabled *bool `json:"promptInjectionEnabled,omitempty"`
@@ -2981,6 +3134,7 @@ const (
 	KnownModelIdGoogleImagen40Preview KnownModelId = "google/imagen-4.0-preview"
 	KnownModelIdGoogleLyria3ClipPreview KnownModelId = "google/lyria-3-clip-preview"
 	KnownModelIdGoogleLyria3ProPreview KnownModelId = "google/lyria-3-pro-preview"
+	KnownModelIdGoogleLyria4 KnownModelId = "google/lyria-4"
 	KnownModelIdGoogleVeo31 KnownModelId = "google/veo-3.1"
 	KnownModelIdGoogleVeo31Fast KnownModelId = "google/veo-3.1-fast"
 	KnownModelIdGoogleVeo31FastPreview KnownModelId = "google/veo-3.1-fast-preview"
@@ -3506,7 +3660,13 @@ type LegacyDecisionBoxQuestion struct {
 	Type string `json:"type"`
 }
 
+type LegacyDecisionLocateQuestion struct {
+	Instructions string `json:"instructions"`
+	Type string `json:"type"`
+}
+
 type LegacyDecisionsRequest struct {
+	Audio *[]string `json:"audio,omitempty"`
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	Images *[]interface{} `json:"images,omitempty"`
@@ -3532,6 +3692,19 @@ type LegacyDecisionsResponse struct {
 type ListFilesResponse struct {
 	Data *[]map[string]interface{} `json:"data,omitempty"`
 	Object *string `json:"object,omitempty"`
+}
+
+type LiveSessionStatus struct {
+	Billing *map[string]interface{} `json:"billing,omitempty"`
+	Ended *map[string]interface{} `json:"ended,omitempty"`
+	ExpiresAt *string `json:"expires_at,omitempty"`
+	Id *string `json:"id,omitempty"`
+	Model *string `json:"model,omitempty"`
+	SessionId *string `json:"session_id,omitempty"`
+	Standby *bool `json:"standby,omitempty"`
+	Status *string `json:"status,omitempty"`
+	Transport *map[string]interface{} `json:"transport,omitempty"`
+	Warnings *[]map[string]interface{} `json:"warnings,omitempty"`
 }
 
 type ManagementKeyCollectionResponse struct {
@@ -3707,6 +3880,7 @@ type ModelEndpointCapability struct {
 	Routing map[string]interface{} `json:"routing"`
 	Status string `json:"status"`
 	StatusReason string `json:"status_reason"`
+	TrustedExecution bool `json:"trusted_execution"`
 }
 
 type ModelEndpointsResponse struct {
@@ -3810,6 +3984,7 @@ type MusicGenerateRequest struct {
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
 	Elevenlabs *map[string]interface{} `json:"elevenlabs,omitempty"`
 	Format *string `json:"format,omitempty"`
+	InputAudio *map[string]interface{} `json:"input_audio,omitempty"`
 	Model string `json:"model"`
 	Models *[]string `json:"models,omitempty"`
 	Prompt *string `json:"prompt,omitempty"`
@@ -3819,6 +3994,7 @@ type MusicGenerateRequest struct {
 
 type MusicGenerateResponse struct {
 	AudioBase64 *string `json:"audio_base64,omitempty"`
+	AudioMimeType *string `json:"audio_mime_type,omitempty"`
 	AudioUrl *string `json:"audio_url,omitempty"`
 	Id string `json:"id"`
 	Model string `json:"model"`
@@ -4110,6 +4286,10 @@ type OcrRequest struct {
 type OcrResponse struct {
 }
 
+type OpenAIClockToolDefinition struct {
+	Type string `json:"type"`
+}
+
 type OpenAIDecisionChoiceQuestion struct {
 	Choices []map[string]interface{} `json:"choices"`
 	Instructions string `json:"instructions"`
@@ -4165,6 +4345,11 @@ type OpenAIReasoningConfig struct {
 	MaxTokens *int `json:"max_tokens,omitempty"`
 	Mode *string `json:"mode,omitempty"`
 	Summary *string `json:"summary,omitempty"`
+}
+
+type OpenAIVideoReadToolDefinition struct {
+	Execution string `json:"execution"`
+	Type string `json:"type"`
 }
 
 type OpenAIWebSearchToolDefinition struct {
@@ -4834,6 +5019,7 @@ type ProviderOptions struct {
 	Anthropic *map[string]interface{} `json:"anthropic,omitempty"`
 	Google *map[string]interface{} `json:"google,omitempty"`
 	Openai *map[string]interface{} `json:"openai,omitempty"`
+	Scaledown *map[string]interface{} `json:"scaledown,omitempty"`
 	Xai *map[string]interface{} `json:"xai,omitempty"`
 }
 
@@ -4850,10 +5036,12 @@ type ProviderRoutingOptions struct {
 	PreferredMinThroughput interface{} `json:"preferred_min_throughput,omitempty"`
 	Quantizations *[]string `json:"quantizations,omitempty"`
 	RequireParameters *bool `json:"require_parameters,omitempty"`
+	RequireTrustedExecution *bool `json:"require_trusted_execution,omitempty"`
 	RequireZeroDataRetention *bool `json:"require_zero_data_retention,omitempty"`
 	RequiredDataRegion *string `json:"required_data_region,omitempty"`
 	RequiredExecutionRegion *string `json:"required_execution_region,omitempty"`
 	Sort interface{} `json:"sort,omitempty"`
+	Tee *bool `json:"tee,omitempty"`
 	Zdr *bool `json:"zdr,omitempty"`
 }
 
@@ -5028,14 +5216,29 @@ type ResponseHealingPlugin struct {
 }
 
 type ResponsesInputItem struct {
+	AudioUrl *string `json:"audio_url,omitempty"`
+	CallId *string `json:"call_id,omitempty"`
+	Compression *float64 `json:"compression,omitempty"`
 	Content interface{} `json:"content,omitempty"`
+	CurrentTime *string `json:"current_time,omitempty"`
+	Deadline *string `json:"deadline,omitempty"`
 	EncryptedContent *string `json:"encrypted_content,omitempty"`
-	Format *string `json:"format,omitempty"`
+	EndSeconds *float64 `json:"end_seconds,omitempty"`
+	Execution *string `json:"execution,omitempty"`
+	FileId *string `json:"file_id,omitempty"`
+	Format interface{} `json:"format,omitempty"`
+	Frames *map[string]interface{} `json:"frames,omitempty"`
 	Id *string `json:"id,omitempty"`
+	Modalities *[]string `json:"modalities,omitempty"`
+	Output interface{} `json:"output,omitempty"`
+	Reason *string `json:"reason,omitempty"`
 	Role *string `json:"role,omitempty"`
 	Signature *string `json:"signature,omitempty"`
+	StartSeconds *float64 `json:"start_seconds,omitempty"`
+	Status *string `json:"status,omitempty"`
 	Summary *[]map[string]interface{} `json:"summary,omitempty"`
 	Type *string `json:"type,omitempty"`
+	VideoId *string `json:"video_id,omitempty"`
 }
 
 type ResponsesOutputAudioPart struct {
@@ -5058,19 +5261,40 @@ type ResponsesOutputImagePart struct {
 type ResponsesOutputItem struct {
 	Arguments *string `json:"arguments,omitempty"`
 	CallId *string `json:"call_id,omitempty"`
+	Compression *float64 `json:"compression,omitempty"`
 	Content *[]interface{} `json:"content,omitempty"`
+	CurrentTime *string `json:"current_time,omitempty"`
+	Deadline *string `json:"deadline,omitempty"`
 	EncryptedContent *string `json:"encrypted_content,omitempty"`
+	EndSeconds *float64 `json:"end_seconds,omitempty"`
+	Execution *string `json:"execution,omitempty"`
+	Frames *map[string]interface{} `json:"frames,omitempty"`
 	Id *string `json:"id,omitempty"`
+	Modalities *[]string `json:"modalities,omitempty"`
 	Name *string `json:"name,omitempty"`
+	Output interface{} `json:"output,omitempty"`
+	Reason *string `json:"reason,omitempty"`
 	Role *string `json:"role,omitempty"`
+	StartSeconds *float64 `json:"start_seconds,omitempty"`
+	Status *string `json:"status,omitempty"`
 	Summary *[]map[string]interface{} `json:"summary,omitempty"`
 	Type *string `json:"type,omitempty"`
+	VideoId *string `json:"video_id,omitempty"`
 }
 
 type ResponsesOutputTextPart struct {
 	Annotations *[]map[string]interface{} `json:"annotations,omitempty"`
 	Text string `json:"text"`
 	Type string `json:"type"`
+}
+
+type ResponsesReasoningConfig struct {
+	Effort *string `json:"effort,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
+	Experimental *map[string]interface{} `json:"experimental,omitempty"`
+	MaxTokens *int `json:"max_tokens,omitempty"`
+	Mode *string `json:"mode,omitempty"`
+	Summary *string `json:"summary,omitempty"`
 }
 
 type ResponsesReasoningSummaryPart struct {
@@ -5085,6 +5309,7 @@ type ResponsesReasoningTextPart struct {
 
 type ResponsesRequest struct {
 	Background *bool `json:"background,omitempty"`
+	BackgroundOptions *map[string]interface{} `json:"background_options,omitempty"`
 	CacheControl *map[string]interface{} `json:"cache_control,omitempty"`
 	Debug *map[string]interface{} `json:"debug,omitempty"`
 	EchoUpstreamRequest *bool `json:"echo_upstream_request,omitempty"`
@@ -5121,9 +5346,11 @@ type ResponsesRequest struct {
 	Truncation *string `json:"truncation,omitempty"`
 	Usage *bool `json:"usage,omitempty"`
 	User *string `json:"user,omitempty"`
+	Webhook *map[string]interface{} `json:"webhook,omitempty"`
 }
 
 type ResponsesResponse struct {
+	Background *bool `json:"background,omitempty"`
 	Content *[]map[string]interface{} `json:"content,omitempty"`
 	CostCents *int `json:"cost_cents,omitempty"`
 	CostNanos *float64 `json:"cost_nanos,omitempty"`
@@ -5131,6 +5358,7 @@ type ResponsesResponse struct {
 	Currency *string `json:"currency,omitempty"`
 	FinishReason *string `json:"finish_reason,omitempty"`
 	Id *string `json:"id,omitempty"`
+	IncompleteDetails *map[string]interface{} `json:"incomplete_details,omitempty"`
 	Meta *map[string]interface{} `json:"meta,omitempty"`
 	Model *string `json:"model,omitempty"`
 	NativeResponseId *string `json:"nativeResponseId,omitempty"`
@@ -5146,6 +5374,8 @@ type ResponsesResponse struct {
 	Type *string `json:"type,omitempty"`
 	Usage *map[string]interface{} `json:"usage,omitempty"`
 }
+
+type ResponsesTool = interface{}
 
 type SearchModelsToolDefinition struct {
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
@@ -5506,6 +5736,34 @@ type TextModerationInput struct {
 
 type TextToolChoice = interface{}
 
+type ThreeDContent struct {
+	Format string `json:"format"`
+	Url string `json:"url"`
+}
+
+type ThreeDGenerationRequest struct {
+	EnablePbr *bool `json:"enable_pbr,omitempty"`
+	FaceCount *int `json:"face_count,omitempty"`
+	ImageUrl *string `json:"image_url,omitempty"`
+	Images *[]map[string]interface{} `json:"images,omitempty"`
+	Model string `json:"model"`
+	OutputFormat *string `json:"output_format,omitempty"`
+	Prompt *string `json:"prompt,omitempty"`
+}
+
+type ThreeDJob struct {
+	Error *string `json:"error,omitempty"`
+	ExpiresAt *string `json:"expires_at,omitempty"`
+	Id string `json:"id"`
+	Model string `json:"model"`
+	Status string `json:"status"`
+}
+
+type ThreeDView struct {
+	Role string `json:"role"`
+	Url string `json:"url"`
+}
+
 type ToolCall struct {
 	Function map[string]interface{} `json:"function"`
 	Id string `json:"id"`
@@ -5662,10 +5920,13 @@ type VideoListResponse struct {
 }
 
 type VideoModelCapability struct {
+	InputModalities *[]string `json:"input_modalities,omitempty"`
 	InputTypes *[]string `json:"input_types,omitempty"`
 	Model *string `json:"model,omitempty"`
 	Name *string `json:"name,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
 	OutputTypes *[]string `json:"output_types,omitempty"`
+	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
 	Pricing *map[string]interface{} `json:"pricing,omitempty"`
 	Providers *[]map[string]interface{} `json:"providers,omitempty"`
 	Status *string `json:"status,omitempty"`
@@ -5677,6 +5938,8 @@ type VideoModelCapability struct {
 
 type VideoModelProviderCapability struct {
 	Id *string `json:"id,omitempty"`
+	InputModalities *[]string `json:"input_modalities,omitempty"`
+	OutputModalities *[]string `json:"output_modalities,omitempty"`
 	ParameterSpecs *map[string]interface{} `json:"parameter_specs,omitempty"`
 	SupportedParameters *[]string `json:"supported_parameters,omitempty"`
 	SupportedParametersDetail *map[string]interface{} `json:"supported_parameters_detail,omitempty"`
@@ -5762,6 +6025,10 @@ const (
 	WebhookEndpointEventBatchFailed WebhookEndpointEvent = "batch.failed"
 	WebhookEndpointEventBatchCancelled WebhookEndpointEvent = "batch.cancelled"
 	WebhookEndpointEventBatchExpired WebhookEndpointEvent = "batch.expired"
+	WebhookEndpointEventResponseStatusChanged WebhookEndpointEvent = "response.status_changed"
+	WebhookEndpointEventResponseCompleted WebhookEndpointEvent = "response.completed"
+	WebhookEndpointEventResponseFailed WebhookEndpointEvent = "response.failed"
+	WebhookEndpointEventResponseCancelled WebhookEndpointEvent = "response.cancelled"
 )
 
 
@@ -5814,6 +6081,7 @@ type WebSearchPlugin struct {
 	IncludeDomains *[]string `json:"include_domains,omitempty"`
 	MaxResults *int `json:"max_results,omitempty"`
 	MaxUses *int `json:"max_uses,omitempty"`
+	Mode *string `json:"mode,omitempty"`
 	SearchContextSize *string `json:"search_context_size,omitempty"`
 }
 
@@ -6558,6 +6826,8 @@ type WorkspaceSettings struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacy_enable_free_may_train,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacy_enable_input_output_logging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacy_enable_paid_may_train,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacy_enable_safety_retention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacy_zdr_allow_safety_retention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacy_zdr_only,omitempty"`
 	ProviderRestrictionEnforceAllowed *bool `json:"provider_restriction_enforce_allowed,omitempty"`
 	ProviderRestrictionMode *interface{} `json:"provider_restriction_mode,omitempty"`
@@ -6587,6 +6857,8 @@ type WorkspaceSettingsUpdateRequest struct {
 	PrivacyEnableFreeMayTrain *bool `json:"privacy_enable_free_may_train,omitempty"`
 	PrivacyEnableInputOutputLogging *bool `json:"privacy_enable_input_output_logging,omitempty"`
 	PrivacyEnablePaidMayTrain *bool `json:"privacy_enable_paid_may_train,omitempty"`
+	PrivacyEnableSafetyRetention *bool `json:"privacy_enable_safety_retention,omitempty"`
+	PrivacyZdrAllowSafetyRetention *bool `json:"privacy_zdr_allow_safety_retention,omitempty"`
 	PrivacyZdrOnly *bool `json:"privacy_zdr_only,omitempty"`
 	ProviderRestrictionEnforceAllowed *bool `json:"provider_restriction_enforce_allowed,omitempty"`
 	ProviderRestrictionMode *string `json:"provider_restriction_mode,omitempty"`

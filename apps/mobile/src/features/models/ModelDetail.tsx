@@ -157,7 +157,10 @@ export function ModelDetail({ id }: { id: string }) {
       case "pricing":
         return (
           <PageSection key={section} id={section} {...sectionProps(section)} title="Pricing" description="Weighted provider pricing over the last 30 days, with recent route pricing history below.">
-            {pricing.isLoading ? <LoadingState /> : <PricingSection modelId={id} providers={providers} />}
+            {/* The section can appear optimistically before access and gateway status are known. */}
+            {pricing.isLoading && !(data && availability.data?.isGatewayActive && layout.canUseApi)
+              ? <LoadingState />
+              : <PricingSection modelId={id} providers={pricing.isLoading ? undefined : providers} />}
           </PageSection>
         );
       case "benchmarks":

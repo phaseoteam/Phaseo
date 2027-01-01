@@ -347,12 +347,15 @@ describe("auto top-up through PATCH /notifications/settings", () => {
 		const bypass = await notificationRoutes.request("https://example.com/settings", enable({ mfa_bypass_acknowledged: true, mfa_bypass_phrase: "I ACCEPT THE RISK" }));
 		expect(bypass.status).toBe(400);
 		expect(state.rpcs).toHaveLength(0);
-		const allowed = await notificationRoutes.request("https://example.com/settings", enable());
-		expect(allowed.status).toBe(200);
-		expect(state.rpcs).toEqual([expect.objectContaining({
-			name: "update_workspace_auto_top_up",
-			args: expect.objectContaining({ p_enabled: true, p_mfa_bypass_acknowledged: false, p_mfa_bypass_phrase: null }),
-		})]);
+	});
+
+	it("refuses to turn it on or change it: that needs a fresh authenticator code, in Settings", async () => {
+		state.auth = managementKey(ADMIN, ["settings:read", "settings:write", "billing:write"]);
+		const { notificationRoutes } = await import("./notifications");
+		const refused = await notificationRoutes.request("https://example.com/settings", enable());
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toMatchObject({ error: "confirmation_required" });
+		expect(state.rpcs).toHaveLength(0);
 	});
 });
 

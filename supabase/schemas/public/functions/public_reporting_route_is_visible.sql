@@ -16,6 +16,7 @@ CREATE OR REPLACE FUNCTION public.public_reporting_route_is_visible (
       and model.hidden = false
       and model.status not in ('disabled', 'not_ready', 'coming_soon', 'testing', 'draft', 'pending')
       and (model.released_at is null or model.released_at <= p_occurred_at)
+      and route.provider_slug <> 'fake-provider'
       and route.access_scope = 'public'
       and route.phaseo_status = 'enabled'
       and route.routing_enabled = true

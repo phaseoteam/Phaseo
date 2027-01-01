@@ -16,6 +16,7 @@ import { useTranslations } from "@/i18n/react";
 import { deleteByokKeyAction } from "@/features/settings/byok/actions";
 import { useSettingsWrite } from "../PrivateSettingsQuery";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function DeleteKeyButton({ id }: { id: string }) {
 	const t = useTranslations("SettingsUI");
@@ -26,7 +27,7 @@ export default function DeleteKeyButton({ id }: { id: string }) {
 	async function onConfirmDelete() {
 		try {
 			setLoading(true);
-			await write(deleteByokKeyAction({ data: id }));
+			await write(runWithStepUp(() => deleteByokKeyAction({ data: id })));
 		toast.success(t("credits.Key deleted" as never));
 			setOpen(false);
 		} catch (err: any) {

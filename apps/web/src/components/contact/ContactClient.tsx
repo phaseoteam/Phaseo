@@ -11,7 +11,7 @@ import {
 	Inbox,
 	LifeBuoy,
 	LineChart,
-	Sparkles,
+	Lightbulb,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -127,7 +127,7 @@ const ISSUE_OPTIONS: IssueOption[] = [
 		helper:
 			"Open a GitHub issue with the workflow, expected behavior, and why it matters.",
 		recommendationKey: "github",
-		icon: Sparkles,
+		icon: Lightbulb,
 	},
 	{
 		value: "general",
@@ -235,7 +235,7 @@ function SupportTimeHint({ londonTimeLabel }: { londonTimeLabel?: string }) {
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<span className="inline-flex w-fit items-center rounded-full border border-border/60 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+				<span className="inline-flex w-fit items-center rounded-md border border-border/60 px-2.5 py-1 text-xs font-medium text-muted-foreground">
 				{t("yourTime", { time: localTimeLabel ?? t("checking") })}
 				</span>
 			</TooltipTrigger>
@@ -534,7 +534,7 @@ export function ContactClient({
 				</div>
 			</header>
 
-			<main id="support-form" className="scroll-mt-24 space-y-8 py-8">
+			<div id="support-form" className="scroll-mt-24 space-y-8 py-8">
 				<section aria-labelledby="support-router-title" className="space-y-5">
 					<div>
 						<p className="mb-2 text-xs font-medium text-muted-foreground">
@@ -554,7 +554,7 @@ export function ContactClient({
 									void setIssueParam(value);
 								}}
 							>
-								<SelectTrigger className="h-11 w-full rounded-md px-4">
+								<SelectTrigger aria-labelledby={localizedSelectedIssue ? undefined : "support-router-title"} className="h-11 w-full rounded-md px-4">
 									{localizedSelectedIssue ? (
 										<span>{localizedSelectedIssue.label}</span>
 									) : (
@@ -682,7 +682,7 @@ export function ContactClient({
 				</section>
 					</>
 				) : null}
-			</main>
+			</div>
 			</div>
 		</TooltipProvider>
 	);

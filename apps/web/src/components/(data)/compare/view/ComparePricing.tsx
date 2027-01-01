@@ -1,9 +1,12 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useId, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CompareGrid, CompareRow, CompareSection, GRID_CLASS, MODEL_COLOURS, useCompareGrid, type CompareCell } from "./CompareGrid";
-import { bestIndices, doSameJob, extraBands, requestCost, tierRows, TYPICAL_REQUEST, visibleOnPhone, type Workload } from "./compareViewMath";
+import { bestIndices, cheapestCosts, doSameJob, extraBands, requestCost, tierRows, TYPICAL_REQUEST, visibleOnPhone, type Workload } from "./compareViewMath";
 import type { ComparePriceKind, CompareViewModel, CompareViewPriceRow } from "./types";
 import { useCompareFormat } from "./useCompareFormat";
 
@@ -173,10 +176,10 @@ export function ComparePricing({ models, tiers }: { models: CompareViewModel[]; 
 	const typicalCosts = models.map((model, index) => requestCost(model, TYPICAL_REQUEST, tiers[index]));
 	const typicalCells = (): CompareCell[] => {
 		const costs = typicalCosts;
-		const best = bestIndices(costs, "lower");
+		const best = cheapestCosts(costs);
 		return costs.map((cost, index) => (cost == null
 			? { content: t("notPriced"), text: "", muted: true }
-			: { content: format.usd(cost), text: String(cost), best: best.has(index) }));
+			: { content: format.cost(cost), text: String(cost), best: best.has(index) }));
 	};
 
 	const anyPriced = models.some((model) => model.pricing);
@@ -198,18 +201,19 @@ export function ComparePricing({ models, tiers }: { models: CompareViewModel[]; 
 					{expanded ? other.map((line) => <CompareRow key={line.key} label={line.label} cells={cells(line)} />) : null}
 				</CompareGrid>
 			) : (
-				<p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">{t("noPricing")}</p>
+				<Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{t("noPricing")}</EmptyDescription></EmptyHeader></Empty>
 			)}
 			{other.length && main.length ? (
-				<button
+				<Button
 					type="button"
+					variant="ghost"
 					onClick={() => setShowAll((value) => !value)}
 					aria-expanded={showAll}
-					className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+					className="gap-1.5 px-2 text-xs font-normal text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted aria-expanded:hover:text-foreground"
 				>
 					<ChevronDown aria-hidden className={cn("size-3.5 transition-transform", showAll && "rotate-180")} />
 					{showAll ? t("fewerMeters") : t("moreMeters", { count: other.length })}
-				</button>
+				</Button>
 			) : null}
 		</CompareSection>
 	);
@@ -227,7 +231,7 @@ function NumberField({ label, value, onChange, max }: { label: string; value: nu
 	return (
 		<div className="grid min-w-0 gap-1">
 			<label htmlFor={id} className="text-xs text-muted-foreground">{label}</label>
-			<input
+			<Input
 				id={id}
 				type="number"
 				inputMode="numeric"
@@ -235,7 +239,7 @@ function NumberField({ label, value, onChange, max }: { label: string; value: nu
 				max={max}
 				value={value}
 				onChange={(event) => onChange(Math.max(0, Math.min(max ?? Number.MAX_SAFE_INTEGER, Number(event.target.value) || 0)))}
-				className="h-10 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm tabular-nums sm:h-9"
+				className="w-full min-w-0 tabular-nums"
 			/>
 		</div>
 	);
@@ -257,8 +261,11 @@ export function CompareCalculator({ models, tiers }: { models: CompareViewModel[
 	});
 	const monthly = results.map((result) => result.perMonth);
 	const max = Math.max(0, ...monthly.filter((value): value is number => value != null));
-	const best = bestIndices(monthly, "lower");
-	if (results.every((result) => result.perRequest == null)) return null;
+	const best = cheapestCosts(monthly);
+	if (!models.some((model, index) => {
+		const rows = model.pricing?.tiers[tiers[index]!] ?? [];
+		return ["input", "output"].every((kind) => rows.some((row) => row.kind === kind && row.unit === "token"));
+	})) return null;
 
 	return (
 		<CompareSection id="calculator" title={t("calculator")} description={t("calculatorSub")}>
@@ -303,9 +310,9 @@ export function CompareCalculator({ models, tiers }: { models: CompareViewModel[
 									<span className="block h-full rounded-sm" style={{ width: `${(result.perMonth / max) * 100}%`, background: MODEL_COLOURS[index] }} />
 								) : null}
 							</span>
-							<span role="cell" className="text-right tabular-nums">{result.perRequest == null ? t("notPriced") : format.usd(result.perRequest)}</span>
+							<span role="cell" className="text-right tabular-nums">{result.perRequest == null ? t("notPriced") : format.cost(result.perRequest)}</span>
 							<span role="cell" className={cn("text-right tabular-nums", best.has(index) && "font-semibold text-emerald-600 dark:text-emerald-400")}>
-								{result.perMonth == null ? "–" : format.usd(result.perMonth)}
+								{result.perMonth == null ? "–" : format.amount(result.perMonth)}
 							</span>
 						</div>
 					))}

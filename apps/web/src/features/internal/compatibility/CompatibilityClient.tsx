@@ -3,6 +3,7 @@ import { useTranslations } from "@/i18n/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
 	Card,
 	CardContent,
@@ -240,26 +241,30 @@ export default function CompatibilityClient() {
 										</CardDescription>
 									</CardHeader>
 									<CardContent className="space-y-3">
-										<div className="space-y-2 text-sm">
-											{result.errors?.map((err, index) => (
-												<div
-													key={`${err.instancePath ?? "root"}-${index}`}
-													className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2"
-												>
-													<div className="font-mono text-xs text-destructive/90">
-														{formatPointer(err.instancePath)}
-													</div>
-													<div className="text-sm text-foreground">
-												{validationErrorMessage(err)}
-													</div>
-													{err.keyword && (
-														<div className="text-xs text-muted-foreground">
-												{t("rule", { keyword: err.keyword })}
-														</div>
-													)}
-												</div>
-											))}
-										</div>
+										{result.errors?.length ? (
+											<Callout tone="critical" role="alert">
+												<ul className="divide-y divide-red-200/70 dark:divide-red-900/60">
+													{result.errors.map((err, index) => (
+														<li
+															key={`${err.instancePath ?? "root"}-${index}`}
+															className="py-2 first:pt-0 last:pb-0"
+														>
+															<div className="font-mono text-xs">
+																{formatPointer(err.instancePath)}
+															</div>
+															<div className="text-sm">
+																{validationErrorMessage(err)}
+															</div>
+															{err.keyword && (
+																<div className="text-xs opacity-80">
+																	{t("rule", { keyword: err.keyword })}
+																</div>
+															)}
+														</li>
+													))}
+												</ul>
+											</Callout>
+										) : null}
 									</CardContent>
 								</Card>
 							)}

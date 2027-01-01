@@ -25,6 +25,15 @@ beforeEach(() => { vi.resetModules(); vi.useFakeTimers(); vi.setSystemTime(100_0
 afterEach(async () => { await Promise.all(state.background); vi.useRealTimers(); });
 
 describe("workspace private route cache", () => {
+    it("uses the context version and bypasses snapshots when that lookup failed", async () => {
+        const { loadPrivateRouteRow, privateRouteCacheKey } = await import("./privateModelCache");
+        await loadPrivateRouteRow({ ...args, versionLookup: Promise.resolve("v42") });
+        expect(state.store.has(privateRouteCacheKey("a", "v42"))).toBe(true);
+        state.rows = [row()];
+        expect(await loadPrivateRouteRow({ ...args, versionLookup: Promise.resolve(null) })).toEqual(row());
+        expect(state.exact).toHaveBeenCalledTimes(1);
+    });
+
     it("coalesces misses and shares complete absence across keys and models", async () => {
         const { loadPrivateRouteRow } = await import("./privateModelCache");
         expect(await Promise.all(Array.from({ length: 20 }, () => loadPrivateRouteRow(args)))).toEqual(Array(20).fill(null));

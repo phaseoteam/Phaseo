@@ -30,11 +30,13 @@ curl https://api.phaseo.app/v1/messages \
   }'
 ```
 
-システムメッセージには文字列またはテキストブロックを指定します。ユーザーのターン（またはサーバーツールの結果で終わるアシスタントのターン）の直後に置き、最後のメッセージにするか、その後にアシスタントのターンを続ける必要があります。それ以外の位置では `400` が返されます。`clear_at`、`output_config`、`tool_addition` や `tool_removal` のブロックには対応していません。
+システムメッセージには文字列またはテキストブロックを指定します。ユーザーのターン（またはサーバーツールの結果で終わるアシスタントのターン）の直後に置き、最後のメッセージにするか、その後にアシスタントのターンを続ける必要があります。それ以外の位置では `400` が返されます。
+
+Claude Opus 5.6 と Sonnet 5.6 の直接ルートでは、過去のターン、ツール、署名付き思考ブロックを変更せずに保持します。後続のシステムメッセージで `tool_addition` と `tool_removal` を使用します。ストリーミング中の進捗を表示するには `thinking.display` を `"titles"` に設定します。`stop_reason` が `schema_enforcement_failed` の場合は出力を破棄してください。
 
 | モデル | システムメッセージの受け取り方 |
 | --- | --- |
-| Claude Fable 5 と 5.1、Mythos 5 と 5.1、Opus 4.8、Opus 5 と 5.5、Sonnet 5.5、Haiku 5.5 | その位置のまま |
+| Claude Fable 5 と 5.1、Mythos 5 と 5.1、Opus 4.8、Opus 5 と 5.5、Sonnet 5.5, Opus 5.6, Sonnet 5.6、Haiku 5.5 | その位置のまま |
 | Sonnet 5 を含むその他の Claude モデルと、Microsoft Foundry 上のすべての Claude モデル | トップレベルのシステムプロンプトに統合 |
 | 他のプロバイダーのモデル | Chat Completions に送信した場合と同じく、システムメッセージとして |
 

@@ -25,6 +25,8 @@ export async function startContentHttpFixture(calls, promptMode) {
     response.writeHead(200, { "content-type": "application/json", "mcp-session-id": id });
     response.end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { protocolVersion: rpc.params.protocolVersion, capabilities: promptMode ? { prompts: {} } : { resources: {} }, serverInfo: { name: "owned-http-content", version: "1" } } })); return;
    }
+   // A 2025 server refuses the 2026-07-28 probe that arrives before any session, so the client falls back to initialize.
+   if (rpc.method === "server/discover" && !sessionId) { response.writeHead(400, { "content-type": "application/json" }); response.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Bad Request: No valid session ID provided" } })); return; }
    if (!session) {
     // After cleanup a cancellation, or the answer to a form the stop cancelled, may still be in flight: 404 tells the client the session is gone.
     const lateCancel = (rpc.method === "notifications/cancelled" && rpc.id === undefined) || (rpc.method === undefined && rpc.id !== undefined && (rpc.result?.action === "cancel" || rpc.result?.action === "decline" || rpc.error !== undefined));

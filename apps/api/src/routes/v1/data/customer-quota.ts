@@ -1,3 +1,4 @@
+import { recordAdmission } from "@pipeline/telemetry/request-receipt";
 import type { MiddlewareHandler } from "hono";
 import type { Env } from "@/runtime/types";
 import { configureRuntime, clearRuntime, getBindings } from "@/runtime/env";
@@ -14,11 +15,14 @@ const admissions = new WeakMap<Request, Promise<Response | null>>();
  * remembered denials and counts the request in the background.
  */
 async function admitRequest(req: Request): Promise<Response | null> {
+	const started = performance.now();
 	const auth = await prepareAuthentication(req);
+	const prepared = performance.now();
+	recordAdmission(req, "auth_prepare", prepared - started);
 	// Preserve each route's existing authentication error contract.
 	if (!auth.ok) return null;
 	const admissionId = generatePublicId();
-	return guardCustomerQuota({
+	const response = await guardCustomerQuota({
 		workspaceId: auth.workspaceId,
 		userId: auth.userId,
 		internal: auth.internal,
@@ -26,6 +30,8 @@ async function admitRequest(req: Request): Promise<Response | null> {
 		admissionId,
 		kind: "minute",
 	});
+	recordAdmission(req, "quota", performance.now() - prepared);
+	return response;
 }
 
 export function admitCustomerRequest(req: Request): Promise<Response | null> {

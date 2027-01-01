@@ -95,7 +95,7 @@ function normalizeProviderId(providerId: string | null | undefined): string {
 	if (id === "openai-eu") return "openai";
 	if (id === "anthropic-us") return "anthropic";
 	if (id === "anthropic-aws" || id === "anthropic-aws-us") return "amazon-bedrock";
-	if (id === "google-vertex-eu") return "google-vertex";
+	if (id === "google-vertex-eu" || id === "google-vertex-us") return "google-vertex";
 	return id;
 }
 

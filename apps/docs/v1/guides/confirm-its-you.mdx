@@ -1,0 +1,55 @@
+---
+icon: "shield-check"
+title: "Confirm it's you"
+description: "Ask for a code before purchases, key changes and other sensitive actions."
+"og:image": "https://phaseo.app/og/dynamic?title=Confirm%20it%27s%20you&description=Ask%20for%20a%20code%20before%20purchases%2C%20key%20changes%20and%20other%20sensitive%20actions.&pathname=/docs/v1/guides/confirm-its-you"
+---
+
+Choose which actions ask for a code first under **Settings → Account → MFA**, in **Confirm it's you**. When one is on, Phaseo asks for a 6-digit code before doing it, then carries on once you enter it. If someone else gets into your session, they can't make these changes without the code.
+
+| Setting | What asks for a code | Default |
+| --- | --- | --- |
+| Buying credits | Purchases that look unusual for your account, or every purchase | Unusual purchases (always on) |
+| API keys | Creating, rotating or turning back on an API key; changing its limits, IP allowlist or storage locations; creating or widening a management key; approving a CLI key request | Off |
+| Provider keys | Adding or changing a provider key (BYOK) | Off |
+| Payment methods | Adding or removing a card, choosing the default card, opening the Stripe billing portal | Off |
+| Deletions | Deleting an API key, management key, provider key or workspace | Off |
+| Workspace members | Inviting someone, approving a join request, changing a role, removing someone else | Off |
+
+Renaming or pausing a key never asks: both only make it safer. Leaving a workspace yourself never asks either.
+
+## How you confirm
+
+- **With an authenticator app** set up, enter a code from it. Codes aren't emailed to accounts that have one.
+- **An authenticator added in the last 24 hours** can't confirm yet: Phaseo emails the code instead until it is a day old. Phaseo also emails you whenever an authenticator is added, so you can remove one you didn't add.
+- **Without an authenticator**, Phaseo emails a code. It expires after 10 minutes and allows 5 tries.
+- **A confirmation lasts 10 minutes** in that browser session, so several changes in a row ask once.
+
+## Require it for everyone in a workspace
+
+The workspace owner can choose actions for every member in the same section. Members see those actions switched on and locked, with **Required by your workspace**. Only the owner can change the workspace's choices.
+
+## Turn a protection off
+
+Turning a protection off asks for a code too, so someone already in your session can't switch it off first. If Phaseo can't read your settings, it asks for a code rather than skipping one you chose.
+
+## Auto Top-Up
+
+Auto Top-Up charges your card with no one there to confirm, so it isn't optional:
+
+- Turning it on, or changing its amount, threshold or card, needs two-factor sign-in and a code from your authenticator app (an emailed code while the authenticator is under a day old).
+- Turning it off never asks.
+- `PATCH /v1/notifications/settings` can only turn it off. Turning it on from the API returns `403` with `confirmation_required`.
+
+## Purchases that look unusual
+
+Each credit purchase from the dashboard is compared with your account's own history: the amount against past purchases, how many purchases today, a newly added card, key or member, recent sign-in changes, where the request comes from, the browser, a long quiet spell, and signs of automation. A purchase that looks unusual asks for a code, and a very unusual one asks for a code for that purchase only.
+
+Two cases stop the purchase instead:
+
+- **Paused for review.** A very unusual purchase right after an email change or a password reset, on an account without an authenticator, is paused. An emailed code proves little if someone else has the inbox. Contact support@phaseo.app to finish it.
+- **Check unavailable.** If the check can't run, the purchase isn't charged. Try again in a moment.
+
+## What a code doesn't cover
+
+Management keys and apps that use Sign in with Phaseo act without a code, because the key or token is itself the credential. Keep [management keys](../developers/management-api-keys.mdx) in a secret manager, and review changes in the [workspace audit log](./workspace-audit-log.mdx).

@@ -16,6 +16,13 @@ export function SettingsPageLayout({ title, description, actions, children, wide
 }
 
 /** A titled group of settings rows in one rounded card. */
+/** Scrolls to a settings section by its label once the page that holds it has rendered, giving up after about a second. */
+export function revealSettingsSection(label: string, tries = 60) {
+	const section = [...document.querySelectorAll<HTMLElement>("section[aria-label]")].find(node => node.getAttribute("aria-label") === label);
+	if (section) section.scrollIntoView({ block: "start" });
+	else if (tries > 0) requestAnimationFrame(() => revealSettingsSection(label, tries - 1));
+}
+
 export function SettingsSection({ title, description, action, children, className, label }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; label?: string }) {
 	return <section aria-label={label ?? title} className={cn("flex flex-col gap-2.5", className)}>
 		<div className="flex items-end gap-3 px-0.5">

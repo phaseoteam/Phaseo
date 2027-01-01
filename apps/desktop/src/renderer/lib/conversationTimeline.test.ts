@@ -32,3 +32,26 @@ it("keeps usage metadata out of the conversation, including usage-only turns", (
 	expect(conversationTimeline(messages, [usage]).map(entry => entry.value.id)).toEqual(["u", "a"]);
 	expect(usage.text).toBe("{}");
 });
+
+it("preserves overlapping user prefixes, activity order and unmatched entries", () => {
+	const messages = [{ id: "u", role: "user" }, { id: "u:child", role: "user" }] as Message[];
+	const activities = [
+		{ id: "u:child:tool", type: "tool" },
+		{ id: "u2:tool", type: "tool" },
+		{ id: "u:native", type: "tool", nativeAgent: { id: "agent", status: "running" } },
+		{ id: "u:reasoning", type: "reasoning" },
+		{ id: "unowned", type: "tool" },
+	] as AgentActivity[];
+	expect(conversationTimeline(messages, activities).map(entry => entry.value.id)).toEqual([
+		"u2:tool", "unowned", "u", "u:child:tool", "u:reasoning", "u:child", "u:child:tool",
+	]);
+});
+
+it("uses the original index for missing orders and preserves ties when reordering", () => {
+	const messages = [
+		{ id: "late", role: "user", timelineOrder: 3 },
+		{ id: "legacy", role: "user" },
+		{ id: "tie", role: "user", timelineOrder: 1 },
+	] as Message[];
+	expect(conversationTimeline(messages, []).map(entry => entry.value.id)).toEqual(["legacy", "tie", "late"]);
+});

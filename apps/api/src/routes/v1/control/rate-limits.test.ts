@@ -120,7 +120,10 @@ vi.mock("@/runtime/env", () => ({
 		}),
 	}),
 }));
-vi.mock("@/pipeline/before/guards", () => ({ guardManagementAuth: vi.fn(async () => state.auth) }));
+vi.mock("@/pipeline/before/guards", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/pipeline/before/guards")>()),
+	guardManagementAuth: vi.fn(async () => state.auth),
+}));
 vi.mock("@/lib/oauth/service", () => ({ getSupabaseActor: state.actor }));
 vi.mock("@/lib/audit/workspaceAudit", () => ({ recordWorkspaceAuditEvent: state.audit }));
 vi.mock("@core/rate-limit-policies", () => ({ publishRateLimitPlan: state.publish }));

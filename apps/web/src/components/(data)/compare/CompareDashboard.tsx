@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
 import { useTranslations } from "@/i18n/react";
+import { Callout } from "@/components/ui/callout";
 import type { ComparePairLink } from "./ComparePairSummary";
 import { decodeModelIdFromUrl, encodeModelIdForUrl } from "./compareUrl";
 import type { CompareModelOption } from "./types";
@@ -74,10 +75,9 @@ function CompareDashboardBody({
 	return (
 		<div className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
 			{missing.length ? (
-				<div role="status" className="mb-6 rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-					<p className="font-medium">{t("notFound", { count: missing.length })}</p>
-					<p className="mt-1 font-mono text-xs text-muted-foreground">{missing.join(", ")}</p>
-				</div>
+				<Callout tone="warning" role="status" title={t("notFound", { count: missing.length })} className="mb-6">
+					<p className="font-mono text-xs">{missing.join(", ")}</p>
+				</Callout>
 			) : null}
 			{ordered.length ? (
 				<CompareView

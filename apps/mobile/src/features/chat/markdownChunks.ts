@@ -19,8 +19,13 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
  * moves an earlier boundary.
  */
 export function blockStarts(text: string, from = 0): number[] {
+  // A new block requires a complete blank line after content, even inside a streaming tail.
+  const first = text.indexOf("\n", from);
+  if (first === -1 || !/\n[^\S\n]*\n/.test(text.slice(first))) return [];
+
   const starts: number[] = [];
   let fence: string | null = null;
+  let math = false;
   let offset = from;
   let blank = false;
   let sawContent = false;
@@ -31,6 +36,9 @@ export function blockStarts(text: string, from = 0): number[] {
     const complete = newline !== -1;
     if (fence) {
       if (complete && line.trim().startsWith(fence)) fence = null;
+      blank = false;
+    } else if (math) {
+      if (complete && /(?<!\\)\$\$\s*$/.test(line)) math = false;
       blank = false;
     } else if (!line.trim()) {
       if (complete && sawContent) blank = true;
@@ -43,6 +51,7 @@ export function blockStarts(text: string, from = 0): number[] {
       const match = FENCE.exec(line);
       if (match && complete) fence = match[1]!.slice(0, 3);
       else if (match) break;
+      else if (/^ {0,3}\$\$/.test(line) && !/^ {0,3}\$\$.*\$\$\s*$/.test(line) && complete) math = true;
     }
     if (!complete) break;
     offset = newline + 1;
@@ -52,6 +61,8 @@ export function blockStarts(text: string, from = 0): number[] {
 
 /** New chunk boundaries in a streaming answer after the boundary `from`: each is the start of a block once the chunk before it reached the target size. */
 export function streamingBoundaries(text: string, from = 0, target = CHUNK_TARGET): number[] {
+  // A boundary needs the first character of the next block after the target.
+  if (text.length - from <= target) return [];
   const boundaries: number[] = [];
   let chunkStart = from;
   for (const start of blockStarts(text, from)) {
@@ -84,7 +95,7 @@ function pieces(block: string): string[] {
     for (let index = 0; index < rows.length; index += TABLE_PIECE_ROWS) out.push([...header, ...rows.slice(index, index + TABLE_PIECE_ROWS)].join("\n"));
     return out;
   }
-  if (!fence && !table && block.length > TEXT_PIECE_CHARS * 1.5) {
+  if (!fence && !table && !/^ {0,3}\$\$/.test(block) && block.length > TEXT_PIECE_CHARS * 1.5) {
     const out: string[] = [];
     let current = "";
     for (const line of lines) {
@@ -107,7 +118,7 @@ export function markdownChunks(text: string, target = CHUNK_TARGET): string[] {
   const edges = [0, ...streamingBoundaries(text, 0, target), text.length];
   const chunks: string[] = [];
   for (let index = 0; index < edges.length - 1; index += 1) {
-    const chunk = text.slice(edges[index], edges[index + 1]).replace(/\s+$/, "");
+    const chunk = text.slice(edges[index], edges[index + 1]).trimEnd();
     if (chunk.length <= target * 3) {
       if (chunk) chunks.push(chunk);
       continue;
@@ -115,7 +126,7 @@ export function markdownChunks(text: string, target = CHUNK_TARGET): string[] {
     const starts = [0, ...blockStarts(chunk), chunk.length];
     let current = "";
     for (let block = 0; block < starts.length - 1; block += 1) {
-      for (const piece of pieces(chunk.slice(starts[block], starts[block + 1]).replace(/\s+$/, ""))) {
+      for (const piece of pieces(chunk.slice(starts[block], starts[block + 1]).trimEnd())) {
         if (current && current.length + piece.length > target) {
           chunks.push(current);
           current = "";
@@ -135,7 +146,7 @@ export function liveBlocks(text: string): { done: string[]; live: string } {
   const done: string[] = [];
   let previous = 0;
   for (const start of starts) {
-    done.push(text.slice(previous, start).replace(/\s+$/, ""));
+    done.push(text.slice(previous, start).trimEnd());
     previous = start;
   }
   return { done, live: text.slice(previous) };

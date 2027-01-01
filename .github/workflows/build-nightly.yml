@@ -1,0 +1,256 @@
+name: Build nightly
+on:
+  workflow_call:
+    inputs:
+      app:
+        type: string
+        required: true
+    secrets:
+      android_key:
+        required: false
+      supabase_url:
+        required: false
+      supabase_key:
+        required: false
+
+concurrency:
+  group: nightly-${{ inputs.app }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            .github/scripts
+            apps/desktop/package.json
+            apps/mobile/package.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ inputs.app }}
+        run: node .github/scripts/nightly.mjs "$APP"
+      - name: Prepare release notes from merged changes
+        if: steps.plan.outputs.build == 'true'
+        env:
+          APP: ${{ inputs.app }}
+          PREVIOUS: ${{ steps.plan.outputs.previous }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/nightly-notes.mjs > changes.md
+          cat changes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.plan.outputs.build == 'true'
+        with:
+          name: release-notes-${{ inputs.app }}
+          path: changes.md
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  build:
+    permissions:
+      contents: read
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.app == 'desktop' && '["windows-latest","macos-latest","ubuntu-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    env:
+      APP_VARIANT: nightly
+      NIGHTLY_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.33.0
+          standalone: true
+          run_install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install app dependencies
+        env:
+          PACKAGE: ${{ inputs.app == 'desktop' && 'desktop' || 'mobile' }}
+        shell: bash
+        run: pnpm install --filter "@phaseo/$PACKAGE..." --frozen-lockfile
+      - if: inputs.app == 'desktop' && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot
+      - name: Package Electron
+        if: inputs.app == 'desktop'
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          node -e "const p=require('./package.json'); p.productName='Phaseo Nightly'; p.version=process.env.NIGHTLY_VERSION; require('fs').writeFileSync('package.json',JSON.stringify(p))"
+          PHASEO_BUILD_COMMIT="$GITHUB_SHA" pnpm run build
+          pnpm exec electron-forge make
+          mkdir -p ../../artifacts
+          case "$RUNNER_OS" in
+            Windows) formats="msix zip" ;;
+            macOS) formats="dmg zip" ;;
+            Linux) formats="deb" ;;
+          esac
+          arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
+          for ext in $formats; do
+            file=$(find out/make -type f -name "*.$ext" -print -quit)
+            test -s "$file"
+            cp "$file" "../../artifacts/Phaseo-Nightly-$RUNNER_OS-$arch.$ext"
+          done
+      - name: Build and test the Windows setup executable
+        if: inputs.app == 'desktop' && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          HOSTED_RUNNER: ${{ runner.environment }}
+        run: ./apps/desktop/scripts/build-nightly-installer.ps1
+      - if: inputs.app == 'android'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build standalone APK
+        if: inputs.app == 'android'
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.supabase_url }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.supabase_key }}
+          NODE_ENV: production
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" || exit 1
+          fi
+          pnpm run licences
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --max-workers=2
+          mkdir -p ../../../artifacts
+          cp app/build/outputs/apk/release/app-release.apk ../../../artifacts/preview.apk
+      # Both apps build on Linux. Keep one copy with the binaries for publish retries.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'Linux'
+        with:
+          name: release-notes-${{ inputs.app }}
+          path: artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nightly-${{ inputs.app }}-${{ runner.os }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  # Inherit the caller token. The preview caller cannot grant write access,
+  # even to a job skipped by the condition below.
+  publish:
+    needs: [plan, build]
+    if: vars.PAUSE_NIGHTLY != 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject retries superseded by a published nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ inputs.app }}
+        run: |
+          latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.prerelease and (.draft | not)) | .tag_name' |
+            awk -F. -v prefix="$APP-v" 'index($0, prefix) == 1 && /-nightly\.[0-9]+\.[0-9]+$/ && $NF+0 > max {max=$NF+0} END {print max+0}')
+          if (( latest >= GITHUB_RUN_NUMBER )); then
+            echo "Run $latest has already published this app or a newer version."
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: nightly-${{ inputs.app }}-*
+          merge-multiple: true
+          path: artifacts
+      - name: Separate release notes from downloadable files
+        run: |
+          test -s artifacts/changes.md
+          mkdir -p notes
+          mv artifacts/changes.md notes/changes.md
+      - name: Sign APK with persistent nightly key
+        if: inputs.app == 'android'
+        env:
+          SIGNING: ${{ secrets.android_key }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/nightly.p12"
+          trap 'rm -f "$key"' EXIT
+          jq -er .keystore <<< "$SIGNING" | base64 -d > "$key"
+          export STORE_PASS="$(jq -er .password <<< "$SIGNING")"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          apk="artifacts/Phaseo-Nightly-Android.apk"
+          "$signer" sign --ks "$key" --ks-pass env:STORE_PASS --v4-signing-enabled false --out "$apk" artifacts/preview.apk
+          "$signer" verify "$apk"
+          rm artifacts/preview.apk
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          APP: ${{ inputs.app }}
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+          product=Android
+          if [[ "$APP" == desktop ]]; then product=Desktop; fi
+          {
+            echo "Experimental build from [${GITHUB_SHA:0:7}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA). Installs alongside stable Phaseo."
+            echo
+            echo "## Downloads"
+            echo
+            echo "| Platform | Download | Size |"
+            echo "| --- | --- | ---: |"
+            for file in Phaseo-Nightly-*; do
+              case "$file" in
+                *Windows*-Setup.exe) platform="Windows x64"; label="Installer (.exe)" ;;
+                *Windows*.zip) platform="Windows x64"; label="Portable ZIP" ;;
+                *Windows*.msix) platform="Windows x64"; label="MSIX (requires signing)" ;;
+                *macOS-arm64.dmg) platform="macOS Apple silicon"; label="Disk image (.dmg)" ;;
+                *macOS-arm64.zip) platform="macOS Apple silicon"; label="ZIP" ;;
+                *Linux-x64.deb) platform="Linux x64"; label="Debian package" ;;
+                *Android.apk) platform="Android"; label="Install APK" ;;
+                *) echo "Unexpected release asset $file" >&2; exit 1 ;;
+              esac
+              size=$(wc -c < "$file" | awk '{printf "%.1f MiB", $1 / 1048576}')
+              echo "| $platform | [$label]($url/$file) | $size |"
+            done
+            echo
+            echo "[SHA-256 checksums]($url/SHA256SUMS)"
+            echo
+            if [[ "$APP" == desktop ]]; then
+              echo "Desktop builds are unsigned. Windows and macOS may warn about the publisher."
+            else
+              echo "Enable notifications separately in Phaseo Nightly. Rules are shared across installations."
+            fi
+            echo
+            echo "## Looking for another platform?"
+            echo
+            if [[ "$APP" == desktop ]]; then
+              echo "[Android Nightly — APK downloads]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases?q=%22Phaseo+Android%22+nightly)"
+            else
+              echo "[Desktop Nightly — Windows, macOS and Linux downloads]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases?q=%22Phaseo+Desktop%22+nightly)"
+            fi
+            echo
+            cat ../notes/changes.md
+          } > ../notes/release.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Phaseo $product ${TAG#*-}" --notes-file ../notes/release.md ./*

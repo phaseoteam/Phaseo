@@ -17,10 +17,21 @@ describe("request media counting", () => {
 		],
 	};
 
-	it("counts chat and responses inputs (responses message parts are counted per pass, as before)", () => {
+	it("counts each media occurrence once across mixed request items", () => {
 		expect(countRequestMediaInputs("chat.completions", chatBody)).toEqual({ images: 2, audio: 1, video: 1 });
-		expect(countRequestMediaInputs("responses", responsesBody)).toEqual({ images: 3, audio: 2, video: 1 });
+		expect(countRequestMediaInputs("responses", responsesBody)).toEqual({ images: 2, audio: 1, video: 1 });
 		expect(countRequestMediaInputs("messages", chatBody)).toBeNull();
+	});
+
+	const content = [{ type: "input_image" }, { type: "input_audio" }, { type: "input_video" }];
+	it.each([
+		{ input: [{ type: "message", role: "user", content }] },
+		{ input: [{ role: "user", content }] },
+		{ input_items: [{ type: "message", role: "user", content }] },
+		{ input: content },
+	])("reports the same media usage for equivalent Responses inputs %#", (body) => {
+		const usage = shapeUsageForClient({ input_tokens: 10 }, { endpoint: "responses", body });
+		expect(usage.input_tokens_details).toMatchObject({ input_images: 1, input_audio: 1, input_videos: 1 });
 	});
 
 	it("shapes identically with precomputed counts and never re-walks the body", () => {

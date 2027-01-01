@@ -1,3 +1,4 @@
+import { useCodeExampleReady } from "@/components/(data)/model/quickstart/useCodeExampleReady";
 import { IntentLink as Link } from "@/components/navigation/IntentLink";
 import Image from "@/components/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -11,10 +12,9 @@ import {
 	MessageSquare,
 	TerminalSquare,
 } from "lucide-react";
-import {
-	codeToTokensBoth,
-	type CodeTokensWithThemesResult,
-	type ShikiLang,
+import type {
+	CodeTokensWithThemesResult,
+	ShikiLang,
 } from "@/components/(data)/model/quickstart/shiki";
 import { Logo } from "@/components/Logo";
 import { GitHubBrandIcon } from "@/components/icons/SocialBrandIcons";
@@ -26,6 +26,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const CTA_TICKER_PAIRS = [
 	{
@@ -346,6 +347,7 @@ function getTokenStyle(token: Token): CSSProperties {
 }
 
 function FirstPromptCodeBlock({
+	shouldHighlight,
 	activeSnippet,
 	snippetId,
 	modelId,
@@ -353,6 +355,7 @@ function FirstPromptCodeBlock({
 	variant,
 	onSelectSnippet,
 }: {
+	shouldHighlight: boolean;
 	activeSnippet: FirstPromptSnippet;
 	snippetId: SnippetId;
 	modelId: string;
@@ -371,11 +374,14 @@ function FirstPromptCodeBlock({
 			: null;
 
 	useEffect(() => {
+		if (!shouldHighlight) return;
 		let mounted = true;
 		setTokens(null);
 
 		async function highlight() {
 			try {
+				const { codeToTokensBoth } = await import("@/components/(data)/model/quickstart/shiki");
+				if (!mounted) return;
 				const rendered = await codeToTokensBoth(
 					activeSnippet.code(modelId),
 					activeSnippet.lang
@@ -393,7 +399,7 @@ function FirstPromptCodeBlock({
 		return () => {
 			mounted = false;
 		};
-	}, [activeSnippet, modelId]);
+	}, [activeSnippet, modelId, shouldHighlight]);
 
 	useEffect(() => {
 		return () => {
@@ -404,9 +410,7 @@ function FirstPromptCodeBlock({
 	}, []);
 
 	const handleCopy = async () => {
-		await navigator.clipboard.writeText(
-			activeSnippet.code(copyModelId ?? modelId)
-		);
+		if (!(await writeClipboardText(activeSnippet.code(copyModelId ?? modelId)))) return;
 		if (copyResetTimeoutRef.current) {
 			window.clearTimeout(copyResetTimeoutRef.current);
 		}
@@ -484,24 +488,26 @@ function FirstPromptCodeBlock({
 						</DropdownMenu>
 					) : null}
 				</div>
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="xs"
 					onClick={handleCopy}
 					className={cn(
-						"inline-flex items-center rounded-md border border-zinc-200/80 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 transition-all duration-200 ease-out hover:border-zinc-300 hover:text-zinc-900 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-100",
+						"gap-0 border-zinc-200/80 bg-white text-zinc-600 transition-all duration-200 ease-out hover:border-zinc-300 hover:bg-white hover:text-zinc-900 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-900 dark:hover:text-zinc-100",
 						copied && "border-zinc-300 text-zinc-900 dark:border-zinc-600 dark:text-zinc-100"
 					)}
 				>
-					<span className="relative mr-1.25 h-3.5 w-3.5">
+					<span className="relative mr-1.25 size-3.5">
 						<Copy
 							className={cn(
-								"absolute inset-0 h-3.5 w-3.5 transition-all duration-200 ease-out",
+								"absolute inset-0 size-3.5 transition-all duration-200 ease-out",
 								copied ? "translate-y-0.5 scale-90 opacity-0" : "translate-y-0 scale-100 opacity-100"
 							)}
 						/>
 						<Check
 							className={cn(
-								"absolute inset-0 h-3.5 w-3.5 transition-all duration-200 ease-out",
+								"absolute inset-0 size-3.5 transition-all duration-200 ease-out",
 								copied ? "translate-y-0 scale-100 opacity-100" : "-translate-y-0.5 scale-90 opacity-0"
 							)}
 						/>
@@ -529,7 +535,7 @@ function FirstPromptCodeBlock({
 							{t("copied")}
 						</span>
 					</span>
-				</button>
+				</Button>
 			</div>
 			{!error && tokens ? (
 				<pre className="overflow-x-auto px-4 py-4 text-[13px] leading-6 text-zinc-900 dark:text-zinc-200">
@@ -644,6 +650,7 @@ export default function HomeOpenSourceSection({
 }) {
 	const t = useTranslations("Site.homeOpenSourceMarketing");
 	const locale = useLocale();
+	const [sectionRef, started] = useCodeExampleReady<HTMLElement>();
 	const [snippetId, setSnippetId] = useState<SnippetId>("curl");
 	const [modelIndex, setModelIndex] = useState(0);
 	const [modelTickerIndex, setModelTickerIndex] = useState(0);
@@ -697,7 +704,7 @@ export default function HomeOpenSourceSection({
 	}, [variant]);
 
 	useEffect(() => {
-		if (isModelTickerSliding) return;
+		if (!started || isModelTickerSliding) return;
 
 		const timeout = window.setTimeout(() => {
 			const nextTickerIndex = (modelTickerIndex + 1) % CTA_TICKER_PAIRS.length;
@@ -709,6 +716,7 @@ export default function HomeOpenSourceSection({
 			window.clearTimeout(timeout);
 		};
 	}, [
+		started,
 		isModelTickerSliding,
 		modelTickerIndex,
 	]);
@@ -731,7 +739,7 @@ export default function HomeOpenSourceSection({
 	]);
 
 	useEffect(() => {
-		if (variant !== "beta") return;
+		if (!started || variant !== "beta") return;
 
 		const targetModelId = ROTATING_MODEL_IDS[modelIndex] ?? ROTATING_MODEL_IDS[0];
 
@@ -773,10 +781,10 @@ export default function HomeOpenSourceSection({
 		return () => {
 			window.clearTimeout(timeout);
 		};
-	}, [displayedModelId, modelAnimationPhase, modelIndex, variant]);
+	}, [displayedModelId, modelAnimationPhase, modelIndex, started, variant]);
 
 	return (
-		<section className="w-full pb-4">
+		<section ref={sectionRef} className="w-full pb-4">
 			<div className="space-y-6">
 				<div className="space-y-4 text-center">
 					<h2 className="text-3xl font-semibold tracking-[-0.04em] text-zinc-950 dark:text-zinc-50 sm:text-4xl">
@@ -801,6 +809,7 @@ export default function HomeOpenSourceSection({
 							})}
 						</p>
 						<FirstPromptCodeBlock
+							shouldHighlight={started}
 							activeSnippet={activeSnippet}
 							snippetId={snippetId}
 							modelId={activeModelId}

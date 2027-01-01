@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { publicLocales } from "@/i18n/routing";
 import { sanitizeReturnUrl } from "@/lib/auth/return-url";
 
-export const AUTH_DIALOG_STEPS = ["sign-in", "sign-up", "sso", "mfa", "reset"] as const;
+export const AUTH_DIALOG_STEPS = ["sign-in", "sign-up", "verify-email", "sso", "mfa", "reset"] as const;
 export type AuthDialogStep = (typeof AUTH_DIALOG_STEPS)[number];
 
 /** Shown at the top of the sign-in view, as on /sign-in?signup=check-email or ?error=auth-failed. */
@@ -28,6 +28,12 @@ export type AuthDialogState = {
 	errorMessage?: string;
 	/** Opened by the page URL (?auth=); removing the parameter (Back/Forward) closes it. */
 	fromUrl?: boolean;
+	/**
+	 * An email address typed on the sign-up step, carried to the sign-in step, or the address
+	 * the "Check your email" (verify-email) step sent a code to. Kept in memory only: never in
+	 * the URL or in storage.
+	 */
+	email?: string;
 };
 
 export type OpenAuthDialogOptions = Omit<Partial<AuthDialogState>, "open">;
@@ -68,14 +74,19 @@ export function currentReturnUrl(): string | undefined {
 
 export function openAuthDialog(options: OpenAuthDialogOptions = {}) {
 	const returnUrl = options.returnUrl === undefined ? currentReturnUrl() : sanitizeOrUndefined(options.returnUrl);
+	const step = options.step ?? "sign-in";
+	// A dialog the URL opened re-opens from ?auth= after each step change (AuthDialog keeps the
+	// URL in step). The email is not in the URL, so keep it while the step stays the same.
+	const keptEmail = options.fromUrl && state.open && state.step === step ? state.email : undefined;
 	setState({
 		open: true,
-		step: options.step ?? "sign-in",
+		step,
 		returnUrl,
 		notice: options.notice,
 		errorCode: options.errorCode,
 		errorMessage: options.errorMessage,
 		fromUrl: options.fromUrl,
+		email: options.email ?? keptEmail,
 	});
 }
 

@@ -130,13 +130,15 @@ export function toAspectRatio(size: string | undefined, allowed: readonly string
     return closestSupportedAspectRatio(width, height, allowed);
 }
 
-function toGeminiImageSize(quality: string | undefined): "512" | "1K" | "2K" | "4K" | undefined {
+// 8K is Nano Banana 3's top size (8192x8192, 11,340 output tokens), per Google's AI Studio card.
+export function toGeminiImageSize(quality: string | undefined): "512" | "1K" | "2K" | "4K" | "8K" | undefined {
     if (!quality) return undefined;
     const normalized = quality.trim().toUpperCase();
     if (normalized === "512") return "512";
     if (normalized === "1K") return "1K";
     if (normalized === "2K") return "2K";
     if (normalized === "4K") return "4K";
+    if (normalized === "8K") return "8K";
     return undefined;
 }
 
@@ -149,16 +151,53 @@ function mapGatewayToGoogleImages(body: ImagesGenerationRequest) {
     };
 }
 
+/**
+ * `background` as Gemini's ImageConfig.background. Only Nano Banana 3 has native alpha
+ * transparency (https://aistudio.google.com/docs/image-generation); other Gemini image models
+ * don't take the field, so it is left out for them.
+ */
+export function toGeminiBackground(model: string, background: string | undefined): "AUTO" | "TRANSPARENT" | "OPAQUE" | undefined {
+    if (!background || !/nano-banana-3/i.test(model)) return undefined;
+    if (background === "transparent") return "TRANSPARENT";
+    if (background === "opaque") return "OPAQUE";
+    if (background === "auto") return "AUTO";
+    return undefined;
+}
+
+/**
+ * `output_format` on Nano Banana 3, checked against the Gemini API on 2026-12-08 with invalid-value
+ * probes (no image generated): png and jpeg go in `generationConfig.responseFormat.image.mimeType`
+ * (IMAGE_PNG / IMAGE_JPEG; IMAGE_WEBP is rejected), and svg is `imageConfig.task: SVG_LAYERING`,
+ * which returns an `image/svg+xml` part plus a flattened PNG preview.
+ */
+export function toGeminiOutputFormat(
+    model: string,
+    outputFormat: string | undefined,
+): { mimeType?: "IMAGE_PNG" | "IMAGE_JPEG"; task?: "SVG_LAYERING" } | undefined {
+    if (!outputFormat || !/nano-banana-3/i.test(model)) return undefined;
+    if (outputFormat === "png") return { mimeType: "IMAGE_PNG" };
+    if (outputFormat === "jpeg") return { mimeType: "IMAGE_JPEG" };
+    if (outputFormat === "svg") return { task: "SVG_LAYERING" };
+    return undefined;
+}
+
 function mapGatewayToGeminiGenerateContent(body: ImagesGenerationRequest) {
     const imageConfig: Record<string, unknown> = {};
     const aspectRatio = toAspectRatio(body.size, googleImageAspectRatios(body.model));
     const imageSize = toGeminiImageSize(body.quality);
+    const background = toGeminiBackground(body.model, body.background);
+    const outputFormat = toGeminiOutputFormat(body.model, body.output_format);
     if (aspectRatio) imageConfig.aspectRatio = aspectRatio;
     if (imageSize) imageConfig.imageSize = imageSize;
+    if (background) imageConfig.background = background;
+    if (outputFormat?.task) imageConfig.task = outputFormat.task;
 
     const generationConfig: Record<string, unknown> = {
         responseModalities: ["IMAGE"],
     };
+    if (outputFormat?.mimeType) {
+        generationConfig.responseFormat = { image: { mimeType: outputFormat.mimeType } };
+    }
     if (typeof body.n === "number" && Number.isFinite(body.n)) {
         generationConfig.candidateCount = Math.max(1, Math.min(4, Math.floor(body.n)));
     }
@@ -207,29 +246,46 @@ function mapGoogleGenerateImageToGatewayImages(json: any): any {
     };
 }
 
-function mapGeminiGenerateContentToGatewayImages(json: any): any {
-    const data: Array<Record<string, unknown>> = [];
+const GEMINI_IMAGE_MIME_FORMATS: Record<string, "png" | "jpeg" | "webp" | "svg"> = {
+    "image/png": "png",
+    "image/jpeg": "jpeg",
+    "image/webp": "webp",
+    "image/svg+xml": "svg",
+};
+
+export function mapGeminiGenerateContentToGatewayImages(json: any, requestedFormat?: string): any {
+    const images: Array<{ item: Record<string, unknown>; format?: string }> = [];
 
     for (const candidate of json?.candidates ?? []) {
         const parts = candidate?.content?.parts ?? [];
         for (const part of parts) {
+            // Interim images from thinking are not outputs (Nano Banana 3 can return up to two).
+            if (part?.thought === true) continue;
             const inline = part?.inline_data ?? part?.inlineData;
             const imageBytes = inline?.data;
             if (typeof imageBytes === "string" && imageBytes.trim()) {
-                data.push({ b64_json: imageBytes.trim() });
+                const mime = String(inline?.mime_type ?? inline?.mimeType ?? "").toLowerCase();
+                images.push({ item: { b64_json: imageBytes.trim() }, format: GEMINI_IMAGE_MIME_FORMATS[mime] });
                 continue;
             }
             const text = part?.text;
             if (typeof text === "string" && /^https?:\/\//i.test(text.trim())) {
-                data.push({ url: text.trim() });
+                images.push({ item: { url: text.trim() } });
             }
         }
     }
 
+    // SVG layering also returns a flattened PNG preview; an SVG request gets the SVG.
+    const svgs = images.filter((image) => image.format === "svg");
+    const kept = requestedFormat === "svg" && svgs.length > 0 ? svgs : images;
+    const formats = new Set(kept.map((image) => image.format));
+    const outputFormat = formats.size === 1 ? [...formats][0] : undefined;
+
     const usage = normalizeGoogleUsage(json?.usageMetadata);
     return {
         created: Math.floor(Date.now() / 1000),
-        data,
+        ...(outputFormat ? { output_format: outputFormat } : {}),
+        data: kept.map((image) => image.item),
         ...(usage ? { usage } : {}),
     };
 }
@@ -263,7 +319,7 @@ export async function exec(args: ProviderExecuteArgs): Promise<AdapterResult> {
     const json = await res.clone().json().catch(() => null);
     const normalized = json
         ? (useGeminiContentEndpoint
-            ? mapGeminiGenerateContentToGatewayImages(json)
+            ? mapGeminiGenerateContentToGatewayImages(json, modifiedBody.output_format)
             : mapGoogleGenerateImageToGatewayImages(json))
         : undefined;
     

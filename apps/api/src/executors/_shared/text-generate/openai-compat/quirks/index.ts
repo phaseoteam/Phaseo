@@ -56,6 +56,7 @@ import { scalewayQuirks } from "../providers/scaleway/quirks";
 import { weightsAndBiasesQuirks } from "../providers/weights-and-biases/quirks";
 import { defaultQuirks } from "./default";
 import { reflectionQuirks } from "../providers/reflection/quirks";
+import { subquadraticQuirks } from "../providers/subquadratic/quirks";
 
 /**
  * Provider quirks registry
@@ -74,6 +75,7 @@ const PROVIDER_QUIRKS: Record<string, ProviderQuirks> = {
 	reflection: reflectionQuirks,
 	mistral: mistralQuirks,
 	"mistral-eu": mistralQuirks,
+	"mistral-zdr": mistralQuirks,
 	"moonshot-ai": moonshotQuirks,
 	moonshotai: moonshotQuirks,
 	"moonshot-ai-turbo": moonshotQuirks,
@@ -128,6 +130,7 @@ const PROVIDER_QUIRKS: Record<string, ProviderQuirks> = {
 	sambanova: sambaNovaQuirks,
 	scaleway: scalewayQuirks,
 	"weights-and-biases": weightsAndBiasesQuirks,
+	subquadratic: subquadraticQuirks,
 	// Note: Google quirks removed - Google now uses native implementation, not OpenAI-compat
 };
 

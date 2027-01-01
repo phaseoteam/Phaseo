@@ -38,6 +38,14 @@ export interface OpenAIDecisionsRequest {
                         url: string;
                       };
                 }
+              | {
+                  file_data: string;
+                  type: "input_file";
+                }
+              | {
+                  file_url: string;
+                  type: "input_file";
+                }
             )[];
         role: "user";
         type?: "message";
@@ -75,6 +83,7 @@ export interface OpenAIDecisionsRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -83,6 +92,7 @@ export interface OpenAIDecisionsRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   provider_options?: {
@@ -119,6 +129,11 @@ export interface OpenAIDecisionsRequest {
         name?: string;
         type: "box";
       }
+    | {
+        instructions: string;
+        name?: string;
+        type: "locate";
+      }
   )[];
   routing?: {
     allow_fallbacks?: boolean | null;
@@ -147,6 +162,7 @@ export interface OpenAIDecisionsRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -155,6 +171,7 @@ export interface OpenAIDecisionsRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   safety_identifier?: string | null;

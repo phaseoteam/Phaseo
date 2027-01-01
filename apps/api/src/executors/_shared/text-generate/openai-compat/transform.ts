@@ -4,8 +4,10 @@
 
 // Transformation functions between IR and OpenAI Responses API format
 
+import { joinedTextAnnotations } from "@protocols/shared/citations";
 import type { IRChatRequest, IRChatResponse, IRMessage, IRContentPart, IRChoice, IRUsage, IRTool, IRToolResult } from "@core/ir";
-import { isIRNativeToolDefinition } from "@core/nativeTools";
+import { readAsyncResponseStatus } from "@core/ir";
+import { isIRNativeToolDefinition, isOpenAIAstraOutputItem } from "@core/nativeTools";
 import { readGatewayStop } from "@core/finish-reason";
 import { applyResponsesRequestQuirks, applyResponsesResponseQuirks } from "./responses-quirks";
 import { applyReasoningParams } from "./reasoning";
@@ -13,7 +15,9 @@ import { getProviderQuirks } from "./quirks";
 import { applyPromptCacheFieldPolicy, cacheMarkFields, promptCacheBreakpointValue } from "./prompt-cache-policy";
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { normalizeTextProviderServiceTier } from "@providers/textProfiles";
+import { isDiscountedCompletionWindow, routeSupportsBackgroundOptions } from "@core/background-windows";
 import { imageDetailForProvider } from "./media-parts";
+import { decodeResponsesReasoningItem } from "@protocols/shared/reasoning";
 import {
 	canReplayReasoning,
 	effortRecordFromState,
@@ -221,10 +225,21 @@ export function irToOpenAIResponses(
 	for (const msg of ir.messages) {
 		// Input items the IR keeps verbatim go back as they came, in place. The
 		// execute stage has already removed them for providers other than OpenAI.
-		if (msg.role !== "tool" && msg.content.some((part) => part.type === "responses_item")) {
+		if (msg.role !== "tool" && msg.role !== "assistant" && msg.content.some((part) => part.type === "responses_item")) {
+			let pending: any[] = [];
+			const flush = () => {
+				if (pending.length) inputItems.push({ type: "message", role: msg.role, content: pending });
+				pending = [];
+			};
 			for (const part of msg.content) {
-				if (part.type === "responses_item") inputItems.push({ ...part.item });
+				if (part.type === "responses_item") {
+					flush();
+					inputItems.push({ ...part.item });
+				} else {
+					pending.push(mapContentPart(part, providerId));
+				}
 			}
+			flush();
 			continue;
 		}
 		if (msg.role === "system") {
@@ -246,31 +261,59 @@ export function irToOpenAIResponses(
 				content: msg.content.map((part) => mapContentPart(part, providerId)),
 			});
 		} else if (msg.role === "assistant") {
-			const assistantContent = msg.content.map(mapAssistantContentPart).filter(Boolean);
+			if ((asyncToolProviderId === "openai" || asyncToolProviderId === "openai-eu") && msg.responsesOutput?.some(isOpenAIAstraOutputItem)) {
+				for (const item of msg.responsesOutput) {
+					if (item.type !== "reasoning") { inputItems.push({ ...item }); continue; }
+					const decoded = decodeResponsesReasoningItem(item);
+					if (decoded?.kind !== "part") continue;
+					const origin = msg.responsesOutputOrigin;
+					const replay = toResponsesReasoningInputItem({ ...decoded.part, reasoningModel: decoded.part.reasoningModel ?? origin?.model, reasoningProvider: decoded.part.reasoningProvider ?? origin?.provider }, replayTarget);
+					if (replay) inputItems.push(replay);
+				}
+				continue;
+			}
 			// Reasoning items go back only to the provider family (and model)
-			// that issued their encrypted_content; others are dropped.
+			// that issued their encrypted_content; others are dropped. Items go back
+			// in the order the provider wrote them ("keep those items in their
+			// original order"), so text written before a later reasoning item is its
+			// own message item ahead of that reasoning, and reasoning written between
+			// tool calls goes before the call it preceded.
 			const toolCallIds = new Set((msg.toolCalls ?? []).map((call) => call.id));
 			const anchoredReasoning = new Map<string, any[]>();
+			let pendingContent: any[] = [];
+			const flushAssistantMessage = () => {
+				// Assistant message with optional tool calls
+				if (hasMeaningfulAssistantContent(pendingContent)) {
+					inputItems.push({
+						type: "message",
+						role: "assistant",
+						content: pendingContent,
+						...(msg.phase !== undefined ? { phase: msg.phase } : {}),
+					});
+				}
+				pendingContent = [];
+			};
 			for (const part of msg.content) {
-				if (part.type !== "reasoning_text") continue;
+				if (part.type === "responses_item") {
+					flushAssistantMessage();
+					inputItems.push({ ...part.item });
+					continue;
+				}
+				if (part.type !== "reasoning_text") {
+					const mapped = mapAssistantContentPart(part);
+					if (mapped) pendingContent.push(mapped);
+					continue;
+				}
 				const item = toResponsesReasoningInputItem(part, replayTarget);
 				if (!item) continue;
 				if (part.beforeToolCallId && toolCallIds.has(part.beforeToolCallId)) {
 					anchoredReasoning.set(part.beforeToolCallId, [...(anchoredReasoning.get(part.beforeToolCallId) ?? []), item]);
 				} else {
+					flushAssistantMessage();
 					inputItems.push(item);
 				}
 			}
-
-			// Assistant message with optional tool calls
-			if (hasMeaningfulAssistantContent(assistantContent)) {
-				inputItems.push({
-					type: "message",
-					role: "assistant",
-					content: assistantContent,
-					...(msg.phase !== undefined ? { phase: msg.phase } : {}),
-				});
-			}
+			flushAssistantMessage();
 
 			// Add tool calls as function_call items
 			if (msg.toolCalls) {
@@ -358,6 +401,9 @@ export function irToOpenAIResponses(
 
 	// Add reasoning configuration
 	applyReasoningParams({ ir, request, providerId, providerModelSlug });
+	if (ir.reasoning?.persistentDeadline && (providerId === "openai" || providerId === "openai-eu")) {
+		request.reasoning = { ...(request.reasoning ?? {}), experimental: { persistent: { deadline: ir.reasoning.persistentDeadline } } };
+	}
 
 	// Add response format
 	// For Responses API: use text.format instead of response_format
@@ -421,8 +467,23 @@ export function irToOpenAIResponses(
 		// The provider's own name for the tier (OpenAI, Azure and DeepInfra call standard "default").
 		request.service_tier = normalizeTextProviderServiceTier(actualProviderId ?? providerId ?? "", ir.serviceTier) ?? ir.serviceTier;
 	}
+	// Routing only sends background_options to routes that run them (see core/background-windows).
+	if (ir.backgroundOptions && routeSupportsBackgroundOptions(actualProviderId ?? providerId)) {
+		const { completionWindow, continuationId } = ir.backgroundOptions;
+		request.background_options = {
+			...(completionWindow ? { completion_window: completionWindow } : {}),
+			...(continuationId ? { continuation_id: continuationId } : {}),
+		};
+		// The discount applies only on Standard processing; "auto" could pick another tier.
+		if (isDiscountedCompletionWindow(completionWindow)) request.service_tier = "default";
+	}
 	if (ir.store !== undefined) request.store = ir.store;
-	if (ir.streamOptions !== undefined) request.stream_options = ir.streamOptions;
+	// CreateResponse's stream_options only defines include_obfuscation. Chat's include_usage is
+	// rejected by Responses APIs (Groq returns 400 "unknown field `include_usage`").
+	if (ir.streamOptions && typeof ir.streamOptions === "object") {
+		const { include_usage: _includeUsage, ...responsesStreamOptions } = ir.streamOptions as Record<string, unknown>;
+		if (Object.keys(responsesStreamOptions).length > 0) request.stream_options = responsesStreamOptions;
+	}
 	if (ir.truncation !== undefined) request.truncation = ir.truncation;
 	if (ir.include !== undefined) request.include = ir.include;
 	if (ir.conversation !== undefined) request.conversation = ir.conversation;
@@ -553,6 +614,7 @@ function toOpenAIResponsesTool(tool: IRTool, useOpenAIShape: boolean, providerId
  * Map IR content part to Responses API content item
  */
 function mapContentPart(part: IRContentPart, providerId?: string): any {
+	if (part.type === "responses_media") return { ...part.block };
 	if (part.type === "text") {
 		const promptCacheBreakpoint = part.cacheControl?.type === "prompt_cache_breakpoint"
 			? promptCacheBreakpointValue(part.cacheControl)
@@ -590,6 +652,7 @@ function mapContentPart(part: IRContentPart, providerId?: string): any {
 	}
 
 	if (part.type === "audio") {
+		if (part.responsesBlock && (providerId === "openai" || providerId === "openai-eu")) return { ...part.responsesBlock };
 		const inputAudio = part.source === "url"
 			? { url: part.data, ...(part.format ? { format: part.format } : {}) }
 			: { data: part.data, format: part.format || "wav" };
@@ -635,10 +698,27 @@ function mapContentPart(part: IRContentPart, providerId?: string): any {
  * OpenAI, Azure and xAI continue reasoning only from encrypted_content.
  * https://platform.openai.com/docs/guides/reasoning#encrypted-reasoning-items
  */
+/**
+ * Responses APIs that continue from plain reasoning text sent back as a
+ * `reasoning` item with `reasoning_text` content (they issue no encrypted state):
+ * Groq (https://console.groq.com/docs/responses-api), DeepSeek (which needs it in
+ * tool loops) and Xiaomi MiMo.
+ */
+function takesPlainResponsesReasoning(providerId: string | undefined): boolean {
+	return providerId === "groq" || providerId === "deepseek" || providerId === "xiaomi";
+}
+
 function toResponsesReasoningInputItem(
 	part: Extract<IRContentPart, { type: "reasoning_text" }>,
 	target: { providerId?: string; model?: string | null },
 ): any | null {
+	// A reasoning item a native Responses stream passed through keeps the provider's own
+	// unsealed encrypted_content (DeepSeek's is an id), which decodes with no origin. Its
+	// text still goes back; sealed values from another provider record their origin and don't.
+	const unsealed = !part.reasoningProvider && !part.reasoningModel && (!part.reasoningFormat || part.reasoningFormat === "openai-responses-v1");
+	if (unsealed && part.text && takesPlainResponsesReasoning(target.providerId)) {
+		return { type: "reasoning", summary: [], content: [{ type: "reasoning_text", text: part.text }] };
+	}
 	if (!part.encryptedContent) return null;
 	const origin = { format: part.reasoningFormat, model: part.reasoningModel, provider: part.reasoningProvider };
 	if (!canReplayReasoning(origin, { providerId: target.providerId, model: target.model })) return null;
@@ -881,6 +961,7 @@ export function openAIResponsesToIR(
 		? json.output_items
 		: (Array.isArray(json?.output) ? json.output : []);
 
+	const reasoningAfterCall: Array<Extract<IRContentPart, { type: "reasoning_text" }>> = [];
 	for (const item of outputItems) {
 		const index = 0;
 
@@ -911,9 +992,10 @@ export function openAIResponsesToIR(
 			} else {
 				// Regular assistant message
 				const contentItems = Array.isArray(item.content) ? item.content : [];
-				const content = extractTextFromContent(contentItems);
-				const annotations = contentItems.flatMap((part: any) =>
-					Array.isArray(part?.annotations) ? part.annotations : []);
+				const textParts = contentItems.filter((part: any) =>
+					part?.type === "text" || part?.type === "input_text" || part?.type === "output_text");
+				const content = textParts.map((part: any) => part.text ?? "").join("");
+				const annotations = joinedTextAnnotations(textParts);
 				const refusal = contentItems.find((part: any) =>
 					part?.type === "refusal" && typeof part?.refusal === "string")?.refusal;
 				if (typeof refusal === "string") choice.message.refusal = refusal;
@@ -956,14 +1038,12 @@ export function openAIResponsesToIR(
 				continue;
 			}
 			const reasoningText = extractReasoningText(item);
-			const reasoningPart = readResponsesReasoningState(item, reasoningText, provider, model);
+			const reasoningPart = readResponsesReasoningState(item, reasoningText, provider, model)
+				?? (reasoningText ? { type: "reasoning_text" as const, text: reasoningText } : null);
 			if (reasoningPart) {
 				choice.message.content.push(reasoningPart);
-			} else if (reasoningText) {
-				choice.message.content.push({
-					type: "reasoning_text",
-					text: reasoningText,
-				});
+				// Reasoning written after a tool call precedes the next one.
+				if ((choice.message.toolCalls?.length ?? 0) > 0) reasoningAfterCall.push(reasoningPart);
 			}
 		} else if (
 			item.type === "output_image" ||
@@ -983,22 +1063,30 @@ export function openAIResponsesToIR(
 			if (audioPart) {
 				choice.message.content.push(audioPart);
 			}
+		} else if ((provider === "openai" || provider === "openai-eu") && isOpenAIAstraOutputItem(item)) {
+			choice.message.content.push({ type: "responses_item", item: { ...item } });
 		} else {
 			const toolCall = readCustomResponseToolCall(item) ?? readExecutableResponseToolCall(item);
 			if (!toolCall) continue;
 			// Tool call from assistant
 			choice.message.toolCalls = choice.message.toolCalls || [];
+			const callId = toolCall.id || `call_${requestId}_${index}_${choice.message.toolCalls.length}`;
 			choice.message.toolCalls.push({
-				id: toolCall.id || `call_${requestId}_${index}_${choice.message.toolCalls.length}`,
+				id: callId,
 				name: toolCall.name,
 				arguments: toolCall.arguments,
 				...(toolCall.type === "custom" ? { type: "custom" as const } : {}),
 			});
+			for (const part of reasoningAfterCall.splice(0)) part.beforeToolCallId = callId;
 		}
 	}
 
 	// Convert map to array and determine finish reasons
 	const choicesList = Array.from(choicesMap.values());
+	if ((provider === "openai" || provider === "openai-eu") && outputItems.some(isOpenAIAstraOutputItem) && choicesList[0]) {
+		choicesList[0].message.responsesOutput = outputItems.map((item: Record<string, any>) => ({ ...item }));
+		choicesList[0].message.responsesOutputOrigin = { provider, model };
+	}
 
 	for (const choice of choicesList) {
 		// Determine finish reason
@@ -1007,6 +1095,7 @@ export function openAIResponsesToIR(
 		} else if (json.status === "incomplete") {
 			const reason = json.incomplete_details?.reason;
 			choice.finishReason = reason === "content_filter" ? "content_filter" : "length";
+			if (reason === "reasoning_deadline_exceeded") choice.finishDetail = reason;
 		} else if (choice.message.toolCalls && choice.message.toolCalls.length > 0) {
 			choice.finishReason = "tool_calls";
 		} else if (json.finish_reason === "length" || json.finish_reason === "max_tokens") {
@@ -1032,6 +1121,10 @@ export function openAIResponsesToIR(
 		choices.push(choice);
 	}
 
+	// A background request the provider has queued or is still running: no output yet, and no
+	// finish reason (it has not finished).
+	const asyncStatus = readAsyncResponseStatus(json);
+
 	// If no choices were extracted, create a default one
 	if (choices.length === 0) {
 		choices.push({
@@ -1040,7 +1133,8 @@ export function openAIResponsesToIR(
 				role: "assistant",
 				content: [],
 			},
-			finishReason: "stop",
+			finishReason: asyncStatus ? null : json.status === "incomplete" ? (json.incomplete_details?.reason === "content_filter" ? "content_filter" : "length") : "stop",
+			...(json.status === "incomplete" && json.incomplete_details?.reason === "reasoning_deadline_exceeded" ? { finishDetail: "reasoning_deadline_exceeded" as const } : {}),
 		});
 	}
 
@@ -1062,17 +1156,8 @@ export function openAIResponsesToIR(
 		usage,
 		serviceTier: json.service_tier,
 		systemFingerprint: json.system_fingerprint,
+		...(asyncStatus ? { asyncStatus } : {}),
 	};
-}
-
-/**
- * Extract text content from Responses API content array
- */
-function extractTextFromContent(content: any[]): string {
-	return content
-		.filter((item) => item.type === "text" || item.type === "input_text" || item.type === "output_text")
-		.map((item) => item.text || "")
-		.join("");
 }
 
 /**

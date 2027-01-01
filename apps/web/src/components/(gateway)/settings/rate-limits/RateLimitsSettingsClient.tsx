@@ -1,4 +1,4 @@
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { Gauge, Plus } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
 import { toast } from "sonner";
@@ -55,10 +55,6 @@ import WorkspaceTierSection from "./WorkspaceTierSection";
 type Data = SettingsRateLimitsInitialData;
 type EditorState = { mode: "create" } | { mode: "edit"; policy: SettingsRateLimitPolicy } | null;
 
-function Notice({ children }: { children: ReactNode }) {
-	return <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground">{children}</p>;
-}
-
 function useActionError() {
 	const t = useTranslations("SettingsUI.rateLimitPolicies");
 	return (result: RateLimitActionError, fallback: string) => result.message ? t("errors.invalid", { message: result.message }) : fallback;
@@ -67,8 +63,15 @@ function useActionError() {
 export default function RateLimitsSettingsClient({ data }: { data: Data }) {
 	const t = useTranslations("SettingsUI.rateLimitPolicies");
 	const [editor, setEditor] = useState<EditorState>(null);
-	if (!data.workspaceId) return <Notice>{t("selectWorkspace")}</Notice>;
-	if (!data.canManageRateLimits) return <Notice>{t("adminsOnly")}</Notice>;
+	if (!data.workspaceId || !data.canManageRateLimits) {
+		return (
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{data.workspaceId ? t("adminsOnly") : t("selectWorkspace")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		);
+	}
 	return (
 		<div className="space-y-8">
 			<Callout>{t("howItWorks")}</Callout>
@@ -88,7 +91,7 @@ export default function RateLimitsSettingsClient({ data }: { data: Data }) {
 						{data.policies.map((policy) => <PolicyRow key={policy.id} policy={policy} data={data} onEdit={() => setEditor({ mode: "edit", policy })} />)}
 					</ul>
 				) : (
-					<Empty className="rounded-md border border-dashed p-8">
+					<Empty className="rounded-xl border border-dashed border-border/80 p-8">
 						<EmptyHeader>
 							<EmptyMedia variant="icon"><Gauge className="h-5 w-5" /></EmptyMedia>
 							<EmptyTitle>{t("emptyTitle")}</EmptyTitle>
@@ -342,7 +345,7 @@ function AssignmentsSection({ data }: { data: Data }) {
 						{t("assign")}
 					</Button>
 				</div>
-			) : <Notice>{t("noPolicies")}</Notice>}
+			) : <Callout>{t("noPolicies")}</Callout>}
 			{data.assignments.length ? (
 				<ul className="divide-y rounded-md border">
 					{data.assignments.map((assignment) => (

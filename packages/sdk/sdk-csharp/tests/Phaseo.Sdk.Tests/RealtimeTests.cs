@@ -31,7 +31,12 @@ public class RealtimeTests
                 using var client = await _listener.AcceptTcpClientAsync();
                 var stream = client.GetStream();
                 var head = new StringBuilder();
-                while (!head.ToString().EndsWith("\r\n\r\n")) head.Append((char)stream.ReadByte());
+                while (!head.ToString().EndsWith("\r\n\r\n"))
+                {
+                    var next = stream.ReadByte();
+                    if (next < 0) throw new EndOfStreamException();
+                    head.Append((char)next);
+                }
                 var lines = head.ToString().Split("\r\n");
                 Path = lines[0].Split(' ')[1];
                 string? key = null;
@@ -46,14 +51,23 @@ public class RealtimeTests
                 var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
                 var response = $"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\nSec-WebSocket-Protocol: statsync-realtime\r\n\r\n";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(response));
+                if (!sendConnected)
+                {
+                    // A successful write of the upgrade doesn't mean the client has read it.
+                    // An empty ping gets a masked pong only once its receive loop is running.
+                    await stream.WriteAsync(new byte[] { 0x89, 0 });
+                    var pong = new byte[6];
+                    await stream.ReadExactlyAsync(pong);
+                    Assert.Equal(new byte[] { 0x8a, 0x80 }, pong[..2]);
+                }
                 using var socket = WebSocket.CreateFromStream(stream, isServer: true, subProtocol: "statsync-realtime", keepAliveInterval: TimeSpan.Zero);
                 if (sendConnected) await SendAsync(socket, "{\"type\":\"relay.connected\",\"session_id\":\"rt_test\"}");
                 await behaviour(this, socket);
-                await Task.Delay(100);
             });
         }
 
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+        public Task Completion => _run;
 
         public static Task SendAsync(WebSocket socket, string text) =>
             socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
@@ -111,15 +125,15 @@ public class RealtimeTests
         var warnings = new List<JsonElement>();
         using var warningSubscription = session.OnWarning(warnings.Add);
         var types = new List<string>();
-        var reading = Task.Run(async () =>
+        async Task ReadEventsAsync()
         {
             await foreach (var item in session.EventsAsync())
             {
                 types.Add(item.GetProperty("type").GetString()!);
                 if (types.Count == 2) break;
             }
-        });
-        await Task.Delay(50);
+        }
+        var reading = ReadEventsAsync();
         await session.SendAudioAsync(new byte[] { 0, 1, 2, 255 });
         await reading.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(new[] { "response.output_audio.delta", "session.warning" }, types);
@@ -162,16 +176,15 @@ public class RealtimeTests
     [Fact]
     public async Task CancellingConnectBeforeRelayConnectedClosesTheSocket()
     {
-        var clientClosed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancel = new CancellationTokenSource();
         await using var relay = new FakeRelay(async (self, socket) =>
         {
-            var sawEvent = await self.ReceiveUntilAsync(socket, "never");
-            clientClosed.TrySetResult(!sawEvent);
+            cancel.Cancel();
+            Assert.False(await self.ReceiveUntilAsync(socket, "never"));
         }, sendConnected: false);
-        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             relay.Client().Realtime.ConnectAsync(new RealtimeConnectOptions { Model = "openai/gpt-realtime-2" }, cancel.Token));
-        Assert.True(await clientClosed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        await relay.Completion.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]

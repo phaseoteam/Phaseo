@@ -34,7 +34,7 @@ export default defineConfig({
 		},
 		rollupOptions: {
 			platform: "node",
-			external: ["electron", "node-pty", "@cursor/sdk", /^@modelcontextprotocol\/sdk(?:\/|$)/, ...builtinModules, ...builtinModules.map(name => `node:${name}`)],
+			external: ["electron", "node-pty", "@cursor/sdk", /^@modelcontextprotocol\/(?:client|server|core)(?:\/|$)/, ...builtinModules, ...builtinModules.map(name => `node:${name}`)],
 		},
 	},
 });

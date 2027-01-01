@@ -157,7 +157,7 @@ Abra **Configurações → Uso → Registros** e selecione a solicitação. Os d
 2. O Phaseo mantém os modelos gratuitos que conseguem atender a essa solicitação (endpoint, parâmetros, ferramentas).
 3. Ele envia a solicitação para um deles.
 
-Os modelos gratuitos compartilham uma cota de 1.500 solicitações por usuário por dia UTC, por padrão. Acima disso, as solicitações retornam `429` com o código `phaseo_free_model_limit_exceeded` até 00:00 UTC; veja [Limites do Gateway](../api-reference/limits#gateway-limits).
+Os modelos gratuitos compartilham uma cota de 50 solicitações por usuário por dia UTC, ou 1.500 depois que o espaço de trabalho faz uma recarga paga. Essa primeira recarga também libera em poucos minutos um limite já atingido, antes da reinicialização. Acima disso, as solicitações retornam `429` com o código `phaseo_free_model_limit_exceeded` até 00:00 UTC; veja [Limites do Gateway](../api-reference/limits#gateway-limits).
 
 ## Saia do roteador gratuito
 

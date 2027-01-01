@@ -88,7 +88,7 @@ Elige qué devuelve cada modelo para ver cuándo pasa Phaseo al siguiente:
 - Las entradas pueden ser ID de modelo, [ID calificados por proveedor](./provider-qualified-models) o preajustes como `@support`.
 - Cada intento se valida como una solicitud independiente (endpoint, parámetros, modelos del espacio de trabajo, guardrails, preajustes, precios, BYOK). Una alternativa que no puede atender la solicitud se omite y se registra; nunca sustituye al error que recibirías en otro caso. Un intento idéntico a uno ya realizado también se omite.
 
-**Registros y facturación.** Cada intento es una solicitud independiente con su propio registro de uso, facturada como si las alternativas no existieran. El campo `model` de la respuesta nombra el modelo que respondió, y su traza de enrutamiento enumera el ID de la solicitud principal, el orden de las alternativas y cada intento anterior.
+**Registros y facturación.** Cada intento es una solicitud independiente con su propio registro de uso, facturada como si las alternativas no existieran. Un intento que falla no cuesta nada, así que solo pagas el intento que responde, al precio del modelo y el proveedor que lo atendieron. El campo `model` de la respuesta nombra el modelo que respondió, y su traza de enrutamiento enumera el ID de la solicitud principal, el orden de las alternativas y cada intento anterior.
 
 **Streaming, vídeo y música.** Un stream solo recurre a una alternativa antes de su primer byte; después, los errores llegan dentro del stream. El vídeo y la música solo recurren a una alternativa mientras se envía el trabajo.
 
@@ -130,6 +130,15 @@ Esto desactiva la alternativa entre proveedores para la solicitud. Los sufijos s
 | [Enrutamiento regional](./regional-routing) | Solicitud o espacio de trabajo | Mantiene la ejecución o los datos en una región. |
 | Rutas dinámicas | **Ajustes -> Enrutamiento** | Reglas por clave: consulta más abajo. |
 | Alternativa de BYOK | **Ajustes -> Trae tu propia clave** | Si una solicitud BYOK fallida puede reintentarse con créditos de Phaseo. |
+
+<span id="require-trusted-execution"></span>
+### Exige ejecución de confianza
+
+Establece `provider.require_trusted_execution` en `true` para que una solicitud se ejecute solo en rutas de proveedor que funcionan dentro de un entorno de ejecución de confianza con atestación por hardware (TEE), como las rutas con cifrado de extremo a extremo de Venice. Se acepta `tee: true` como forma abreviada.
+
+Cada ruta que lista `GET /v1/models/{author}/{slug}/endpoints` tiene un campo `trusted_execution` que indica si cumple el requisito. Si ninguna ruta del modelo lo cumple, la solicitud falla con `403 trusted_execution_unavailable` antes de llamar a ningún proveedor, con el motivo `no_trusted_execution_provider` y `unmet_requirements.trusted_execution: true`. Las respuestas a estas solicitudes nunca se guardan en la caché de respuestas.
+
+Para exigirlo en todas las solicitudes de una clave de API, establece `requireTrustedExecution: true` en una acción de una ruta dinámica asociada a esa clave, con la API `/v1/routing/dynamic-routes`. Una solicitud no puede desactivarlo.
 
 <span id="attach-routing-rules-to-api-keys"></span>
 ### Vincula reglas de enrutamiento a claves de API

@@ -10,6 +10,11 @@ export type AgentCallbacks = {
 	threads?: ThreadTools;
 	onDelta: (id: string, text: string) => void;
 	onSession: (id: string) => void;
+	/**
+	 * The saved native session is gone, or was never written: the next turn starts fresh with the conversation as context.
+	 * Returns the files a fresh session gets, the same as a handoff: every attachment in the conversation.
+	 */
+	onSessionReset?: () => Promise<AttachmentContent[]>;
 	onModels?: (models: ModelOption[]) => void;
 	onModes?: (modes: ModelOption[]) => void;
 	onTerminalAuth?: (args: string[], env: Record<string, string>, title: string, signal: AbortSignal) => Promise<void>;

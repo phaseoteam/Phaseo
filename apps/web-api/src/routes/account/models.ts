@@ -3,12 +3,15 @@ import { catalogRegistries, registrySchema } from "./catalogRegistries";
 import { Hono } from "hono";
 import { PUBLIC_MODEL_CATALOGUE_CACHE_TAGS } from "@/cache/catalogue";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
 import { purgeWorkerCacheTags } from "@/http/invalidation";
 import { fetchModelPricingSources } from "@/models/pricing";
+import { MODEL_LINK_KINDS } from "@/models/modelLinkKinds";
 import { z } from "zod";
+import { discordBody, fetchModelCards, phaseoModelCardUrls } from "@phaseo/model-announcement-cards";
 
 const CANONICAL_SERVICE_TIERS = ["standard", "priority", "batch", "flex"] as const;
 
@@ -72,7 +75,7 @@ const modelGraphSchema = z.object({
 	input_types: z.string().nullable().optional(), output_types: z.string().nullable().optional(), previous_model_id: z.string().nullable().optional(), family_id: z.string().nullable().optional(),
 	replacement_model_id: z.string().nullable().optional(),
 	model_details: z.array(z.object({ detail_name: z.string().trim().min(1), detail_value: z.unknown() })).optional(),
-	links: z.array(z.object({ platform: z.string().optional(), kind: z.string().optional(), title: z.string().optional(), url: z.url() })).optional(),
+	links: z.array(z.object({ platform: z.string().optional(), kind: z.enum(MODEL_LINK_KINDS), title: z.string().trim().min(1), url: z.url() })).optional(),
 	benchmark_results: z.array(z.record(z.string(), z.unknown())).optional(), subscription_plan_models: z.array(z.record(z.string(), z.unknown())).optional(),
 	provider_models: z.array(z.record(z.string(), z.unknown())).optional(), provider_capabilities: z.array(z.record(z.string(), z.unknown())).optional(),
 }).passthrough();
@@ -185,10 +188,15 @@ async function sendModelAnnouncementWebhook(
 			},
 		}
 		: parsedPayload;
+	const urls = phaseoModelCardUrls(parsedPayload.embeds);
+	const images = await fetchModelCards(urls);
+	if (urls.some(url => !images.has(url))) throw new Error("OG image not ready; retry the announcement when the card is available");
+	const body = discordBody(payloadWithDefaultRole, images);
 	const response = await fetch(resolveModelAnnouncementWebhookUrl(env, webhookUrl), {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payloadWithDefaultRole),
+		headers: typeof body === "string" ? { "Content-Type": "application/json" } : undefined,
+		body,
+		signal: AbortSignal.timeout(30_000),
 	});
 	if (!response.ok) {
 		const body = await response.text().catch(() => "");
@@ -245,7 +253,7 @@ async function requireAdmin(request: Request, env: Env) {
 	if (!user) return null;
 	const client = getDataClient(env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	return !role.error && String(role.data?.role ?? "").toLowerCase() === "admin" ? client : null;
+	return !role.error && await platformAdminAccess(env, user, role.data?.role) ? client : null;
 }
 
 async function requireAdminContext(request: Request, env: Env) {
@@ -253,7 +261,7 @@ async function requireAdminContext(request: Request, env: Env) {
 	if (!user) return { status: 401 as const, context: null };
 	const client = getDataClient(env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") {
+	if (role.error || !(await platformAdminAccess(env, user, role.data?.role))) {
 		return { status: 403 as const, context: null };
 	}
 	return { status: 200 as const, context: { user, client } };
@@ -645,7 +653,7 @@ accountModelsRouter.get("/:modelId/source", async (c) => {
 		const modelId = alias.data?.model_slug ?? requestedModelId;
 		const [model, links, details, notice, aliases, successors, history, pricingSource, plans, benchmarks, rowHistory] = await Promise.all([
 			client.from("v2_models").select("*,lab:v2_labs(*)").eq("model_slug", modelId).maybeSingle(),
-			client.from("v2_model_links").select("link_kind,title,url,metadata").eq("model_slug", modelId),
+			client.from("v2_model_links").select("link_kind,title,url,sort_order,metadata").eq("model_slug", modelId).order("sort_order").order("title"),
 			client.from("v2_model_details").select("detail_name,detail_value,detail_order").eq("model_slug", modelId).order("detail_order"),
 			client.from("v2_model_page_notices").select("tone,markdown").eq("model_slug", modelId).maybeSingle(),
 			client.from("v2_model_aliases").select("alias_slug,alias_type,enabled,effective_from,effective_to,metadata").eq("model_slug", modelId).order("alias_slug"),

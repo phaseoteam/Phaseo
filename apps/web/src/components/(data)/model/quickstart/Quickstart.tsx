@@ -17,6 +17,7 @@ import { capabilityToEndpoints } from "@/lib/config/capabilityToEndpoints";
 import { resolveGatewayPath } from "./endpoint-paths";
 import { EndpointRoutesTable } from "./EndpointRoutesTable";
 import { QuickstartUsageSection } from "./QuickstartUsageSection";
+import { AgentPromptPanel } from "./AgentPromptPanel";
 import { buildJavaSdkQuickstart } from "./javaSdkQuickstart";
 import { buildEndpointRoutes, getSupportedEndpointOptions } from "./endpointRoutes";
 import {
@@ -41,6 +42,7 @@ import { captureProductEvent } from "@/lib/productAnalytics";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import { useDisplayPreferences } from "@/components/providers/DisplayPreferencesProvider";
 import type { ByokOnlyProvider } from "./byokOnly";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface QuickstartProps {
 	mode?: "generation" | "model-metadata";
@@ -345,8 +347,12 @@ export default function Quickstart({
 		curl: "curl",
 	}[preferences.codeLanguage];
 	const supportedEndpointOptions = useMemo(
-		() => getSupportedEndpointOptions(supportedEndpoints, endpoint),
-		[supportedEndpoints, endpoint],
+		() => {
+			const options = getSupportedEndpointOptions(supportedEndpoints, endpoint);
+			return /^scaledown\/compress(?:-\d+)?$/i.test(modelId ?? "")
+				? options.filter((option) => option.value !== "messages") : options;
+		},
+		[supportedEndpoints, endpoint, modelId],
 	);
 	const isModelMetadataQuickstart = mode === "model-metadata" || supportedEndpointOptions.length === 0;
 
@@ -728,16 +734,13 @@ curl --get ${endpointUrl} \\
   -H "Authorization: Bearer $PHASEO_API_KEY" \\
   --data-urlencode "model_id=${modelIdentifierInCode}" \\
   --data-urlencode "availability=all"`
-		: `# 1) Set your key
-export PHASEO_API_KEY="phaseo_v1_sk_..."
+		: `${batchEnabled ? `${batchLineCommentPy}
 
-${batchEnabled ? `${batchLineCommentPy}
-
-` : ""}# 2) ${curlCommandLabel}
+` : ""}# ${curlCommandLabel}
 curl ${curlFlags} ${endpointUrl} \\
 -H "Authorization: Bearer $PHASEO_API_KEY" \\
 -H "Content-Type: application/json" \\
--d '${activePayloadJson}'`;
+-d '${activePayloadJson.replaceAll("'", "\\u0027")}'`;
 
 	const normalizedEndpoint = normalizeEndpointValue(quickstartEndpoint);
 	const openaiMethod = OPENAI_METHODS[normalizedEndpoint];
@@ -1860,6 +1863,21 @@ console.log(response);`
 				</header>
 			) : null}
 			<div className="space-y-4">
+				{isModelMetadataQuickstart ? null : (
+					<>
+						<AgentPromptPanel
+							modelId={modelIdentifierInCode}
+							endpointPath={endpointPath}
+							serviceTier={shouldIncludeServiceTier ? selectedServiceTier : null}
+							providerSort={routingPreference?.routingMode ?? null}
+							byokProviders={byokOnlyProviders}
+							analyticsModelId={analyticsModelId}
+						/>
+						<p className="border-t border-border/70 pt-4 text-sm font-medium text-muted-foreground">
+							{t("manualSetup")}
+						</p>
+					</>
+				)}
 				<div className="space-y-3">
 					<div className="flex items-center gap-3">
 						<Badge
@@ -1910,9 +1928,7 @@ console.log(response);`
 								size="sm"
 								className="h-8 shrink-0 gap-1.5 rounded-md border-white/15 bg-white/5 px-3 text-xs text-zinc-200 hover:bg-white/10 hover:text-white"
 								onClick={async () => {
-									await navigator.clipboard.writeText(
-										"export PHASEO_API_KEY=your_key_here",
-									);
+									if (!(await writeClipboardText("export PHASEO_API_KEY=your_key_here"))) return;
 									setApiKeyCommandCopied(true);
 									captureProductEvent("quickstart_code_copied", {
 										code_kind: "api_key_environment",

@@ -121,7 +121,7 @@ Events use allowlisted JSON and the standard Loki `service_name` resource label.
 
 ## Alerts and uptime
 
-Five enabled production rules cover actionable gateway failures (>5%, at least 20 requests in ten minutes), missing scheduler telemetry, job exceptions, settlement failures and web errors. Staging rules remain paused. Quiet request traffic is healthy; a missing heartbeat is separate. Query failures use Grafana's Error state.
+Five enabled production rules cover actionable gateway failures (>5%, at least 20 requests in ten minutes), missing scheduler telemetry, job exceptions, settlement failures and web errors. Web failures require at least five API 5xx responses and a 1% API failure rate in the preceding five minutes, or five captured website exceptions in that window, continuously for five minutes. Individual errors remain visible on dashboards. The rolling count is not a count of distinct affected users. Staging rules remain paused. Quiet request traffic is healthy; a missing heartbeat is separate. Query failures use Grafana's Error state.
 
 Once telemetry and notification routing are verified, configure **Alerting > Contact points** and its notification policy, then unpause the desired rules. Provisioning does not create contacts or send messages. `--apply --enable-alerts` explicitly activates owned rules; applying without that flag pauses them again.
 
@@ -129,7 +129,7 @@ Independent uptime checks are optional and not installed. Two HTTP checks (homep
 
 ## Private source maps
 
-Production web CI can upload hidden browser/server source maps to PostHog EU project 81404. Set the GitHub Actions secret `POSTHOG_CLI_API_KEY` to a personal API key with `error_tracking:write` and `organization:read` scopes. The pinned [official upload action](https://posthog.com/docs/error-tracking/upload-source-maps/github-actions) injects matching bundle identifiers and uploads the exact files that are deployed, with `phaseo-web` and the commit SHA as their release. The upload credential is withheld from Vite. Upload failure blocks deployment; cleanup removes public map files even after failure. Without the secret, CI reports uploads disabled and builds without maps. Verify a post-deploy error resolves to original source before relying on symbolication. Desktop/mobile source-map uploads and native crashes remain separate work.
+Production web CI can upload hidden browser/server source maps to PostHog EU project 81404. The upload signs in with the deploy job's GitHub OIDC token (`id-token: write`), so no PostHog key is stored; PostHog trusts pushes to `main` of this repository for `error_tracking:write` (set up once with `hog ci setup`). Uploads run when the repository variable `POSTHOG_SOURCE_MAPS_ENABLED` is `true`. The pinned [official upload action](https://posthog.com/docs/error-tracking/upload-source-maps/github-actions) injects matching bundle identifiers and uploads the exact files that are deployed, with `phaseo-web` and the commit SHA as their release. No upload credential reaches Vite. Upload failure blocks deployment; cleanup removes public map files even after failure. Without the variable, CI reports uploads disabled and builds without maps. Verify a post-deploy error resolves to original source before relying on symbolication. Desktop/mobile source-map uploads and native crashes remain separate work.
 
 For Grafana browser symbolication, optionally configure `FARO_SOURCEMAP_ENDPOINT`, `FARO_SOURCEMAP_APP_ID`, `FARO_SOURCEMAP_STACK_ID`, `FARO_SOURCEMAP_API_KEY` and a unique `PUBLIC_RELEASE`, then run:
 

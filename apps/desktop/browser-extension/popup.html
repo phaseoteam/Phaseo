@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phaseo</title>
+<style>
+	:root { color-scheme: light dark; --bg: #ffffff; --fg: #18181b; --muted: #71717a; --border: #e4e4e7; --accent: #18181b; --accent-fg: #fafafa; --warn: #b45309; }
+	@media (prefers-color-scheme: dark) { :root { --bg: #18181b; --fg: #fafafa; --muted: #a1a1aa; --border: #3f3f46; --accent: #fafafa; --accent-fg: #18181b; --warn: #fbbf24; } }
+	body { margin: 0; width: 300px; font: 13px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+	main { padding: 14px; display: grid; gap: 12px; }
+	h1 { font-size: 14px; margin: 0; display: flex; align-items: center; gap: 8px; }
+	h1 img { width: 18px; height: 18px; }
+	.status { color: var(--muted); }
+	.status strong { color: var(--fg); font-weight: 600; }
+	.wait { border: 1px solid var(--border); border-radius: 6px; padding: 10px; display: grid; gap: 8px; }
+	.wait p { margin: 0; } .wait .label { color: var(--warn); font-weight: 600; }
+	.row { display: flex; gap: 8px; }
+	button, input { font: inherit; border-radius: 6px; border: 1px solid var(--border); padding: 6px 10px; background: transparent; color: inherit; }
+	button { cursor: pointer; } button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+	button:disabled { opacity: .5; cursor: default; }
+	input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .08em; }
+	.error { color: #dc2626; margin: 0; }
+	.hint { color: var(--muted); margin: 0; font-size: 12px; }
+	.trail { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
+	.trail li { display: flex; gap: 8px; font-size: 12px; } .trail time { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+	.trail-title { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+	[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+	<h1><img src="icon.png" alt="">Phaseo</h1>
+	<p class="status" id="status">Checking…</p>
+	<section id="handoff" class="wait" hidden>
+		<p class="label">Phaseo needs you in this tab</p>
+		<p id="reason"></p>
+		<div class="row"><button id="stop">Stop agent</button><button id="continue" class="primary">Continue</button></div>
+	</section>
+	<section id="tab" hidden>
+		<div class="row"><button id="lend" class="primary">Lend this tab to Phaseo</button><button id="takeBack" hidden>Take this tab back</button></div>
+		<p class="hint" id="tabHint"></p>
+	</section>
+	<section id="trailSection" hidden>
+		<p class="trail-title">What agents did in this tab</p>
+		<ol class="trail" id="trail"></ol>
+	</section>
+	<section id="pair" hidden>
+		<p class="hint">In Phaseo, open Settings → Browser and choose Pair a browser, then enter the code.</p>
+		<form id="pairForm" class="row"><input id="code" placeholder="ABCDE-12345" autocomplete="off" spellcheck="false" maxlength="16" aria-label="Pairing code"><button class="primary" type="submit">Pair</button></form>
+	</section>
+	<p class="error" id="error" hidden></p>
+	<div class="row" id="footer" hidden><button id="reconnect">Reconnect</button><button id="unpair">Unpair</button></div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

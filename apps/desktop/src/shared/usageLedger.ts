@@ -35,7 +35,8 @@ export type UsageCost = {
 export const noCost = (): UsageCost => ({ tokens: 0, costNanos: 0, chargedNanos: 0, estimateNanos: 0, unpricedTokens: 0 });
 
 /** A transcript folder the Usage page reads, with how many files from the last 90 days it holds. */
-export type UsageFolder = { harness: "claude" | "codex"; directory: string; added?: boolean; files: number };
+/** needsUsageAccess: the agent's usage access isn't allowed, so the folder isn't read (files is 0). */
+export type UsageFolder = { harness: "claude" | "codex"; directory: string; added?: boolean; files: number; needsUsageAccess?: true };
 
 /** Today, or the last 7, 30 or 90 days counting today. */
 export type UsagePeriod = "today" | "7d" | "30d" | "90d";

@@ -22,6 +22,8 @@ export function guardrailRow(payload: GuardrailPayload, includeName = true): Rec
 		["privacyEnableFreeMayPublishPrompts", "privacy_enable_free_may_publish_prompts"],
 		["privacyEnableInputOutputLogging", "privacy_enable_input_output_logging"],
 		["privacyZdrOnly", "privacy_zdr_only"],
+		["privacyEnableSafetyRetention", "privacy_enable_safety_retention"],
+		["privacyZdrAllowSafetyRetention", "privacy_zdr_allow_safety_retention"],
 		["providerRestrictionMode", "provider_restriction_mode"],
 		["providerRestrictionProviderIds", "provider_restriction_provider_ids"],
 		["providerRestrictionEnforceAllowed", "provider_restriction_enforce_allowed"],
@@ -79,6 +81,8 @@ const WORKSPACE_BASELINE_COLUMNS = [
 	"privacy_enable_free_may_publish_prompts",
 	"privacy_enable_input_output_logging",
 	"privacy_zdr_only",
+	"privacy_enable_safety_retention",
+	"privacy_zdr_allow_safety_retention",
 	"provider_restriction_mode",
 	"provider_restriction_provider_ids",
 	"provider_restriction_enforce_allowed",
@@ -181,6 +185,7 @@ export function inferGuardrailKind(payload: GuardrailPayload): "access" | "safet
 		|| payload.privacyEnableFreeMayPublishPrompts === false
 		|| payload.privacyEnableInputOutputLogging === false
 		|| payload.privacyZdrOnly === true
+		|| payload.privacyEnableSafetyRetention === false
 		|| restricted(payload.providerRestrictionMode)
 		|| payload.providerRestrictionEnforceAllowed === true
 		|| restricted(payload.modelRestrictionMode);

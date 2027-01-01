@@ -1,0 +1,6 @@
+---
+title: "文字起こしモデルを取得"
+openapi: "/ja/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models/{author}/{slug}"
+---
+
+`POST /v1/audio/transcriptions`が提供する形で1つのモデルを返します。PhaseoのモデルIDまたはエイリアスを指定します。レスポンスには常にPhaseoのモデルIDが含まれます。このAPIで提供されていないモデルは`404`を返します。

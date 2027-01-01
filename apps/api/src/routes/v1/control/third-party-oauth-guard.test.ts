@@ -68,7 +68,8 @@ vi.mock("@/runtime/env", async (importOriginal) => ({
 	}),
 }));
 
-vi.mock("@/pipeline/before/guards", () => ({
+vi.mock("@/pipeline/before/guards", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/pipeline/before/guards")>()),
 	guardManagementAuth: vi.fn(async () => ({ ok: true, value: state.auth })),
 }));
 
@@ -93,7 +94,7 @@ const ALLOWED = {
 	"a dashboard session": caller({ authMethod: "oauth", apiKeyRef: "dashboard" }),
 	"a management key": caller({ authMethod: "api_key", apiKeyRef: "mk_terraform" }),
 };
-// Their client IDs are public, so anyone can start their sign-in; they get no exemption.
+// Native clients may manage API keys under normal role and scope checks (keys.management.test.ts).
 const PUBLIC_NATIVE = {
 	"the Phaseo CLI": caller({ authMethod: "oauth", oauthClientId: "phaseo_cli", apiKeyRef: "oauth_phaseo_cli" }),
 	"the legacy CLI client": caller({ authMethod: "oauth", oauthClientId: "aistats_cli", apiKeyRef: "oauth_aistats_cli" }),
@@ -122,7 +123,7 @@ const loaders: Record<string, () => Promise<{ request: (input: string, init?: Re
 
 const POLICY = "00000000-0000-4000-8000-000000000001";
 const BLOCK = "00000000-0000-4000-8000-000000000002";
-const CASES: Case[] = [
+const THIRD_PARTY_ONLY: Case[] = [
 	// API keys: an app may only rename or delete them.
 	{ route: "keys", method: "POST", path: "/", body: { name: "Unlimited" }, refusal: "can't create API keys" },
 	{ route: "keys", method: "POST", path: "/hash_1/rotate", refusal: "can't rotate or replace API keys" },
@@ -131,6 +132,8 @@ const CASES: Case[] = [
 		{ disabled: false }, { disabled: true }, { expires_at: "2099-01-01T00:00:00.000Z" }, { expires_at: null },
 		{ department_id: null }, { ip_allowlist: [] },
 	].map((body) => ({ route: "keys", method: "PATCH", path: "/hash_1", body, refusal: "can only rename API keys" })),
+];
+const ALSO_BLOCKED_FOR_NATIVE: Case[] = [
 	// Management keys: one with keys:write mints API keys with no limit.
 	{ route: "management-keys", method: "POST", path: "/", body: { name: "Escape hatch", scopes: ["keys:write"] }, refusal: "can't create management keys" },
 	...[{ scopes: ["keys:write"] }, { template: "read-write" }, { paused: false }, { monthlyCostNanos: 0 }, { softBlocked: false }, { expires_at: null }]
@@ -188,6 +191,8 @@ const CASES: Case[] = [
 		{ routing_mode: "price", model_successor_price_policy: "limit" },
 	].map((body) => ({ route: "settings", method: "PATCH", path: "/", body, refusal: "can't change the successor price policy or BYOK fallback to credits" })),
 ];
+
+const CASES = [...THIRD_PARTY_ONLY, ...ALSO_BLOCKED_FOR_NATIVE];
 
 async function send(testCase: Case, headers: Record<string, string> = {}): Promise<{ status: number; body: Record<string, unknown> | null }> {
 	const routes = await loaders[testCase.route]();
@@ -259,9 +264,19 @@ describe("apps that use Sign in with Phaseo can't create or reshape what spends 
 		}
 	});
 
+	it.each(Object.entries(PUBLIC_NATIVE))("requires API key permissions from %s", async (_name, auth) => {
+		state.auth = { ...auth, scopes: [], oauthScopes: [] };
+		for (const testCase of THIRD_PARTY_ONLY) {
+			const { status, body } = await send(testCase);
+			expect(status, label(testCase)).toBe(403);
+			expect(body, label(testCase)).toMatchObject({ error: "insufficient_scope" });
+			expect(state.writes, label(testCase)).toEqual([]);
+		}
+	});
+
 	it.each(Object.entries(PUBLIC_NATIVE))("refuses %s and points to the dashboard or a management key", async (_name, auth) => {
 		expect(isPublicNativeOAuthClient(auth as any)).toBe(true);
-		for (const testCase of CASES) {
+		for (const testCase of ALSO_BLOCKED_FOR_NATIVE) {
 			state.writes.length = 0;
 			state.auth = auth;
 			const { status, body } = await send(testCase);

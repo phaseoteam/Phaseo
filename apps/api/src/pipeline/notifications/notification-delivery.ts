@@ -31,19 +31,10 @@ export function shouldNotifyModelDeprecation(model: { status?: unknown; deprecat
 }
 
 type EventRow = { id: string; kind: string; subject: string | null; workspace_id: string; payload: Record<string, unknown> | null; created_at: string };
+type RoutingEvent = Pick<EventRow, "id" | "kind" | "workspace_id"> & { destination_id: unknown };
 type DestinationRow = { id: string; workspace_id: string; name: string; type: string; target_ciphertext: string; target_iv: string; target_key_version: string; status: string; is_ephemeral?: boolean; signing_secret_ciphertext?: string | null; signing_secret_iv?: string | null; signing_secret_key_version?: string | null };
 const DESTINATION_COLUMNS = "id,workspace_id,name,type,target_ciphertext,target_iv,target_key_version,status,is_ephemeral,signing_secret_ciphertext,signing_secret_iv,signing_secret_key_version";
 type ClaimedAttemptRow = { id: string; event_id: string; destination_id: string; attempts: number; claim_token: string };
-
-export async function forEachPage<T>(pageSize: number, fetchPage: (from: number, to: number) => Promise<T[]>, visit: (row: T) => Promise<void>): Promise<number> {
-	let count = 0;
-	for (let from = 0; ; from += pageSize) {
-		const rows = await fetchPage(from, from + pageSize - 1);
-		for (const row of rows) await visit(row);
-		count += rows.length;
-		if (rows.length < pageSize) return count;
-	}
-}
 
 function rateLimitThrottledMessage(payload: Record<string, unknown>): string {
 	const total = Number(payload.throttled_requests ?? 0);
@@ -82,12 +73,11 @@ export function eventContent(event: EventRow) {
 		return { title: content.title, message: content.message, settingsUrl: content.settingsUrl };
 	}
 	const payload = event.payload ?? {};
-	const title = String(payload.title ?? event.subject ?? ({ low_balance: "Low balance alert", auto_top_up_failed: "Auto Top-Up failed", payment_method_expiring: "Payment method expiring soon", model_deprecation: "Model deprecation alert", rate_limit_throttled: "Rate limit alert", broadcast_destination_failing: "Broadcast destination failing", spend_alert: "Spend alert", spend_blocked: payload.state === "lifted" ? "Spend block lifted" : "Requests blocked by a spend rule", spend_report: "Spend report", notification_test: "Phaseo test notification" } as Record<string, string>)[event.kind] ?? "Phaseo notification");
+	const title = String(payload.title ?? event.subject ?? ({ low_balance: "Low balance alert", auto_top_up_failed: "Auto Top-Up failed", payment_method_expiring: "Payment method expiring soon", rate_limit_throttled: "Rate limit alert", broadcast_destination_failing: "Broadcast destination failing", spend_alert: "Spend alert", spend_blocked: payload.state === "lifted" ? "Spend block lifted" : "Requests blocked by a spend rule", spend_report: "Spend report", notification_test: "Phaseo test notification" } as Record<string, string>)[event.kind] ?? "Phaseo notification");
 	let message = String(payload.message ?? "");
 	if (!message && event.kind === "low_balance") message = `Your workspace balance is $${Number(payload.balance_usd ?? 0).toFixed(2)}, at or below the configured $${Number(payload.threshold_usd ?? 0).toFixed(2)} threshold.`;
 	if (!message && event.kind === "auto_top_up_failed") message = String(payload.reason ?? "Phaseo could not automatically add credits to your workspace.");
 	if (!message && event.kind === "payment_method_expiring") message = `The ${String(payload.brand ?? "card")} ending in ${String(payload.last4 ?? "unknown")} expires ${String(payload.expiry ?? "soon")}.`;
-	if (!message && event.kind === "model_deprecation") message = `${String(payload.model_name ?? payload.model_id ?? "A model used by your workspace")} has been deprecated${payload.retirement_date ? ` and is scheduled to retire on ${String(payload.retirement_date)}` : ""}.`;
 	if (!message && event.kind === "rate_limit_throttled") message = rateLimitThrottledMessage(payload);
 	// Spend rule events carry their rendered text in payload.message; these are fallbacks only.
 	if (!message && event.kind === "spend_alert") { const name = String(payload.rule_name ?? "").trim(); message = name ? `Spend rule "${name}" crossed a threshold.` : "A spend rule in your workspace crossed a threshold."; }
@@ -265,11 +255,13 @@ export async function runNotificationDeliveryJob(limit = 25): Promise<{ queued: 
 	// Only events without a routing snapshot are read. Routing an event removes it from that set,
 	// so each pass reads from the start rather than paging by offset.
 	for (let pass = 0; pass < MAX_ROUTING_PASSES; pass += 1) {
-		const eventsResult = await supabase.from("email_outbox").select("id,kind,subject,workspace_id,payload,created_at,notification_routed_events(event_id)").in("kind", DELIVERABLE_KINDS).not("workspace_id", "is", null).gte("created_at", since).is("notification_routed_events", null).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(EVENT_PAGE_SIZE);
+		const eventsResult = await supabase.from("email_outbox")
+			.select("id,kind,workspace_id,destination_id:payload->destination_id,notification_routed_events(event_id)")
+			.in("kind", DELIVERABLE_KINDS).not("workspace_id", "is", null).gte("created_at", since).is("notification_routed_events", null).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(EVENT_PAGE_SIZE);
 		if (eventsResult.error) throw new Error(`notification_events_fetch_failed:${eventsResult.error.message}`);
-		const events = (eventsResult.data ?? []) as unknown as EventRow[];
+		const events = (eventsResult.data ?? []) as unknown as RoutingEvent[];
 		for (const event of events) {
-			const requestedDestinationId = event.kind === "notification_test" && typeof event.payload?.destination_id === "string" ? event.payload.destination_id : null;
+			const requestedDestinationId = event.kind === "notification_test" && typeof event.destination_id === "string" ? event.destination_id : null;
 			const snapshot = await supabase.rpc("enqueue_notification_event_deliveries", { p_event_id: event.id, p_workspace_id: event.workspace_id, p_event_kind: event.kind, p_requested_destination_id: requestedDestinationId });
 			if (snapshot.error) throw new Error(`notification_attempts_enqueue_failed:${snapshot.error.message}`);
 			queued += Number(snapshot.data ?? 0);

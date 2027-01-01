@@ -36,6 +36,11 @@ export function validTokenMix(tokens: unknown): tokens is NonNullable<HealthObse
 }
 
 export type HealthEvidence = ProviderHealth & {
+    fastTps?: number;
+    fastTpsWeight?: number;
+    fastLatency?: WeightedMean;
+    longLatency?: WeightedMean;
+    longTps?: WeightedMean;
     observations: number;
     probeOk: number;
     probeFail: number;
@@ -53,6 +58,18 @@ export type HealthSnapshot = {
     providers: Record<string, HealthEvidence>;
 };
 export type HealthReceipt = { health: HealthEvidence; version: number };
+
+type WeightedMean = { value: number; weight: number };
+
+// Keep each horizon anchored to the most recent measurement of this metric.
+// A late completion contributes proportionally less than an on-time one.
+function updateMean(previous: WeightedMean | undefined, sample: number, last: number, observed: number, tau: number): WeightedMean | undefined {
+    const at = Math.max(last, observed);
+    const prior = (previous?.weight ?? 0) * Math.exp((last - at) / tau);
+    const weight = Math.exp((observed - at) / tau);
+    if (!weight) return previous;
+    return { value: ((previous?.value ?? 0) * prior + sample * weight) / (prior + weight), weight: prior + weight };
+}
 
 export function emptyHealth(endpoint: Endpoint, model: string, provider: string): HealthEvidence {
     return {
@@ -101,6 +118,8 @@ export function reduceHealth(previous: HealthEvidence | undefined, event: Health
         const weight = Math.exp(-(at - event.observedAt) / 60_000);
         const blend = (value: number, sample: number) => value + (sample - value) * weight / (oldWeight + weight);
         h.lat_ewma_60s = blend(h.lat_ewma_60s, event.latencyMs);
+        h.fastLatency = updateMean(h.fastLatency, event.latencyMs, last, event.observedAt, 10_000);
+        h.longLatency = updateMean(h.longLatency, event.latencyMs, last, event.observedAt, 600_000);
         // Keep distinct latency horizons; simultaneous successes still contribute.
         const elapsed = Math.max(1, event.observedAt - last);
         const blendTime = (value: number, tau: number) => !last ? event.latencyMs : value + (event.latencyMs - value) * (1 - Math.exp(-elapsed / tau));
@@ -109,7 +128,15 @@ export function reduceHealth(previous: HealthEvidence | undefined, event: Health
             h.lat_ewma_300s = blendTime(h.lat_ewma_300s, 300_000);
         }
         if (event.tps !== null) {
+            h.longTps = updateMean(h.longTps, event.tps, h.lastTpsAt, event.observedAt, 600_000);
             const tpsAt = Math.max(h.lastTpsAt, event.observedAt);
+            // Count simultaneous completions and discount out-of-order samples.
+            const prior = (h.fastTpsWeight ?? 0) * Math.exp(-(tpsAt - h.lastTpsAt) / 10_000);
+            const sample = Math.exp(-(tpsAt - event.observedAt) / 10_000);
+            if (prior + sample > 0) {
+                h.fastTps = ((h.fastTps ?? 0) * prior + event.tps * sample) / (prior + sample);
+                h.fastTpsWeight = prior + sample;
+            }
             const oldTpsWeight = h.tpsWeight * Math.exp(-(tpsAt - h.lastTpsAt) / 60_000);
             const tpsWeight = Math.exp(-(tpsAt - event.observedAt) / 60_000);
             h.tp_ewma_60s += (event.tps - h.tp_ewma_60s) * tpsWeight / (oldTpsWeight + tpsWeight);

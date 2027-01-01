@@ -1,7 +1,5 @@
 ---
 title: "提取值"
-badge: "Beta"
-tag: "测试版"
 description: "从文本和图像中提取类型化的值。"
 icon: "list-filter"
 openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml POST /extractions"
@@ -64,7 +62,7 @@ print(result["answers"]["total"]["value"])
 
 数字和时长支持 `integer` 和 `decimals`（0–6）。时长接受 `seconds`、`minutes`、`hours`、`days`、`weeks`、`months` 或 `years`。如果解释不完整的日期取决于某个特定年份，请设置 `reference_date`。
 
-图像输入使用 `{ content_type, base64 }` 对象：最多四张 PNG/JPEG/WebP 图像，解码后每张不超过 4 MiB，合计不超过 8 MiB。请求大小上限为 16 MiB。不支持远程 URL、PDF、音频、视频、估算、预测和流式传输。
+图像输入使用 `{ content_type, base64 }` 对象：最多四张 PNG/JPEG/WebP 图像，解码后每张不超过 4 MiB，合计不超过 8 MiB。PDF 放在 `documents` 中，使用 `{ content_type: "application/pdf", base64 }` 对象，每个不超过 4 MiB。图像和渲染后的 PDF 页面合计不得超过四个，图像和 PDF 共享 8 MiB 的上限。加密的 PDF 会被拒绝。请求大小上限为 16 MiB。不支持远程 URL、音频、视频、估算、预测和流式传输。
 
 ## 读取答案
 
@@ -72,4 +70,4 @@ print(result["answers"]["total"]["value"])
 
 `truncated: true` 表示提供商没有处理全部源输入。在依赖结果的完整性之前，请先审核，或重新提交更短的输入。不会公开文本偏移量和原始猜测。复杂的算术运算应在应用代码中完成。
 
-用量报告会汇总各轮提供商处理的 `input_tokens`。输出 token 为零。请使用 Gateway 返回的价格，而不要根据源文本长度估算费用，或将用量乘以字段数量。
+用量报告会汇总各轮提供商处理的 `input_tokens`。输出 token 会被报告，但不计费。请使用 Gateway 返回的价格，而不要根据源文本长度估算费用，或将用量乘以字段数量。

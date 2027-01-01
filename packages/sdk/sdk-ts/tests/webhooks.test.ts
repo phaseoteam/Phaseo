@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { computeAsyncWebhookSignature, verifyAsyncWebhookSignature } from "../src/index.js";
 
@@ -12,6 +13,12 @@ describe("async webhook signature helpers", () => {
       id: "batch_123",
       status: "completed",
     },
+  });
+
+  test.each(["", "こんにちは 🌍", "x".repeat(256 * 1024)])("signs the exact timestamp and body (#%#)", (text) => {
+    const expected = createHmac("sha256", secret).update(`${timestamp}.${text}`).digest("hex");
+    expect(computeAsyncWebhookSignature(secret, timestamp, text)).toBe(expected);
+    expect(computeAsyncWebhookSignature(secret, timestamp, new TextEncoder().encode(text))).toBe(expected);
   });
 
   test("verifies a valid Phaseo async webhook signature", () => {

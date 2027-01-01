@@ -17,7 +17,7 @@ export type LiveAnswer = {
 type Entry = { value: LiveAnswer | null; listeners: Set<() => void> };
 const entries = new Map<string, Entry>();
 
-/** Bumped when an answer starts or ends streaming, finishes a chunk, or changes phase. */
+/** Lists depend on finished chunks. The live row subscribes directly to text and phase changes. */
 export const liveShapes = createStore(0);
 
 function entry(id: string) {
@@ -39,7 +39,7 @@ export function setLive(id: string, value: LiveAnswer | null) {
   current.value = value;
   for (const listener of current.listeners) listener();
   if (!value && !current.listeners.size) entries.delete(id);
-  if (!before || !value || before.boundaries.length !== value.boundaries.length || before.phase !== value.phase) liveShapes.set((version) => version + 1);
+  if ((before?.boundaries.length ?? 0) !== (value?.boundaries.length ?? 0)) liveShapes.set((version) => version + 1);
 }
 
 function subscribe(id: string, listener: () => void) {

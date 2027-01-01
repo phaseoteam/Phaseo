@@ -1,11 +1,15 @@
+import { FAKE_PROVIDER_ID } from "./playground/provider-options";
 import { chatLocalStorage } from "@/lib/chat/userStorage";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
 import { localizedWorkspacePolicyReason } from "@/i18n/workspace-policy-messages";
+import { hiddenModelsMatching, MODEL_ACCESS_RULES_HREF } from "@/lib/chat/modelAccess";
+import { useChatModelAccess } from "@/components/(chat)/ChatModelAccessContext";
 
 import {
 	useCallback,
 	useEffect,
+	useId,
 	useMemo,
 	useRef,
 	useState,
@@ -29,6 +33,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,7 +75,9 @@ import { sdkRequestFromTextThread } from "@/components/(chat)/chatSdkRequest";
 import { ChatShortcutReference } from "@/components/(chat)/ChatShortcutReference";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import {
-	getVirtualizedModelCatalogItemId,
+	getNextVirtualizedModelCatalogItemKey,
+	keepSearchTextKeys,
+	useVirtualizedModelCatalogInput,
 	VirtualizedModelCatalog,
 	type VirtualizedModelCatalogSection,
 } from "@/components/(chat)/VirtualizedModelCatalog";
@@ -122,6 +129,7 @@ import {
 	Settings,
 	Settings2,
 	Shield,
+	ShieldCheck,
 	Star,
 	Trash2,
 	X,
@@ -410,6 +418,7 @@ export function ChatHeader({
 		null,
 	);
 	const modelSearchInputRef = useRef<HTMLInputElement | null>(null);
+	const modelCatalogListboxId = useId();
 	const modelPickerModifierClickRef = useRef<{
 		modelId: string;
 		keepPickerOpen: boolean;
@@ -993,6 +1002,8 @@ export function ChatHeader({
 			":",
 		)[0];
 		const label = modelDisplayNameById?.[modelId]?.trim() || baseLabel;
+		const simulated = (activeThread?.settings.modelOverridesById?.[modelId]?.providerId ??
+			activeThread?.settings.providerId) === FAKE_PROVIDER_ID;
 		const modelEnabled = modelEnabledById?.[modelId] !== false;
 		const canRemoveModel = Boolean(onRemoveModel);
 		const canToggleModelEnabled = Boolean(onUpdateModelSettingsForModel);
@@ -1029,6 +1040,7 @@ export function ChatHeader({
 								className="shrink-0 rounded-none"
 							/>
 							<span className="truncate text-xs">{label}</span>
+							{simulated && <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">Fake Provider</span>}
 						</Button>
 						{canRemoveModel ? (
 							<button
@@ -1256,6 +1268,26 @@ export function ChatHeader({
 		[modelSearchValue],
 	);
 	const hasModelSearchValue = normalizedModelSearchValue.length > 0;
+	// What the header workspace's rules hide from this list (read-only; rules are edited on the settings pages), so a
+	// missing model is explained rather than just absent: a count, or the hidden models a search matches.
+	const modelAccess = useChatModelAccess();
+	const hiddenSearchMatches = useMemo(
+		() => (hasModelSearchValue ? hiddenModelsMatching(modelAccess, modelSearchValue) : []),
+		[hasModelSearchValue, modelAccess, modelSearchValue],
+	);
+	const modelAccessNotice = !modelAccess?.restricted
+		? null
+		: hasModelSearchValue
+			? hiddenSearchMatches.length === 1
+				? tModelPicker("hiddenModelMatch", { model: hiddenSearchMatches[0]!.name })
+				: hiddenSearchMatches.length > 1
+					? tModelPicker("hiddenModelMatches", { count: hiddenSearchMatches.length })
+					: null
+			: modelAccess.hiddenModelCount > 0
+				? tModelPicker(modelAccess.limitedModelCount > 0 ? "hiddenAndLimitedByRules" : "hiddenByRules", { count: modelAccess.hiddenModelCount, workspace: modelAccess.workspaceName })
+				: modelAccess.limitedModelCount > 0
+					? tModelPicker("limitedByRules", { count: modelAccess.limitedModelCount, workspace: modelAccess.workspaceName })
+					: null;
 	const searchRanking = useMemo(() => {
 		if (!hasModelSearchValue) {
 			return { total: 0, results: [] as Array<{ option: ModelOption; score: number }> };
@@ -1335,7 +1367,7 @@ export function ChatHeader({
 				) : withComingSoonBadge ? (
 					<Badge
 						variant="outline"
-						className="h-4 rounded-full border-dashed px-1.5 text-[10px] font-medium"
+						className="h-4 rounded-[4px] border-dashed px-1.5 text-[10px] font-medium"
 					>
 						{tUi("chatSettings.comingSoon")}
 					</Badge>
@@ -1450,46 +1482,42 @@ export function ChatHeader({
 			)}
 		</>
 	);
+	const setModelCatalogInput = useVirtualizedModelCatalogInput({
+		enabled: modelPickerOpen && !hasModelSearchValue,
+		activeItemKey: resolvedActiveBrowseModelId,
+		listboxId: modelCatalogListboxId,
+	});
+	const setModelSearchInput = useCallback(
+		(input: HTMLInputElement | null) => {
+			modelSearchInputRef.current = input;
+			setModelCatalogInput(input);
+		},
+		[setModelCatalogInput],
+	);
 	const handleModelSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		// Enter and the arrow keys confirm and move between IME candidates (Japanese, Chinese); leave them to the IME.
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+		if (keepSearchTextKeys(event)) return;
 		if (hasModelSearchValue || selectableBrowseModelOptions.length === 0) {
 			return;
 		}
-		const currentIndex = Math.max(
-			0,
-			selectableBrowseModelOptions.findIndex(
-				(option) => option.modelId === resolvedActiveBrowseModelId,
-			),
-		);
-		let nextIndex = currentIndex;
-		switch (event.key) {
-			case "ArrowDown":
-				nextIndex = Math.min(
-					currentIndex + 1,
-					selectableBrowseModelOptions.length - 1,
-				);
-				break;
-			case "ArrowUp":
-				nextIndex = Math.max(currentIndex - 1, 0);
-				break;
-			case "Home":
-				nextIndex = 0;
-				break;
-			case "End":
-				nextIndex = selectableBrowseModelOptions.length - 1;
-				break;
-			case "Enter":
-				if (resolvedActiveBrowseModelId) {
-					event.preventDefault();
-					event.stopPropagation();
-					handleModelSelect(resolvedActiveBrowseModelId);
-				}
-				return;
-			default:
-				return;
+		if (event.key === "Enter") {
+			if (resolvedActiveBrowseModelId) {
+				event.preventDefault();
+				event.stopPropagation();
+				handleModelSelect(resolvedActiveBrowseModelId);
+			}
+			return;
 		}
+		const nextModelId = getNextVirtualizedModelCatalogItemKey(
+			selectableBrowseModelOptions.map((option) => option.modelId),
+			resolvedActiveBrowseModelId,
+			event.key,
+		);
+		if (!nextModelId) return;
 		event.preventDefault();
 		event.stopPropagation();
-		setActiveBrowseModelId(selectableBrowseModelOptions[nextIndex]?.modelId ?? null);
+		setActiveBrowseModelId(nextModelId);
 	};
 
 	return (
@@ -1555,23 +1583,25 @@ export function ChatHeader({
 						title={tChat("selectModel")}
 						className="w-[min(92vw,560px)] max-w-none sm:max-w-none"
 						commandProps={{ shouldFilter: false }}
+						initialFocus={modelSearchInputRef}
 					>
 					<ModelSelectorInput
-							ref={modelSearchInputRef}
+							ref={setModelSearchInput}
 							data-chat-model-selector-search="true"
-							autoFocus
 							placeholder={tUi("accessibility.searchModels")}
 							value={modelSearchValue}
 							onValueChange={setModelSearchValue}
 							onKeyDown={handleModelSearchKeyDown}
-							aria-activedescendant={
-								hasModelSearchValue || !resolvedActiveBrowseModelId
-									? undefined
-									: getVirtualizedModelCatalogItemId(
-											resolvedActiveBrowseModelId,
-										)
-							}
 					/>
+					{modelAccessNotice ? (
+						<p role="note" className="flex items-start gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
+							<ShieldCheck aria-hidden className="mt-px size-3.5 shrink-0" />
+							<span>
+								{modelAccessNotice}{" "}
+								<Link href={MODEL_ACCESS_RULES_HREF} className="font-medium text-foreground underline-offset-4 hover:underline">{tModelPicker("viewRules")}</Link>
+							</span>
+						</p>
+					) : null}
 					{Array.from(new Map([...modelOptions.active, ...modelOptions.comingSoon].flatMap((option) => option.chatBlockedReasons).map((reason) => [reason.settingsHref, reason])).values()).length ? (
 						<div className="flex flex-wrap gap-x-3 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground">
 			<span>{tUi("chatSettings.policyUnavailable")}</span>
@@ -1666,6 +1696,7 @@ export function ChatHeader({
 									)
 								}
 								onActiveItemChange={setActiveBrowseModelId}
+								listboxId={modelCatalogListboxId}
 								onSelectItem={(option, event) =>
 									handleModelSelect(
 										option.modelId,
@@ -2359,17 +2390,18 @@ export function ChatHeader({
 												</Button>
 											</div>
 											{importResult && (
-												<div className={`rounded-lg border px-3 py-3 ${
-													importResult.type === 'success'
-														? 'border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-200'
-														: importResult.type === 'error'
-														? 'border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200'
-														: 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200'
-												}`}>
-													<p className="text-sm font-medium">
-														{importResult.message}
-													</p>
-												</div>
+												<Callout
+													tone={
+														importResult.type === 'success'
+															? 'success'
+															: importResult.type === 'error'
+															? 'critical'
+															: 'info'
+													}
+													role={importResult.type === 'error' ? 'alert' : 'status'}
+												>
+													{importResult.message}
+												</Callout>
 											)}
 										</div>
 									)}

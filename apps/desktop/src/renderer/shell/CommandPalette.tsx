@@ -1,4 +1,4 @@
-import { Activity, CalendarClock, ChartLine, Gauge, Inbox, Code2, GitPullRequestArrow, Link2, Keyboard, Columns3, FolderPlus, Globe, MessageSquare, Moon, PanelLeft, Plus, Settings, SquareTerminal, Sun, UserRound, Files, Archive, FileSearch, TextSearch, Search, Copy, GitBranchPlus, Bug, SquarePen, Pin, PinOff, CircleCheck, Undo2, Mail, Pencil, Monitor, History, ArchiveRestore } from "lucide-react";
+import { Activity, CalendarClock, ChartLine, Gauge, Inbox, Code2, GitPullRequestArrow, CircleDot, Link2, Keyboard, Columns3, FolderPlus, Globe, MessageSquare, Moon, PanelLeft, Plus, Settings, SquareTerminal, Sun, UserRound, Files, Archive, FileSearch, TextSearch, Search, Copy, GitBranchPlus, Bug, SquarePen, Pin, PinOff, CircleCheck, Undo2, Mail, Pencil, Monitor, History, ArchiveRestore, FolderInput } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { errorText, useWorkspace } from "../app/workspace";
 import { ScrollArea } from "../components/ui/scroll-area";
@@ -16,6 +16,7 @@ import { MessageSearchResults, useMessageSearch } from "./MessageSearch";
 import { requestFind } from "../chat/ChatFind";
 import { CloneProjectDialog, openCloneProject, OpenProjectItems } from "./PaletteExtras";
 import { ImportSessionsDialog, openImportSessions } from "./ImportSessions";
+import { MoveChatDialog, openMoveChat } from "./MoveChat";
 import { showToast } from "../components/ui/toast";
 import { startTriage } from "./Triage";
 import { useThreadActions } from "./threadActions";
@@ -24,7 +25,7 @@ import { renameChatEvent } from "../chat/composerActions";
 import type { ThemePreference } from "../types";
 
 export function CommandPalette() {
-	const { commandsOpen, setCommandsOpen, overview, compareGroups, openCompare, taskById, select, setMode, openSettings, openScheduled, openPullRequests, openInbox, openUsage, selectedId, setRightPanel, setSidebarOpen, theme, setTheme, api, setOverview, setError, setNewChatProjectId, openProjectSettings, command } = useWorkspace();
+	const { commandsOpen, setCommandsOpen, overview, compareGroups, openCompare, taskById, select, setMode, openSettings, openScheduled, openPullRequests, openIssues, openInbox, openUsage, selectedId, setRightPanel, setSidebarOpen, theme, setTheme, api, setOverview, setError, setNewChatProjectId, openProjectSettings, command } = useWorkspace();
 	const threadActions = useThreadActions();
 	const run = (action: () => void) => { setCommandsOpen(false); action(); };
 	const [search, setSearch] = useState("");
@@ -36,7 +37,6 @@ export function CommandPalette() {
 	const grouped = new Set(compareGroups.flatMap(group => group.taskIds));
 	const hidden = usePendingDeletes();
 	const tasks = overview.tasks.filter(task => !task.delegation?.parentTaskId && !grouped.has(task.id) && !hidden.has(task.id)).slice(0, 200);
-	const projectName = (id?: string) => overview.projects.find(project => project.id === id)?.name;
 	const current = selectedId ? taskById(selectedId) : undefined, linked = current?.pullRequests ?? [];
 	const projects = overview.projects.filter(project => !project.worktree), activeProjects = projects.filter(project => !project.archived), currentProject = overview.projects.find(project => project.id === current?.projectId);
 	// Pin and archive act on the project itself, so a worktree chat reaches its source project.
@@ -49,7 +49,7 @@ export function CommandPalette() {
 	</CommandItem>;
 	const themes: { value: ThemePreference; label: string; icon: typeof Sun }[] = [{ value: "light", label: "Use light theme", icon: Sun }, { value: "dark", label: "Use dark theme", icon: Moon }, { value: "system", label: "Use the system theme", icon: Monitor }];
 	const copyId = (id: string) => void navigator.clipboard.writeText(id).then(() => showToast("success", "Chat ID copied"), () => showToast("error", "Could not copy the chat ID"));
-	return <><ProjectSearchDialog /><CloneProjectDialog /><ImportSessionsDialog /><CommandDialog open={commandsOpen} onOpenChange={setCommandsOpen} title="Search" description="Search chats and run commands" className="max-w-xl rounded-2xl! sm:max-w-xl">
+	return <><ProjectSearchDialog /><CloneProjectDialog /><ImportSessionsDialog /><MoveChatDialog /><CommandDialog open={commandsOpen} onOpenChange={setCommandsOpen} title="Search" description="Search chats and run commands" className="max-w-xl rounded-2xl! sm:max-w-xl">
 		<CommandInput autoFocus value={search} onValueChange={setSearch} placeholder={page ? "New chat in…" : "Search chats, messages and commands…"} wrapperClassName="p-2"
 			onKeyDown={event => { if (page && event.key === "Backspace" && !search) { event.preventDefault(); setPage(undefined); } }} />
 		<ScrollArea className="max-h-[420px]" viewportClassName="max-h-[420px]"><CommandList className="max-h-none overflow-visible p-1">
@@ -72,6 +72,7 @@ export function CommandPalette() {
 				<CommandItem onSelect={() => run(openScheduled)}><CalendarClock />Scheduled tasks</CommandItem>
 			<CommandItem value="Archived chats restore unarchive deleted" onSelect={() => run(() => openArchivedChats())}><Archive />Archived chats</CommandItem>
 				<CommandItem value="Open pull requests prs pr github review merge branch" onSelect={() => run(openPullRequests)}><GitPullRequestArrow />Open pull requests</CommandItem>
+				<CommandItem value="Open issues github linear jira tickets bugs tracker" onSelect={() => run(openIssues)}><CircleDot />Open issues</CommandItem>
 				{current?.projectId && <CommandItem value="Show linked pull requests prs linked stack" disabled={!linked.length} onSelect={() => run(() => setRightPanel("pulls"))}><Link2 />Show linked pull requests</CommandItem>}
 				<CommandItem onSelect={() => run(() => setSidebarOpen(open => !open))}><PanelLeft />Toggle sidebar<CommandShortcut>{shortcut("sidebar.toggle")}</CommandShortcut></CommandItem>
 				<CommandItem onSelect={() => run(() => setRightPanel("changes"))}><Files />Show files and changes</CommandItem>
@@ -95,6 +96,7 @@ export function CommandPalette() {
 					: <CommandItem value="Settle chat done" disabled={Boolean(settleBlocker(current))} onSelect={() => run(() => runCommand("thread.settle"))}><CircleCheck />Settle chat<CommandShortcut>{shortcut("thread.settle")}</CommandShortcut></CommandItem>)}
 				<CommandItem value="Mark chat unread" disabled={!current.lastCompletedAt} onSelect={() => run(() => void threadActions.markUnread(current))}><Mail />Mark unread</CommandItem>
 				{currentProject && <CommandItem value={`Project settings ${currentProject.name}`} onSelect={() => run(() => openProjectSettings(currentProject.id))}><Settings />Project settings</CommandItem>}
+				{!current.delegation?.parentTaskId && <CommandItem value="Move to project change project folder no project" disabled={current.archived || ["running", "waiting"].includes(current.status)} onSelect={() => run(() => openMoveChat(current.id))}><FolderInput />Move to project…</CommandItem>}
 				{shelfProject && !shelfProject.archived && <CommandItem value={`${shelfProject.pinned ? "Unpin" : "Pin"} project ${shelfProject.name}`} onSelect={() => organizeProject(shelfProject.id, { pinned: !shelfProject.pinned })}>{shelfProject.pinned ? <PinOff /> : <Pin />}{shelfProject.pinned ? "Unpin project" : "Pin project"}</CommandItem>}
 				{shelfProject && !shelfProject.archived && <CommandItem value={`Archive project ${shelfProject.name} hide`} onSelect={() => organizeProject(shelfProject.id, { archived: true })}><Archive />Archive project</CommandItem>}
 				<CommandItem value="Copy chat ID identifier reference" onSelect={() => run(() => copyId(current.id))}><Copy />Copy chat ID</CommandItem>
@@ -118,12 +120,15 @@ export function CommandPalette() {
 				})}
 			</CommandGroup>}
 			{tasks.length > 0 && <CommandGroup heading="Chats">
-				{tasks.map(task => <CommandItem key={task.id} value={`${task.title} ${projectName(task.projectId) ?? modelName(task)} ${task.id} ${pullRequestSearchTerms(task.pullRequests)} ${issueSearchTerms(task.issues)}`} onSelect={() => run(() => select(task.id))}>
-					{task.projectId ? <ProjectIcon project={overview.projects.find(project => project.id === task.projectId)} /> : <ModelStack models={[task]} size="sm" ringClassName="ring-transparent" />}
-					<span className="min-w-0 flex-1 truncate">{task.title}</span>
-					<span className="text-xs text-muted-foreground">{task.projectId ? projectName(task.projectId) : modelName(task)}</span>
-					<StatusDot task={task} />
-				</CommandItem>)}
+				{tasks.map(task => {
+					const project = overview.projects.find(candidate => candidate.id === task.projectId);
+					return <CommandItem key={task.id} value={`${task.title} ${project?.name ?? modelName(task)} ${task.id} ${pullRequestSearchTerms(task.pullRequests)} ${issueSearchTerms(task.issues)}`} onSelect={() => run(() => select(task.id))}>
+						{task.projectId ? <ProjectIcon project={project} /> : <ModelStack models={[task]} size="sm" ringClassName="ring-transparent" />}
+						<span className="min-w-0 flex-1 truncate">{task.title}</span>
+						<span className="text-xs text-muted-foreground">{task.projectId ? project?.name : modelName(task)}</span>
+						<StatusDot task={task} />
+					</CommandItem>;
+				})}
 			</CommandGroup>}
 			<MessageSearchResults query={search} {...messageSearch} onOpen={hit => run(() => { select(hit.taskId); requestFind({ taskId: hit.taskId, query: search.trim(), messageId: hit.messageId }); })} />
 			</>}

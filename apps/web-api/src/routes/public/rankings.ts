@@ -1,3 +1,4 @@
+import { capabilityIndexes } from "@/benchmarks/capabilityIndexes";
 import { Hono } from "hono";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
@@ -13,23 +14,19 @@ const META_CACHE = { edgeTtlSeconds: 60 * 60, staleWhileRevalidateSeconds: 24 * 
 const RANKING_BENCHMARK_FAMILIES = ["aa-intelligence-index-v", "aa-coding-index-v", "aa-agentic-index-v", "aa-intelligence-index-cost-v"] as const;
 /** AA's version-independent capability scale; listed after the four index metrics. */
 const PROGRESS_INDEX_ID = "aa-progress-index-v1";
-const RANKING_BENCHMARK_IDS = [...RANKING_BENCHMARK_FAMILIES.flatMap((family) => [`${family}5`, `${family}4`]), PROGRESS_INDEX_ID];
+const standaloneIds = [PROGRESS_INDEX_ID, ...capabilityIndexes.map(({ id }) => id)];
+const RANKING_BENCHMARK_IDS = [...RANKING_BENCHMARK_FAMILIES.flatMap((family) => [`${family}5`, `${family}4`]), ...standaloneIds];
 
 function activeRankingBenchmarkIds(scores: Array<{ benchmark_id: string }>) {
 	const withScores = new Set(scores.map((row) => row.benchmark_id));
 	return [...RANKING_BENCHMARK_FAMILIES.map((family) =>
 		RANKING_BENCHMARK_IDS.find((id) => id.startsWith(family) && withScores.has(id)) ?? `${family}4`,
-	), ...(withScores.has(PROGRESS_INDEX_ID) ? [PROGRESS_INDEX_ID] : [])];
+	), ...standaloneIds.filter((id) => withScores.has(id))];
 }
 
 function bounded(value: string | undefined, fallback: number, max: number) {
 	const parsed = Math.round(Number(value));
 	return Number.isFinite(parsed) ? Math.max(1, Math.min(max, parsed)) : fallback;
-}
-
-function boundedAtLeast(value: string | undefined, fallback: number, min: number, max: number) {
-	const parsed = Math.round(Number(value));
-	return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
 }
 
 function csv(value: string | undefined, max = 500) {
@@ -108,12 +105,42 @@ publicRankingsRouter.get("/rankings/market-share", async (c) => {
 
 publicRankingsRouter.get("/rankings/market-share-timeseries", async (c) => {
 	const dimension = c.req.query("dimension") === "provider" ? "provider" : "organization";
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_market_share_timeseries", { p_dimension: dimension, p_time_range: c.req.query("time_range") || "week", p_bucket_size: c.req.query("bucket_size") || "day", p_top_n: bounded(c.req.query("top_n"), 8, 100) }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "week";
+	const bucket = c.req.query("bucket_size") || "day";
+	if (period === "all") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (bucket === "15m" || (bucket === "hour" && !["today", "24h", "week"].includes(period))) {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_market_share_timeseries_json", {
+			p_dimension: dimension,
+			p_time_range: period,
+			p_bucket_size: bucket,
+			p_top_n: bounded(c.req.query("top_n"), 8, 100),
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] market share series failed", error); return c.json({ error: "market_share_timeseries_unavailable" }, 503); }
 });
 
 publicRankingsRouter.get("/rankings/timeseries", async (c) => {
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_usage_timeseries", { p_time_range: c.req.query("time_range") || "week", p_bucket_size: c.req.query("bucket_size") || "hour", p_top_n: bounded(c.req.query("top_n"), 10, 100) }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "week";
+	const shortPeriod = ["today", "24h", "week"].includes(period);
+	const bucket = c.req.query("bucket_size") || (shortPeriod ? "hour" : "day");
+	if (period === "all") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (bucket === "15m" || (bucket === "hour" && !shortPeriod)) {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_usage_timeseries_json", {
+			p_time_range: period,
+			p_bucket_size: bucket,
+			p_top_n: bounded(c.req.query("top_n"), 10, 100),
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] timeseries failed", error); return c.json({ error: "ranking_timeseries_unavailable" }, 503); }
 });
 
@@ -127,7 +154,21 @@ publicRankingsRouter.get("/rankings/modality-timeseries", async (c) => {
 	if (!["text_tokens", "image_inputs", "image_outputs", "audio_tokens", "audio_seconds", "speech_seconds", "transcription_seconds", "video_tokens", "video_seconds", "cached_tokens", "embedding_tokens", "rerank_quad_tokens", "decision_tokens"].includes(metric)) {
 		return c.json({ error: "invalid_ranking_metric" }, 400);
 	}
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_modality_usage_timeseries", { p_metric: metric, p_time_range: c.req.query("time_range") || "year", p_top_n: 20 }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "year";
+	const bucket = c.req.query("bucket_size") || "week";
+	if (period === "all" || period === "24h") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (bucket !== "week") {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_modality_usage_timeseries_json", {
+			p_metric: metric,
+			p_time_range: period,
+			p_top_n: 20,
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] modality series failed", error); return c.json({ error: "modality_timeseries_unavailable" }, 503); }
 });
 
@@ -160,7 +201,21 @@ publicRankingsRouter.get("/rankings/image-inputs", async (c) => {
 });
 
 publicRankingsRouter.get("/rankings/unique-users", async (c) => {
-	try { const { data, error } = await getDataClient(c.env).rpc("get_public_unique_user_timeseries", { p_time_range: c.req.query("time_range") || "year", p_bucket_size: c.req.query("bucket_size") || "week", p_top_n: bounded(c.req.query("top_n"), 10, 100) }); if (error) throw error; return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE); }
+	const period = c.req.query("time_range") || "year";
+	const bucket = c.req.query("bucket_size") || "week";
+	if (period === "all" || period === "24h") return c.json({ error: "invalid_ranking_period" }, 400);
+	if (!["day", "week", "month"].includes(bucket)) {
+		return c.json({ error: "invalid_ranking_bucket" }, 400);
+	}
+	try {
+		const { data, error } = await getDataClient(c.env).rpc("get_public_unique_user_timeseries_json", {
+			p_time_range: period,
+			p_bucket_size: bucket,
+			p_top_n: bounded(c.req.query("top_n"), 10, 100),
+		});
+		if (error) throw error;
+		return withPublicCache(c.json({ data: data ?? [] }), LIVE_CACHE);
+	}
 	catch (error) { console.error("[web-api/rankings] unique users failed", error); return c.json({ error: "unique_users_unavailable" }, 503); }
 });
 
@@ -241,7 +296,9 @@ export async function loadBenchmarkRankings(env: Env) {
 			.select("benchmark_id,model_slug,score_numeric,other_info,source_link,updated_at,variant,result_key")
 			.or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`)
 			.in("benchmark_id", RANKING_BENCHMARK_IDS).not("score_numeric", "is", null)
-			.order("result_id").range(offset, offset + 499);
+			// Benchmark first so each page walks v2_benchmark_results_benchmark_result_scored_idx;
+			// ordering by result_id alone made Postgres scan the whole table's primary key per page.
+			.order("benchmark_id").order("result_id").range(offset, offset + 499);
 		if (page.error) throw page.error;
 		scores.push(...(page.data ?? []));
 		if ((page.data ?? []).length < 500) break;
@@ -274,7 +331,6 @@ export async function loadBenchmarkRankings(env: Env) {
 			for (const row of benchmarkScores) {
 				// Preserve historical records, but never rank different index versions together.
 				if (latestVersion && versionOf(row.other_info) !== latestVersion) continue;
-				if (row.benchmark_id !== benchmark.benchmark_id || !models.has(row.model_slug)) continue;
 				const score = Number(row.score_numeric);
 				if (!Number.isFinite(score)) continue;
 				const configurations = configurationsByModel.get(row.model_slug) ?? [];
@@ -463,7 +519,8 @@ publicRankingsRouter.get("/rankings/top-apps", async (c) => {
 
 publicRankingsRouter.get("/rankings/models", async (c) => {
 	const metric = c.req.query("metric") || "tokens";
-	if (!["tokens", "requests", "cost"].includes(metric)) return c.json({ error: "invalid_ranking_metric" }, 400);
+	// The public ranking RPC redacts cost to zero, leaving only alphabetical tie-breakers.
+	if (metric !== "tokens" && metric !== "requests") return c.json({ error: "invalid_ranking_metric" }, 400);
 	try {
 		const client = getDataClient(c.env);
 		const [rankings, trending, summary] = await Promise.all([
@@ -497,7 +554,10 @@ publicRankingsRouter.get("/rankings/model-meta", async (c) => {
 		if (!ids.length) return withPublicCache(c.json({ models: {} }), META_CACHE);
 		const client = getDataClient(c.env);
 		const toMeta = (row: Record<string, any>) => { const lab = Array.isArray(row.lab) ? row.lab[0] : row.lab; const details = lab?.metadata && typeof lab.metadata === "object" && !Array.isArray(lab.metadata) ? lab.metadata : {}; return { model_id: row.model_slug, name: row.name ?? null, organisation_id: row.lab_slug ?? null, organisation_name: lab?.name ?? null, organisation_colour: details.colour ?? null, license: row.license ?? null }; };
-		const direct = await client.from("v2_models").select("model_slug,name,lab_slug,license,lab:v2_labs!v2_models_lab_slug_fkey(name,metadata)").in("model_slug", ids).eq("hidden", false);
+		const visibleModels = (slugs: string[]) => client.from("v2_models")
+			.select("model_slug,name,lab_slug,license,lab:v2_labs!v2_models_lab_slug_fkey(name,metadata)")
+			.in("model_slug", slugs).eq("hidden", false);
+		const direct = await visibleModels(ids);
 		if (direct.error) throw direct.error;
 		const models: Record<string, ReturnType<typeof toMeta>> = {};
 		for (const row of direct.data ?? []) models[row.model_slug] = toMeta(row);
@@ -512,8 +572,19 @@ publicRankingsRouter.get("/rankings/model-meta", async (c) => {
 			const aliases = new Map<string, string>();
 			for (const row of [...(byProviderId.data ?? []), ...(bySlug.data ?? [])]) for (const alias of [row.provider_model_id, row.provider_model_slug]) if (unresolved.includes(alias) && row.model_slug && !aliases.has(alias)) aliases.set(alias, row.model_slug);
 			for (const row of byAlias.data ?? []) if (row.alias_slug && row.model_slug && !aliases.has(row.alias_slug)) aliases.set(row.alias_slug, row.model_slug);
-			const canonicalIds = [...new Set(aliases.values())];
-			if (canonicalIds.length) { const canonical = await client.from("v2_models").select("model_slug,name,lab_slug,license,lab:v2_labs!v2_models_lab_slug_fkey(name,metadata)").in("model_slug", canonicalIds).eq("hidden", false); if (canonical.error) throw canonical.error; const byId = new Map((canonical.data ?? []).map((row) => [row.model_slug, toMeta(row)])); for (const [alias, id] of aliases) models[alias] = byId.get(id) ?? { model_id: id, name: null, organisation_id: null, organisation_name: null, organisation_colour: null, license: null }; }
+			// Keep canonical rows separate so resolving one alias cannot resolve another.
+			const byId = new Map(Object.entries(models));
+			const missing = [...new Set(aliases.values())].filter((id) => !byId.has(id));
+			if (missing.length) {
+				const canonical = await visibleModels(missing);
+				if (canonical.error) throw canonical.error;
+				for (const row of canonical.data ?? []) byId.set(row.model_slug, toMeta(row));
+			}
+			for (const [alias, id] of aliases) {
+				models[alias] = byId.get(id) ?? {
+					model_id: id, name: null, organisation_id: null, organisation_name: null, organisation_colour: null, license: null,
+				};
+			}
 		}
 		return withPublicCache(c.json({ models }), META_CACHE);
 	} catch (error) { console.error("[web-api/rankings] model metadata failed", error); return c.json({ error: "model_metadata_unavailable" }, 503); }

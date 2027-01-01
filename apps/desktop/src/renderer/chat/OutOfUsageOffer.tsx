@@ -15,6 +15,6 @@ export function OutOfUsageOffer({ selection, hidden, onChoose }: { selection: Mo
 	if (!exhausted) return null;
 	return <ComposerNotice variant="warning" role="status" icon={<Gauge />}
 		title={`${harnessNames[selection.harness]} is out of usage${resetsAt ? ` until ${resetLabel(new Date(resetsAt).toISOString())}` : ""}`}>
-		{offers.length > 0 && <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground"><ContinueOfferLinks offers={offers} verb="Use" onChoose={offer => onChoose(offer.selection)} /></p>}
+		{offers.length > 0 && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><ContinueOfferLinks offers={offers} verb="Use" onChoose={offer => onChoose(offer.selection)} /></p>}
 	</ComposerNotice>;
 }

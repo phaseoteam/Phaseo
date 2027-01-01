@@ -1,4 +1,5 @@
 export interface ResponsesResponse {
+  background?: boolean;
   content?: {}[];
   cost_cents?: number;
   cost_nanos?: number;
@@ -6,6 +7,9 @@ export interface ResponsesResponse {
   currency?: string;
   finish_reason?: string | null;
   id?: string;
+  incomplete_details?: {
+    reason?: string;
+  } | null;
   meta?: {
     [key: string]: unknown;
   };
@@ -15,6 +19,7 @@ export interface ResponsesResponse {
   output?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -43,19 +48,37 @@ export interface ResponsesResponse {
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   output_items?: {
     arguments?: string;
     call_id?: string;
+    compression?: number;
     content?: (
       | {
           annotations?: {}[];
@@ -84,15 +107,32 @@ export interface ResponsesResponse {
           type: "output_audio";
         }
     )[];
+    current_time?: string;
+    deadline?: string;
     encrypted_content?: string;
+    end_seconds?: number;
+    execution?: "server" | "client";
+    frames?: {
+      [key: string]: unknown;
+    };
     id?: string;
+    modalities?: string[];
     name?: string;
+    output?:
+      | string
+      | {
+          [key: string]: unknown;
+        };
+    reason?: string;
     role?: string;
+    start_seconds?: number;
+    status?: string;
     summary?: {
       text: string;
       type: "summary_text";
     }[];
     type?: string;
+    video_id?: string;
   }[];
   pricing_lines?: {
     [key: string]: unknown;
@@ -100,7 +140,13 @@ export interface ResponsesResponse {
   provider?: string;
   provider_id?: string;
   role?: string;
-  status?: "completed" | "failed" | "incomplete";
+  status?:
+    | "queued"
+    | "in_progress"
+    | "completed"
+    | "failed"
+    | "incomplete"
+    | "cancelled";
   stop_reason?: string;
   type?: string;
   usage?: {
@@ -140,5 +186,5 @@ export interface ResponsesResponse {
       web_search_requests?: number;
     };
     total_tokens?: number;
-  };
+  } | null;
 }

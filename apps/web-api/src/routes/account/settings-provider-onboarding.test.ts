@@ -35,7 +35,7 @@ describe("provider onboarding account status", () => {
 				}]), { status: 200 });
 			}
 			if (url.includes("/rest/v1/provider_account_links")) {
-				return new Response(JSON.stringify([{ provider_slug: "provider-test", workspace_id: "provider-workspace", role: "owner", status: providerLinkStatus, linked_by: PROVIDER_USER_ID, verified_at: null }]), { status: 200 });
+				return new Response(JSON.stringify([{ provider_slug: "provider-test", workspace_id: "provider-workspace", role: "owner", status: providerLinkStatus, linked_by: PROVIDER_USER_ID, verified_at: providerLinkStatus === "active" ? "2026-09-24T00:00:00Z" : null }]), { status: 200 });
 			}
 			if (url.includes("/rest/v1/provider_catalog_events")) return new Response("[]", { status: 200 });
 			if (url.includes("/rest/v1/v2_providers")) {
@@ -79,7 +79,7 @@ describe("provider onboarding account status", () => {
 		providerLinkStatus = "active";
 		const incumbent = await readAccount();
 		await expect(incumbent.json()).resolves.toMatchObject({
-			catalogProviders: [{ provider_review_status: "needs_changes", canManageCatalog: true }],
+			catalogProviders: [{ provider_review_status: "needs_changes", canManageCatalog: true, verified_at: "2026-09-24T00:00:00Z" }],
 		});
 	});
 

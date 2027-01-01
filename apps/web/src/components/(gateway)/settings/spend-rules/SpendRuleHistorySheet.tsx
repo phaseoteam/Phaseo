@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useState } from "react";
 import { useTranslations } from "@/i18n/react";
 import {
@@ -84,7 +85,7 @@ function HistoryBody({ rule }: { rule: SpendRule }) {
 							<section className="space-y-2">
 								<h3 className="text-sm font-medium">{t("history.events")}</h3>
 								{state.history.events.length === 0 ? (
-									<p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">{t("history.none")}</p>
+									<Empty size="compact" className="rounded-md border border-dashed border-border/80"><EmptyHeader><EmptyDescription>{t("history.none")}</EmptyDescription></EmptyHeader></Empty>
 								) : (
 									<ul className="divide-y rounded-md border">
 										{state.history.events.map((event) => (

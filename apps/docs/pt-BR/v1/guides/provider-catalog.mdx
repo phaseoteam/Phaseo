@@ -131,7 +131,15 @@ Você também pode editar os limites em **Configurações do provedor → Seus m
 
 ## Atualizar e verificar
 
-O polling e os webhooks assinados de alteração de catálogo aceitam as três versões pelo mesmo fluxo de integração e atualização. Nas configurações do provedor, selecione um nível antes de editar o ID upstream, a disponibilidade ou os preços dele. Adicionar outro nível muda o catálogo salvo para V1.1.
+O polling e os webhooks assinados de alteração de catálogo aceitam as três versões pelo mesmo fluxo de integração e atualização. Nas configurações do provedor, selecione um nível antes de editar o ID upstream, a disponibilidade ou os preços dele. Catálogos com níveis usam V1.1 ou V1.2. O editor mantém as políticas V1.2 existentes.
+
+Escolha **Validar rascunho** antes de salvar. Para um webhook assinado, envie o corpo abaixo com seu rascunho em `catalog` (máximo de 64 KiB). 200 confirma a validação e 422 lista os erros. Nenhum deles salva o rascunho ou ativa o tráfego.
+
+```json
+{"event_id":"draft-1","action":"validate","catalog":{"data":[]}}
+```
+
+Se a publicação estiver ativa, confira a alteração global no simulador. Em **Agendar preços**, informe a hora local de início e, se quiser, de restauração. Cada provedor pode ter uma alteração pendente. Outras edições ou a perda de acesso podem impedir a restauração. Confira os preços em vigor depois.
 
 O catálogo não adiciona um adaptador de inferência nem credenciais. Um provedor e as capacidades anunciadas por ele precisam estar integrados antes de o roteamento ser ativado. Os preços de lote não tornam o Batch disponível nos endpoints de chat síncronos.
 

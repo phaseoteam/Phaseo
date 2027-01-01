@@ -8,6 +8,13 @@ import { encodeOpenAIResponsesResponse } from "../encode";
 import type { IRChatResponse } from "@core/ir";
 
 describe("encodeOpenAIResponsesResponse finish status", () => {
+	it("preserves an expired persistent reasoning deadline", () => {
+		const response = encodeOpenAIResponsesResponse({
+			id: "req-1", model: "m", choices: [{ index: 0, message: { role: "assistant", content: [] }, finishReason: "length", finishDetail: "reasoning_deadline_exceeded" }],
+		} as IRChatResponse);
+		expect(response.status).toBe("incomplete");
+		expect(response.incomplete_details).toEqual({ reason: "reasoning_deadline_exceeded" });
+	});
 	it.each([
 		["length", "incomplete", { reason: "max_output_tokens" }],
 		["content_filter", "incomplete", { reason: "content_filter" }],
@@ -26,6 +33,22 @@ describe("encodeOpenAIResponsesResponse finish status", () => {
 });
 
 describe("encodeOpenAIResponsesResponse", () => {
+	it("emits media before a following native item", () => {
+		const item = { type: "video_read_call", call_id: "call_1" };
+		const ir: IRChatResponse = { id: "req_media", model: "m", choices: [{ index: 0, message: { role: "assistant", content: [{ type: "image", source: "data", data: "AQ==", mimeType: "image/png" }, { type: "responses_item", item }] }, finishReason: "stop" }] };
+		const output = encodeOpenAIResponsesResponse(ir).output;
+		expect(output[0]).toMatchObject({ type: "message", content: [{ type: "output_image", b64_json: "AQ==" }] });
+		expect(output[1]).toEqual(item);
+	});
+
+	it("keeps preceding media and tool calls around a native item", () => {
+		const item = { type: "clock_call", call_id: "clock_1" };
+		const ir: IRChatResponse = { id: "req_media", model: "m", choices: [{ index: 0, message: { role: "assistant", content: [{ type: "audio", source: "data", data: "AQ==", format: "wav" }, { type: "responses_item", item }], toolCalls: [{ id: "call_1", name: "lookup", arguments: "{}" }] }, finishReason: "tool_calls" }] };
+		const output = encodeOpenAIResponsesResponse(ir).output;
+		expect(output[0]).toMatchObject({ type: "message", content: [{ type: "output_audio", b64_json: "AQ==" }] });
+		expect(output[1]).toEqual(item);
+		expect(output[2]).toMatchObject({ type: "function_call", call_id: "call_1" });
+	});
 	it("should encode simple text response", () => {
 		const ir: IRChatResponse = {
 			id: "req-123",

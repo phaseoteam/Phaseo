@@ -215,13 +215,6 @@ async function handleListWorkspaces(req: Request) {
 		);
 	} catch (error: any) {
 		const message = String(error?.message ?? error);
-		if (message.includes("Stripe customer provisioning is not configured")) {
-			return json(
-				{ error: "stripe_not_configured", message },
-				503,
-				{ "Cache-Control": "no-store" },
-			);
-		}
 		return json({ error: "failed", message }, 500, { "Cache-Control": "no-store" });
 	}
 }
@@ -320,10 +313,6 @@ async function handleCreateWorkspace(req: Request) {
 					{ onConflict: "workspace_id,user_id", ignoreDuplicates: true },
 				));
 			assertSupabaseWrite(memberResult, "Failed to create workspace owner membership");
-			await ensureWorkspaceWalletProvisioned({
-				workspaceId,
-				userId: ownerUserId,
-			});
 			const settingsResult = await supabase
 				.from("workspace_settings")
 				.upsert({ workspace_id: workspaceId, routing_mode: "balanced" }, { onConflict: "workspace_id", ignoreDuplicates: false });
@@ -337,6 +326,20 @@ async function handleCreateWorkspace(req: Request) {
 				throw new Error(`${originalMessage}; rollback_failed: ${cleanupMessage}`);
 			}
 			throw error;
+		}
+		// The wallet (Stripe customer) is optional at creation time, as in the web
+		// create-team flow: billing creates it on the first checkout. Never fail or
+		// roll back a created workspace because Stripe is unavailable.
+		try {
+			await ensureWorkspaceWalletProvisioned({
+				workspaceId,
+				userId: ownerUserId,
+			});
+		} catch (walletError) {
+			console.error("[workspaces.create] wallet provisioning deferred", {
+				workspaceId,
+				error: String((walletError as any)?.message ?? walletError),
+			});
 		}
 		await recordWorkspaceAuditEvent(supabase, {
 			workspaceId,
@@ -352,13 +355,6 @@ async function handleCreateWorkspace(req: Request) {
 		return json({ data: formatWorkspace(data as WorkspaceRow) }, 201, { "Cache-Control": "no-store" });
 	} catch (error: any) {
 		const message = String(error?.message ?? error);
-		if (message.includes("Stripe customer provisioning is not configured")) {
-			return json(
-				{ error: "stripe_not_configured", message },
-				503,
-				{ "Cache-Control": "no-store" },
-			);
-		}
 		return json({ error: "failed", message }, 500, { "Cache-Control": "no-store" });
 	}
 }
@@ -506,6 +502,20 @@ async function handleDeleteWorkspace(req: Request) {
 		}
 		if ((activeKeyCount ?? 0) > 0) {
 			return json({ error: "bad_request", message: "Workspaces with active API keys cannot be deleted" }, 400, { "Cache-Control": "no-store" });
+		}
+
+		// A workspace that owes money or has credits on hold is kept until the balance is settled.
+		const { data: wallet, error: walletError } = await supabase
+			.from("wallets")
+			.select("balance_nanos,reserved_nanos")
+			.eq("workspace_id", workspace.id)
+			.maybeSingle();
+		if (walletError) {
+			throw new Error(walletError.message || "Failed to read workspace wallet");
+		}
+		const walletRow = wallet as { balance_nanos?: unknown; reserved_nanos?: unknown } | null;
+		if (Number(walletRow?.balance_nanos ?? 0) < 0 || Number(walletRow?.reserved_nanos ?? 0) > 0) {
+			return json({ error: "workspace_has_outstanding_balance", message: "Workspaces with a negative balance or credits on hold cannot be deleted" }, 409, { "Cache-Control": "no-store" });
 		}
 
 		await recordWorkspaceAuditEvent(supabase, {

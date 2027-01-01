@@ -7,6 +7,7 @@ import OAuthButtons from "./OAuthButtons";
 import EmailPassword from "./EmailPassword";
 import { PasskeySignInButton } from "./PasskeySignInButton";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { defaultLocale, type PublicLocale } from "@/i18n/routing";
 import {
 	buildLocalizedAuthPath,
@@ -25,6 +26,7 @@ export function Login({
 	Heading = "h1",
 	errorCode,
 	errorMessage,
+	initialEmail,
 }: {
 	signupNotice?: SignupNotice;
 	authError?: "auth-failed" | null;
@@ -37,6 +39,8 @@ export function Login({
 	/** An auth error from a callback (an AuthErrorCode, or the legacy message form). */
 	errorCode?: string;
 	errorMessage?: string;
+	/** An email typed on sign-up before switching here (the dialog only). */
+	initialEmail?: string;
 }) {
 	const t = useTranslations("Auth.signIn");
 	// Typing an email or password collapses the other sign-in options, as on sign-up.
@@ -71,13 +75,9 @@ export function Login({
 				</p>
 			) : null}
 			{authErrorText ? (
-				<p
-					className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-					role="alert"
-					aria-live="polite"
-				>
+				<Callout tone="critical" role="alert">
 					{authErrorText}
-				</p>
+				</Callout>
 			) : null}
 
 			<div
@@ -124,6 +124,7 @@ export function Login({
 					locale={locale}
 					surface={surface}
 					initialError={authError}
+					initialEmail={initialEmail}
 					onEmailFlowChange={setEmailFlowActive}
 				/>
 			</div>

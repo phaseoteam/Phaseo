@@ -1,16 +1,38 @@
-import type { NavGroup } from "@/components/(gateway)/settings/Sidebar.config";
+import type { NavItem, RailHeadingKey, SettingsSection } from "@/components/(gateway)/settings/Sidebar.config";
 
-export function filterSettingsNavigation(groups: NavGroup[], query: string, translateLabel: (label: string) => string = label => label): NavGroup[] {
+export type SettingsSearchHit = { section: SettingsSection; item: NavItem };
+
+export type SettingsSearchTranslate = {
+	page: (item: NavItem) => string;
+	section: (section: SettingsSection) => string;
+	heading: (key: RailHeadingKey) => string;
+};
+
+const ENGLISH: SettingsSearchTranslate = { page: (item) => item.label, section: (section) => section.label, heading: (key) => key };
+
+/**
+ * Pages whose name, group, section or URL contain every search term. Matches both the English
+ * label and the translated one, so people can search in either.
+ */
+export function searchSettingsPages(
+	sections: SettingsSection[],
+	query: string,
+	translate: SettingsSearchTranslate = ENGLISH,
+): SettingsSearchHit[] {
 	const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-	if (!terms.length) return groups;
-	const matches = (text: string) => terms.every((term) => text.toLowerCase().includes(term));
-	return groups.map((group) => ({
-		...group,
-		items: group.items.flatMap((item) => {
-			const text = `${translateLabel(group.scope === "personal" ? "Account" : group.scope === "provider" ? "Provider" : "Workspace")} ${translateLabel(item.label)} ${item.href}`;
-			if (matches(text)) return [item];
-			const children = item.children?.filter((child) => matches(`${text} ${translateLabel(child.label)} ${child.href}`));
-			return children?.length ? [{ ...item, children }] : [];
-		}),
-	})).filter((group) => group.items.length > 0);
+	if (!terms.length) return [];
+	return sections.flatMap((section) =>
+		section.groups.flatMap((group) =>
+			group.items
+				.filter((item) => {
+					const text = [
+						item.label, translate.page(item), item.href,
+						section.label, translate.section(section),
+						group.heading ?? "", group.headingKey ? translate.heading(group.headingKey) : "",
+					].join(" ").toLowerCase();
+					return terms.every((term) => text.includes(term));
+				})
+				.map((item) => ({ section, item })),
+		),
+	);
 }

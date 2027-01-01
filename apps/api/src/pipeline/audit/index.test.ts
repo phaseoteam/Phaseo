@@ -163,6 +163,41 @@ describe("audit request detail persistence", () => {
 		]);
 	});
 
+	it("keeps a background submission's submit round-trip out of live latency and throughput", async () => {
+		const insert = vi.fn((_row: any) => ({ select: () => ({ single: async () => ({
+			data: { id: "row", created_at: "2026-11-19T00:00:00Z", workspace_id: "ws" }, error: null,
+		}) }) }));
+		const rpc = vi.fn().mockResolvedValue({ data: "fact", error: null });
+		getSupabaseAdminMock.mockReturnValue({ from: () => ({ insert }), rpc });
+		resolveGatewayIoLoggingPolicyMock.mockResolvedValue({ captureEnabled: false });
+		const timings = {
+			latencyMs: 420, generationMs: 400, providerTtftMs: 390, gatewayTtftMs: 410,
+			outputSpeedTps: 50, tpotMs: 20, itlMs: 20, throughput: 50, phaseoOverheadMs: 12,
+		};
+		const base = {
+			requestId: "req", workspaceId: "ws", provider: "openai", model: "openai/gpt-6.2-sol", endpoint: "responses",
+			stream: false, byok: false, totalNanos: 0, currency: "USD", statusCode: 200,
+			gatewayResponse: { status: "queued", service_tier: "default" }, ...timings,
+		};
+		await auditSuccess({ ...base, usagePriced: { background_response: true } } as any);
+		const event = rpc.mock.calls.find((call) => call[1]?.p_event)?.[1].p_event;
+		for (const key of ["latency_ms", "generation_ms", "provider_ttft_ms", "gateway_ttft_ms", "output_speed_tps", "tpot_ms", "itl_ms", "throughput"]) {
+			expect(event[key], key).toBeNull();
+		}
+		expect(event.safe_metadata.performance).toMatchObject({ provider_ttft_ms: null, gateway_ttft_ms: null, output_speed_tps: null, tpot_ms: null, itl_ms: null });
+		// Uptime still counts the submission, on the tier it ran on.
+		expect(event).toMatchObject({ success: true, status_code: 200, service_tier: "standard" });
+		expect(event.safe_metadata.async_submission).toBe(true);
+		// The request row keeps the real submit latency.
+		expect(insert.mock.calls[0][0].latency_ms).toBe(420);
+
+		rpc.mockClear();
+		await auditSuccess({ ...base, requestId: "req_sync", usagePriced: { output_tokens: 20 } } as any);
+		const sync = rpc.mock.calls.find((call) => call[1]?.p_event)?.[1].p_event;
+		expect(sync).toMatchObject({ latency_ms: 420, generation_ms: 400, throughput: 50, provider_ttft_ms: 390 });
+		expect(sync.safe_metadata).not.toHaveProperty("async_submission");
+	});
+
 	it("keeps the request row when the database predates the charge key column", async () => {
 		vi.resetModules();
 		const { auditSuccess: freshAuditSuccess } = await import("./index");

@@ -1,5 +1,14 @@
 import { normalizePlaygroundMediaUrl } from "@/lib/utils/urlSafety";
 
+export function blobToDataUrl(blob: Blob, errorMessage: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onerror = () => reject(new Error(errorMessage));
+		reader.onload = () => resolve(String(reader.result ?? ""));
+		reader.readAsDataURL(blob);
+	});
+}
+
 type ModerationInputItem =
 	| {
 			type: "text";
@@ -55,11 +64,29 @@ export function buildEmbeddingsMultimodalInput(parts: EmbeddingContentPart[]) {
 	};
 }
 
+const IMAGE_FORMAT_MIME: Record<string, string> = {
+	png: "image/png",
+	jpeg: "image/jpeg",
+	jpg: "image/jpeg",
+	webp: "image/webp",
+	gif: "image/gif",
+	svg: "image/svg+xml",
+};
+
+/** A base64 image's media type: the item's own mime_type, else the response's output_format, else PNG. */
+function imageDataMimeType(entry: any, payload: any): string {
+	const own = typeof entry?.mime_type === "string" ? entry.mime_type.trim().toLowerCase() : "";
+	if (/^image\/[a-z0-9.+-]+$/.test(own)) return own;
+	const format = typeof payload?.output_format === "string" ? payload.output_format.trim().toLowerCase() : "";
+	return IMAGE_FORMAT_MIME[format] ?? "image/png";
+}
+
 export function extractGenerationUrls(payload: any): string[] {
 	const urls: string[] = [];
 	const addUrl = (value: unknown) => {
 		const normalized = normalizePlaygroundMediaUrl(value, {
 			allowImageData: true,
+			allowSvgData: true,
 		});
 		if (!normalized) return;
 		urls.push(normalized);
@@ -86,7 +113,7 @@ export function extractGenerationUrls(payload: any): string[] {
 			addUrl(entry?.result_url);
 			addUrl(entry?.video?.url);
 			if (typeof entry?.b64_json === "string" && entry.b64_json.trim()) {
-				addUrl(`data:image/png;base64,${entry.b64_json}`);
+				addUrl(`data:${imageDataMimeType(entry, payload)};base64,${entry.b64_json}`);
 			}
 		}
 	}
@@ -139,6 +166,19 @@ export type NormalizedModerationResult = {
 	categoryAppliedInputTypes: Record<string, Array<"text" | "image">>;
 	raw: unknown;
 };
+
+export function formatCategoryLabel(category: string): string {
+	const toTitleCase = (value: string) =>
+		value
+			.split(/[\s_-]+/)
+			.filter(Boolean)
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(" ");
+	return category
+		.split("/")
+		.map((segment) => toTitleCase(segment.trim()))
+		.join(" / ");
+}
 
 export function normalizeModerationResult(
 	payload: any,

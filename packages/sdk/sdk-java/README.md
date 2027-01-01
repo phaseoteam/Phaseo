@@ -180,8 +180,7 @@ Retries default to zero. `setMaxRetries(n)` retries safe GET/HEAD requests;
 writes and streaming calls are not replayed. `Client.ApiException` preserves
 HTTP status, response body, headers, and request ID.
 
-The `createSpeech` wrapper expects JSON and cannot decode binary audio. Use
-`rawClient().requestBytes("POST", "/audio/speech", null, null, jsonBody)` instead.
+`createSpeech(request)` returns the audio as a `byte[]`.
 
 `createTranscription`, `createTranslation`, and `uploadFile` send
 multipart/form-data when the request has a `file` entry. The gateway reads the

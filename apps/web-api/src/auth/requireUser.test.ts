@@ -30,7 +30,7 @@ describe("requireUser and the second factor", () => {
 
   it("accepts the session once the second factor was used", async () => {
     signedIn([totp]);
-    expect(await requireUser(request(token({ aal: "aal2" })), env)).toMatchObject({ id: "user-1" });
+    expect(await requireUser(request(token({ aal: "aal2" })), env)).toMatchObject({ id: "user-1", assuranceLevel: "aal2" });
   });
 
   it("fails closed when the assurance level can't be read", async () => {

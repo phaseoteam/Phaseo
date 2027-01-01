@@ -5,12 +5,15 @@ import {
 	useEffect,
 	useMemo,
 	useState,
-	type ReactNode,
 } from "react";
 import { usePathname, useSearchParams } from "@/lib/navigation";
 import { useTranslations } from "@/i18n/react";
 import { debounce, useQueryState } from "nuqs";
 import { ModelsGrid } from "./ModelsGrid";
+import { CatalogueModelAccessContext } from "./CatalogueModelAccessContext";
+import { useQuery } from "@tanstack/react-query";
+import { catalogueModelAccessQuery } from "@/components/(data)/catalogueViewer.functions";
+import { hiddenModelIdSet, isCatalogueModelBlocked } from "@/lib/chat/modelAccess";
 import {
 	OUTPUT_MODALITY_DISPLAY_ORDER,
 	normalizeModalityFilterValue,
@@ -20,6 +23,7 @@ import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesP
 import { ActiveModelFilters, type ActiveModelFilter } from "./ActiveModelFilters";
 import { resolveDefaultGatewayStatuses } from "@/lib/models/defaultGatewayStatuses";
 import { Logo } from "@/components/Logo";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
 	Search,
@@ -31,38 +35,21 @@ import {
 	Activity,
 	ArrowDownCircle,
 	ArrowUpDown,
-	BadgeAlert,
 	Ban,
 	Binary,
 	CalendarClock,
-	Captions,
-	CircleDot,
 	CircleCheck,
 	CircleMinus,
-	Database,
-	FileText,
-	Headphones,
-	Languages,
-	Music4,
-	Radio,
-	RotateCcw,
 	Route,
-	ScanText,
-	TextSelect,
-	SearchX,
-	Sparkles,
-	Speech,
+	ListChecks,
 	Type as TypeIcon,
-	ImageIcon,
-	Video,
 	CalendarDays,
 	Globe2,
 	LockKeyhole,
-	Scale,
 	ScrollText,
 	PackageOpen,
+	ShieldCheck,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	Tooltip,
@@ -105,6 +92,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { getModalityTone } from "@/lib/models/modalityStyles";
+import { modelFacetSources, type FilterDimension } from "./modelFacetSources";
 import { modelOutputFilterValues } from "@/lib/models/modelCapabilities";
 import { getTierFilterMeta } from "@/lib/models/tierFilterStyles";
 import { parseCatalogueTierFilters } from "@/lib/models/catalogueTierFilters";
@@ -115,10 +103,12 @@ import type {
 	ModelsPageModel,
 	OptionCount,
 } from "./modelsDisplay.types";
-import { compareModelsByNewest } from "./modelOrdering";
+import { compareModelsByNewest, getGatewayStatusBucket } from "./modelOrdering";
+import { ModelCardsSkeletonGrid } from "./ModelsPageSkeleton";
 import { LicenseFilterList, useLicenseGroupLabel, useWeightsLabel } from "./LicenseFilterList";
 import {
 	MODEL_WEIGHTS,
+	hasLicenseSelection,
 	matchesLicenseSelection,
 	matchesModelWeights,
 	modelWeights,
@@ -127,6 +117,16 @@ import {
 	parseModelWeights,
 	type LicenseSelection,
 } from "@/lib/models/licenseFilter";
+import {
+	formatEndpointLabel,
+	formatRegionLabel,
+	getEndpointIcon,
+	getEndpointSortRank,
+	getModalityIcon,
+	toTitleCase,
+} from "./modelsDisplayLabels";
+import { parseCsvParam, parseGatewayStatusParam, serializeCsvParam } from "./modelsDisplayParams";
+import { FilterCheckboxList, ModelsEmptyState } from "./ModelsDisplayParts";
 
 // Weights are derived from the licence, so their counts start from the
 // licence facet until per-model counts are ready.
@@ -142,6 +142,15 @@ function weightsOptionsFromLicenses(licenseOptions: OptionCount[]): OptionCount[
 interface ModelsDisplayProps {
 	modelsPageData: ModelsPageData;
 	showPrimaryHeader?: boolean;
+	/** Signed in: offers the "Usable in my workspace" filter and tags models the header workspace's rules block. */
+	signedIn?: boolean;
+	/**
+	 * Only the top of the default view is loaded (the server sends it so the
+	 * page paints without the whole catalogue). Filter counts stay on the
+	 * server's totals, and filtered, searched or re-sorted results wait for the
+	 * full list.
+	 */
+	isPreview?: boolean;
 }
 
 type PreparedModel = {
@@ -166,22 +175,6 @@ type PreparedModel = {
 	throughputWeek: number | null;
 	latencyWeek: number | null;
 };
-
-type FilterDimension =
-	| "statuses"
-	| "endpoints"
-	| "inputModalities"
-	| "outputModalities"
-	| "features"
-	| "tiers"
-	| "contextMin"
-	| "supportedParameters"
-	| "providers"
-	| "regions"
-	| "creators"
-	| "licenses"
-	| "weights"
-	| "years";
 
 const SORT_OPTION_KEYS: Record<ModelsSortOption, string> = {
 	newest: "sortNewest",
@@ -210,60 +203,6 @@ const CONTEXT_LENGTH_STOPS = [
 const MOBILE_FILTER_FAB_VISIBILITY_THRESHOLD = 240;
 const EMPTY_OPTIONS: OptionCount[] = [];
 const REGION_DISPLAY_ORDER = ["us", "eu", "apac", "jp", "au"] as const;
-const ENDPOINT_DISPLAY_ORDER = [
-	"responses",
-	"chat/completions",
-	"messages",
-	"completions",
-	"embeddings",
-	"text/rerank",
-	"rerank",
-	"moderations",
-	"image/generate",
-	"image/edit",
-	"images/generations",
-	"images/edits",
-	"audio/speech",
-	"audio/transcription",
-	"audio/transcriptions",
-	"audio/translations",
-	"audio/realtime",
-	"video/generations",
-	"decisions",
-	"decisions/make",
-] as const;
-
-const ENDPOINT_LABELS: Record<string, string> = {
-	responses: "Responses",
-	"chat/completions": "Chat Completions",
-	messages: "Messages",
-	completions: "Completions",
-	embeddings: "Embeddings",
-	"text/rerank": "Rerank",
-	rerank: "Rerank",
-	moderations: "Moderations",
-	"image/generate": "Image Generation",
-	"image/edit": "Image Editing",
-	"images/generations": "Image Generation",
-	"images/edits": "Image Editing",
-	"audio/speech": "Text to Speech",
-	"audio/transcription": "Transcription",
-	"audio/transcriptions": "Transcription",
-	"audio/translations": "Translation",
-	"audio/realtime": "Realtime",
-	"video/generations": "Video Generation",
-	decisions: "Decisions",
-	"decision/make": "Decisions",
-	"decisions/make": "Decisions",
-	systemone: "Decisions",
-	"system.one": "Decisions",
-	"typed.decisions": "Decisions",
-};
-
-const endpointOrder = new Map(
-	ENDPOINT_DISPLAY_ORDER.map((value, index) => [value, index] as const),
-);
-
 function normalizeSortOption(
 	value: string | null | undefined,
 ): ModelsSortOption {
@@ -276,14 +215,6 @@ function normalizeSortOption(
 		return normalized as ModelsSortOption;
 	}
 	return "newest";
-}
-
-function parseCsvParam(value: string | null): string[] {
-	if (!value) return [];
-	return value
-		.split(",")
-		.map((part) => part.trim())
-		.filter(Boolean);
 }
 
 function parseRegionParam(value: string | null): string[] {
@@ -328,49 +259,6 @@ function getClosestStopIndex(value: number): number {
 	if (!Number.isFinite(value) || value <= 0) return 0;
 	const index = CONTEXT_LENGTH_STOPS.findIndex((stop) => stop >= value);
 	return index === -1 ? CONTEXT_LENGTH_STOPS.length - 1 : index;
-}
-
-function toGatewayStatusFilter(value: string): GatewayStatusFilter | null {
-	const normalized = value.trim().toLowerCase();
-	if (normalized === "active") return "active";
-	if (normalized === "coming_soon" || normalized === "comingsoon") {
-		return "coming_soon";
-	}
-	if (normalized === "deprecated") return "deprecated";
-	if (normalized === "retired") return "retired";
-	if (
-		normalized === "not_active" ||
-		normalized === "inactive" ||
-		normalized === "not_listed"
-	) {
-		return "not_active";
-	}
-	return null;
-}
-
-function parseGatewayStatusParam(value: string | null): string[] {
-	if (!value) return [];
-	const normalized = value
-		.split(",")
-		.map((part) => toGatewayStatusFilter(part))
-		.filter((part): part is GatewayStatusFilter => Boolean(part));
-	return Array.from(new Set(normalized));
-}
-
-function getGatewayStatusBucket(
-	status: ModelsPageModel["gateway_status"] | null | undefined,
-): GatewayStatusFilter {
-	if (status === "active") return "active";
-	if (status === "coming_soon") return "coming_soon";
-	if (status === "deprecated") return "deprecated";
-	if (status === "retired") return "retired";
-	return "not_active";
-}
-
-function serializeCsvParam(values: string[]): string {
-	return Array.from(
-		new Set(values.map((value) => value.trim()).filter(Boolean)),
-	).join(",");
 }
 
 function toggleInList(current: string[], value: string): string[] {
@@ -452,180 +340,6 @@ function normalizedModalitySet(
 	return set;
 }
 
-function toTitleCase(value: string): string {
-	const normalized = String(value ?? "")
-		.trim()
-		.toLowerCase();
-	if (
-		normalized === "decisions.make" ||
-		normalized === "decision.make" ||
-		normalized === "systemone" ||
-		normalized === "system.one" ||
-		normalized === "typed.decisions" ||
-		normalized === "decisions"
-	) {
-		return "Decisions";
-	}
-	if (normalized === "realtime") return "Realtime";
-	if (normalized === "decision") return "Classification";
-	if (normalized === "extraction" || normalized === "extraction.extract") return "Extraction";
-	if (normalized === "audio_stt") return "Transcription";
-	if (normalized === "audio_tts") return "Speech";
-	if (normalized === "audio_music") return "Music";
-	if (normalized === "documents") return "Documents";
-	if (normalized === "translation") return "Translation";
-	return value
-		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-		.replace(/[._/-]+/g, " ")
-		.trim()
-		.split(/\s+/)
-		.map((word) =>
-			word.length > 0
-				? `${word[0].toUpperCase()}${word.slice(1).toLowerCase()}`
-				: word,
-		)
-		.join(" ");
-}
-
-function formatRegionLabel(value: string): string {
-	const normalized = String(value ?? "")
-		.trim()
-		.toLowerCase();
-	if (normalized === "us") return "US";
-	if (normalized === "eu") return "EU";
-	if (normalized === "apac") return "APAC";
-	if (normalized === "jp") return "Japan";
-	if (normalized === "au") return "Australia";
-	return normalized ? normalized.toUpperCase() : value;
-}
-
-function normalizeEndpointValue(value: string): string {
-	return String(value ?? "")
-		.trim()
-		.toLowerCase()
-		.replace(/[._-]+/g, "/")
-		.replace(/\/+/g, "/");
-}
-
-function formatEndpointLabel(value: string): string {
-	const normalized = normalizeEndpointValue(value);
-	if (ENDPOINT_LABELS[normalized]) return ENDPOINT_LABELS[normalized];
-	return normalized
-		.split(/[._/-]+/g)
-		.filter(Boolean)
-		.map((word) => {
-			if (word === "api") return "API";
-			if (word === "tts") return "TTS";
-			if (word === "stt") return "STT";
-			return word.charAt(0).toUpperCase() + word.slice(1);
-		})
-		.join(" ");
-}
-
-function getEndpointSortRank(value: string): number {
-	const normalized = normalizeEndpointValue(value);
-	const directRank = endpointOrder.get(
-		normalized as (typeof ENDPOINT_DISPLAY_ORDER)[number],
-	);
-	if (directRank !== undefined) return directRank;
-	if (normalized.includes("response")) return 0;
-	if (normalized.includes("chat")) return 1;
-	if (normalized.includes("message")) return 2;
-	if (normalized.includes("completion")) return 3;
-	if (normalized.includes("embedding")) return 4;
-	if (normalized.includes("rerank")) return 5;
-	if (normalized.includes("moderation")) return 6;
-	if (normalized.includes("image")) return 7;
-	if (normalized.includes("speech")) return 8;
-	if (normalized.includes("transcription")) return 9;
-	if (normalized.includes("translation")) return 10;
-	if (normalized.includes("video")) return 11;
-	return 99;
-}
-
-function getModalityIcon(modality: string): LucideIcon {
-	const normalized = modality.toLowerCase().replace(/[._/-]+/g, " ");
-
-	if (normalized.includes("extract")) return TextSelect;
-	if (normalized.includes("decision")) return Scale;
-	if (normalized.includes("realtime") || normalized.includes("real time")) {
-		return Radio;
-	}
-	if (
-		/\bocr\b/.test(normalized) ||
-		/\bpars(e|ing)\b/.test(normalized) ||
-		normalized === "documents"
-	) {
-		return ScanText;
-	}
-	if (normalized.includes("translat")) return Languages;
-	if (normalized.includes("embed")) return Binary;
-	if (normalized.includes("rerank") || normalized.includes("re rank")) {
-		return ArrowUpDown;
-	}
-	if (normalized.includes("moderat")) return BadgeAlert;
-	if (normalized.includes("image")) return ImageIcon;
-	if (normalized.includes("video")) return Video;
-	if (normalized.includes("music")) return Music4;
-	if (
-		normalized.includes("transcri") ||
-		normalized.includes("speech to text") ||
-		normalized.includes("stt")
-	) {
-		return Captions;
-	}
-	if (
-		normalized.includes("text to speech") ||
-		normalized.includes("audio speech") ||
-		normalized.includes("speech synth") ||
-		normalized.includes("tts")
-	) {
-		return Speech;
-	}
-	if (normalized.includes("audio")) return Headphones;
-	if (normalized.includes("file")) return FileText;
-	if (normalized.includes("text")) return TypeIcon;
-	return CircleDot;
-}
-
-function getEndpointIcon(endpoint: string): LucideIcon {
-	const normalized = normalizeEndpointValue(endpoint);
-	if (normalized.includes("extract")) return TextSelect;
-	if (
-		normalized === "decisions" ||
-		normalized === "/decisions" ||
-		normalized === "decision/make" ||
-		normalized === "decisions/make" ||
-		normalized === "systemone" ||
-		normalized === "system/one" ||
-		normalized === "typed/decisions"
-	) {
-		return Scale;
-	}
-	if (normalized.includes("embedding")) return Database;
-	if (normalized.includes("rerank")) return ArrowUpDown;
-	if (normalized.includes("moderation")) return BadgeAlert;
-	if (normalized.includes("image")) return ImageIcon;
-	if (normalized.includes("video")) return Video;
-	if (normalized.includes("speech")) return Speech;
-	if (
-		normalized.includes("audio") ||
-		normalized.includes("transcription") ||
-		normalized.includes("translation")
-	) {
-		return Headphones;
-	}
-	if (
-		normalized.includes("chat") ||
-		normalized.includes("message") ||
-		normalized.includes("response") ||
-		normalized.includes("completion")
-	) {
-		return TypeIcon;
-	}
-	return Route;
-}
-
 function FilterLogo({ value }: { value: string }) {
 	return (
 		<span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background p-0.5">
@@ -637,166 +351,6 @@ function FilterLogo({ value }: { value: string }) {
 				className="h-3.5 w-3.5 object-contain"
 			/>
 		</span>
-	);
-}
-
-function ModelsEmptyState({
-	hasActiveQuery,
-	onReset,
-}: {
-	hasActiveQuery: boolean;
-	onReset: () => void;
-}) {
-	const t = useTranslations("Catalogue.models");
-	const tFilters = useTranslations("Catalogue.models.filtersUi");
-
-	return (
-		<div className="flex min-h-[22rem] items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/15 px-6 py-12 text-center">
-			<div className="flex max-w-sm flex-col items-center">
-				<span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-					<SearchX className="h-5 w-5" />
-				</span>
-				<h2 className="mt-4 text-lg font-semibold tracking-tight">
-					{t("noResults")}
-				</h2>
-				<p className="mt-1 text-sm text-muted-foreground">
-					{hasActiveQuery
-						? t("tryDifferent")
-						: t("noModelsAvailableForView")}
-				</p>
-				{hasActiveQuery ? (
-					<Button
-						type="button"
-						size="sm"
-						className="mt-5 gap-2"
-						onClick={onReset}
-					>
-						<RotateCcw className="h-3.5 w-3.5" />
-						{tFilters("resetFiltersAndSearch")}
-					</Button>
-				) : null}
-			</div>
-		</div>
-	);
-}
-
-function FilterCheckboxList({
-	options,
-	selected,
-	onToggle,
-	labelForValue,
-	iconForValue,
-	renderStart,
-	toneForValue,
-	collapsedLimit,
-}: {
-	options: OptionCount[];
-	selected: string[];
-	onToggle: (value: string) => void;
-	labelForValue?: (value: string) => string;
-	iconForValue?: (value: string) => LucideIcon;
-	renderStart?: (options: {
-		value: string;
-		label: string;
-		checked: boolean;
-	}) => ReactNode;
-	toneForValue?: (value: string) => ReturnType<typeof getModalityTone>;
-	collapsedLimit?: number;
-}) {
-	const tFilters = useTranslations("Catalogue.models.filtersUi");
-	const [expanded, setExpanded] = useState(false);
-
-	const canCollapse =
-		Number.isFinite(collapsedLimit) &&
-		Number(collapsedLimit) > 0 &&
-		options.length > Number(collapsedLimit);
-	const visibleOptions =
-		canCollapse && !expanded
-			? options.slice(0, Number(collapsedLimit))
-			: options;
-	const hiddenCount = options.length - visibleOptions.length;
-
-	return (
-		<div className="space-y-1.5">
-			{options.length === 0 ? (
-				<div className="px-2 text-xs text-muted-foreground">{tFilters("noOptions")}</div>
-			) : (
-				visibleOptions.map((option) => {
-					const checked = selected.includes(option.value);
-					const label = labelForValue
-						? labelForValue(option.value)
-						: toTitleCase(option.value);
-					const Icon = iconForValue?.(option.value);
-					const start = renderStart?.({
-						value: option.value,
-						label,
-						checked,
-					});
-					const tone = toneForValue?.(option.value);
-
-					return (
-						<button
-							key={option.value}
-							type="button"
-							onClick={() => onToggle(option.value)}
-							className={cn(
-								"group flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 cursor-pointer transition-colors",
-								checked
-									? "bg-muted/45 text-foreground hover:bg-muted/55"
-									: "hover:bg-muted/50",
-							)}
-							aria-pressed={checked}
-						>
-							<span className="flex items-center gap-2 min-w-0">
-								{start ??
-									(Icon ? (
-										tone ? (
-											<span
-												className={cn(
-													"inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground transition-colors",
-													tone.sidebarIconHoverClassName,
-													checked && tone.sidebarIconSelectedClassName,
-												)}
-											>
-												<Icon className="h-3 w-3" />
-											</span>
-										) : (
-											<Icon
-												className={cn(
-													"h-3.5 w-3.5 shrink-0",
-													checked ? "text-primary" : "text-muted-foreground",
-												)}
-											/>
-										)
-									) : null)}
-								<span className="text-sm truncate">{label}</span>
-							</span>
-							<span
-								className={cn(
-									"inline-flex min-w-5 shrink-0 justify-center text-[11px] tabular-nums",
-									checked ? "text-foreground" : "text-muted-foreground",
-								)}
-							>
-								{option.count}
-							</span>
-						</button>
-					);
-				})
-			)}
-			{canCollapse ? (
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					className="h-7 w-full justify-center text-xs"
-					onClick={() => setExpanded((current) => !current)}
-				>
-					{expanded
-						? tFilters("showLess")
-						: tFilters("showMore", { count: hiddenCount })}
-				</Button>
-			) : null}
-		</div>
 	);
 }
 
@@ -876,11 +430,15 @@ function sortOutputModalityOptions(options: OptionCount[]): OptionCount[] {
 export default function ModelsDisplay({
 	modelsPageData,
 	showPrimaryHeader = true,
+	signedIn = false,
+	isPreview = false,
 }: ModelsDisplayProps) {
 	return (
 		<ModelsDisplayContent
 			modelsPageData={modelsPageData}
 			showPrimaryHeader={showPrimaryHeader}
+			signedIn={signedIn}
+			isPreview={isPreview}
 		/>
 	);
 }
@@ -888,9 +446,13 @@ export default function ModelsDisplay({
 function ModelsDisplayContent({
 	modelsPageData,
 	showPrimaryHeader = true,
+	signedIn,
+	isPreview,
 }: {
 	modelsPageData: ModelsPageData;
 	showPrimaryHeader?: boolean;
+	signedIn: boolean;
+	isPreview: boolean;
 }) {
 	const format = useDisplayFormatters();
 	const { models, facets } = modelsPageData;
@@ -1000,7 +562,7 @@ function ModelsDisplayContent({
 		return key ? tFilters(key as never) : toTitleCase(value);
 	};
 	const [search, setSearch] = useQueryState("q", qParser);
-	const deferredSearch = useDeferredValue(search ?? "");
+	const searchValue = useDeferredValue(search ?? "").trim().toLowerCase();
 	const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 	const [selectedStatuses, setSelectedStatuses] = useQueryState("statuses", {
 		defaultValue: [] as string[],
@@ -1061,7 +623,7 @@ function ModelsDisplayContent({
 		shallow: true,
 		clearOnDefault: true,
 	});
-	const DEFAULT_OPEN_SECTIONS = ["gatewayStatus", "inputModalities"];
+	const DEFAULT_OPEN_SECTIONS = ["gatewayStatus", "workspaceRules", "inputModalities"];
 	const [openFilterSections, setOpenFilterSections] = useState<string[]>(() => [
 		...DEFAULT_OPEN_SECTIONS,
 		...(selectedTiers.length > 0 ? ["tiers"] : []),
@@ -1163,6 +725,23 @@ function ModelsDisplayContent({
 	const selectedSort = normalizeSortOption(sort);
 	const hasPrivateModels = models.some((model) => model.gateway_tiers?.includes("private"));
 	const privateOnly = selectedTiers.includes("private");
+	// "Usable in my workspace" (?usable=1): an opt-in filter for signed-in viewers, by the rules of the workspace picked
+	// in the header. The page itself is the same for everyone; only this filter and the row tags are per viewer.
+	const [usableOnly, setUsableOnly] = useQueryState("usable", {
+		defaultValue: false,
+		parse: (value) => value === "1",
+		serialize: (value) => (value ? "1" : ""),
+		shallow: true,
+		clearOnDefault: true,
+	});
+	const modelAccessQuery = useQuery({ ...catalogueModelAccessQuery(), enabled: signedIn });
+	const modelAccess = signedIn ? modelAccessQuery.data ?? null : null;
+	const blockedModelIds = useMemo(() => {
+		const hidden = hiddenModelIdSet(modelAccess);
+		return new Set(hidden.size ? models.filter((model) => isCatalogueModelBlocked(modelAccess, model, hidden)).map((model) => model.model_id) : []);
+	}, [modelAccess, models]);
+	// Applied only once the rules are known; until then (or if they can't be read) nothing is hidden.
+	const usableFilterActive = usableOnly && blockedModelIds.size > 0;
 	const [showMobileFilterFab, setShowMobileFilterFab] = useState(false);
 	const [isMobileViewport, setIsMobileViewport] = useState(false);
 	const [sidebarCountsReady, setSidebarCountsReady] = useState(false);
@@ -1232,7 +811,8 @@ function ModelsDisplayContent({
 		selectedLicenseTypes.length +
 		selectedLicenses.length +
 		selectedWeights.length +
-		selectedYears.length;
+		selectedYears.length +
+		(usableOnly && signedIn ? 1 : 0);
 
 	const selectedContextStopIndex = getClosestStopIndex(selectedContextMin);
 
@@ -1324,7 +904,10 @@ function ModelsDisplayContent({
 			options?: { exclude?: FilterDimension | null },
 		): boolean => {
 			const exclude = options?.exclude ?? null;
-			const searchValue = deferredSearch.trim().toLowerCase();
+
+			if (usableFilterActive && blockedModelIds.has(prepared.model.model_id)) {
+				return false;
+			}
 
 			if (
 				exclude !== "statuses" &&
@@ -1437,7 +1020,7 @@ function ModelsDisplayContent({
 			return prepared.searchIndex.includes(searchValue);
 		},
 		[
-			deferredSearch,
+			searchValue,
 			selectedContextMin,
 			selectedCreators,
 			licenseSelection,
@@ -1452,16 +1035,21 @@ function ModelsDisplayContent({
 			selectedRegions,
 			selectedSupportedParameters,
 			selectedYears,
+			usableFilterActive,
+			blockedModelIds,
 		],
+	);
+
+	const matchedModels = useMemo(
+		() => preparedModels.filter((prepared) => matchesPreparedModel(prepared)),
+		[preparedModels, matchesPreparedModel],
 	);
 
 	const filteredPreparedModels = useMemo(() => {
 		const compareByNewest = (a: PreparedModel, b: PreparedModel) =>
 			compareModelsByNewest(a.model, b.model);
 
-		const filtered = preparedModels.filter((prepared) =>
-			matchesPreparedModel(prepared),
-		);
+		const filtered = matchedModels.slice();
 
 		const compareBySelectedSort = (a: PreparedModel, b: PreparedModel) => {
 			switch (selectedSort) {
@@ -1498,7 +1086,7 @@ function ModelsDisplayContent({
 		});
 
 		return filtered;
-	}, [matchesPreparedModel, preparedModels, selectedSort]);
+	}, [matchedModels, selectedSort]);
 
 	const filteredModels = useMemo(
 		() => filteredPreparedModels.map((prepared) => prepared.model),
@@ -1506,7 +1094,7 @@ function ModelsDisplayContent({
 	);
 
 	const dynamicSidebarCounts = useMemo(() => {
-		if (!sidebarCountsReady) {
+		if (!sidebarCountsReady || isPreview) {
 			return {
 				statusCounts: facets.statusCounts,
 				endpointOptions: baseEndpointOptions,
@@ -1524,10 +1112,21 @@ function ModelsDisplayContent({
 			};
 		}
 
-		const withAllExcept = (dimension: FilterDimension) =>
-			preparedModels.filter((prepared) =>
-				matchesPreparedModel(prepared, { exclude: dimension }),
-			);
+		const withAllExcept = modelFacetSources(preparedModels, matchesPreparedModel, {
+			statuses: effectiveSelectedStatuses.length > 0,
+			endpoints: selectedEndpoints.length > 0,
+			inputModalities: selectedInputModalities.length > 0,
+			outputModalities: selectedOutputModalities.length > 0,
+			features: selectedFeatures.length > 0,
+			tiers: selectedTiers.length > 0,
+			supportedParameters: selectedSupportedParameters.length > 0,
+			providers: selectedProviders.length > 0,
+			regions: selectedRegions.length > 0,
+			creators: selectedCreators.length > 0,
+			licenses: hasLicenseSelection(licenseSelection),
+			weights: selectedWeights.length > 0,
+			years: selectedYears.length > 0,
+		}, matchedModels);
 
 		const statusSource = withAllExcept("statuses");
 		const statusCounts: Record<GatewayStatusFilter, number> = {
@@ -1641,8 +1240,12 @@ function ModelsDisplayContent({
 		baseSupportedParameterOptions,
 		baseTierOptions,
 		baseYearOptions,
+		effectiveSelectedStatuses,
 		facets.statusCounts,
+		isPreview,
+		licenseSelection,
 		matchesPreparedModel,
+		matchedModels,
 		preparedModels,
 		sidebarCountsReady,
 		selectedCreators,
@@ -1676,6 +1279,7 @@ function ModelsDisplayContent({
 		setSelectedLicenseTypes([]);
 		setSelectedWeights([]);
 		setSelectedYears([]);
+		setUsableOnly(false);
 	};
 
 	const resetResultsView = () => {
@@ -1810,6 +1414,7 @@ function ModelsDisplayContent({
 		...selectedInputModalities.map((value) => ({ key: `input-${value}`, label: tFilters("filterInput", { value: translateModality(value) }), onRemove: () => setSelectedInputModalities(without(selectedInputModalities, value)) })),
 		...selectedOutputModalities.map((value) => ({ key: `output-${value}`, label: tFilters("filterOutput", { value: translateModality(value) }), onRemove: () => setSelectedOutputModalities(without(selectedOutputModalities, value)) })),
 		...selectedTiers.map((value) => ({ key: `tier-${value}`, label: tFilters("filterTier", { value: translateTier(value) }), onRemove: () => setSelectedTiers(without(selectedTiers, value)) })),
+		...(usableOnly && signedIn ? [{ key: "usable", label: tFilters("usableInWorkspace"), onRemove: () => setUsableOnly(false) }] : []),
 		...(selectedContextMin > 0 ? [{ key: "context", label: tFilters("filterContext", { value: formatContextStop(selectedContextMin) }), onRemove: () => setSelectedContextMin(0) }] : []),
 		...selectedSupportedParameters.map((value) => ({ key: `parameter-${value}`, label: tFilters("filterParameter", { value: toTitleCase(value) }), onRemove: () => setSelectedSupportedParameters(without(selectedSupportedParameters, value)) })),
 		...selectedProviders.map((value) => ({ key: `provider-${value}`, label: tFilters("filterProvider", { value }), onRemove: () => setSelectedProviders(without(selectedProviders, value)) })),
@@ -1860,6 +1465,31 @@ function ModelsDisplayContent({
 			{tFilters("tierPrivate")}
 		</Button>
 	) : null;
+	// Shown when the header workspace's rules block some models (or the filter is already on, so it can be turned off).
+	const usableFilterRow = signedIn && (blockedModelIds.size > 0 || usableOnly) ? (
+		<div className="space-y-1.5">
+			<label
+				className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/50"
+				title={modelAccess?.workspaceName ? tFilters("usableInWorkspaceTitle", { workspace: modelAccess.workspaceName }) : undefined}
+			>
+				<Checkbox
+					checked={usableOnly}
+					onCheckedChange={(checked) => setUsableOnly(checked === true)}
+				/>
+				<span className="min-w-0 truncate text-sm">{tFilters("usableInWorkspace")}</span>
+			</label>
+			{modelAccess?.workspaceName ? (
+				<p className="px-2 text-xs text-muted-foreground">
+					{tFilters("workspaceRulesFrom", { workspace: modelAccess.workspaceName })}
+				</p>
+			) : null}
+		</div>
+	) : null;
+	const toolbarFilterButtons = (
+		<>
+			{privateFilterButton}
+		</>
+	);
 
 	const viewSwitcherItemClass = (active: boolean, isFirst = false) =>
 		cn(
@@ -1974,6 +1604,20 @@ function ModelsDisplayContent({
 					/>
 				</AccordionContent>
 			</AccordionItem>
+
+			{usableFilterRow ? (
+				<AccordionItem value="workspaceRules" className="border-border/70">
+					<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline">
+						<span className="flex items-center gap-2">
+							<ShieldCheck className="h-4 w-4 text-muted-foreground" />
+							{tFilters("workspaceRules")}
+						</span>
+					</AccordionTrigger>
+					<AccordionContent className="pt-1" disableAnimation>
+						{usableFilterRow}
+					</AccordionContent>
+				</AccordionItem>
+			) : null}
 
 			<AccordionItem value="inputModalities" className="border-border/70">
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline">
@@ -2209,7 +1853,7 @@ function ModelsDisplayContent({
 			<AccordionItem value="features" className="border-border/70">
 				<AccordionTrigger className="px-2 py-3 text-sm no-underline hover:no-underline">
 					<span className="flex items-center gap-2">
-						<Sparkles className="h-4 w-4 text-muted-foreground" />
+						<ListChecks className="h-4 w-4 text-muted-foreground" />
 						{tFilters("features")}
 					</span>
 				</AccordionTrigger>
@@ -2288,7 +1932,7 @@ function ModelsDisplayContent({
 
 						<div className="flex items-center gap-2">
 							{sortSelect("h-8 min-w-0 rounded-md bg-background text-sm")}
-							{privateFilterButton}
+							{toolbarFilterButtons}
 							{filterButton()}
 							{showPrimaryHeader ? viewSwitcher : null}
 						</div>
@@ -2336,7 +1980,7 @@ function ModelsDisplayContent({
 									{sortSelect(
 										"h-8 w-[12.5rem] rounded-md bg-background text-sm 2xl:w-[13.5rem]",
 									)}
-									{privateFilterButton}
+									{toolbarFilterButtons}
 									{showPrimaryHeader ? viewSwitcher : null}
 								</div>
 							</div>
@@ -2350,7 +1994,7 @@ function ModelsDisplayContent({
 									<div />
 								)}
 								<div className="flex shrink-0 items-center justify-end gap-2">
-									{privateFilterButton}
+									{toolbarFilterButtons}
 									{filterButton()}
 									{showPrimaryHeader ? viewSwitcher : null}
 								</div>
@@ -2388,14 +2032,22 @@ function ModelsDisplayContent({
 					</div>
 
 					<ActiveModelFilters filters={activeFilters} onClear={resetFilters} />
+					{usableOnly && !signedIn ? (
+						<p className="mt-2 text-xs text-muted-foreground" role="note">{tFilters("usableSignInHint")}</p>
+					) : null}
 				</div>
 
 				<div className="w-full px-4 pt-1 pb-5 lg:px-8 lg:pt-1 lg:pb-6">
-					{filteredModels.length > 0 ? (
-						<ModelsGrid
-							filteredModels={filteredModels}
-							showOrganisationPrefix
-						/>
+					{/* The first models are the top of the default view only: any filter, search, status change (clearing them shows every status) or other sort waits for the full list. */}
+					{isPreview && (hasActiveResultsQuery || hasInteractedWithStatuses || selectedSort !== "newest") ? (
+						<ModelCardsSkeletonGrid />
+					) : filteredModels.length > 0 ? (
+						<CatalogueModelAccessContext.Provider value={blockedModelIds}>
+							<ModelsGrid
+								filteredModels={filteredModels}
+								showOrganisationPrefix
+							/>
+						</CatalogueModelAccessContext.Provider>
 					) : (
 						<ModelsEmptyState
 							hasActiveQuery={hasActiveResultsQuery}
@@ -2482,7 +2134,7 @@ function ModelsDisplayContent({
 				<SlidersHorizontal className="h-4 w-4" />
 				<span>{t("filters")}</span>
 				{activeFilterCount > 0 ? (
-					<span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 py-0.5 text-[11px] font-medium text-primary tabular-nums">
+					<span className="inline-flex min-w-5 items-center justify-center rounded-[4px] bg-primary/15 px-1.5 py-0.5 text-[11px] font-medium text-primary tabular-nums">
 						{activeFilterCount}
 					</span>
 				) : null}

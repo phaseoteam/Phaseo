@@ -8,6 +8,7 @@
 
 import type { ExecutorExecuteArgs, ExecutorResult } from "@executors/types";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
+import { getBindingsIfConfigured } from "@/runtime/env";
 import type { ProviderExecutor } from "../../types";
 
 /**
@@ -27,7 +28,7 @@ export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult
 	const { ir, providerId, providerModelSlug, requestId, byokMeta } = args;
 
 	// Resolve API key (BYOK or gateway-provided)
-	const apiKey = byokMeta?.[0]?.value || process.env.OPENAI_API_KEY;
+	const apiKey = byokMeta?.[0]?.value || getBindingsIfConfigured()?.OPENAI_API_KEY || process.env.OPENAI_API_KEY;
 	if (!apiKey) {
 		return {
 			kind: "completed",

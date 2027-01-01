@@ -2,6 +2,7 @@ export type ProviderOfferScope = "global" | "regional" | "specialized";
 
 const PRIORITY_SUFFIXES = ["-lightning", "-turbo", "-fast"] as const;
 const REGIONAL_SUFFIXES = ["-eu", "-us"] as const;
+const FAMILY_SUFFIXES = [...PRIORITY_SUFFIXES, ...REGIONAL_SUFFIXES];
 const KNOWN_PROVIDER_DISPLAY_NAME_OVERRIDES = new Map<string, string>([
     ["openai", "OpenAI"],
     ["openai-eu", "OpenAI"],
@@ -13,14 +14,23 @@ const KNOWN_PROVIDER_DISPLAY_NAME_OVERRIDES = new Map<string, string>([
     ["anthropic-aws-us", "Claude Platform for AWS"],
 	["private-model", "Private endpoint"],
 ]);
-const KNOWN_PROVIDER_LOGO_ID_OVERRIDES = new Map<string, string>([
-    ["anthropic-aws", "aws"],
-    ["anthropic-aws-us", "aws"],
-    ["mistral-eu", "mistral"],
-    ["moonshotai-turbo", "moonshotai"],
-    ["wafer-zdr", "wafer"],
-    ["wafer-us", "wafer"],
-]);
+export const providerLogoAliases = {
+    "anthropic-aws": "aws",
+    "anthropic-aws-us": "aws",
+    "amazon-bedrock-au": "amazon-bedrock",
+    "amazon-bedrock-eu": "amazon-bedrock",
+    "amazon-bedrock-global": "amazon-bedrock",
+    "amazon-bedrock-jp": "amazon-bedrock",
+    "amazon-bedrock-us": "amazon-bedrock",
+    "google-vertex-us": "google-vertex",
+    "mistral-eu": "mistral",
+    "mistral-zdr": "mistral",
+    "moonshotai-turbo": "moonshotai",
+    "wafer-zdr": "wafer",
+    "wafer-us": "wafer",
+} as const;
+
+const KNOWN_PROVIDER_LOGO_ID_OVERRIDES = new Map<string, string>(Object.entries(providerLogoAliases));
 
 function toTitleCase(value: string): string {
     return value.replace(/\b([a-z])/g, (match) => match.toUpperCase());
@@ -165,7 +175,6 @@ export function formatProviderOfferVariantLabel(args: {
     if (REGIONAL_SUFFIXES.some((suffix) => providerId.endsWith(suffix))) {
         return "Regional";
     }
-    if (isGlobalProviderOffer(args)) return "Standard";
     if (offerScope === "regional") return "Regional";
     if (offerScope === "specialized") return "Specialized";
     return "Standard";
@@ -208,19 +217,18 @@ export function inferProviderFamilyIdFromSiblings(args: {
     const providerId = String(args.providerId ?? "").trim();
     if (!providerId) return null;
 
-    const knownProviderIds = new Set(
-        Array.from(args.knownProviderIds, (value) => String(value ?? "").trim()).filter(
-            Boolean,
-        ),
-    );
-    if (!knownProviderIds.size) return null;
+    const suffix = FAMILY_SUFFIXES.find((candidate) => providerId.endsWith(candidate));
+    if (!suffix) return null;
+    const baseProviderId = providerId.slice(0, -suffix.length).trim();
+    if (!baseProviderId) return null;
 
-    for (const suffix of [...PRIORITY_SUFFIXES, ...REGIONAL_SUFFIXES]) {
-        if (!providerId.endsWith(suffix)) continue;
-        const baseProviderId = providerId.slice(0, -suffix.length).trim();
-        if (baseProviderId && knownProviderIds.has(baseProviderId)) {
-            return baseProviderId;
-        }
+    const { knownProviderIds } = args;
+    if (knownProviderIds instanceof Set && knownProviderIds.has(baseProviderId)) {
+        return baseProviderId;
+    }
+    // Callers can also pass untrimmed IDs or a one-shot iterator of map keys.
+    for (const id of knownProviderIds) {
+        if (String(id ?? "").trim() === baseProviderId) return baseProviderId;
     }
 
     return null;

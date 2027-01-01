@@ -4,8 +4,10 @@ import { toast } from "sonner";
 import { CircleCheck, CircleDashed, ClipboardCopy, Clock, Hourglass, Network, PauseCircle, ShieldAlert, ShieldOff, Trash2, Wallet, MapPin } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
 	Dialog,
 	DialogContent,
@@ -38,6 +40,7 @@ import {
 	type KeySecuritySortKey,
 	type KeySecurityStatus,
 } from "./keySecurityTable";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const NANOS_PER_USD = 1_000_000_000;
 /** The word typed to confirm a bulk revoke. It isn't translated, so it is the same in every language. */
@@ -214,7 +217,7 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 
 	async function copyOwners(keys: KeySecurityKey[]) {
 		try {
-			await navigator.clipboard.writeText(keyOwnerCsv(keys));
+			if (!(await writeClipboardText(keyOwnerCsv(keys)))) throw new Error("Clipboard write failed");
 			toast.success(t("keySecurity.ownersCopied", { count: keys.length }));
 		} catch {
 			toast.error(t("keySecurity.copyFailed"));
@@ -255,26 +258,39 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 	const notices = data.incidents?.length ? (
 		<section className="space-y-3" aria-label={t("keySecurity.incident.label")}>
 			{data.incidents.map((incident) => (
-				<div key={incident.id} role="alert" className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
-					<div className="flex items-center gap-2 font-medium">
-						<ShieldAlert className="size-4 text-destructive" />
-						<KeyStorageLogo id={incident.location_id} />
-						{incident.action === "revoke"
-							? t("keySecurity.incident.revoked", { count: incident.keys, name: nameOf(incident.location_id) })
-							: t("keySecurity.incident.paused", { count: incident.keys, name: nameOf(incident.location_id) })}
+				<Callout
+					key={incident.id}
+					tone="critical"
+					role="alert"
+					icon={ShieldAlert}
+					title={
+						<span className="inline-flex items-center gap-2">
+							<KeyStorageLogo id={incident.location_id} />
+							{incident.action === "revoke"
+								? t("keySecurity.incident.revoked", { count: incident.keys, name: nameOf(incident.location_id) })
+								: t("keySecurity.incident.paused", { count: incident.keys, name: nameOf(incident.location_id) })}
+						</span>
+					}
+					action={
+						<>
+							<Button asChild size="sm" className="rounded-md"><Link href="/settings/keys">{t("keySecurity.incident.replace")}</Link></Button>
+							{incident.source_url ? (
+								<Button asChild size="sm" variant="outline" className="rounded-md">
+									<a href={incident.source_url} target="_blank" rel="noreferrer">{t("keySecurity.incident.source", { name: nameOf(incident.location_id) })}</a>
+								</Button>
+							) : null}
+						</>
+					}
+				>
+					<div className="space-y-2">
+						<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+							<DisplayDate value={incident.applied_at} />
+							<span>{incident.title}</span>
+						</div>
+						<div>{incident.customer_message}</div>
+						<div>{incident.action === "revoke" ? t("keySecurity.incident.revokedNext") : t("keySecurity.incident.pausedNext")}</div>
 					</div>
-					<p className="text-muted-foreground"><DisplayDate value={incident.applied_at} /> · {incident.title}</p>
-					<p>{incident.customer_message}</p>
-					<p>{incident.action === "revoke" ? t("keySecurity.incident.revokedNext") : t("keySecurity.incident.pausedNext")}</p>
-					<div className="flex flex-wrap gap-2 pt-1">
-						<Button asChild size="sm" className="rounded-md"><Link href="/settings/keys">{t("keySecurity.incident.replace")}</Link></Button>
-						{incident.source_url ? (
-							<Button asChild size="sm" variant="outline" className="rounded-md">
-								<a href={incident.source_url} target="_blank" rel="noreferrer">{t("keySecurity.incident.source", { name: nameOf(incident.location_id) })}</a>
-							</Button>
-						) : null}
-					</div>
-				</div>
+				</Callout>
 			))}
 		</section>
 	) : null;
@@ -396,18 +412,18 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 				) : null}
 
 				<div className="overflow-x-auto rounded-md border">
-					<table className="w-full text-sm">
-						<thead className="border-b bg-muted/40 text-left text-muted-foreground">
-							<tr>
+					<Table wrapInContainer={false} className="w-full text-sm">
+						<TableHeader className="border-b bg-muted/40 text-left text-muted-foreground">
+							<TableRow className="hover:bg-transparent dark:hover:bg-transparent">
 								{canManage ? (
-									<th className="w-10 p-3">
+									<TableHead className="h-auto w-10 p-3">
 										<Checkbox
 											checked={allSelected}
 											indeterminate={selectedVisible.length > 0 && !allSelected}
 											onCheckedChange={(checked) => setSelected(checked ? new Set(visibleIds.slice(0, maxBulkKeys)) : new Set())}
 											aria-label={t("keySecurity.selectAll")}
 										/>
-									</th>
+									</TableHead>
 								) : null}
 								<SortableTableHead className="h-auto p-3 font-medium text-muted-foreground" label={t("keySecurity.columns.key")} sortKey="name" activeSort={sort} onSortChange={changeSort} />
 								<SortableTableHead className="h-auto p-3 font-medium text-muted-foreground" label={t("keySecurity.columns.owner")} sortKey="owner" activeSort={sort} onSortChange={changeSort} />
@@ -417,13 +433,13 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 								<SortableTableHead className="h-auto p-3 font-medium text-muted-foreground" label={t("keySecurity.columns.storedIn")} sortKey="storedIn" activeSort={sort} onSortChange={changeSort} />
 								<SortableTableHead className="h-auto p-3 font-medium text-muted-foreground" label={t("keySecurity.columns.status")} sortKey="status" activeSort={sort} onSortChange={changeSort} />
 								<SortableTableHead className="h-auto p-3 font-medium text-muted-foreground" label={t("keySecurity.columns.risks")} sortKey="risks" activeSort={sort} onSortChange={changeSort} />
-							</tr>
-						</thead>
-						<tbody className="divide-y">
+							</TableRow>
+						</TableHeader>
+						<TableBody>
 							{visible.map((key) => (
-								<tr key={key.id} className={cn(selected.has(key.id) && "bg-muted/30")}>
+								<TableRow key={key.id} className={cn(selected.has(key.id) && "bg-muted/30")}>
 									{canManage ? (
-										<td className="p-3">
+										<TableCell className="p-3">
 											<Checkbox
 												checked={selected.has(key.id)}
 												onCheckedChange={(checked) => setSelected((current) => {
@@ -433,30 +449,30 @@ export default function KeySecurityClient({ data }: { data: SettingsKeySecurityI
 												})}
 												aria-label={t("keySecurity.selectKey", { name: key.name })}
 											/>
-										</td>
+										</TableCell>
 									) : null}
-									<td className="p-3">
+									<TableCell className="p-3">
 										<Link href={keyDetailHref({ name: key.name, prefix: key.prefix, workspace_id: data.workspaceId })} className="font-medium hover:underline">{key.name}</Link>
 										<div className="font-mono text-xs text-muted-foreground">{key.prefix}…</div>
-									</td>
-									<td className="p-3">
+									</TableCell>
+									<TableCell className="p-3">
 										<div>{key.owner_name ?? t("keySecurity.unknownOwner")}</div>
 										{key.owner_email ? <div className="text-xs text-muted-foreground">{key.owner_email}</div> : null}
-									</td>
-									<td className="p-3 whitespace-nowrap"><DisplayDate value={key.created_at} /></td>
-									<td className="p-3 whitespace-nowrap">{key.last_used_at ? <DisplayDate value={key.last_used_at} /> : t("keySecurity.neverUsed")}</td>
-									<td className="p-3 whitespace-nowrap">{key.expires_at ? <DisplayDate value={key.expires_at} /> : t("keySecurity.never")}</td>
-									<td className="p-3">{key.storage_locations.length ? <KeyStorageLocationList value={key.storage_locations} className="text-xs" /> : <span className="text-muted-foreground">{t("keySecurity.notSet")}</span>}</td>
-									<td className="p-3"><Tag kind={keySecurityStatus(key)} label={statusLabel[keySecurityStatus(key)]} /></td>
-									<td className="p-3">
+									</TableCell>
+									<TableCell className="p-3 whitespace-nowrap"><DisplayDate value={key.created_at} /></TableCell>
+									<TableCell className="p-3 whitespace-nowrap">{key.last_used_at ? <DisplayDate value={key.last_used_at} /> : t("keySecurity.neverUsed")}</TableCell>
+									<TableCell className="p-3 whitespace-nowrap">{key.expires_at ? <DisplayDate value={key.expires_at} /> : t("keySecurity.never")}</TableCell>
+									<TableCell className="p-3">{key.storage_locations.length ? <KeyStorageLocationList value={key.storage_locations} className="text-xs" /> : <span className="text-muted-foreground">{t("keySecurity.notSet")}</span>}</TableCell>
+									<TableCell className="p-3"><Tag kind={keySecurityStatus(key)} label={statusLabel[keySecurityStatus(key)]} /></TableCell>
+									<TableCell className="p-3">
 										<div className="flex flex-wrap gap-1">
 											{keySecurityRisks(key).map((risk) => <Tag key={risk} kind={risk} label={t(`keySecurity.risks.${risk}` as never)} />)}
 										</div>
-									</td>
-								</tr>
+									</TableCell>
+								</TableRow>
 							))}
-						</tbody>
-					</table>
+						</TableBody>
+					</Table>
 				</div>
 				{!canManage ? <p className="text-xs text-muted-foreground">{t("keySecurity.adminOnly")}</p> : null}
 			</section>

@@ -93,8 +93,9 @@ function ctxFor(downstreamDisconnected: boolean): any {
 
 async function runTruncated(ctx: any) {
 	const upstream = truncatedChatStream();
+	const finishExperimentStream = vi.fn();
 	const response = await handleStreamResponse(ctx, {
-		kind: "stream",
+		kind: "stream", finishExperimentStream,
 		stream: upstream.body,
 		upstream,
 		provider: "openai",
@@ -107,6 +108,8 @@ async function runTruncated(ctx: any) {
 	await response.text();
 	await failureAudited;
 	await Promise.all(backgroundWork);
+	expect(finishExperimentStream).toHaveBeenCalledTimes(1);
+	return finishExperimentStream.mock.calls[0][0];
 }
 
 describe("a stream that ends without a terminal event", () => {
@@ -126,7 +129,7 @@ describe("a stream that ends without a terminal event", () => {
 	});
 
 	it("is a customer cancellation when the client had already disconnected", async () => {
-		await runTruncated(ctxFor(true));
+		expect(await runTruncated(ctxFor(true))).toBeNull();
 		expect(failureAuditMock).toHaveBeenCalledTimes(1);
 		const [, , status, attribution, code] = failureAuditMock.mock.calls[0];
 		expect([status, attribution, code]).toEqual([499, "client", "client_closed_request"]);
@@ -138,7 +141,7 @@ describe("a stream that ends without a terminal event", () => {
 	});
 
 	it("is a provider stream failure when the client was still reading", async () => {
-		await runTruncated(ctxFor(false));
+		expect(await runTruncated(ctxFor(false))).toBe(false);
 		expect(failureAuditMock).toHaveBeenCalledTimes(1);
 		const [, , status, attribution, code] = failureAuditMock.mock.calls[0];
 		expect([status, attribution, code]).toEqual([502, "upstream", "upstream_stream_failure"]);

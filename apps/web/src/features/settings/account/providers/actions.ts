@@ -1,3 +1,5 @@
+import type { PriceEdit, Schedule, ScheduleChange } from "@/features/settings/provider/section/providerDraft";
+import type { ExperimentEdit, ExperimentReport } from "@/features/settings/provider/section/providerSimulation";
 import { createServerFn } from "@tanstack/react-start";
 import { serverAction, serverMutation } from "@/lib/serverFn/actionMiddleware";
 import { getServerAccountContext } from "@/lib/fetchers/internal/serverAccountContext";
@@ -87,12 +89,12 @@ export type ProviderManagedCatalog = {
 	capability_options?: Record<string, string[]>;
 	provider: { provider_slug: string; name: string; status: string };
 	source: { refresh_requested?: boolean; catalog_url: string | null; management_mode: "remote" | "managed"; managed_updated_at: string | null; catalog_version: string; updated_at: string; last_success_at: string | null; last_error: string | null; last_polled_at: string | null };
-	catalog: { schema_version?: "1.1"; data: ProviderManagedCatalogModel[] };
+	catalog: { schema_version?: "1.1" | "1.2"; data: ProviderManagedCatalogModel[] };
 	models: ProviderManagedCatalogModel[];
 	overrides: Record<string, Record<string, { value: unknown; actor_id: string; actor_name?: string | null; actor_kind: "phaseo" | "provider"; edited_at: string }>>;
 	feed_models: Array<Record<string, unknown> & { id: string }>;
 	activity: Array<{ id: string; model_slug: string; field: string; actor_name: string | null; actor_kind: "phaseo" | "provider"; action: "override" | "revert"; created_at: string }>;
-	model_states: Record<string, { decision: string; decision_reason: string | null; route_projection_status: string; route_projection_error: string | null }>;
+	model_states: Record<string, { deployments?: Array<{ tier:string; upstream:string; capabilities:string[] }>; decision: string; decision_reason: string | null; route_projection_status: string; route_projection_error: string | null }>;
 	latest_run: { id: string; status: string; review_status: string; model_count: number | null; created_at: string; completed_at: string | null } | null;
 	rate_limits?: ProviderRateLimits;
 };
@@ -145,9 +147,23 @@ export const fetchProviderCatalogEditEventAction = createServerFn({ method: "POS
 		);
 	});
 
+export const validateProviderDraft = createServerFn({ method:"POST", strict:{output:false} })
+	.middleware([serverMutation])
+	.validator((input:{providerSlug:string;catalog:{schema_version?:"1.1"|"1.2";data:unknown[]}})=>input)
+	.handler(async ({data:{providerSlug,catalog}})=>{
+		try {
+			return await fetchAccountWebApi<import("@/features/settings/provider/section/providerDraft").Validation>(
+				`/api/account/settings/provider-onboarding/catalog/${encodeURIComponent(providerSlug)}`,
+				await accessToken(), {method:"PUT",body:JSON.stringify({ catalog,validateOnly:true })});
+		} catch(error) {
+			if (error instanceof WebApiError && error.status===422) return {ok:false,issues:error.issues ?? [{path:"catalog",message:error.detail ?? "Invalid catalog"}]};
+			throw error;
+		}
+	});
+
 export const updateProviderCatalogAction = createServerFn({ method: "POST", strict: { output: false } })
 	.middleware([serverAction])
-	.validator((input: { providerSlug: string; catalog: { schema_version?: "1.1"; data: unknown[] } | { mode: "remote" } | { refresh: true } | { revert: { modelId: string; field: string } }; expectedUpdatedAt: string }) => input)
+	.validator((input: { providerSlug: string; catalog: { schema_version?: "1.1" | "1.2"; data: unknown[] } | { mode: "remote" } | { refresh: true } | { revert: { modelId: string; field: string } }; expectedUpdatedAt: string }) => input)
 	.handler(async ({ data: { providerSlug, catalog, expectedUpdatedAt } }) => {
 		try { return await fetchAccountWebApi<{ ok: true; sync_warning?: string | null } & ProviderManagedCatalog>(
 			`/api/account/settings/provider-onboarding/catalog/${encodeURIComponent(providerSlug)}`,
@@ -225,3 +241,44 @@ export const rotateProviderCatalogWebhookAction = createServerFn({ method: "POST
 			{ method: "POST", body: JSON.stringify({ providerSlug }) },
 		);
 	});
+
+function hubPath(slug: string, resource: "pricing" | "experiment" | "options" | "schedule") {
+	if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(slug)) throw new Error("invalid_provider_slug");
+	return `/api/account/settings/provider-onboarding/catalog/${slug}/hub/${resource}` as const;
+}
+
+export const publishProviderRates = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: PriceEdit & { slug: string }) => input)
+	.handler(async ({ data: { slug, ...change } }) => {
+		try {
+			const result = await fetchAccountWebApi<{ status: "applied" | "pending" }>(hubPath(slug, "pricing"), await accessToken(), {
+				method: "POST", body: JSON.stringify(change),
+			});
+			return result.status;
+		} catch (error) {
+			if (error instanceof WebApiError && error.status === 409) return "conflict" as const;
+			if (error instanceof WebApiError && error.status === 422) return "unsupported" as const;
+			throw error;
+		}
+	});
+
+export const changeProviderExperiment = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { slug: string; edit: ExperimentEdit }) => input)
+	.handler(async ({ data: { slug, edit } }) =>
+		fetchAccountWebApi<ExperimentReport>(hubPath(slug, "experiment"), await accessToken(), { method: "POST", body: JSON.stringify(edit) }));
+
+export const providerOptions = createServerFn({ method: "POST" })
+	.middleware([serverAction])
+	.validator((input: { slug: string; q: string }) => input)
+	.handler(async ({ data: { slug, q } }) =>
+		fetchAccountWebApi<{ id:string; name:string; tokens:number }[]>(`${hubPath(slug,"options")}?q=${encodeURIComponent(q)}`, await accessToken(), { method: "GET" }));
+
+export const scheduleProviderRates = createServerFn({ method: "POST" })
+	.middleware([serverMutation])
+	.validator((input: { slug: string; change: ScheduleChange }) => input)
+	.handler(async ({ data: { slug, change } }) =>
+		fetchAccountWebApi<Schedule[]>(hubPath(slug, "schedule"), await accessToken(), {
+			method: "POST", body: JSON.stringify(change),
+		}));

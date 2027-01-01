@@ -65,6 +65,13 @@ module Phaseo
         client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.cancelResponse(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["response_id"].to_s)
+        resolved_path = "/responses/#{URI.encode_uri_component(path["response_id"].to_s)}/cancel"
+        client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.cancelVideo(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["video_id"].to_s)
@@ -76,6 +83,13 @@ module Phaseo
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["video_id"].to_s)
         resolved_path = "/video/generations/#{URI.encode_uri_component(path["video_id"].to_s)}/cancel"
+        client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.closeLiveSession(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["session_id"].to_s)
+        resolved_path = "/live/sessions/#{URI.encode_uri_component(path["session_id"].to_s)}/close"
         client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -280,12 +294,18 @@ module Phaseo
       def self.createSpeech(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/audio/speech"
-        client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
+        client.request_with_response(method: "POST", path: resolved_path, query: query, headers: headers, body: body, options: { binary: true }).body
       end
 
       def self.createSpendRule(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/spend-rules"
+        client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.createThreeD(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/3d"
         client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -492,6 +512,13 @@ module Phaseo
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["id"].to_s)
         resolved_path = "/spend-rules/#{URI.encode_uri_component(path["id"].to_s)}"
+        client.request(method: "DELETE", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.deleteUserDataFile(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["file_id"].to_s)
+        resolved_path = "/files/#{URI.encode_uri_component(path["file_id"].to_s)}"
         client.request(method: "DELETE", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -711,6 +738,13 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.getLiveSession(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["session_id"].to_s)
+        resolved_path = "/live/sessions/#{URI.encode_uri_component(path["session_id"].to_s)}"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.getManagementKey(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["id"].to_s)
@@ -825,10 +859,39 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.getResponse(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["response_id"].to_s)
+        resolved_path = "/responses/#{URI.encode_uri_component(path["response_id"].to_s)}"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.getSpendRule(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["id"].to_s)
         resolved_path = "/spend-rules/#{URI.encode_uri_component(path["id"].to_s)}"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.getThreeDContent(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["job_id"].to_s)
+        resolved_path = "/3d/#{URI.encode_uri_component(path["job_id"].to_s)}/content"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.getThreeDJob(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["job_id"].to_s)
+        resolved_path = "/3d/#{URI.encode_uri_component(path["job_id"].to_s)}"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.getTranscriptionModel(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["author"].to_s)
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["slug"].to_s)
+        resolved_path = "/audio/transcriptions/models/#{URI.encode_uri_component(path["author"].to_s)}/#{URI.encode_uri_component(path["slug"].to_s)}"
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -850,14 +913,14 @@ module Phaseo
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["video_id"].to_s)
         resolved_path = "/videos/#{URI.encode_uri_component(path["video_id"].to_s)}/content"
-        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+        client.request_with_response(method: "GET", path: resolved_path, query: query, headers: headers, body: body, options: { binary: true }).body
       end
 
       def self.getVideoContentAlias(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["video_id"].to_s)
         resolved_path = "/video/generations/#{URI.encode_uri_component(path["video_id"].to_s)}/content"
-        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+        client.request_with_response(method: "GET", path: resolved_path, query: query, headers: headers, body: body, options: { binary: true }).body
       end
 
       def self.getWebhookEndpoint(client, path: nil, query: nil, headers: nil, body: nil)
@@ -1030,6 +1093,12 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.listEmbeddingModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/embeddings/models"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.listEndpoints(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/endpoints"
@@ -1077,6 +1146,12 @@ module Phaseo
       def self.listGuardrails(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/guardrails"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.listImageModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/images/models"
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -1186,6 +1261,18 @@ module Phaseo
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
+      def self.listRerankModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/rerank/models"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.listSpeechModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/audio/speech/models"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
       def self.listSpendBlocks(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/spend-blocks"
@@ -1214,6 +1301,12 @@ module Phaseo
       def self.listTeamModels(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         resolved_path = "/models/me"
+        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.listTranscriptionModels(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        resolved_path = "/audio/transcriptions/models"
         client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
       end
 
@@ -1468,14 +1561,14 @@ module Phaseo
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["file_id"].to_s)
         resolved_path = "/batches/files/#{URI.encode_uri_component(path["file_id"].to_s)}/content"
-        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+        client.request_with_response(method: "GET", path: resolved_path, query: query, headers: headers, body: body, options: { binary: true }).body
       end
 
       def self.retrieveBatchFileContentAlias(client, path: nil, query: nil, headers: nil, body: nil)
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["file_id"].to_s)
         resolved_path = "/batch/files/#{URI.encode_uri_component(path["file_id"].to_s)}/content"
-        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+        client.request_with_response(method: "GET", path: resolved_path, query: query, headers: headers, body: body, options: { binary: true }).body
       end
 
       def self.retrieveBatchResults(client, path: nil, query: nil, headers: nil, body: nil)
@@ -1503,7 +1596,7 @@ module Phaseo
         path ||= {}
         raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["file_id"].to_s)
         resolved_path = "/files/#{URI.encode_uri_component(path["file_id"].to_s)}/content"
-        client.request(method: "GET", path: resolved_path, query: query, headers: headers, body: body)
+        client.request_with_response(method: "GET", path: resolved_path, query: query, headers: headers, body: body, options: { binary: true }).body
       end
 
       def self.revokeAuthorizedApp(client, path: nil, query: nil, headers: nil, body: nil)
@@ -1545,6 +1638,13 @@ module Phaseo
         path ||= {}
         resolved_path = "/routing/successor/replacements"
         client.request(method: "PUT", path: resolved_path, query: query, headers: headers, body: body)
+      end
+
+      def self.sendLiveFunctionCallOutput(client, path: nil, query: nil, headers: nil, body: nil)
+        path ||= {}
+        raise ArgumentError, "Dot segments are not valid path parameters" if [".", ".."].include?(path["session_id"].to_s)
+        resolved_path = "/live/sessions/#{URI.encode_uri_component(path["session_id"].to_s)}/function_call_output"
+        client.request(method: "POST", path: resolved_path, query: query, headers: headers, body: body)
       end
 
       def self.sendObservabilityDestinationSample(client, path: nil, query: nil, headers: nil, body: nil)

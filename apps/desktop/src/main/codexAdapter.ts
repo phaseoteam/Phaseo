@@ -110,7 +110,9 @@ export class CodexAdapter implements AgentAdapter {
 				effort ||= model?.defaultReasoningEffort;
 				if (!effort || !model?.reasoningEfforts?.some(value => value.id === effort)) throw new AgentInputRejectedError("The selected model does not support this reasoning effort. Update the task settings.");
 			}
-			const settings = { cwd, model: task.model === "default" ? null : task.model, approvalPolicy: task.permissionMode === "full-access" ? "never" : "untrusted", sandbox: task.permissionMode === "full-access" ? "danger-full-access" : task.mode === "code" ? "workspace-write" : "read-only", ...(this.mcp.length ? { config: { ...codexMcpConfig(this.mcp, task), ...(orchestration ? { developer_instructions: orchestrationInstructions } : {}) } } : {}) };
+			// A loaded thread runs at the effort it was loaded with and ignores a higher turn/start effort, so loading sets it too.
+			const config = { ...(this.mcp.length ? { ...codexMcpConfig(this.mcp, task), ...(orchestration ? { developer_instructions: orchestrationInstructions } : {}) } : {}), ...(effort && !this.compacting ? { model_reasoning_effort: effort } : {}) };
+			const settings = { cwd, model: task.model === "default" ? null : task.model, approvalPolicy: task.permissionMode === "full-access" ? "never" : "untrusted", sandbox: task.permissionMode === "full-access" ? "danger-full-access" : task.mode === "code" ? "workspace-write" : "read-only", ...(this.mcp.length || "model_reasoning_effort" in config ? { config } : {}) };
 			const sourceId = task.nativeSessionId ?? task.nativeForkFrom;
 			const result = await rpc.request<{ thread: { id: string } }>(task.nativeSessionId ? "thread/resume" : task.nativeForkFrom ? "thread/fork" : "thread/start", { ...settings, ...(sourceId ? { threadId: sourceId } : {}) });
 			this.threadId = result.thread.id; callbacks.onSession(result.thread.id);

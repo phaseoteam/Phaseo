@@ -50,28 +50,42 @@ export function contextWindow(model: ModelCard) {
 const normalise = (value: string) => value.toLocaleLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
 const compactForm = (value: string) => normalise(value).replace(/[^a-z0-9]/g, "");
 
+function searchTerms(query: string) {
+  return normalise(query).split(/\s+/).filter(Boolean).map((term) => ({ term, compactTerm: compactForm(term) }));
+}
+
 /**
  * Ranks a model against a search: every term must match the name, ID or organisation.
  * Exact and prefix matches on the name or ID score highest, so "gpt-5" finds GPT-5 before GPT-5 mini.
  */
 export function searchScore(model: ModelCard, query: string): number {
-  const terms = normalise(query).split(/\s+/).filter(Boolean);
+  return scoreTerms(model, searchTerms(query));
+}
+
+function hasWordPrefix(name: string, term: string) {
+  if (/[\s\-_.]/.test(term)) return false;
+  for (let i = name.indexOf(term, 1); i !== -1; i = name.indexOf(term, i + 1)) {
+    if (/[\s\-_.]/.test(name.charAt(i - 1))) return true;
+  }
+  return false;
+}
+
+function scoreTerms(model: ModelCard, terms: ReturnType<typeof searchTerms>): number {
   if (!terms.length) return 1;
   const name = normalise(modelName(model));
   const id = normalise(model.model_id);
   const slug = id.split("/").at(-1) ?? id;
   const org = normalise(organisationName(model));
   const haystack = `${name} ${id} ${org}`;
-  const compactHaystack = compactForm(haystack);
+  let compactHaystack: string | undefined;
   let score = 0;
-  for (const term of terms) {
-    const compactTerm = compactForm(term);
+  for (const { term, compactTerm } of terms) {
     if (name === term || slug === term) score += 100;
     else if (name.startsWith(term) || slug.startsWith(term)) score += 60;
-    else if (name.split(/[\s\-_.]+/).some((word) => word.startsWith(term))) score += 40;
+    else if (hasWordPrefix(name, term)) score += 40;
     else if (org.startsWith(term)) score += 25;
     else if (haystack.includes(term)) score += 15;
-    else if (compactTerm && compactHaystack.includes(compactTerm)) score += 10;
+    else if (compactTerm && (compactHaystack ??= compactForm(haystack)).includes(compactTerm)) score += 10;
     else return 0;
   }
   // Prefer shorter names among equal matches (the base model over its variants).
@@ -89,6 +103,7 @@ function sortValue(model: ModelCard, sort: CatalogueSort): number | string {
 }
 
 export function filterModels(models: ModelCard[], filters: CatalogueFilters): ModelCard[] {
+  const terms = searchTerms(filters.query);
   const organisations = new Set(filters.organisations);
   const scored: { model: ModelCard; score: number }[] = [];
   for (const model of models) {
@@ -98,7 +113,7 @@ export function filterModels(models: ModelCard[], filters: CatalogueFilters): Mo
     if (filters.availability === "free" && !isFree(model)) continue;
     if (filters.inputModalities.length && !filters.inputModalities.every((value) => model.gateway_input_modalities.includes(value))) continue;
     if (filters.outputModalities.length && !filters.outputModalities.every((value) => model.gateway_output_modalities.includes(value))) continue;
-    const score = searchScore(model, filters.query);
+    const score = scoreTerms(model, terms);
     if (score <= 0) continue;
     scored.push({ model, score });
   }

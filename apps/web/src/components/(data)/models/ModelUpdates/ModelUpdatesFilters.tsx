@@ -143,7 +143,7 @@ export default function ModelUpdatesFilters({
 												key={provider.id}
 												value={provider.id}
 												variant="outline"
-												className="w-full rounded-full transition-all duration-200 data-[state=on]:bg-blue-100 data-[state=on]:text-blue-800 dark:data-[state=on]:bg-blue-900 dark:data-[state=on]:text-blue-100 hover:bg-blue-50 flex items-center gap-2 px-3 py-2 justify-center"
+												className="w-full rounded-md transition-all duration-200 data-[state=on]:bg-blue-100 data-[state=on]:text-blue-800 dark:data-[state=on]:bg-blue-900 dark:data-[state=on]:text-blue-100 hover:bg-blue-50 flex items-center gap-2 px-3 py-2 justify-center"
 											>
 												<Logo
 													id={provider.id}
@@ -171,7 +171,7 @@ export default function ModelUpdatesFilters({
 											key={provider.id}
 											value={provider.id}
 											variant="outline"
-											className="flex-1 rounded-full transition-all duration-200 data-[state=on]:bg-blue-100 data-[state=on]:text-blue-800 dark:data-[state=on]:bg-blue-900 dark:data-[state=on]:text-blue-100 hover:bg-blue-50 flex items-center gap-2 px-3 py-1 justify-center"
+											className="flex-1 rounded-md transition-all duration-200 data-[state=on]:bg-blue-100 data-[state=on]:text-blue-800 dark:data-[state=on]:bg-blue-900 dark:data-[state=on]:text-blue-100 hover:bg-blue-50 flex items-center gap-2 px-3 py-1 justify-center"
 										>
 											<Logo
 												id={provider.id}
@@ -190,7 +190,7 @@ export default function ModelUpdatesFilters({
 											key={provider.id}
 											value={provider.id}
 											variant="outline"
-											className="flex-1 rounded-full transition-all duration-200 data-[state=on]:bg-blue-100 data-[state=on]:text-blue-800 dark:data-[state=on]:bg-blue-900 dark:data-[state=on]:text-blue-100 hover:bg-blue-50 flex items-center gap-2 px-3 py-1 justify-center"
+											className="flex-1 rounded-md transition-all duration-200 data-[state=on]:bg-blue-100 data-[state=on]:text-blue-800 dark:data-[state=on]:bg-blue-900 dark:data-[state=on]:text-blue-100 hover:bg-blue-50 flex items-center gap-2 px-3 py-1 justify-center"
 										>
 											<Logo
 												id={provider.id}
@@ -287,7 +287,7 @@ export default function ModelUpdatesFilters({
 												key={event.type}
 												value={event.type}
 												variant="outline"
-												className={`w-full rounded-full transition-all duration-200 flex items-center gap-2 px-3 py-2 justify-center ${event.badgeClass} data-[state=on]:bg-zinc-100 data-[state=on]:text-zinc-800 dark:data-[state=on]:bg-zinc-800 dark:data-[state=on]:text-zinc-100 hover:bg-zinc-50`}
+												className={`w-full rounded-md transition-all duration-200 flex items-center gap-2 px-3 py-2 justify-center ${event.badgeClass} data-[state=on]:bg-zinc-100 data-[state=on]:text-zinc-800 dark:data-[state=on]:bg-zinc-800 dark:data-[state=on]:text-zinc-100 hover:bg-zinc-50`}
 											>
 												{event.icon}
 												{event.label}

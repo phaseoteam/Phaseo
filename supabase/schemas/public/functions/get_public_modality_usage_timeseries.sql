@@ -13,18 +13,16 @@ CREATE OR REPLACE FUNCTION public.get_public_modality_usage_timeseries (
   LANGUAGE plpgsql
   STABLE
   SET search_path TO ''
+  SET timezone TO 'UTC'
   AS $function$
 declare
-  v_since date;
+  v_days integer := case p_time_range
+    when 'today' then 1 when 'week' then 7 when '4w' then 28
+    when 'month' then 30 when 'year' then 365 end;
 begin
-  case p_time_range
-    when '24h' then v_since := (now() at time zone 'utc')::date - 1;
-    when 'today' then v_since := (now() at time zone 'utc')::date;
-    when 'week' then v_since := (now() at time zone 'utc')::date - 7;
-    when 'month' then v_since := (now() at time zone 'utc')::date - 30;
-    when 'year' then v_since := (now() at time zone 'utc')::date - 365;
-    else v_since := (now() at time zone 'utc')::date - 365;
-  end case;
+  if v_days is null then
+    raise exception 'Unsupported ranking period or bucket' using errcode = '22023';
+  end if;
 
   return query
   with daily as (
@@ -52,7 +50,7 @@ begin
         end
       )::numeric as metric_value
     from public.v2_rpc_gateway_model_usage_daily d
-    where d.day_bucket >= v_since
+    where d.day_bucket between current_date - v_days + 1 and current_date
     group by 1, 2
   ),
   ranked_daily as (

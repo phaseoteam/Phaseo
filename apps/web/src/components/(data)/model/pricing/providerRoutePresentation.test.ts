@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getProviderListingCategory, getProviderRoutePresentation, isProviderRouteVariant, isSelectableServiceTier } from "./providerRoutePresentation";
+import { getProviderListingCategory, getProviderRoutePresentation, isExternalListing, isProviderRouteVariant, isSelectableServiceTier } from "./providerRoutePresentation";
 import { resolveGatewayStatus } from "./providerGatewayStatus";
 
 const openai = { api_provider_id: "openai", api_provider_name: "OpenAI" };
@@ -65,5 +65,22 @@ describe("provider route presentation", () => {
         expect(isProviderRouteVariant(openai, plan)).toBe(false);
         expect(isSelectableServiceTier(plan)).toBe(false);
         expect(getProviderRoutePresentation(openai, plan).tier).toBeTruthy();
+    });
+});
+
+describe("external listings", () => {
+    const listing = (status: string, routable: boolean) => ({
+        provider: { api_provider_id: "catalogue", api_provider_name: "Catalogue", status },
+        provider_models: [{ is_active_gateway: routable }],
+        pricing_rules: [],
+    }) as unknown as Parameters<typeof isExternalListing>[0];
+
+    it("treats an external provider Phaseo cannot route to as a listing only", () => {
+        expect(isExternalListing(listing("external", false))).toBe(true);
+    });
+
+    it("keeps policy details for routable external routes and integrated providers", () => {
+        expect(isExternalListing(listing("external", true))).toBe(false);
+        expect(isExternalListing(listing("active", false))).toBe(false);
     });
 });

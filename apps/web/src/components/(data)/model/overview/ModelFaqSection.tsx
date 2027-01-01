@@ -1,3 +1,4 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import Link from "@/components/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -260,6 +261,7 @@ const PRICING_METER_PRIORITY = [
 	"output_audio_minutes",
 	"audio_seconds",
 	"audio_minutes",
+	"standby_audio_minutes",
 	"input_video_tokens",
 	"output_video_tokens",
 	"input_video_seconds",
@@ -277,6 +279,7 @@ const PRICING_METER_PRIORITY = [
 
 function formatCurrency(amount: number, currency: string): string {
 	const normalizedCurrency = normalizeCurrencyCode(currency);
+	if (normalizedCurrency === "USD") return formatUsdExact(amount) ?? "—";
 	const fractionDigits = amount === 0 ? 0 : amount < 0.0001 ? 8 : amount < 0.01 ? 4 : 2;
 	const options: Intl.NumberFormatOptions = {
 		style: "currency",

@@ -320,6 +320,7 @@ function buildStoredMusicBody(id: string, meta: MusicJobMeta) {
 		nativeResponseId: meta.nativeResponseId ?? null,
 		...(output[0]?.audio_url ? { audio_url: output[0].audio_url } : {}),
 		...(meta.audioBase64 ? { audio_base64: meta.audioBase64 } : {}),
+		...(meta.audioMimeType ? { audio_mime_type: meta.audioMimeType } : {}),
 		result: meta.result ?? meta.rawResponse ?? null,
 		output,
 		...(usage ? { usage } : {}),

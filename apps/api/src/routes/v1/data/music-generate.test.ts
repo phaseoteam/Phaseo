@@ -1,7 +1,38 @@
 import { describe, expect, it } from "vitest";
+import { MusicGenerateSchema } from "@core/schemas";
 import { __musicGenerateTestUtils } from "./music-generate";
 
 describe("music-generate route helpers", () => {
+	it("validates audio reference structure before model routing", () => {
+		const lyria = MusicGenerateSchema.safeParse({
+			model: "google/lyria-4",
+			prompt: "Arrange this instrumental",
+			input_audio: { data: "AQID", format: "wav" },
+		});
+		const audioOnly = MusicGenerateSchema.safeParse({
+			model: "google/lyria-4",
+			input_audio: { url: "https://example.com/reference.wav", format: "wav" },
+		});
+		const other = MusicGenerateSchema.safeParse({
+			model: "suno/v5",
+			input_audio: { url: "https://example.com/reference.wav" },
+		});
+		const missingAudio = MusicGenerateSchema.safeParse({
+			model: "google/lyria-4",
+			input_audio: {},
+		});
+		const duplicateSources = MusicGenerateSchema.safeParse({
+			model: "google/lyria-4",
+			input_audio: { data: "AQID", url: "https://example.com/reference.wav" },
+		});
+
+		expect(lyria.success).toBe(true);
+		expect(audioOnly.success).toBe(true);
+		expect(other.success).toBe(true);
+		expect(missingAudio.success).toBe(false);
+		expect(duplicateSources.success).toBe(false);
+	});
+
 	it("maps Suno provider statuses to gateway status enum", () => {
 		expect(__musicGenerateTestUtils.mapSunoTaskStatus("PENDING")).toBe("in_progress");
 		expect(__musicGenerateTestUtils.mapSunoTaskStatus("SUCCESS")).toBe("completed");
@@ -72,6 +103,7 @@ describe("music-generate route helpers", () => {
 			status: "completed",
 			nativeResponseId: "song_1",
 			audioBase64: "AQIDBA==",
+			audioMimeType: "audio/wav",
 			duration: 12,
 		});
 
@@ -82,6 +114,7 @@ describe("music-generate route helpers", () => {
 			provider: "elevenlabs",
 			nativeResponseId: "song_1",
 			audio_base64: "AQIDBA==",
+			audio_mime_type: "audio/wav",
 			usage: {
 				output_audio_count: 1,
 				output_audio_seconds: 12,

@@ -2,26 +2,49 @@ import { testDatabase } from "./testDatabase";
 
 const mockDb = testDatabase();
 jest.mock("expo-sqlite", () => ({ openDatabaseSync: () => mockDb }));
-// Text attachments the tests read; any other file is missing.
+const mockText = jest.fn(async (uri: string) => mockFiles[uri] ?? "");
+const mockBase64 = jest.fn(async (uri: string) => mockFiles[uri]!);
 const mockFiles: Record<string, string> = {};
 jest.mock("expo-file-system", () => ({
   File: class {
     uri: string;
     constructor(uri: string) { this.uri = uri; }
     get exists() { return this.uri in mockFiles; }
-    async text() { return mockFiles[this.uri] ?? ""; }
+    text() { return mockText(this.uri); }
+    base64() { return mockBase64(this.uri); }
   },
 }));
 
 // eslint-disable-next-line import/first
 import { createChat, db, insertMessage, latestSummary } from "./db";
 // eslint-disable-next-line import/first
-import { prepareThread } from "./thread";
+import { prepareThread, toWire } from "./thread";
 // eslint-disable-next-line import/first
 import type { ChatMessage, MessageUsage } from "./types";
 
 const base = { reasoning: "", error: null, errorCode: null, errorStatus: null, attachments: [] as ChatMessage["attachments"], usage: null, notice: null };
 const MODEL = "m/one";
+test("four simultaneous models read each attachment once, and later sends reload media", async () => {
+  Object.assign(mockFiles, { photo: "AQ==", sound: "Ag==", notes: "hello" });
+  const attachments: ChatMessage["attachments"] = [
+    { id: "1", uri: "photo", kind: "image", name: "p.jpg", mimeType: "image/jpeg" },
+    { id: "2", uri: "sound", kind: "audio", name: "s.wav", mimeType: "audio/wav" },
+    { id: "3", uri: "notes", kind: "text", name: "n.txt", mimeType: "text/plain" },
+  ];
+  const send = () => toWire([{ id: "q", role: "user", position: 0, content: "", attachments }], "q");
+  const requests = await Promise.all(Array.from({ length: 4 }, send));
+  for (const request of requests) {
+    expect(request[0]?.content).toEqual([
+      { type: "text", text: "Attached file n.txt:\n```\nhello\n```" },
+      { type: "image_url", image_url: { url: "data:image/jpeg;base64,AQ==" } },
+      { type: "input_audio", input_audio: { data: "Ag==", format: "wav" } },
+    ]);
+  }
+  expect([mockBase64.mock.calls.length, mockText.mock.calls.length]).toEqual([2, 1]);
+  mockBase64.mockRejectedValueOnce(new Error("read failed"));
+  await expect(send()).rejects.toThrow("read failed");
+  await expect(send()).resolves.toEqual(requests[0]);
+});
 let clock = 1;
 
 /** Adds `turns` question/answer pairs (answers of `chars` characters) and returns the last question. */

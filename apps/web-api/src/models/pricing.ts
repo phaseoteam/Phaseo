@@ -1,5 +1,7 @@
+import { digestValidatedPayload } from "@/cache/digestPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
+import { attachBackgroundCompletionWindows, routeBackgroundCompletionWindows } from "@/models/background-windows";
 import { STEALTH_PROVIDER_DISPLAY_NAME, STEALTH_PROVIDER_ID } from "@/models/provider-identity";
 
 export type PricingSourceRow = Record<string, unknown>;
@@ -50,6 +52,32 @@ function uniqueModelVariants(modelIds: string[]): string[] {
 }
 
 /**
+ * Public pricing sources, shared until the models' routes, SKUs, meters, capabilities or
+ * providers change. A model's sources are ~100–300 kB across five reads, and crawls of the
+ * pricing history and compare pages repeated them ~15k times a day.
+ *
+ * The shared copy keeps every SKU, including expired ones, so it does not depend on the time it
+ * was built; expired prices are dropped here on each read, exactly as fetchModelPricingSources
+ * would. Callers with a time window filter their own rules.
+ */
+export async function sharedModelPricingSources(
+	env: Env,
+	modelIds: string[],
+	includeInternal = false,
+	includeExpiredPricing = false,
+): Promise<ModelPricingSource> {
+	const sources = await digestValidatedPayload(env, "model_pricing_sources",
+		{ model_slugs: uniqueModelVariants(modelIds), include_internal: includeInternal },
+		() => fetchModelPricingSources(env, modelIds, includeInternal, true));
+	if (includeExpiredPricing) return sources;
+	const now = Date.now();
+	return {
+		...sources,
+		pricingRows: sources.pricingRows.filter((row) => !row.effective_to || !(now >= Date.parse(String(row.effective_to)))),
+	};
+}
+
+/**
  * Loads pricing sources for one or more canonical models with a fixed number of
  * database round trips. The caller can then compose each model independently
  * without repeating provider, capability, and rule queries per model.
@@ -73,25 +101,34 @@ export async function fetchModelPricingSources(
 	).map(publicPricingRouteIdentity);
 	const routeIds = routes.map((row) => id(row.provider_model_id)).filter(Boolean);
 	const providerIds = [...new Set(routes.map((row) => id(row.provider_slug)).filter(Boolean))];
-	let skusQuery = client.from("v2_pricing_skus")
-		.select("sku_id,provider_model_id,service_tier_slug,operation,status,currency,effective_from,effective_to,metadata")
-		.in("provider_model_id", routeIds);
-	if (pricingWindow) {
-		skusQuery = skusQuery
-			.lte("effective_from", new Date(pricingWindow.endMs).toISOString())
-			.or(`effective_to.is.null,effective_to.gte.${new Date(pricingWindow.startMs).toISOString()}`);
-	}
+	// SKUs and meters keep their history, so a model can pass PostgREST's 1,000-row response cap.
+	const skusQuery = () => readAllPages<Row>((from, to) => {
+		let query = client.from("v2_pricing_skus")
+			.select("sku_id,provider_model_id,service_tier_slug,operation,status,currency,effective_from,effective_to,metadata")
+			.in("provider_model_id", routeIds);
+		if (pricingWindow) {
+			query = query
+				.lte("effective_from", new Date(pricingWindow.endMs).toISOString())
+				.or(`effective_to.is.null,effective_to.gte.${new Date(pricingWindow.startMs).toISOString()}`);
+		}
+		return query.order("sku_id", { ascending: true }).range(from, to);
+	});
 	const [capabilitiesResult, providersResult, skusResult] = await Promise.all([
 		routeIds.length ? client.from("v2_effective_route_capabilities").select("provider_model_id,capability_id,params,max_input_tokens,max_output_tokens,status,effective_from,effective_to,metadata").in("provider_model_id", routeIds) : Promise.resolve({ data: [], error: null }),
 		providerIds.length ? client.from("v2_providers").select("provider_slug,name,provider_family_slug,offer_label,offer_scope,country_code,status,routing_enabled,residency_mode,default_execution_regions,default_data_regions,zero_data_retention,data_retention_days,prompt_training_policy,data_policy_tier,data_policy_confidence,data_policy_contract_mode,metadata").in("provider_slug", providerIds) : Promise.resolve({ data: [], error: null }),
-		routeIds.length ? skusQuery : Promise.resolve({ data: [], error: null }),
+		routeIds.length ? skusQuery() : Promise.resolve({ data: [], error: null }),
 	]);
 	for (const result of [capabilitiesResult, providersResult, skusResult]) if (result.error) throw result.error;
 	const skuIds = (skusResult.data ?? []).map((row) => id(row.sku_id)).filter(Boolean);
-	const metersResult = skuIds.length
-		? await client.from("v2_pricing_sku_meters").select("sku_meter_id,sku_id,meter_key,modality,direction,unit,unit_quantity,price_nanos,display_label,display_unit,meter_order,metadata").in("sku_id", skuIds).eq("billable", true)
-		: { data: [], error: null };
-	if (metersResult.error) throw metersResult.error;
+	const meterChunks = await Promise.all(Array.from({ length: Math.ceil(skuIds.length / SKU_ID_CHUNK) }, (_, index) =>
+		readAllPages<Row>((from, to) => client.from("v2_pricing_sku_meters")
+			.select("sku_meter_id,sku_id,meter_key,modality,direction,unit,unit_quantity,price_nanos,display_label,display_unit,meter_order,metadata")
+			.in("sku_id", skuIds.slice(index * SKU_ID_CHUNK, (index + 1) * SKU_ID_CHUNK))
+			.eq("billable", true)
+			.order("sku_meter_id", { ascending: true })
+			.range(from, to))));
+	for (const chunk of meterChunks) if (chunk.error) throw chunk.error;
+	const metersResult = { data: meterChunks.flatMap((chunk) => chunk.data) };
 	const providerMap = new Map((providersResult.data ?? []).map((row) => [id(row.provider_slug), row as Row]));
 	const capabilitiesByRoute = new Map<string, Row[]>();
 	for (const capability of capabilitiesResult.data ?? []) {
@@ -121,6 +158,7 @@ export async function fetchModelPricingSources(
 			effective_to: route.effective_to,
 			created_at: route.created_at,
 			updated_at: route.updated_at,
+			background_completion_windows: route.is_stealth === true ? null : routeBackgroundCompletionWindows(route.metadata),
 			data_api_provider_model_capabilities: (capabilitiesByRoute.get(id(route.provider_model_id)) ?? []).map((capability) => ({
 				provider_model_id: capability.provider_model_id,
 				capability_id: capability.capability_id,
@@ -157,6 +195,9 @@ export async function fetchModelPricingSources(
 				default_data_regions: provider.default_data_regions,
 				zero_data_retention: provider.zero_data_retention,
 				data_retention_days: provider.data_retention_days,
+				data_retention_status: providerMetadata.data_retention_status ?? null,
+				data_retention_notes: providerMetadata.data_retention_notes ?? null,
+				data_retention_source_url: providerMetadata.data_retention_source_url ?? null,
 				prompt_training_policy: provider.prompt_training_policy,
 				prompt_training_notes: providerMetadata.prompt_training_notes ?? null,
 				prompt_training_source_url: providerMetadata.prompt_training_source_url ?? null,
@@ -165,6 +206,7 @@ export async function fetchModelPricingSources(
 				data_policy_contract_mode: provider.data_policy_contract_mode,
 				data_policy_contract_notes: providerMetadata.data_policy_contract_notes ?? null,
 				service_tier_data_policies: providerMetadata.service_tier_data_policies ?? null,
+				service_tier_labels: serviceTierLabels(providerMetadata.service_tier_labels),
 				residency_source_url: providerMetadata.residency_source_url ?? null,
 				residency_notes: providerMetadata.residency_notes ?? null,
 				privacy_policy_url: providerMetadata.privacy_policy_url ?? null,
@@ -213,8 +255,33 @@ export async function fetchModelPricingSources(
 	return { providerRows, pricingRows };
 }
 
+const PAGE_SIZE = 1000;
+/** SKU ids per meter request, keeping the PostgREST URL short. */
+const SKU_ID_CHUNK = 200;
+
+/** Every row of an ordered query, page by page, as one { data, error } result. */
+async function readAllPages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<{ data: T[]; error: unknown }> {
+	const rows: T[] = [];
+	for (let from = 0; ; from += PAGE_SIZE) {
+		const { data, error } = await page(from, from + PAGE_SIZE - 1);
+		if (error) return { data: rows, error };
+		rows.push(...((data ?? []) as T[]));
+		if ((data?.length ?? 0) < PAGE_SIZE) return { data: rows, error: null };
+	}
+}
+
 function id(value: unknown): string {
 	return String(value ?? "").trim();
+}
+
+/** Provider-specific tier names, e.g. { priority: "Highspeed" }; drops anything that is not a non-empty string. */
+export function serviceTierLabels(value: unknown): Record<string, string> | null {
+	const row = asRow(value);
+	if (!row) return null;
+	const labels = Object.fromEntries(Object.entries(row)
+		.filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].trim().length > 0)
+		.map(([plan, label]) => [plan.trim().toLowerCase(), label.trim()]));
+	return Object.keys(labels).length ? labels : null;
 }
 
 function asRow(value: unknown): Row | null {
@@ -256,6 +323,9 @@ function providerInfo(providerId: string, provider: Row | null) {
 		default_data_regions: Array.isArray(provider?.default_data_regions) ? provider.default_data_regions : null,
 		zero_data_retention: provider?.zero_data_retention ?? null,
 		data_retention_days: provider?.data_retention_days ?? null,
+		data_retention_status: provider?.data_retention_status ?? null,
+		data_retention_notes: provider?.data_retention_notes ?? null,
+		data_retention_source_url: provider?.data_retention_source_url ?? null,
 		residency_source_url: provider?.residency_source_url ?? null,
 		residency_notes: provider?.residency_notes ?? null,
 		regional_pricing_mode: provider?.regional_pricing_mode ?? null,
@@ -270,6 +340,7 @@ function providerInfo(providerId: string, provider: Row | null) {
 		data_policy_contract_mode: provider?.data_policy_contract_mode ?? null,
 		data_policy_contract_notes: provider?.data_policy_contract_notes ?? null,
 		service_tier_data_policies: provider?.service_tier_data_policies ?? null,
+		service_tier_labels: serviceTierLabels(provider?.service_tier_labels),
 		user_identifier_policy: provider?.user_identifier_policy ?? null,
 		user_identifier_notes: provider?.user_identifier_notes ?? null,
 		privacy_policy_url: provider?.privacy_policy_url ?? null,
@@ -305,6 +376,7 @@ function providerModel(row: Row, capability: Row | null) {
 		max_input_tokens: capability?.max_input_tokens ?? null,
 		max_output_tokens: capability?.max_output_tokens ?? row.max_output_tokens ?? null,
 		data_policy: capability?.data_policy ?? null,
+		background_completion_windows: row.background_completion_windows ?? null,
 	};
 }
 
@@ -365,5 +437,6 @@ export function composeModelPricing(providerRows: Row[], pricingRows: Row[]) {
 		const providerId = exactProvider.get(modelKey) ?? (last > 0 ? prefixProvider.get(`${modelKey.slice(0, last)}:`) : undefined);
 		if (providerId) providers.get(providerId)?.pricing_rules.push(rule);
 	}
-	return [...providers.values()].filter((entry) => entry.provider_models.length > 0).sort((left, right) => left.provider.api_provider_name.localeCompare(right.provider.api_provider_name));
+	// Windows are priced from the route's Standard rules, so they stay only where those exist.
+	return attachBackgroundCompletionWindows([...providers.values()]).filter((entry) => entry.provider_models.length > 0).sort((left, right) => left.provider.api_provider_name.localeCompare(right.provider.api_provider_name));
 }

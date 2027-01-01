@@ -1,0 +1,14 @@
+---
+title: "Signierten GLB-Downloadlink abrufen"
+sidebarTitle: "Signierten GLB-Downloadlink abrufen"
+description: "Kurz gültiger Link. Lade die Datei ohne Phaseo-Schlüssel herunter."
+openapi: "/de/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → Objekt noch nicht bereit. 410 → Objekt abgelaufen.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

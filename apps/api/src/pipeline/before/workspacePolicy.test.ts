@@ -5,9 +5,10 @@ import { normalizeRequestRoutingBody } from "../requestRouting";
 function candidate(args: {
     providerId: string;
     apiModelId?: string | null;
-    dataPolicyTier?: "unknown" | "private" | "logs" | "trains" | null;
+    dataPolicyTier?: "unknown" | "private" | "safety" | "logs" | "trains" | null;
     dataPolicyConfidence?: "unknown" | "confirmed" | "maybe" | null;
     pricing?: "free" | "paid" | "unknown";
+    zeroDataRetention?: boolean;
 }) {
     return {
         providerId: args.providerId,
@@ -74,6 +75,7 @@ function candidate(args: {
         providerModelSlug: null,
         dataPolicyTier: args.dataPolicyTier ?? null,
         dataPolicyConfidence: args.dataPolicyConfidence ?? null,
+        ...(args.zeroDataRetention !== undefined ? { zeroDataRetention: args.zeroDataRetention } : {}),
     } as any;
 }
 
@@ -595,6 +597,73 @@ describe("applyWorkspacePolicy", () => {
     });
 });
 
+describe("safety retention tier", () => {
+	const providers = () => [
+		candidate({ providerId: "zdr", apiModelId: "test/model", dataPolicyTier: "private", dataPolicyConfidence: "confirmed", zeroDataRetention: true }),
+		candidate({ providerId: "safety", apiModelId: "test/model", dataPolicyTier: "safety", dataPolicyConfidence: "confirmed" }),
+		candidate({ providerId: "logs", apiModelId: "test/model", dataPolicyTier: "logs", dataPolicyConfidence: "confirmed" }),
+	];
+	const run = (guardrail: Record<string, unknown>) => applyWorkspacePolicy({
+		providers: providers(),
+		resolvedModel: "test/model",
+		body: {},
+		workspacePolicy: buildWorkspacePolicy({ guardrails: [{ id: "g_workspace_baseline", ...guardrail }] }),
+	});
+	const kept = (result: ReturnType<typeof applyWorkspacePolicy>) => result.ok ? result.providers.map((provider) => provider.providerId) : [];
+	const reasons = (result: ReturnType<typeof applyWorkspacePolicy>) => Object.fromEntries(result.diagnostics.droppedByPrivacy.map((drop) => [drop.providerId, drop.reason]));
+
+	it("keeps safety routes when prompt logging is turned off", () => {
+		const result = run({ privacy_enable_input_output_logging: false });
+		expect(kept(result)).toEqual(["zdr", "safety"]);
+		expect(reasons(result)).toEqual({ logs: "input_output_logging_disabled" });
+	});
+
+	it("drops safety routes when safety retention is turned off", () => {
+		const result = run({ privacy_enable_safety_retention: false });
+		expect(kept(result)).toEqual(["zdr", "logs"]);
+		expect(reasons(result)).toEqual({ safety: "safety_retention_disabled" });
+	});
+
+	it("drops safety routes under ZDR only by default", () => {
+		const result = run({ privacy_zdr_only: true });
+		expect(kept(result)).toEqual(["zdr"]);
+		expect(reasons(result)).toEqual({ safety: "zdr_required", logs: "zdr_required" });
+	});
+
+	it("allows confirmed safety routes under ZDR only when the workspace opts in", () => {
+		const result = run({ privacy_zdr_only: true, privacy_zdr_allow_safety_retention: true });
+		expect(kept(result)).toEqual(["zdr", "safety"]);
+		expect(reasons(result)).toEqual({ logs: "zdr_required" });
+	});
+
+	it("ignores the ZDR exception while safety retention itself is off", () => {
+		const result = run({ privacy_zdr_only: true, privacy_zdr_allow_safety_retention: true, privacy_enable_safety_retention: false });
+		expect(kept(result)).toEqual(["zdr"]);
+	});
+
+	it("does not apply the ZDR exception to unchecked safety routes", () => {
+		const result = applyWorkspacePolicy({
+			providers: [candidate({ providerId: "safety-maybe", apiModelId: "test/model", dataPolicyTier: "safety", dataPolicyConfidence: "maybe" })],
+			resolvedModel: "test/model",
+			body: {},
+			workspacePolicy: buildWorkspacePolicy({ guardrails: [{ id: "g", privacy_zdr_only: true, privacy_zdr_allow_safety_retention: true }] }),
+		});
+		expect(result.ok).toBe(false);
+	});
+
+	it("keeps the strictest ZDR rule across guardrails", () => {
+		const policy = buildWorkspacePolicy({ guardrails: [
+			{ id: "a", privacy_zdr_only: true, privacy_zdr_allow_safety_retention: true },
+			{ id: "b", privacy_zdr_only: true },
+		] });
+		expect(policy.privacyZdrAllowSafetyRetention).toBe(false);
+		const lenient = buildWorkspacePolicy({ guardrails: [
+			{ id: "a", privacy_zdr_only: true, privacy_zdr_allow_safety_retention: true },
+			{ id: "b", privacy_enable_paid_may_train: false },
+		] });
+		expect(lenient.privacyZdrAllowSafetyRetention).toBe(true);
+	});
+});
 
 describe("isOptionalDynamicRouteSchemaUnavailable", () => {
 	it("allows a rollout fallback when the dynamic-route link table is absent", () => {

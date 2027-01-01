@@ -20,6 +20,25 @@ afterEach(() => {
 	else Reflect.deleteProperty(globalThis, "window");
 });
 
+it("isolates Try drafts across same-tab account switches and consumes guest returns once", async () => {
+	Object.defineProperty(window, "sessionStorage", { value: window.localStorage });
+	const alice = await newDocument();
+	alice.initializeChatStorage("alice");
+	const first = await import("./modelTryDraft");
+	first.saveModelTryDraft("model", "private");
+	const bob = await newDocument();
+	bob.initializeChatStorage("bob");
+	const second = await import("./modelTryDraft");
+	expect(second.takeModelTryDraft("model", null)).toBeNull();
+	second.saveModelTryDraft("model", "billing");
+	expect(second.takeModelTryDraft("model", null)).toBe("billing");
+	second.saveModelTryDraft("model", "guest", "nonce");
+	expect(second.takeModelTryDraft("model", "wrong")).toBeNull();
+	second.saveModelTryDraft("model", "guest", "nonce");
+	expect(second.takeModelTryDraft("model", "nonce")).toBe("guest");
+	expect(second.takeModelTryDraft("model", "nonce")).toBeNull();
+});
+
 it("does not read or write before session initialization", async () => {
 	const storage = await newDocument();
 	values.set("notes", "legacy private notes");
@@ -74,4 +93,19 @@ it("never assigns unowned legacy data or guest history to a signed-in user", asy
 	alice.initializeChatStorage("alice");
 	expect(alice.chatLocalStorage.getItem("notes")).toBeNull();
 	expect(values.get("notes")).toBe("unowned history");
+});
+
+it("limits fake response settings to the selected model and signed-in account", async () => {
+	const alice = await newDocument();
+	alice.initializeChatStorage("alice");
+	const first = await import("./providerLock");
+	const settings = { outcome: "limit", latencyMs: 200, tokensPerSecond: 12 };
+	first.saveSimulation("lab/atlas", settings);
+	expect(first.providerLock("fake-provider", "lab/atlas").simulation).toEqual(settings);
+	expect(first.providerLock("real", "lab/atlas")).toEqual({ provider: { only: ["real"] } });
+	expect(first.providerLock("fake-provider", "lab/prism").simulation).toEqual(first.defaultSimulation);
+	const bob = await newDocument();
+	bob.initializeChatStorage("bob");
+	const second = await import("./providerLock");
+	expect(second.simulationSettings("lab/atlas")).toEqual(second.defaultSimulation);
 });

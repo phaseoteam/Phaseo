@@ -206,7 +206,7 @@ function PopularAppRow({
 			<div className="shrink-0 text-right">
 				<p className="text-base font-semibold tabular-nums tracking-tight sm:text-lg"><DisplayCount value={app.tokens} /></p>
 				<p className="text-[11px] text-muted-foreground">{tokensPeriodLabel}</p>
-				<span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+				<span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
 					<TrendingUp className="size-3" />
 					{formatPercent(app.growthPct, newLabel)}
 				</span>
@@ -319,7 +319,7 @@ export default function AppsPage() {
 							{t("trendingDescription")}
 						</p>
 					</div>
-						<span className="hidden rounded-full border border-border/70 bg-muted/25 px-3 py-1.5 text-xs text-muted-foreground sm:inline-flex">{t("fastestGrowing")}</span>
+						<span className="hidden rounded-md border border-border/70 bg-muted/25 px-3 py-1.5 text-xs text-muted-foreground sm:inline-flex">{t("fastestGrowing")}</span>
 				</div>
 				{trendingApps.length === 0 ? (
 					<RankingsEmptyState

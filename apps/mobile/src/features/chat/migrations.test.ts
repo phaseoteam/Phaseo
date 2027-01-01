@@ -60,7 +60,7 @@ describe("chat database migrations", () => {
     raw.exec("ALTER TABLE chats ADD COLUMN model_settings TEXT NOT NULL DEFAULT '{}'; ALTER TABLE messages ADD COLUMN error_code TEXT; ALTER TABLE messages ADD COLUMN error_status INTEGER; PRAGMA user_version = 2;");
     raw.prepare("UPDATE messages SET error_code = 'insufficient_credits', error_status = 402 WHERE id = 'm2'").run();
     expect(migrateChatDatabase(database)).toBe(2);
-    expect(schemaVersion(database)).toBe(3);
+    expect(schemaVersion(database)).toBe(SCHEMA_VERSION);
     // Nothing existing changes; answers gain an empty notice.
     expect(raw.prepare("SELECT id, content, error_code, error_status, notice FROM messages ORDER BY position").all()).toEqual([
       { id: "m1", content: "Hello", error_code: null, error_status: null, notice: null },
@@ -78,6 +78,21 @@ describe("chat database migrations", () => {
     expect(raw.prepare("SELECT count(*) AS n FROM message_deltas").get()).toEqual({ n: 0 });
     raw.prepare("DELETE FROM chats WHERE id = 'c1'").run();
     expect(raw.prepare("SELECT count(*) AS n FROM chat_summaries").get()).toEqual({ n: 0 });
+  });
+
+  test("launch recovery finds interrupted answers without scanning chat history", () => {
+    const { raw, database } = open();
+    raw.exec(V1);
+    raw.exec("UPDATE messages SET status = 'streaming' WHERE id = 'm2'");
+    migrateChatDatabase(database);
+    const recovery = "UPDATE messages SET status = 'stopped' WHERE status = 'streaming'";
+    const plan = raw.prepare(`EXPLAIN QUERY PLAN ${recovery}`).all() as { detail: string }[];
+    expect(plan.map((row) => row.detail).join(" ")).toContain("messages_streaming");
+    raw.exec(recovery);
+    expect(raw.prepare("SELECT id, status FROM messages ORDER BY position").all()).toEqual([
+      { id: "m1", status: "done" },
+      { id: "m2", status: "stopped" },
+    ]);
   });
 
   test("running again does nothing", () => {

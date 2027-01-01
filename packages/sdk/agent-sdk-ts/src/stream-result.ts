@@ -1,25 +1,27 @@
 import type { AgentEvent, AgentItem, AgentRunResult, AgentStreamEvent, AgentStreamResult } from "./types.js";
 
+const skip = Symbol();
+
 class ReplayChannel<T> {
 	private readonly history: T[] = [];
 	private readonly waiters = new Set<() => void>();
 	private done = false;
-	private failure: unknown;
+	private failure?: { reason: unknown };
 
 	push(value: T) { this.history.push(value); this.wake(); }
 	close() { this.done = true; this.wake(); }
-	fail(error: unknown) { this.failure = error; this.done = true; this.wake(); }
+	fail(reason: unknown) { this.failure = { reason }; this.done = true; this.wake(); }
 	private wake() { for (const waiter of this.waiters) waiter(); this.waiters.clear(); }
 
-	async *iterate(filter: (value: T) => boolean = () => true): AsyncGenerator<T> {
+	async *iterate<R>(select: (value: T) => R | typeof skip): AsyncGenerator<R> {
 		let index = 0;
 		while (true) {
 			while (index < this.history.length) {
-				const value = this.history[index++];
-				if (filter(value)) yield value;
+				const value = select(this.history[index++]);
+				if (value !== skip) yield value;
 			}
 			if (this.done) {
-				if (this.failure) throw this.failure;
+				if (this.failure) throw this.failure.reason;
 				return;
 			}
 			await new Promise<void>((resolve) => this.waiters.add(resolve));
@@ -49,20 +51,11 @@ export function createAgentStreamResult<TOutput, TInput, TContext>(args: {
 		then(onfulfilled, onrejected) { return resultPromise.then(onfulfilled, onrejected); },
 		getResult: () => resultPromise,
 		async getText() { return String((await resultPromise).output ?? ""); },
-		getTextStream: async function* () {
-			for await (const event of channel.iterate((entry) => entry.type === "response.output_text.delta"))
-				yield (event as any).delta as string;
-		},
-		getReasoningStream: async function* () {
-			for await (const event of channel.iterate((entry) => entry.type === "response.reasoning.delta"))
-				yield (event as any).delta as string;
-		},
-		getItemsStream: async function* () {
-			for await (const event of channel.iterate((entry) => entry.type === "response.item"))
-				yield (event as Extract<AgentEvent, { type: "response.item" }>).item as AgentItem<TOutput>;
-		},
-		getToolStream: () => channel.iterate((entry) => entry.type.startsWith("tool.")) as AsyncIterable<AgentEvent>,
-		getFullStream: () => channel.iterate(),
+		getTextStream: () => channel.iterate((event) => event.type === "response.output_text.delta" ? event.delta : skip),
+		getReasoningStream: () => channel.iterate((event) => event.type === "response.reasoning.delta" ? event.delta : skip),
+		getItemsStream: () => channel.iterate((event) => event.type === "response.item" ? event.item as AgentItem<TOutput> : skip),
+		getToolStream: () => channel.iterate((event) => event.type.startsWith("tool.") ? event as AgentEvent : skip),
+		getFullStream: () => channel.iterate((event) => event),
 		async cancel(reason) { controller.abort(reason ?? new Error("Agent stream cancelled")); try { await resultPromise; } catch {} },
 	};
 	return result;

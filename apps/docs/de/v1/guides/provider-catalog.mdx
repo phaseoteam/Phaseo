@@ -131,7 +131,15 @@ Du kannst Limits auch unter **Anbietereinstellungen → Deine Modelle → Ratenl
 
 ## Aktualisieren und prüfen
 
-Polling und signierte Webhooks für Katalogänderungen akzeptieren alle drei Versionen über denselben Onboarding- und Aktualisierungsablauf. Wähle in den Anbietereinstellungen eine Stufe aus, bevor du ihre Upstream-ID, Verfügbarkeit oder Preise bearbeitest. Wenn du eine weitere Stufe hinzufügst, wird der gespeicherte Katalog auf V1.1 umgestellt.
+Polling und signierte Webhooks für Katalogänderungen akzeptieren alle drei Versionen über denselben Onboarding- und Aktualisierungsablauf. Wähle in den Anbietereinstellungen eine Stufe aus, bevor du ihre Upstream-ID, Verfügbarkeit oder Preise bearbeitest. Gestufte Kataloge nutzen V1.1 oder V1.2. Bestehende V1.2-Richtlinien bleiben erhalten.
+
+Wähle vor dem Speichern **Entwurf prüfen**. Sende für einen signierten Webhook den folgenden Inhalt mit deinem Entwurf in `catalog` (maximal 64 KiB). 200 bestätigt die Prüfung, 422 listet Fehler auf. Beides speichert nichts und aktiviert keinen Traffic.
+
+```json
+{"event_id":"draft-1","action":"validate","catalog":{"data":[]}}
+```
+
+Falls die Veröffentlichung aktiviert ist, prüfe die globale Preisänderung im Simulator. Lege unter **Preise planen** den lokalen Start und optional die Wiederherstellung fest. Pro Anbieter ist eine Änderung möglich. Weitere Änderungen oder entzogene Rechte können die Wiederherstellung verhindern. Prüfe danach die aktuellen Preise.
 
 Der Katalog fügt weder einen Inferenzadapter noch Zugangsdaten hinzu. Ein Anbieter und seine angegebenen Fähigkeiten müssen integriert sein, bevor das Routing aktiviert wird. Batch-Preise machen Batch nicht auf synchronen Chat-Endpunkten verfügbar.
 

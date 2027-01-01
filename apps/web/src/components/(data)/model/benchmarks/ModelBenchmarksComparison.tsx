@@ -1,4 +1,4 @@
-import { Card } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useTranslations } from "@/i18n/react";
 import type { BenchmarkComparisonChart } from "@/lib/fetchers/models/getModelBenchmarkData";
 import { ModelBenchmarksComparisonGrid } from "./ModelBenchmarksComparisonGrid";
@@ -14,9 +14,11 @@ export default function ModelBenchmarksComparison({
 
 	if (!comparisons.length) {
 		return (
-			<Card className="border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-				{tUi("benchmarkComparison.noComparisonData")}
-			</Card>
+			<Empty className="rounded-xl border border-dashed border-border/80 p-8">
+				<EmptyHeader>
+					<EmptyDescription>{tUi("benchmarkComparison.noComparisonData")}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

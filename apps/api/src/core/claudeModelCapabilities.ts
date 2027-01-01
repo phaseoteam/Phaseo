@@ -1,8 +1,24 @@
 import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { reasoningModelKey } from "@core/reasoning-state";
 
+export function claudeControlBetas(request: Record<string, any>, referencesOnly = false): string[] {
+	const betas: string[] = [];
+	if (request.thinking?.display === "titles") betas.push("thinking-display-titles-2026-12-01");
+	if (Array.isArray(request.messages) && request.messages.some((m: any) => m?.role === "system" && Array.isArray(m.content) &&
+		m.content.some((b: any) => b?.type === "tool_addition" || b?.type === "tool_removal"))) {
+		betas.push(referencesOnly ? "mid-conversation-tool-changes-2026-07-01" : "inline-tools-2026-09-15");
+	}
+	if (request.thinking?.block_binding) betas.push("thinking-binding-controls-2026-08-01");
+	if (request.output_config?.task_budget) betas.push("task-budgets-2026-03-13");
+	return betas;
+}
+
 export function normalizeClaudeModelId(model: string | null | undefined): string {
 	return typeof model === "string" ? model.trim().toLowerCase() : "";
+}
+
+export function isClaude56(model: string | null | undefined): boolean {
+	return /(?:^|[/.])claude-(?:opus|sonnet)-5[.-]6(?:$|[-:@])/.test(normalizeClaudeModelId(model));
 }
 
 export function isClaudeOpus55(model: string | null | undefined): boolean {
@@ -18,7 +34,7 @@ export function isClaudeOpus55(model: string | null | undefined): boolean {
  */
 export function claudeModelWithoutForcedToolChoice(model: string | null | undefined): string | null {
 	const normalized = normalizeClaudeModelId(model);
-	const match = /claude-(opus|sonnet)-5[.-](5)(?:$|[^0-9])/.exec(normalized) ?? /claude-(fable|mythos)-5[.-]([12])(?:$|[^0-9])/.exec(normalized);
+	const match = /claude-(opus|sonnet)-5[.-]([56])(?:$|[^0-9])/.exec(normalized) ?? /claude-(fable|mythos)-5[.-]([12])(?:$|[^0-9])/.exec(normalized);
 	if (!match) return null;
 	const family = match[1].charAt(0).toUpperCase() + match[1].slice(1);
 	return `${family} 5.${match[2]}`;
@@ -56,7 +72,7 @@ export function supportsAnthropicMidConversationSystemMessages(model: string | n
 		normalized.includes("claude-opus-5") ||
 		normalized.includes("claude-opus-4-8") ||
 		normalized.includes("claude-opus-4.8") ||
-		/claude-sonnet-5[.-]5(?:$|[^0-9])/.test(normalized) ||
+		/claude-sonnet-5[.-][56](?:$|[^0-9])/.test(normalized) ||
 		/claude-haiku-5[.-]5(?:$|[^0-9])/.test(normalized)
 	);
 }
@@ -125,6 +141,7 @@ export function supportsAnthropicInferenceGeo(model: string | null | undefined):
 export function anthropicThinkingOffType(model: string | null | undefined): "disabled" | "between_tools" | null {
 	const normalized = normalizeClaudeModelId(model);
 	if (!normalized) return null;
+	if (isClaude56(model)) return null;
 	// Check the 5.5 releases first: their ids contain the 5-series ids.
 	if (/claude-sonnet-5[.-]5(?:$|[^0-9])/.test(normalized)) return "between_tools";
 	if (/claude-opus-5[.-]5(?:$|[^0-9])/.test(normalized)) return null;
@@ -161,6 +178,7 @@ function claudeFamilyVersion(model: string | null | undefined): string | null {
 //   and Opus 5.5 are listed on both.
 // Microsoft Foundry (`azure`) is left out until a live request confirms it there.
 const PER_MESSAGE_EFFORT_CLAUDE_API = new Set([
+	"opus-5.6", "sonnet-5.6",
 	"fable-5.2", "mythos-5.2", "fable-5.1", "mythos-5.1", "opus-5.5", "opus-5", "sonnet-5.5", "haiku-5.5",
 ]);
 const PER_MESSAGE_EFFORT_BY_PROVIDER: Record<string, ReadonlySet<string>> = {
@@ -183,10 +201,10 @@ export function supportsAnthropicPerMessageEffort(model: string | null | undefin
 }
 
 /**
- * The effort a Claude model runs at when the request sends none: `medium` on Opus 5.5
- * and Haiku 5.5, `high` elsewhere (https://platform.claude.com/docs/en/build-with-claude/effort).
+ * Default effort is `medium` on Opus 5.5, Haiku 5.5, Opus 5.6 and Sonnet 5.6,
+ * `high` elsewhere (https://platform.claude.com/docs/en/build-with-claude/effort).
  */
 export function claudeDefaultEffort(model: string | null | undefined): "medium" | "high" {
 	const familyVersion = claudeFamilyVersion(model);
-	return familyVersion === "opus-5.5" || familyVersion === "haiku-5.5" ? "medium" : "high";
+	return isClaude56(model) || familyVersion === "opus-5.5" || familyVersion === "haiku-5.5" ? "medium" : "high";
 }

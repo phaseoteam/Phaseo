@@ -152,12 +152,8 @@ async function createStripeCustomer(args: {
 	name?: string | null;
 }) {
 	const bindings = getBindings();
-	const secretKey =
-		typeof bindings.STRIPE_SECRET_KEY === "string" && bindings.STRIPE_SECRET_KEY.trim()
-			? bindings.STRIPE_SECRET_KEY.trim()
-			: typeof bindings.TEST_STRIPE_SECRET_KEY === "string" && bindings.TEST_STRIPE_SECRET_KEY.trim()
-				? bindings.TEST_STRIPE_SECRET_KEY.trim()
-				: "";
+	// Never fall back to a test key.
+	const secretKey = typeof bindings.STRIPE_SECRET_KEY === "string" ? bindings.STRIPE_SECRET_KEY.trim() : "";
 	if (!secretKey) return null;
 
 	const form = new URLSearchParams();
@@ -216,7 +212,10 @@ export async function ensureWorkspaceWalletProvisioned(args: {
 
 	const customerId = await createStripeCustomer(args);
 	if (!customerId) {
-		throw new Error("Stripe customer provisioning is not configured for workspace creation");
+		// No Stripe key on this Worker. Match the web create-team flow: leave the
+		// wallet for the billing path, which creates the Stripe customer and wallet
+		// on the first checkout. Workspaces without a wallet are already supported.
+		return { workspaceId: args.workspaceId, customerId: null };
 	}
 	const payload = { workspace_id: args.workspaceId, stripe_customer_id: customerId };
 	const { error: upsertError } = await admin

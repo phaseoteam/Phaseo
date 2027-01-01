@@ -20,33 +20,52 @@ export function shouldShowYear(date: Date, referenceDate = new Date()): boolean 
 	return date.getFullYear() !== referenceDate.getFullYear();
 }
 
-export function formatWordyDateTime(
-	value: string | Date | null | undefined,
-	options?: {
-		includeTime?: boolean;
-		includeYear?: boolean;
-		locale?: string;
-	},
-): string {
-	if (!value) return "-";
-	const date =
-		value instanceof Date ? value : new Date(typeof value === "string" ? value : "");
-	if (!Number.isFinite(date.getTime())) {
-		return typeof value === "string" ? value : "-";
-	}
+type WordyDateTimeOptions = {
+	includeTime?: boolean;
+	includeYear?: boolean;
+	locale?: string;
+};
 
-	return new Intl.DateTimeFormat(options?.locale ?? "en-US", {
+function wordyFormatter(options: WordyDateTimeOptions, showYear: boolean) {
+	return new Intl.DateTimeFormat(options.locale ?? "en-US", {
 		month: "short",
 		day: "2-digit",
-		...(options?.includeYear ?? shouldShowYear(date) ? { year: "numeric" } : {}),
-		...(options?.includeTime
+		...(showYear ? { year: "numeric" } : {}),
+		...(options.includeTime
 			? {
 					hour: "2-digit",
 					minute: "2-digit",
 					hour12: false,
 				}
 			: {}),
-	}).format(date);
+	});
+}
+
+export function createWordyDateTimeFormatter(options: WordyDateTimeOptions = {}) {
+	let withYear: Intl.DateTimeFormat | undefined;
+	let withoutYear: Intl.DateTimeFormat | undefined;
+
+	return (value: string | Date | null | undefined): string => {
+		if (!value) return "-";
+		const date =
+			value instanceof Date ? value : new Date(typeof value === "string" ? value : "");
+		if (!Number.isFinite(date.getTime())) {
+			return typeof value === "string" ? value : "-";
+		}
+
+		const showYear = options.includeYear ?? shouldShowYear(date);
+		const formatter = showYear
+			? (withYear ??= wordyFormatter(options, true))
+			: (withoutYear ??= wordyFormatter(options, false));
+		return formatter.format(date);
+	};
+}
+
+export function formatWordyDateTime(
+	value: string | Date | null | undefined,
+	options?: WordyDateTimeOptions,
+): string {
+	return createWordyDateTimeFormatter(options)(value);
 }
 
 export function formatWordyRange(

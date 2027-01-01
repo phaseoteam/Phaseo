@@ -287,6 +287,29 @@ describe("openai video executor", () => {
 		expect(body.input_reference).toEqual({ file_id: "file_byok" });
 	});
 
+	it.each([
+		["data:image/png;base64,AP+A/w==", "image/png"],
+		["AP+A/w==", "application/octet-stream"],
+	])("preserves binary samples for a %s reference", async (inputReference, mime) => {
+		let form: FormData | undefined;
+		const mock = installFetchMock([{
+			match: (url, init) => {
+				form = init?.body as FormData;
+				return url.includes("/videos");
+			},
+			response: jsonResponse({ id: "vid_inline", status: "queued" }),
+		}]);
+		try {
+			const result = await execute(buildArgs({ model: "openai/sora-2", prompt: "Pan", inputReference }));
+			expect(result.upstream?.status).toBe(200);
+			const file = form?.get("input_reference") as Blob;
+			expect(file.type).toBe(mime);
+			expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([0, 255, 128, 255]);
+		} finally {
+			mock.restore();
+		}
+	});
+
 	it("maps input_image object to multipart input_reference", async () => {
 		let sentForm: FormData | undefined;
 		const mock = installFetchMock([
@@ -469,5 +492,44 @@ describe("openai video executor", () => {
 		expect(result.ir).toBeUndefined();
 		expect(state.releaseCalls).toEqual([]);
 		expect(mock.calls).toEqual([]);
+	});
+
+	it("submits Muse Video 2 as JSON to the Meta Model API", async () => {
+		let requestBody: any;
+		const mock = installFetchMock([{
+			match: (url) => url === "https://api.meta.ai/v1/videos",
+			response: jsonResponse({ id: "video_meta_1", status: "queued", model: "muse-video-2.0" }),
+			onRequest: (call) => { requestBody = call.bodyJson; },
+		}]);
+
+		const result = await execute(buildArgs({
+			model: "meta/muse-video-2.0",
+			prompt: "A moonlit lighthouse above a calm sea",
+			seconds: 8,
+			aspectRatio: "9:16",
+			providerParams: {
+				reference_images: [{ image_url: "https://example.com/character.png" }],
+				reference_audios: [{ audio_url: "https://example.com/voice.wav" }],
+				safety_identifier: "user_hash",
+			},
+		}, {
+			providerId: "meta",
+			providerModelSlug: "muse-video-2.0",
+		}));
+
+		mock.restore();
+
+		expect(result.upstream?.status).toBe(200);
+		expect(mock.calls[0]?.headers.Authorization).toBe("Bearer test-meta-key");
+		expect(requestBody).toEqual({
+			model: "muse-video-2.0",
+			prompt: "A moonlit lighthouse above a calm sea",
+			duration: 8,
+			resolution: "720p",
+			ratio: "9:16",
+			reference_images: [{ image_url: "https://example.com/character.png" }],
+			reference_audios: [{ audio_url: "https://example.com/voice.wav" }],
+			safety_identifier: "user_hash",
+		});
 	});
 });

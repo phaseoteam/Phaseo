@@ -24,6 +24,21 @@ For Microsoft Decision deployment and credential mapping, see [Azure decisions](
 - Logging: Axiom
 - Monitoring: server timing, structured events, and dashboards
 
+## Gateway bundle
+
+Run `pnpm build` from this directory. Wrangler runs [the gateway build](scripts/build-gateway.mjs) for global, staging, EU and US deployments. Each target writes a separate directory under `dist/gateway`. Rolldown emits ES modules and Wrangler uploads them together. Keep `no_bundle`, the module rule and `find_additional_modules` together so lazy imports resolve inside the Worker. No network fetch is needed for a chunk.
+
+The build counts each static dependency once per entry and stops at dynamic imports. The route totals overlap. The startup budget measures the entry graph, while the full byte budget covers all emitted JavaScript. Check Wrangler's gzip size separately. If a budget fails, inspect new static imports and shared modules before adjusting it. The global build also boots the emitted modules in workerd, checks protected routes and the relay, and exercises the fake provider.
+
+To profile a specific build locally, use these commands from `apps/api` and compare repeated runs on the same machine.
+
+```sh
+pnpm exec wrangler deploy --dry-run --config wrangler.toml --outfile dist/gateway.bundle
+pnpm exec wrangler check startup --worker dist/gateway.bundle --outfile dist/gateway.cpuprofile
+```
+
+Local CPU profiles exclude client setup and do not predict deployed isolate startup. Check production startup CPU, first dispatch and end-to-end latency separately, including first requests after scaling.
+
 ## Regional provider routing
 
 The gateway has optional EU and US deployments:
@@ -65,6 +80,59 @@ See [docs/internal/regional-deployment.md](docs/internal/regional-deployment.md)
 Cloudflare setup, secret preparation, deployment, and non-inference verification
 runbook.
 
+## Bundled provider keys (`GATEWAY_PROVIDER_KEYS`)
+
+Cloudflare allows a Worker at most 200 text bindings (vars and secrets together),
+and `phaseo-gateway` is close to that limit. Provider keys therefore arrive in
+`GATEWAY_PROVIDER_KEYS` (and `GATEWAY_PROVIDER_KEYS_2`, `_3`): each a JSON object
+mapping key names to keys. Infisical prod `/provider-keys` is the source; the deploy
+job builds the parts. Nobody writes the JSON by hand.
+
+**To add or rotate a provider key:** put it in Infisical prod `/provider-keys` under
+the exact listed name, then redeploy the API (`api`, `api-eu` and `api-us` deploy targets).
+
+**To add a provider:** give its `config.ts` an `apiKeyEnv` name (or read the key
+however the executor already does) and add that name to
+`src/runtime/provider-key-names.json`. Do not add a binding for it to `wrangler.toml`,
+`env.binding-keys.ts` or the deploy scripts. A test fails if an OpenAI-compatible
+provider's key has neither a binding nor a list entry.
+
+Two lists:
+
+- `src/runtime/provider-key-names.json`: bundled for every gateway Worker (global, EU, US).
+- `src/runtime/provider-key-names.global.json`: bundled for `phaseo-gateway` only. These
+  keys used to be secrets of their own on the global Worker; the regional Workers never had
+  them and still get theirs from Infisical `/gateway`.
+
+How it works:
+
+- The deploy job loads the whole `/provider-keys` path into a temporary file (not the
+  environment), and `scripts/build-provider-key-bundle.mjs --target global|regional`
+  keeps only the listed names. Names not in Infisical are skipped, so a missing key
+  never fails a deploy. When none is set nothing is exported, and the Worker keeps its
+  current secrets. The deploy scripts then upload the parts with the other secrets.
+- A secret holds at most 5 KB, so the keys are packed into parts of up to 4,800 bytes
+  (4,990 for global deployments with `--discovery`).
+  Each part is one binding, so `MAX_PARTS` in the script caps how many a target uses.
+  If a key from the shared list does not fit, the build fails. A global-only key that
+  does not fit is skipped with a warning and keeps working through its own Worker secret.
+- Global discovery also loads `ANTHROPIC_API_KEY` and `MODEL_API_KEY` from Infisical
+  prod `/gateway` as `DISCOVERY_ANTHROPIC_KEY` and `DISCOVERY_META_KEY`. These are
+  scoped to the official model list endpoints. Inference keeps its existing keys.
+- At runtime the bindings snapshot (`runtime/env.ts`) fills every unset
+  credential-shaped binding (`*_API_KEY`, `*_KEY`, `*_TOKEN`, `*_ACCESS_TOKEN`)
+  from the parts, so every existing key lookup, executors and model watchers alike,
+  sees it. **A binding that is set always wins**, so a key only switches to the bundle
+  once its own Worker secret is deleted. Flags and URLs are never filled. A provider
+  with neither reports its usual `<provider>_key_missing` error.
+- Read keys through `getBindings()` or `readProviderSecret()`, never `process.env`
+  or a raw Worker `env`: those only see real bindings.
+- Each part is parsed once per isolate. A malformed part is ignored as a whole, a
+  non-string entry is skipped, and a name in an earlier part wins. Values are never logged.
+- Base URLs of the providers added this way are constants in their `config.ts`.
+- For a manual deploy, `pnpm exec wrangler secret put GATEWAY_PROVIDER_KEYS` replaces
+  the whole part, so always submit every key in it.
+
 ## Workspace invite secrets
 
 Workspace invite management requires `INVITE_ENCRYPTION_KEY` and
@@ -77,6 +145,54 @@ remain interoperable.
 
 Store both as deployment secrets. Never place their values in `wrangler.toml`,
 logs, API responses, or committed environment files.
+
+## OAuth signing keys
+
+OAuth access tokens are signed with the active private JWK in
+`PHASEO_OAUTH_PRIVATE_JWKS`, a JSON array of private JWKs. Every configured key is
+published at `/oauth/.well-known/jwks.json` so tokens signed before a rotation keep
+verifying. `PHASEO_OAUTH_ACTIVE_KID` selects the signing key; when unset the first
+key in the array is active. The legacy single-key `PHASEO_OAUTH_PRIVATE_JWK` is
+still accepted, but `PHASEO_OAUTH_PRIVATE_JWKS` takes precedence when both are set.
+
+Each entry needs a unique `kid` (a single legacy key defaults to
+`phaseo-oauth-v1`). Set `alg` explicitly when the key type and curve do not identify
+it, such as `PS256` for an RSA-PSS key; an RSA key without `alg` defaults to `RS256`.
+Supported algorithms are `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`,
+`ES256`, `ES384` and `ES512`.
+
+Cloudflare caps one Worker secret at 5 KB. A compact RSA-4096 private JWK is about
+3.2 KB, so two cannot fit in one `PHASEO_OAUTH_PRIVATE_JWKS`; check the combined JSON
+size before rotating and use smaller RSA keys or EC keys if needed.
+
+To rotate:
+
+1. Add the new private JWK to `PHASEO_OAUTH_PRIVATE_JWKS` alongside the old key while
+   leaving the old key active, set the web app's `PHASEO_OAUTH_SIGNING_ALGS` to the
+   API's advertised algorithm list including both old and new algorithms (old active
+   first, new after; one copy if they share an algorithm), and deploy. Wait out the
+   API/web discovery and JWKS cache windows (API metadata and JWKS are 5 minutes; web
+   discovery is 1 hour plus stale-while-revalidate) so verifiers have both keys and
+   algorithms before any token is signed with the new key. When migrating from
+   `PHASEO_OAUTH_PRIVATE_JWK`, give the old key its existing published `kid` in the
+   array (`phaseo-oauth-v1` if it had none) so outstanding tokens still verify.
+   Before switching the active `kid`, check that the deployed
+   `/oauth/.well-known/jwks.json` returns both keys with the expected `kid` and `alg`.
+2. Set `PHASEO_OAUTH_ACTIVE_KID` to the new `kid`, copy the API's advertised algorithm
+   list to the web app's `PHASEO_OAUTH_SIGNING_ALGS` (new first, old after), and
+   deploy.
+3. Keep the old key published until the longest token lifetime (delegated access
+   tokens last 7 days) has passed, then remove it, copy the API's advertised algorithm
+   list to the web app's `PHASEO_OAUTH_SIGNING_ALGS` (do not drop an algorithm the
+   remaining active key still uses), and deploy.
+
+Store private JWKs as deployment secrets; never commit them or log their values.
+Set `PHASEO_OAUTH_SIGNING_ALGS` as a `phaseo-web` Worker secret (for example with
+`pnpm --filter @phaseo/web exec wrangler secret put PHASEO_OAUTH_SIGNING_ALGS`), not a
+dashboard-only variable: the production web deploy preserves Worker secrets and would
+replace a dashboard-only variable, reverting discovery to `RS256`. Web OAuth discovery
+reads `PHASEO_OAUTH_SIGNING_ALGS` (comma-separated; default `RS256`) and publishes it
+as `access_token_signing_alg_values_supported`.
 
 ## Observability incident triage
 

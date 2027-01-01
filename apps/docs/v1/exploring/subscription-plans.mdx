@@ -26,7 +26,7 @@ Free models have a daily allowance on top of the Gateway's default per-minute li
 | Limit | Default | Scope |
 | --- | --- | --- |
 | Requests per minute, all models | 25 | Per user in each workspace, rolling minute |
-| Free-model requests per day | 1,500 | Per user, shared across all your workspaces and all free models; resets at 00:00 UTC |
+| Free-model requests per day | 50, or 1,500 after the workspace's first paid top-up | Per user, shared across all your workspaces and all free models; resets at 00:00 UTC |
 
 Requests over the daily allowance fail with `phaseo_free_model_limit_exceeded`. Provider quotas also apply. See [Rate limits](../api-reference/limits.mdx) for scope and retry behavior.
 

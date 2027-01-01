@@ -40,6 +40,8 @@ export type CreditTopupReviewData =
 			paymentMethodBrand: string | null;
 			paymentMethodLast4: string | null;
 			workspaceName: string;
+			/** The top-up's own workspace is under review: it can be declined but not paid. */
+			restricted: boolean;
 			requesterEmail: string | null;
 			resume: boolean;
 			declaredCountryCode: string | null;
@@ -50,11 +52,12 @@ export type CreditTopupReviewData =
 const loadCreditTopupReview = createServerFn({ method: "GET" })
 	.validator((id: string) => String(id))
 	.handler(async ({ data: id }): Promise<CreditTopupReviewData> => {
-		const [{ createClient }, { createAdminClient }, topups, { getStripe }] = await Promise.all([
+		const [{ createClient }, { createAdminClient }, topups, { getStripe }, { readWorkspaceRestriction }] = await Promise.all([
 			import("@/utils/supabase/server"),
 			import("@/utils/supabase/admin"),
 			import("@/lib/server/creditTopups"),
 			import("@/lib/stripe"),
+			import("@/lib/server/workspaceRestriction"),
 		]);
 		const supabase = await createClient();
 		const { data: { user } } = await supabase.auth.getUser();
@@ -79,6 +82,8 @@ const loadCreditTopupReview = createServerFn({ method: "GET" })
 		// A reload during 3D Secure leaves a confirmed request waiting on the bank: offer Resume.
 		const resume = await topups.needsAuthenticationResume(getStripe(), row);
 		const { data: profile } = await admin.from("users").select("declared_country_code").eq("user_id", user!.id).maybeSingle();
+		// The top-up's own workspace, not the active one; the confirm routes refuse it either way.
+		const restricted = (await readWorkspaceRestriction(admin, row.workspace_id)) === "restricted";
 		const expiresAt = new Date(row.expires_at).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
 		return {
 			kind: "review",
@@ -90,6 +95,7 @@ const loadCreditTopupReview = createServerFn({ method: "GET" })
 			paymentMethodBrand: row.payment_method_brand,
 			paymentMethodLast4: row.payment_method_last4,
 			workspaceName: review.workspaceName,
+			restricted,
 			requesterEmail: review.requesterEmail,
 			resume,
 			declaredCountryCode: typeof profile?.declared_country_code === "string" ? profile.declared_country_code : null,

@@ -1,3 +1,7 @@
+import { schemaEnforcementError } from "@core/finish-reason";
+import { isClaude56 } from "@core/claudeModelCapabilities";
+import type { IRChatRequest } from "@core/ir";
+import { schemaEventGate, schemaPolicy } from "./schemaPolicy";
 // Purpose: Transform Anthropic streaming SSE to Responses API streaming format
 // Why: Responses API expects specific event names and structure
 // How: Parse Anthropic events and emit normalized Responses API events
@@ -50,6 +54,36 @@ export function createAnthropicStreamAccounting(): AnthropicStreamAccounting {
 		},
 		snapshot: () => ({ usage: { ...usage }, stopReason }),
 	};
+}
+
+// Preserve Claude-native signatures, server tools and terminal stop reasons.
+// Dropped schema attempts leave gaps, so renumber the surviving block indices.
+export function createClaude56MessagesStream(accounting: AnthropicStreamAccounting, model: string, request: IRChatRequest) {
+	const parser = new SseParser();
+	const gate = schemaEventGate(schemaPolicy(model, request));
+	const encoder = new TextEncoder();
+	const indices = new Map<number, number>();
+	let ended = false;
+	function emit(frames: ReturnType<SseParser["pushBytes"]>, controller: TransformStreamDefaultController<Uint8Array>) {
+		for (const frame of frames) {
+			if (!frame.data || frame.data === "[DONE]" || ended) continue;
+			const payload = JSON.parse(frame.data);
+			accounting.observe(payload);
+			for (const event of gate(payload)) {
+				if (event.type === "content_block_start") indices.set(event.index, indices.size);
+				if (event.type === "message_stop" || event.type === "error") ended = true;
+				const data = indices.has(event.index) ? { ...event, index: indices.get(event.index) } : event;
+				controller.enqueue(encoder.encode("event: " + event.type + "\ndata: " + JSON.stringify(data) + "\n\n"));
+			}
+		}
+	}
+	return new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) { emit(parser.pushBytes(chunk), controller); },
+		flush(controller) {
+			emit(parser.flush(), controller);
+			if (!ended) throw new Error("anthropic_stream_missing_completion");
+		},
+	});
 }
 
 // Preserve signed thinking blocks on the native Messages surface while observing
@@ -115,6 +149,7 @@ export function createAnthropicToResponsesStreamTransformer(
 	requestId: string,
 	model: string,
 	options?: {
+		request?: IRChatRequest;
 		accounting?: AnthropicStreamAccounting;
 		providerId?: string;
 		/**
@@ -130,6 +165,7 @@ export function createAnthropicToResponsesStreamTransformer(
 		effortRecord?: IREffortRecord;
 	},
 ): TransformStream<Uint8Array, Uint8Array> {
+	const gate = schemaEventGate(schemaPolicy(model, options?.request));
 	const accounting = options?.accounting;
 	const providerId = options?.providerId;
 	const keepContextManagement = options?.keepContextManagement === true;
@@ -201,6 +237,7 @@ export function createAnthropicToResponsesStreamTransformer(
 	// Characters of text in this reply so far, for thinking written after text.
 	let textChars = 0;
 	let createdEmitted = false;
+	let terminal = false;
 
 	const emitEvent = (
 		controller: TransformStreamDefaultController<Uint8Array>,
@@ -229,20 +266,27 @@ export function createAnthropicToResponsesStreamTransformer(
 		});
 	};
 
+	function* events(chunk: Uint8Array) {
+		for (const frame of parser.pushBytes(chunk)) {
+			if (!frame.data || frame.data === "[DONE]") continue;
+			let event: any;
+			try {
+				event = JSON.parse(frame.data);
+			} catch {
+				continue;
+			}
+			if (!event?.type) continue;
+			accounting?.observe(event);
+			yield* gate(event);
+		}
+	}
+
 	return new TransformStream<Uint8Array, Uint8Array>({
 		async transform(chunk, controller) {
-			for (const frame of parser.pushBytes(chunk)) {
-				const data = frame.data;
-				if (!data || data === "[DONE]") continue;
-
-				let payload: any;
-				try {
-					payload = JSON.parse(data);
-				} catch {
-					continue;
-				}
-				accounting?.observe(payload);
-
+			for (const payload of events(chunk)) {
+				if (terminal) continue;
+				terminal = payload.type === "message_stop" || payload.type === "error";
+				if (isClaude56(model) && payload.type === "message_stop" && !stopReason) throw new Error("anthropic_stream_missing_completion");
 				// Handle different Anthropic event types
 				if (payload.type === "message_start") {
 					const msg = payload.message;
@@ -476,6 +520,12 @@ export function createAnthropicToResponsesStreamTransformer(
 							nativeResponseId: messageId,
 						},
 					});
+				} else if (payload.type === "message_stop" && stopReason === "schema_enforcement_failed") {
+					emitEvent(controller, "response.failed", { response: {
+						id: requestId, object: "response", created_at: createdAt, model, status: "failed",
+						error: schemaEnforcementError,
+						output: [], usage: anthropicUsageToResponsesUsage(usage), nativeResponseId: messageId,
+					} });
 				} else if (payload.type === "message_stop") {
 					// Build final response object
 					const outputItems: any[] = [];
@@ -568,16 +618,16 @@ export function createAnthropicToResponsesStreamTransformer(
 			// A trailing frame without its blank line is not emitted downstream
 			// (all complete events have been processed), but it still counts for
 			// usage accounting, matching the former tee()-based collector.
-			if (!accounting) return;
 			for (const frame of parser.flush()) {
 				const data = frame.data.trim();
 				if (!data || data === "[DONE]") continue;
 				try {
-					accounting.observe(JSON.parse(data));
+					accounting?.observe(JSON.parse(data));
 				} catch {
 					// ignore malformed trailing data
 				}
 			}
+			if (isClaude56(model) && !terminal) throw new Error("anthropic_stream_missing_completion");
 		},
 	});
 }

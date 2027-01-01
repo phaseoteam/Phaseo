@@ -7,6 +7,40 @@ const env = { ENV: "development" as const, SUPABASE_URL: "https://example.supaba
 afterEach(() => vi.unstubAllGlobals());
 
 describe("public provider routes", () => {
+	it("bounds long filters and reads later route and meter pages", async () => {
+		const rows = Array.from({ length: 1001 }, (_, n) => ({
+			provider_model_id: "large:lab/model-" + n + "-regional-variant",
+			model_slug: "lab/model-" + n, status: "active", routing_enabled: false,
+			provider_availability_status: "available", phaseo_status: "planned", access_scope: "public",
+		}));
+		const last = rows[1000];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			expect(url.href.length).toBeLessThan(7000);
+			const from = Number(url.searchParams.get("offset"));
+			const limit = Number(url.searchParams.get("limit"));
+			if (url.pathname.endsWith("v2_model_provider_routes")) return Response.json(rows.slice(from, from + limit));
+			if (url.pathname.endsWith("v2_models")) {
+				const filter = url.searchParams.get("model_slug") ?? "";
+				return Response.json(filter.slice(4, -1).split(",").map(model_slug => ({ model_slug, name: model_slug })));
+			}
+			if (url.pathname.endsWith("v2_pricing_skus") && url.searchParams.get("provider_model_id")?.includes(last.provider_model_id)) {
+				return Response.json([{ sku_id: "last", provider_model_id: last.provider_model_id, status: "active" }]);
+			}
+			if (url.pathname.endsWith("v2_pricing_sku_meters")) return Response.json(from === 0
+				? Array.from({ length: 500 }, () => ({ sku_id: "last", meter_key: "input_text_tokens", unit: "token", unit_quantity: 1000000, price_nanos: 200000000 }))
+				: [{ sku_id: "last", meter_key: "output_text_tokens", unit: "token", unit_quantity: 1000000, price_nanos: 700000000 }]);
+			return Response.json([]);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers/large/models", {}, env);
+		expect(response.status).toBe(200);
+		const { models } = await response.json() as { models: { model_id: string }[] };
+		expect(models).toHaveLength(rows.length);
+		expect(models.find(row => row.model_id === last.model_slug)).toMatchObject({
+			availability_status: "coming_soon", output_price_per_1m_usd: 0.7,
+		});
+	});
+
 	it("shows a published feed model with its parameters and prices, while omitting a hidden model", async () => {
 		const [published, hidden] = sampleCatalog.data;
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -61,7 +95,22 @@ describe("public provider routes", () => {
 		await expect(response.json()).resolves.toMatchObject({ providers: [{ api_provider_id: "openai", api_provider_name: "OpenAI", provider_status: "active", byok_available: true, country_code: "US", subdivision_code: "US-CA", default_execution_regions: ["US", "EU"], default_data_regions: ["US", "EU"], prompt_training_policy: "no_train", zero_data_retention: true, data_retention_days: 0, privacy_policy_url: "https://openai.com/policies/privacy-policy/", terms_of_service_url: "https://openai.com/policies/services-agreement/", total_models: 1, active_models: 1, free_models: 1, total_daily_tokens: 100, total_monthly_tokens: 100, modality_support: { text: { input: 1, output: 1 }, image: { input: 1, output: 0 } } }] });
 	});
 
-	it("loads the provider index through one aggregate RPC without raw catalogue reads", async () => {
+	it("only publishes explicitly listed, non-routable planned profiles", async () => {
+		const centers = { countries: ["US"], source: "https://example.org/regions", scope: "Hosted inference", evidence: "provider" as const, checked_at: new Date().toISOString().slice(0, 10) };
+		const evidence = { summary: false, verification: "third_party", scope: "Partner credentials",
+			source: "https://example.org/partner", checked_at: centers.checked_at, retention: "zero" };
+		const row = { centers, privacy_evidence: [evidence, { ...evidence, summary: true }], data_retention_days: 0, prompt_training_policy: "no_train", zero_data_retention: true, website_url: "https://example.org", docs_url: "javascript:alert(1)", provider_slug: "planned", name: "Planned", listing: true, status: "not_ready", routing_enabled: false, routable: false };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = input instanceof Request ? input.url : String(input);
+			return Response.json(url.includes("v2_providers") ? [row, { ...row, listing: false },
+				{ ...row, status: "external" }, { ...row, routable: true }, { ...row, routing_enabled: true }] : []);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/api-providers", {}, env);
+		expect(await response.json()).toMatchObject({ providers: [{ api_provider_id: "planned", privacy_evidence: [evidence], reported_datacenters: centers, default_execution_regions: [], default_data_regions: [], links: { website: "https://example.org/", documentation: null }, is_gateway_provider: false,
+			active_models: 0, data_retention_days: 0, prompt_training_policy: "no_train", zero_data_retention: true, modality_support: { video: { output: 0 } } }] });
+	});
+
+	it("loads the provider index through the coverage RPC and a narrow profile projection", async () => {
 		const requestedUrls: string[] = [];
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = input instanceof Request ? input.url : String(input);
@@ -71,8 +120,10 @@ describe("public provider routes", () => {
 
 		const response = await app.request("https://phaseo.app/api/_web/api-providers", {}, env);
 		expect(response.status).toBe(200);
+		const profileUrl = requestedUrls.find(url => url.includes("v2_providers"));
+		expect(new URL(profileUrl!).searchParams.get("select")?.split(",")).not.toContain("metadata");
 		expect(requestedUrls.filter((url) => url.includes("get_public_provider_index"))).toHaveLength(1);
-		expect(requestedUrls.some((url) => url.includes("v2_model_provider_routes") || url.includes("v2_models") || url.includes("v2_providers"))).toBe(false);
+		expect(requestedUrls.some((url) => url.includes("v2_model_provider_routes") || url.includes("v2_models"))).toBe(false);
 	});
 
 	it("keeps a stealth-only provider addressable without exposing its routes or telemetry", async () => {

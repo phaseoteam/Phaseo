@@ -1,28 +1,35 @@
 import { describe, it, expect } from "vitest";
-import { getSettingsSidebar } from "@/components/(gateway)/settings/Sidebar.config";
-import { filterSettingsNavigation } from "@/components/(gateway)/settings/Sidebar.search";
+import { getSettingsSections } from "@/components/(gateway)/settings/Sidebar.config";
+import { searchSettingsPages } from "@/components/(gateway)/settings/Sidebar.search";
 
-describe("settings navigation search", () => {
-	const groups = getSettingsSidebar({ showEnterprise: false, showAutoRouting: false, showClassifiers: true });
-	it("finds nested pages across scopes and retains their parent", () => {
-		const results = filterSettingsNavigation(groups, "payment methods");
-		expect(results[0].scope).toBe("personal");
-		expect(results[0].items[0].children?.map((child) => child.href)).toEqual(["/settings/payment-methods"]);
-		expect(filterSettingsNavigation(groups, "notifications")[0].scope).toBe("workspace");
+describe("settings menu search", () => {
+	const sections = getSettingsSections({ showEnterprise: false, showAutoRouting: false, showClassifiers: true });
+	const hrefs = (query: string, translate?: Parameters<typeof searchSettingsPages>[2]) => searchSettingsPages(sections, query, translate).map((hit) => hit.item.href);
+
+	it("finds pages in any section and names the section", () => {
+		const [hit] = searchSettingsPages(sections, "payment methods");
+		expect(hit.item.href).toBe("/settings/payment-methods");
+		expect(hit.section.id).toBe("billing");
+		expect(searchSettingsPages(sections, "notifications")[0].section.id).toBe("workspace");
 	});
+
 	it("finds Classifiers in English and in translation", () => {
-		const byName = filterSettingsNavigation(groups, "classifiers");
-		expect(byName.flatMap((group) => group.items.map((item) => item.href))).toEqual(["/settings/classifiers"]);
-		const translated = filterSettingsNavigation(groups, "klassifikatoren", (label) => label === "Classifiers" ? "Klassifikatoren" : label);
-		expect(translated.flatMap((group) => group.items.map((item) => item.href))).toEqual(["/settings/classifiers"]);
+		expect(hrefs("classifiers")).toEqual(["/settings/classifiers"]);
+		expect(hrefs("klassifikatoren", {
+			page: (item) => item.label === "Classifiers" ? "Klassifikatoren" : item.label,
+			section: (section) => section.label,
+			heading: (key) => key,
+		})).toEqual(["/settings/classifiers"]);
 	});
-	it("keeps all children when their parent matches", () => {
-		const result = filterSettingsNavigation(groups, "billing");
-		expect(result[0].items[0].children).toHaveLength(3);
+
+	it("matches a section or group name to all of its pages", () => {
+		expect(hrefs("billing")).toEqual(["/settings/credits", "/settings/credits/transactions", "/settings/payment-methods", "/settings/budgets", "/settings/usage/alerts"]);
+		expect(hrefs("logs")).toHaveLength(6);
 	});
-	it("preserves feature visibility and handles empty searches", () => {
-		expect(filterSettingsNavigation(groups, "SCIM")).toEqual([]);
-		expect(filterSettingsNavigation(groups, "no such setting")).toEqual([]);
-		expect(filterSettingsNavigation(groups, "  ")).toBe(groups);
+
+	it("respects feature gates and handles empty searches", () => {
+		expect(hrefs("SCIM")).toEqual([]);
+		expect(hrefs("no such setting")).toEqual([]);
+		expect(hrefs("   ")).toEqual([]);
 	});
 });

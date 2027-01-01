@@ -35,18 +35,19 @@ function buildSupabaseMock() {
 							return {
 								eq: (nextColumn: string, nextValue: unknown) => {
 									filters.push({ column: nextColumn, value: nextValue });
-									const single = {
-										// Rate guardrails are left out (.neq("kind", "rate")); none are in these fixtures.
-										neq: () => single,
-										maybeSingle: async () => {
-											const index = state.guardrailRows.findIndex((row) => rowMatchesFilters(row, filters));
-											return {
-												data: index >= 0 ? state.guardrailRows.splice(index, 1)[0] : null,
-												error: null,
-											};
-										},
+									return {
+										in: (column: string, kinds: string[]) => ({
+											maybeSingle: async () => {
+												const index = state.guardrailRows.findIndex((row) =>
+													rowMatchesFilters(row, filters) && column === "kind" && kinds.includes(String(row?.kind ?? "access")),
+												);
+												return {
+													data: index >= 0 ? state.guardrailRows.splice(index, 1)[0] : null,
+													error: null,
+												};
+											},
+										}),
 									};
-									return single;
 								},
 							};
 						},
@@ -145,6 +146,14 @@ describe("guardrail management security", () => {
 
 		expect(response.status).toBe(404);
 		expect(body).toMatchObject({ error: "not_found" });
+		expect(state.deleteCalls).toEqual([]);
+	});
+
+	it.each(["rate", "spend"])("does not delete %s policies through the guardrails route", async (kind) => {
+		state.guardrailRows.push({ id: "gr_policy", workspace_id: "ws_attacker", kind });
+		const { guardrailsRoutes } = await import("./guardrails");
+		const response = await guardrailsRoutes.request("https://example.com/gr_policy", { method: "DELETE" });
+		expect(response.status).toBe(404);
 		expect(state.deleteCalls).toEqual([]);
 	});
 

@@ -74,6 +74,14 @@ function cancelBatchAlias(Client $client, ?array $path = null, ?array $query = n
 	return $client->request("POST", $resolvedPath, $query, $headers, $body);
 }
 
+function cancelResponse(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["response_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/responses/" . rawurlencode((string)($path["response_id"] ?? "")) . "/cancel";
+	return $client->request("POST", $resolvedPath, $query, $headers, $body);
+}
+
 function cancelVideo(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -87,6 +95,14 @@ function cancelVideoAlias(Client $client, ?array $path = null, ?array $query = n
 	$path = $path ?? [];
 	if (in_array((string)($path["video_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/video/generations/" . rawurlencode((string)($path["video_id"] ?? "")) . "/cancel";
+	return $client->request("POST", $resolvedPath, $query, $headers, $body);
+}
+
+function closeLiveSession(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["session_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/live/sessions/" . rawurlencode((string)($path["session_id"] ?? "")) . "/close";
 	return $client->request("POST", $resolvedPath, $query, $headers, $body);
 }
 
@@ -325,13 +341,20 @@ function createSpeech(Client $client, ?array $path = null, ?array $query = null,
 {
 	$path = $path ?? [];
 	$resolvedPath = "/audio/speech";
-	return $client->request("POST", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("POST", $resolvedPath, $query, $headers, $body);
 }
 
 function createSpendRule(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
 	$resolvedPath = "/spend-rules";
+	return $client->request("POST", $resolvedPath, $query, $headers, $body);
+}
+
+function createThreeD(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/3d";
 	return $client->request("POST", $resolvedPath, $query, $headers, $body);
 }
 
@@ -569,6 +592,14 @@ function deleteSpendRule(Client $client, ?array $path = null, ?array $query = nu
 	$path = $path ?? [];
 	if (in_array((string)($path["id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/spend-rules/" . rawurlencode((string)($path["id"] ?? ""));
+	return $client->request("DELETE", $resolvedPath, $query, $headers, $body);
+}
+
+function deleteUserDataFile(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/files/" . rawurlencode((string)($path["file_id"] ?? ""));
 	return $client->request("DELETE", $resolvedPath, $query, $headers, $body);
 }
 
@@ -820,6 +851,14 @@ function getHealth(Client $client, ?array $path = null, ?array $query = null, ?a
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function getLiveSession(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["session_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/live/sessions/" . rawurlencode((string)($path["session_id"] ?? ""));
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function getManagementKey(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -951,11 +990,44 @@ function getRateLimitTier(Client $client, ?array $path = null, ?array $query = n
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function getResponse(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["response_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/responses/" . rawurlencode((string)($path["response_id"] ?? ""));
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function getSpendRule(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
 	if (in_array((string)($path["id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/spend-rules/" . rawurlencode((string)($path["id"] ?? ""));
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function getThreeDContent(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["job_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/3d/" . rawurlencode((string)($path["job_id"] ?? "")) . "/content";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function getThreeDJob(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["job_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/3d/" . rawurlencode((string)($path["job_id"] ?? ""));
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function getTranscriptionModel(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["author"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	if (in_array((string)($path["slug"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/audio/transcriptions/models/" . rawurlencode((string)($path["author"] ?? "")) . "/" . rawurlencode((string)($path["slug"] ?? ""));
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
@@ -980,7 +1052,7 @@ function getVideoContent(Client $client, ?array $path = null, ?array $query = nu
 	$path = $path ?? [];
 	if (in_array((string)($path["video_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/videos/" . rawurlencode((string)($path["video_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function getVideoContentAlias(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -988,7 +1060,7 @@ function getVideoContentAlias(Client $client, ?array $path = null, ?array $query
 	$path = $path ?? [];
 	if (in_array((string)($path["video_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/video/generations/" . rawurlencode((string)($path["video_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function getWebhookEndpoint(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1188,6 +1260,13 @@ function listDynamicRoutes(Client $client, ?array $path = null, ?array $query = 
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function listEmbeddingModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/embeddings/models";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function listEndpoints(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -1243,6 +1322,13 @@ function listGuardrails(Client $client, ?array $path = null, ?array $query = nul
 {
 	$path = $path ?? [];
 	$resolvedPath = "/guardrails";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function listImageModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/images/models";
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
@@ -1369,6 +1455,20 @@ function listRateLimitPolicies(Client $client, ?array $path = null, ?array $quer
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
+function listRerankModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/rerank/models";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function listSpeechModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/audio/speech/models";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
 function listSpendBlocks(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
 {
 	$path = $path ?? [];
@@ -1402,6 +1502,13 @@ function listTeamModels(Client $client, ?array $path = null, ?array $query = nul
 {
 	$path = $path ?? [];
 	$resolvedPath = "/models/me";
+	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+}
+
+function listTranscriptionModels(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	$resolvedPath = "/audio/transcriptions/models";
 	return $client->request("GET", $resolvedPath, $query, $headers, $body);
 }
 
@@ -1695,7 +1802,7 @@ function retrieveBatchFileContent(Client $client, ?array $path = null, ?array $q
 	$path = $path ?? [];
 	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/batches/files/" . rawurlencode((string)($path["file_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function retrieveBatchFileContentAlias(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1703,7 +1810,7 @@ function retrieveBatchFileContentAlias(Client $client, ?array $path = null, ?arr
 	$path = $path ?? [];
 	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/batch/files/" . rawurlencode((string)($path["file_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function retrieveBatchResults(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1735,7 +1842,7 @@ function retrieveFileContent(Client $client, ?array $path = null, ?array $query 
 	$path = $path ?? [];
 	if (in_array((string)($path["file_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
 	$resolvedPath = "/files/" . rawurlencode((string)($path["file_id"] ?? "")) . "/content";
-	return $client->request("GET", $resolvedPath, $query, $headers, $body);
+	return $client->requestRaw("GET", $resolvedPath, $query, $headers, $body);
 }
 
 function revokeAuthorizedApp(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
@@ -1783,6 +1890,14 @@ function saveSuccessorReplacement(Client $client, ?array $path = null, ?array $q
 	$path = $path ?? [];
 	$resolvedPath = "/routing/successor/replacements";
 	return $client->request("PUT", $resolvedPath, $query, $headers, $body);
+}
+
+function sendLiveFunctionCallOutput(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)
+{
+	$path = $path ?? [];
+	if (in_array((string)($path["session_id"] ?? ""), [".", ".."], true)) throw new \InvalidArgumentException("Dot segments are not valid path parameters");
+	$resolvedPath = "/live/sessions/" . rawurlencode((string)($path["session_id"] ?? "")) . "/function_call_output";
+	return $client->request("POST", $resolvedPath, $query, $headers, $body);
 }
 
 function sendObservabilityDestinationSample(Client $client, ?array $path = null, ?array $query = null, ?array $headers = null, $body = null)

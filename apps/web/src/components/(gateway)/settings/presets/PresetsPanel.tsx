@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/empty";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface PresetsPanelProps {
 	teamsWithPresets: any[];
@@ -51,13 +52,14 @@ export default function PresetsPanel({
 	function onCopyPresetReference(preset: any) {
 		const slug = String(preset.slug ?? preset.name ?? "").replace(/^@+/, "");
 		const reference = preset.visibility === "public" && workspacePublisherHandle ? `@${workspacePublisherHandle}/${slug}` : `@${slug}`;
-		navigator.clipboard.writeText(reference);
+		void writeClipboardText(reference);
 		toast.success(t("strings.Preset reference copied" as never), { duration: 2000 });
 	}
 
 	async function onPublishVersion(preset: any) {
 		if (publishingPresetId) return;
-		const releaseNotes = window.prompt(t("strings.What changed in this version? (optional)" as never)) ?? undefined;
+		const releaseNotes = window.prompt(t("strings.What changed in this version? (optional)" as never));
+		if (releaseNotes === null) return;
 		const versionLabel = preset.versioning_method === "semver" ? window.prompt(t("strings.phraseSemanticVersionForExample120Or200Beta1" as never)) ?? undefined : undefined;
 		if (preset.versioning_method === "semver" && !versionLabel) return;
 		setPublishingPresetId(preset.id);
@@ -94,7 +96,7 @@ export default function PresetsPanel({
 					{!team.presets || team.presets.length === 0 ? (
 						<Empty
 							size="compact"
-							className="rounded-lg border border-dashed border-border/80 p-6"
+							className="rounded-md border border-dashed border-border/80"
 						>
 							<EmptyHeader>
 								<EmptyMedia variant="icon">

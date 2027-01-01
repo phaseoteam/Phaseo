@@ -37,9 +37,9 @@ beforeEach(() => setupRuntimeFromEnv({ AZURE_OPENAI_BASE_URL: "https://resource.
 afterEach(teardownTestRuntime);
 
 describe("Azure Microsoft Decision", () => {
-	it("registers the existing decision capability and alias", () => {
-		expect(resolveProviderExecutor("azure", "decisions.make")).toBe(executor);
-		expect(resolveProviderExecutor("azure", "systemone")).toBe(executor);
+	it("registers the existing decision capability and alias", async () => {
+		expect(await resolveProviderExecutor("azure", "decisions.make")?.load()).toBe(executor);
+		expect(await resolveProviderExecutor("azure", "systemone")?.load()).toBe(executor);
 	});
 	it.each([
 		"https://resource.openai.azure.com/openai/v1",

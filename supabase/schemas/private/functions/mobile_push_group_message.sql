@@ -7,9 +7,9 @@ CREATE OR REPLACE FUNCTION private.mobile_push_group_message (
   IMMUTABLE
   SET search_path TO ''
   AS $function$
--- Writes the push for one group. p_items lists every event in it, oldest first, including those
--- already sent to the device since midnight UTC: the new push replaces that notification on
--- screen, so it counts them all. Items carry kind, modelSlug, labSlug, providerSlug, modelName,
+-- Writes the push for one group. p_items lists every event in it, oldest first, with prior same-day
+-- events included only for price and provider groups.
+-- Items carry kind, modelSlug, labSlug, providerSlug, modelName,
 -- labName, providerName, title, body and href. Returns kind, modelSlug, title, body, href and
 -- count (models for release and provider groups, changes for price groups).
 --   one        the event as written.

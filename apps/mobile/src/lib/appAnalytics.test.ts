@@ -1,15 +1,16 @@
 const mockData = new Map<string, string>();
-const mockClients: { sending: boolean; capture: jest.Mock; options: { before_send: (event: object) => unknown }; fetch: (...args: unknown[]) => Promise<unknown> }[] = [];
+const mockClients: { sending: boolean; capture: jest.Mock; captureException: jest.Mock; options: { before_send: (event: object) => unknown }; fetch: (...args: unknown[]) => Promise<unknown> }[] = [];
 const mockNetwork = jest.fn(async () => ({ status: 200 }));
 const mockWrite = jest.fn((key: string, value: string) => mockData.set(key, value));
 const mockRead = jest.fn((key: string) => mockData.get(key) ?? null);
-jest.mock("posthog-react-native", () => ({ PostHog: class {
+const mockLoadSdk = jest.fn(() => ({ PostHog: class {
   capture = jest.fn(); captureException = jest.fn(); on = jest.fn();
   optOut = jest.fn(async () => {}); shutdown = jest.fn(async () => {});
   fetch() { return mockNetwork(); }
   options: typeof mockClients[number]["options"];
   constructor(_key: string, mockOptions: typeof mockClients[number]["options"]) { this.options = mockOptions; mockClients.push(this as unknown as typeof mockClients[number]); }
 } }));
+jest.mock("posthog-react-native", () => mockLoadSdk());
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.2.3", extra: { posthogKey: "public-key", buildCommit: "abc123" } } } }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "anonymous-installation" }));
 jest.mock("./storage", () => ({ kv: { getItemSync: (key: string) => mockRead(key), setItemSync: (...args: [string, string]) => mockWrite(...args) } }));
@@ -21,13 +22,27 @@ const analytics = jest.requireActual<typeof import("./appAnalytics")>("./appAnal
 
 afterEach(() => { analytics.setAppAnalyticsEnabled(false); mockClients.length = 0; mockData.clear(); mockNetwork.mockClear(); });
 
-test("new installations create no SDK or tracking identifier before opt-in", () => {
-  expect(analytics.analyticsStore.get()).toBe(false);
-  analytics.startAppAnalytics();
-  analytics.trackAppScreen(["(app)", "chat", "[id]"]);
-  analytics.trackAppError(new Error("private error"));
+test("new installations load no SDK or tracking identifier before opt-in", () => {
+  mockLoadSdk.mockClear();
+  jest.isolateModules(() => {
+    const fresh = jest.requireActual<typeof import("./appAnalytics")>("./appAnalytics");
+    expect(fresh.analyticsStore.get()).toBe(false);
+    fresh.startAppAnalytics();
+    fresh.trackAppScreen(["(app)", "chat", "[id]"]);
+    fresh.trackAppError(new Error("private error"));
+  });
+  expect(mockLoadSdk).not.toHaveBeenCalled();
   expect(mockClients).toHaveLength(0);
   expect(mockData.size).toBe(0);
+});
+
+test("the first error after restart starts analytics synchronously with saved consent", () => {
+  mockData.set("phaseo.analytics.enabled", "true");
+  jest.isolateModules(() => {
+    const restarted = jest.requireActual<typeof import("./appAnalytics")>("./appAnalytics");
+    restarted.trackAppError(new Error("private error"));
+    expect(mockClients[0]!.captureException).toHaveBeenCalledTimes(1);
+  });
 });
 
 test.each<[string, boolean]>([ ["true", true], ["false", false], ["invalid", false] ])("a saved %s preference is respected after restart", (saved, expected) => {

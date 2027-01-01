@@ -11,6 +11,7 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { createApiKeyAction } from "@/features/settings/keys/actions";
@@ -31,7 +32,8 @@ import {
 } from "@/lib/gateway/secretReveal";
 import { SecretRevealActions } from "./SecretRevealActions";
 import { KeyStorageLocationPicker } from "./KeyStorageLocationPicker";
-import { captureProductEvent } from "@/lib/productAnalytics";
+import { captureProductEvent, takeModelTryAttribution } from "@/lib/productAnalytics";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 export default function CreateKeyDialog({
 	currentUserId,
@@ -79,12 +81,13 @@ export default function CreateKeyDialog({
 			// call server action and get plaintext key
 			const teamArg =
 				selectedTeamId === null ? "" : (selectedTeamId as string);
-			const res: any = await createApiKeyAction(
+			const res: any = await runWithStepUp(() => createApiKeyAction(
 				{ data: { name, creatorUserId: currentUserId as string, workspaceId: teamArg, scopes: JSON.stringify([]), limits: getApiKeyPreset(selectedPresetId).limits, storageLocations } }
-			);
+			));
 			setPlainKey(res?.plaintext ?? null);
 			void invalidateSettings();
 			captureProductEvent("api_key_created", {
+				...takeModelTryAttribution(),
 				preset: selectedPresetId,
 				surface: "settings",
 			});
@@ -132,9 +135,9 @@ export default function CreateKeyDialog({
 					<DialogDescription>
 						{t("strings.phraseCreateANewAPIKeyForAWorkspace" as never)}
 					</DialogDescription>
-					<p className="rounded-md bg-destructive/10 px-3 py-2 text-sm leading-5 text-destructive">
+					<Callout tone="warning">
 						{t("strings.phraseTheKeyWillBeShownOnlyOnceCopyItAndStoreItSomewhereSafe" as never)}
-					</p>
+					</Callout>
 				</DialogHeader>
 
 				{!plainKey ? (

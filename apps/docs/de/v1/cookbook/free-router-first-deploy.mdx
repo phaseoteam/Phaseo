@@ -157,7 +157,7 @@ Die Antwort ist der `output_text`-Teil in `output`.
 2. Phaseo behält die kostenlosen Modelle, die diese Anfrage bedienen können (Endpunkt, Parameter, Tools).
 3. Es sendet die Anfrage an eines davon.
 
-Kostenlose Modelle teilen sich standardmäßig ein Kontingent von 1.500 Anfragen pro Nutzer und UTC-Tag. Darüber hinaus geben Anfragen bis 00:00 UTC `429` mit dem Code `phaseo_free_model_limit_exceeded` zurück; siehe [Gateway-Limits](../api-reference/limits#gateway-limits).
+Kostenlose Modelle teilen sich ein Kontingent von 50 Anfragen pro Nutzer und UTC-Tag, oder 1.500, sobald der Workspace eine bezahlte Aufladung gemacht hat. Diese erste Aufladung hebt ein erreichtes Limit auch innerhalb weniger Minuten auf, noch vor dem Reset. Darüber hinaus geben Anfragen bis 00:00 UTC `429` mit dem Code `phaseo_free_model_limit_exceeded` zurück; siehe [Gateway-Limits](../api-reference/limits#gateway-limits).
 
 ## Vom kostenlosen Router wechseln
 

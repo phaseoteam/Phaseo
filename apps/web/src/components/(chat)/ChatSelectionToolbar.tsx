@@ -6,7 +6,7 @@ import {
 	MessageCircleQuestion,
 	Scissors,
 	SlidersHorizontal,
-	Sparkles,
+	PenLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -151,7 +151,7 @@ export function ChatSelectionToolbar({ onAction }: ChatSelectionToolbarProps) {
 				<MessageCircleQuestion /> {t("explain")}
 			</Button>
 			<Button size="xs" variant="ghost" onClick={() => applyAction("improve")}>
-				<Sparkles /> {t("improve")}
+				<PenLine /> {t("improve")}
 			</Button>
 			<Button size="xs" variant="ghost" onClick={() => applyAction("shorten")}>
 				<Scissors /> {t("shorten")}

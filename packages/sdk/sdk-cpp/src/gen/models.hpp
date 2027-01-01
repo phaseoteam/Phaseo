@@ -44,13 +44,18 @@ struct AnalyticsResponse {
 
 struct AnthropicContentBlock {
 	std::map<std::string, std::any> cache_control;
-	std::string content;
+	std::any content;
+	std::string data;
 	std::string id;
 	std::map<std::string, std::any> input;
+	std::string mcp_server_name;
 	std::string name;
+	std::string signature;
 	std::map<std::string, std::any> source;
 	std::string text;
+	std::string thinking;
 	std::string tool_use_id;
+	std::vector<std::map<std::string, std::any>> tools;
 	std::any type;
 };
 
@@ -65,11 +70,14 @@ struct AnthropicMessagesRequest {
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
 	int max_tokens;
+	std::vector<std::map<std::string, std::any>> mcp_servers;
 	std::vector<std::any> messages;
 	std::optional<bool> meta;
 	std::map<std::string, std::any> metadata;
 	std::string model;
 	std::vector<std::string> models;
+	std::map<std::string, std::any> output_config;
+	std::map<std::string, std::any> output_format;
 	std::vector<std::any> plugins;
 	std::map<std::string, std::any> prompt;
 	std::optional<std::string> prompt_cache_key;
@@ -82,6 +90,7 @@ struct AnthropicMessagesRequest {
 	std::optional<bool> stream;
 	std::any system;
 	std::optional<double> temperature;
+	std::map<std::string, std::any> thinking;
 	std::any tool_choice;
 	std::vector<std::any> tools;
 	std::optional<int> top_k;
@@ -94,8 +103,10 @@ struct AnthropicMessagesResponse {
 	std::vector<std::map<std::string, std::any>> content;
 	std::map<std::string, std::any> context_management;
 	std::string id;
+	std::vector<std::map<std::string, std::any>> input_transformations;
 	std::string model;
 	std::any role;
+	std::map<std::string, std::any> stop_details;
 	std::string stop_reason;
 	std::string stop_sequence;
 	std::string type;
@@ -119,6 +130,7 @@ struct AnthropicTool {
 	std::string description;
 	std::map<std::string, std::any> input_schema;
 	std::string name;
+	std::optional<bool> strict;
 };
 
 struct AnthropicUsage {
@@ -364,6 +376,7 @@ struct AudioTranscriptionRequest {
 	std::string model;
 	std::vector<std::string> models;
 	std::map<std::string, std::any> provider;
+	std::any transcript_mode;
 };
 
 struct AudioTranscriptionResponse {
@@ -698,6 +711,18 @@ struct ChatImageOutputPart {
 	std::any type;
 };
 
+using ChatInputContentPart = std::any;
+
+struct ChatInputImagePart {
+	std::any image_url;
+	std::any type;
+};
+
+struct ChatInputVideoPart {
+	std::any type;
+	std::any video_url;
+};
+
 struct ChatMessage {
 	std::optional<std::map<std::string, std::any>> audio;
 	std::vector<std::map<std::string, std::any>> audios;
@@ -985,6 +1010,12 @@ struct DecisionBoxAnswer {
 	std::any type;
 };
 
+struct DecisionBoxesQuestion {
+	std::any instructions;
+	std::optional<int> max;
+	std::any type;
+};
+
 struct DecisionBoxQuestion {
 	std::string instructions;
 	std::string name;
@@ -1002,12 +1033,18 @@ struct DecisionChoiceAnswer {
 struct DecisionChoiceQuestion {
 	std::map<std::string, std::any> criteria;
 	std::any instructions;
+	std::optional<bool> multiple;
 	std::any type;
 };
 
 using DecisionCreateRequest = std::any;
 
 using DecisionCreateResponse = std::any;
+
+struct DecisionDateQuestion {
+	std::any instructions;
+	std::any type;
+};
 
 struct DecisionImage {
 	std::string base64;
@@ -1016,6 +1053,18 @@ struct DecisionImage {
 
 struct DecisionInputAudio {
 	std::map<std::string, std::any> input_audio;
+	std::any type;
+};
+
+using DecisionInputFile = std::any;
+
+struct DecisionInputFileData {
+	std::string file_data;
+	std::any type;
+};
+
+struct DecisionInputFileUrl {
+	std::string file_url;
 	std::any type;
 };
 
@@ -1043,10 +1092,37 @@ struct DecisionInputVideo {
 
 using DecisionInstructions = std::any;
 
+struct DecisionLocateAnswer {
+	std::optional<std::string> name;
+	std::vector<std::map<std::string, std::any>> spans;
+	std::any type;
+};
+
+struct DecisionLocateQuestion {
+	std::string instructions;
+	std::string name;
+	std::any type;
+};
+
+struct DecisionLocateSpan {
+	int end;
+	double score;
+	int start;
+	std::string text;
+};
+
 struct DecisionNoulQuestion {
 	std::map<std::string, std::any> criteria;
 	std::any instructions;
 	std::any type;
+};
+
+struct DecisionNumberQuestion {
+	std::any instructions;
+	std::vector<double> range;
+	std::optional<double> step;
+	std::any type;
+	std::string unit;
 };
 
 struct DecisionPredicateAnswer {
@@ -1063,6 +1139,13 @@ struct DecisionPredicateQuestion {
 
 struct DecisionProviderOptions {
 	std::map<std::string, std::any> typesafe;
+};
+
+struct DecisionRankingQuestion {
+	std::map<std::string, std::any> criteria;
+	std::any instructions;
+	std::optional<int> top_k;
+	std::any type;
 };
 
 struct DecisionRefusalAnswer {
@@ -1084,7 +1167,13 @@ struct DecisionScoreQuestion {
 	std::any type;
 };
 
+struct DecisionSpansQuestion {
+	std::any instructions;
+	std::any type;
+};
+
 struct DecisionsRequest {
+	std::vector<std::string> audio;
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
 	std::vector<std::any> images;
@@ -1113,6 +1202,11 @@ struct DecisionsUsage {
 	std::optional<int> output_tokens;
 	std::map<std::string, std::any> output_tokens_details;
 	std::optional<int> total_tokens;
+};
+
+struct DecisionTextQuestion {
+	std::any instructions;
+	std::any type;
 };
 
 struct DeletedResponse {
@@ -1183,6 +1277,7 @@ struct DynamicRouteAction {
 	std::vector<std::string> providerIgnore;
 	std::vector<std::string> providerOnly;
 	std::vector<std::string> providerOrder;
+	std::optional<bool> requireTrustedExecution;
 	std::any routingMode;
 };
 
@@ -1318,6 +1413,49 @@ struct EndpointCatalogueResponse {
 	std::vector<std::string> sample_models;
 };
 
+struct EndpointModel {
+	std::vector<std::string> endpoints;
+	std::string id;
+	std::vector<std::string> input_modalities;
+	std::vector<std::string> input_types;
+	std::map<std::string, std::any> limits;
+	std::string model;
+	std::string name;
+	std::string object;
+	std::optional<std::map<std::string, std::any>> organization;
+	std::vector<std::string> output_modalities;
+	std::vector<std::string> output_types;
+	std::map<std::string, std::any> parameter_specs;
+	std::map<std::string, std::any> pricing;
+	std::vector<std::map<std::string, std::any>> providers;
+	std::optional<std::string> status;
+	std::vector<std::string> supported_parameters;
+	std::map<std::string, std::any> supported_parameters_detail;
+	std::vector<std::string> supported_params;
+	std::map<std::string, std::any> supported_params_detail;
+};
+
+struct EndpointModelProvider {
+	std::vector<std::string> endpoints;
+	std::string id;
+	std::vector<std::string> input_modalities;
+	std::optional<std::string> name;
+	std::vector<std::string> output_modalities;
+	std::map<std::string, std::any> parameter_specs;
+	std::map<std::string, std::any> pricing;
+	std::optional<bool> routable;
+	std::any status;
+	std::vector<std::string> supported_parameters;
+	std::map<std::string, std::any> supported_parameters_detail;
+	std::vector<std::string> supported_params;
+	std::map<std::string, std::any> supported_params_detail;
+};
+
+struct EndpointModelsResponse {
+	std::vector<std::map<std::string, std::any>> data;
+	std::string object;
+};
+
 struct ErrorFailureSampleItem {
 	std::optional<std::string> provider;
 	std::optional<bool> retryable;
@@ -1408,6 +1546,11 @@ struct ExtractionDatetimeField {
 	std::any type;
 };
 
+struct ExtractionDocument {
+	std::string base64;
+	std::any content_type;
+};
+
 struct ExtractionDurationField {
 	std::optional<int> decimals;
 	std::string instructions;
@@ -1452,6 +1595,7 @@ struct ExtractionNumberField {
 };
 
 struct ExtractionRequest {
+	std::vector<std::map<std::string, std::any>> documents;
 	std::map<std::string, std::any> fields;
 	std::vector<std::map<std::string, std::any>> images;
 	std::string input;
@@ -1485,7 +1629,7 @@ struct ExtractionTimeField {
 
 struct ExtractionUsage {
 	int input_tokens;
-	std::any output_tokens;
+	int output_tokens;
 	int total_tokens;
 };
 
@@ -1767,6 +1911,7 @@ struct GatewayWebSearchToolDefinition {
 	std::optional<bool> include_text;
 	std::string language;
 	std::optional<int> max_results;
+	std::string mode;
 	std::optional<int> page;
 	std::map<std::string, std::any> parameters;
 	std::any type;
@@ -1811,6 +1956,8 @@ struct Guardrail {
 	std::optional<bool> privacy_enable_free_may_train;
 	std::optional<bool> privacy_enable_input_output_logging;
 	std::optional<bool> privacy_enable_paid_may_train;
+	std::optional<bool> privacy_enable_safety_retention;
+	std::optional<bool> privacy_zdr_allow_safety_retention;
 	std::optional<bool> privacy_zdr_only;
 	std::optional<std::any> prompt_injection_action;
 	std::optional<bool> prompt_injection_enabled;
@@ -1834,6 +1981,8 @@ struct GuardrailCreateRequest {
 	std::optional<bool> privacyEnableFreeMayTrain;
 	std::optional<bool> privacyEnableInputOutputLogging;
 	std::optional<bool> privacyEnablePaidMayTrain;
+	std::optional<bool> privacyEnableSafetyRetention;
+	std::optional<bool> privacyZdrAllowSafetyRetention;
 	std::optional<bool> privacyZdrOnly;
 	std::any promptInjectionAction;
 	std::optional<bool> promptInjectionEnabled;
@@ -1915,6 +2064,8 @@ struct GuardrailPolicyInput {
 	std::optional<bool> privacyEnableFreeMayTrain;
 	std::optional<bool> privacyEnableInputOutputLogging;
 	std::optional<bool> privacyEnablePaidMayTrain;
+	std::optional<bool> privacyEnableSafetyRetention;
+	std::optional<bool> privacyZdrAllowSafetyRetention;
 	std::optional<bool> privacyZdrOnly;
 	std::any promptInjectionAction;
 	std::optional<bool> promptInjectionEnabled;
@@ -1944,6 +2095,8 @@ struct GuardrailUpdateRequest {
 	std::optional<bool> privacyEnableFreeMayTrain;
 	std::optional<bool> privacyEnableInputOutputLogging;
 	std::optional<bool> privacyEnablePaidMayTrain;
+	std::optional<bool> privacyEnableSafetyRetention;
+	std::optional<bool> privacyZdrAllowSafetyRetention;
 	std::optional<bool> privacyZdrOnly;
 	std::any promptInjectionAction;
 	std::optional<bool> promptInjectionEnabled;
@@ -2082,7 +2235,13 @@ struct LegacyDecisionBoxQuestion {
 	std::any type;
 };
 
+struct LegacyDecisionLocateQuestion {
+	std::string instructions;
+	std::any type;
+};
+
 struct LegacyDecisionsRequest {
+	std::vector<std::string> audio;
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
 	std::vector<std::any> images;
@@ -2108,6 +2267,19 @@ struct LegacyDecisionsResponse {
 struct ListFilesResponse {
 	std::vector<std::map<std::string, std::any>> data;
 	std::string object;
+};
+
+struct LiveSessionStatus {
+	std::map<std::string, std::any> billing;
+	std::optional<std::map<std::string, std::any>> ended;
+	std::optional<std::string> expires_at;
+	std::string id;
+	std::string model;
+	std::string session_id;
+	std::optional<bool> standby;
+	std::string status;
+	std::map<std::string, std::any> transport;
+	std::vector<std::map<std::string, std::any>> warnings;
 };
 
 struct ManagementKeyCollectionResponse {
@@ -2283,6 +2455,7 @@ struct ModelEndpointCapability {
 	std::map<std::string, std::any> routing;
 	std::any status;
 	std::any status_reason;
+	bool trusted_execution;
 };
 
 struct ModelEndpointsResponse {
@@ -2386,6 +2559,7 @@ struct MusicGenerateRequest {
 	std::optional<bool> echo_upstream_request;
 	std::map<std::string, std::any> elevenlabs;
 	std::any format;
+	std::map<std::string, std::any> input_audio;
 	std::string model;
 	std::vector<std::string> models;
 	std::string prompt;
@@ -2395,6 +2569,7 @@ struct MusicGenerateRequest {
 
 struct MusicGenerateResponse {
 	std::string audio_base64;
+	std::string audio_mime_type;
 	std::string audio_url;
 	std::string id;
 	std::string model;
@@ -2658,6 +2833,10 @@ struct OcrRequest {
 struct OcrResponse {
 };
 
+struct OpenAIClockToolDefinition {
+	std::any type;
+};
+
 struct OpenAIDecisionChoiceQuestion {
 	std::vector<std::map<std::string, std::any>> choices;
 	std::string instructions;
@@ -2713,6 +2892,11 @@ struct OpenAIReasoningConfig {
 	std::optional<int> max_tokens;
 	std::any mode;
 	std::any summary;
+};
+
+struct OpenAIVideoReadToolDefinition {
+	std::any execution;
+	std::any type;
 };
 
 struct OpenAIWebSearchToolDefinition {
@@ -3226,6 +3410,7 @@ struct ProviderOptions {
 	std::map<std::string, std::any> anthropic;
 	std::map<std::string, std::any> google;
 	std::map<std::string, std::any> openai;
+	std::map<std::string, std::any> scaledown;
 	std::map<std::string, std::any> xai;
 };
 
@@ -3242,10 +3427,12 @@ struct ProviderRoutingOptions {
 	std::any preferred_min_throughput;
 	std::optional<std::vector<std::string>> quantizations;
 	std::optional<bool> require_parameters;
+	std::optional<bool> require_trusted_execution;
 	std::optional<bool> require_zero_data_retention;
 	std::optional<std::string> required_data_region;
 	std::optional<std::string> required_execution_region;
 	std::any sort;
+	std::optional<bool> tee;
 	std::optional<bool> zdr;
 };
 
@@ -3412,14 +3599,29 @@ struct ResponseHealingPlugin {
 };
 
 struct ResponsesInputItem {
+	std::string audio_url;
+	std::string call_id;
+	std::optional<double> compression;
 	std::any content;
+	std::string current_time;
+	std::string deadline;
 	std::string encrypted_content;
+	std::optional<double> end_seconds;
+	std::any execution;
+	std::string file_id;
 	std::any format;
+	std::map<std::string, std::any> frames;
 	std::string id;
+	std::vector<std::string> modalities;
+	std::any output;
+	std::string reason;
 	std::any role;
 	std::string signature;
+	std::optional<double> start_seconds;
+	std::string status;
 	std::vector<std::map<std::string, std::any>> summary;
 	std::string type;
+	std::string video_id;
 };
 
 struct ResponsesOutputAudioPart {
@@ -3442,19 +3644,40 @@ struct ResponsesOutputImagePart {
 struct ResponsesOutputItem {
 	std::string arguments;
 	std::string call_id;
+	std::optional<double> compression;
 	std::vector<std::any> content;
+	std::string current_time;
+	std::string deadline;
 	std::string encrypted_content;
+	std::optional<double> end_seconds;
+	std::any execution;
+	std::map<std::string, std::any> frames;
 	std::string id;
+	std::vector<std::string> modalities;
 	std::string name;
+	std::any output;
+	std::string reason;
 	std::string role;
+	std::optional<double> start_seconds;
+	std::string status;
 	std::vector<std::map<std::string, std::any>> summary;
 	std::string type;
+	std::string video_id;
 };
 
 struct ResponsesOutputTextPart {
 	std::vector<std::map<std::string, std::any>> annotations;
 	std::string text;
 	std::any type;
+};
+
+struct ResponsesReasoningConfig {
+	std::optional<std::any> effort;
+	std::optional<bool> enabled;
+	std::map<std::string, std::any> experimental;
+	std::optional<int> max_tokens;
+	std::any mode;
+	std::any summary;
 };
 
 struct ResponsesReasoningSummaryPart {
@@ -3469,6 +3692,7 @@ struct ResponsesReasoningTextPart {
 
 struct ResponsesRequest {
 	std::optional<bool> background;
+	std::map<std::string, std::any> background_options;
 	std::map<std::string, std::any> cache_control;
 	std::map<std::string, std::any> debug;
 	std::optional<bool> echo_upstream_request;
@@ -3505,9 +3729,11 @@ struct ResponsesRequest {
 	std::any truncation;
 	std::optional<bool> usage;
 	std::string user;
+	std::map<std::string, std::any> webhook;
 };
 
 struct ResponsesResponse {
+	std::optional<bool> background;
 	std::vector<std::map<std::string, std::any>> content;
 	std::optional<int> cost_cents;
 	std::optional<double> cost_nanos;
@@ -3515,6 +3741,7 @@ struct ResponsesResponse {
 	std::string currency;
 	std::optional<std::string> finish_reason;
 	std::string id;
+	std::optional<std::map<std::string, std::any>> incomplete_details;
 	std::map<std::string, std::any> meta;
 	std::string model;
 	std::optional<std::string> nativeResponseId;
@@ -3528,8 +3755,10 @@ struct ResponsesResponse {
 	std::any status;
 	std::string stop_reason;
 	std::string type;
-	std::map<std::string, std::any> usage;
+	std::optional<std::map<std::string, std::any>> usage;
 };
+
+using ResponsesTool = std::any;
 
 struct SearchModelsToolDefinition {
 	std::map<std::string, std::any> parameters;
@@ -3847,6 +4076,34 @@ struct TextModerationInput {
 
 using TextToolChoice = std::any;
 
+struct ThreeDContent {
+	std::any format;
+	std::string url;
+};
+
+struct ThreeDGenerationRequest {
+	std::optional<bool> enable_pbr;
+	std::optional<int> face_count;
+	std::string image_url;
+	std::vector<std::map<std::string, std::any>> images;
+	std::string model;
+	std::any output_format;
+	std::string prompt;
+};
+
+struct ThreeDJob {
+	std::string error;
+	std::string expires_at;
+	std::string id;
+	std::string model;
+	std::any status;
+};
+
+struct ThreeDView {
+	std::any role;
+	std::string url;
+};
+
 struct ToolCall {
 	std::map<std::string, std::any> function;
 	std::string id;
@@ -4003,10 +4260,13 @@ struct VideoListResponse {
 };
 
 struct VideoModelCapability {
+	std::vector<std::string> input_modalities;
 	std::vector<std::string> input_types;
 	std::string model;
 	std::string name;
+	std::vector<std::string> output_modalities;
 	std::vector<std::string> output_types;
+	std::map<std::string, std::any> parameter_specs;
 	std::map<std::string, std::any> pricing;
 	std::vector<std::map<std::string, std::any>> providers;
 	std::string status;
@@ -4018,6 +4278,8 @@ struct VideoModelCapability {
 
 struct VideoModelProviderCapability {
 	std::string id;
+	std::vector<std::string> input_modalities;
+	std::vector<std::string> output_modalities;
 	std::map<std::string, std::any> parameter_specs;
 	std::vector<std::string> supported_parameters;
 	std::map<std::string, std::any> supported_parameters_detail;
@@ -4130,6 +4392,7 @@ struct WebSearchPlugin {
 	std::vector<std::string> include_domains;
 	std::optional<int> max_results;
 	std::optional<int> max_uses;
+	std::string mode;
 	std::any search_context_size;
 };
 
@@ -4788,6 +5051,8 @@ struct WorkspaceSettings {
 	std::optional<bool> privacy_enable_free_may_train;
 	std::optional<bool> privacy_enable_input_output_logging;
 	std::optional<bool> privacy_enable_paid_may_train;
+	std::optional<bool> privacy_enable_safety_retention;
+	std::optional<bool> privacy_zdr_allow_safety_retention;
 	std::optional<bool> privacy_zdr_only;
 	std::optional<bool> provider_restriction_enforce_allowed;
 	std::optional<std::any> provider_restriction_mode;
@@ -4817,6 +5082,8 @@ struct WorkspaceSettingsUpdateRequest {
 	std::optional<bool> privacy_enable_free_may_train;
 	std::optional<bool> privacy_enable_input_output_logging;
 	std::optional<bool> privacy_enable_paid_may_train;
+	std::optional<bool> privacy_enable_safety_retention;
+	std::optional<bool> privacy_zdr_allow_safety_retention;
 	std::optional<bool> privacy_zdr_only;
 	std::optional<bool> provider_restriction_enforce_allowed;
 	std::any provider_restriction_mode;

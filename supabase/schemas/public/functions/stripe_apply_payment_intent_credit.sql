@@ -20,6 +20,7 @@ declare
     v_before bigint;
     v_after bigint;
     v_kind text;
+    v_test boolean := coalesce(p_kind in ('sandbox_top_up', 'sandbox_top_up_one_off', 'sandbox_auto_top_up'), false);
 begin
     if p_workspace_id is null then
         raise exception 'missing_workspace_id';
@@ -33,7 +34,9 @@ begin
         raise exception 'invalid_amount_nanos';
     end if;
 
-    v_kind := case lower(coalesce(trim(p_kind), ''))
+    -- Preserve the existing RPC signature and wallet kind for sandbox credits.
+    v_kind := case when v_test then substr(p_kind, 9) else lower(coalesce(trim(p_kind), '')) end;
+    v_kind := case v_kind
         when 'top_up_one_off' then 'top_up_one_off'
         when 'auto_top_up' then 'auto_top_up'
         else 'top_up'
@@ -100,6 +103,7 @@ begin
     update public.credit_ledger
     set workspace_id = p_workspace_id,
         kind = v_kind,
+        is_test = v_test,
         amount_nanos = p_amount_nanos,
         before_balance_nanos = v_before,
         after_balance_nanos = v_after,

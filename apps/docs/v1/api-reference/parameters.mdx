@@ -96,6 +96,28 @@ Returns output over Server-Sent Events as it is generated, instead of one respon
 
 Use it for chat UIs and long responses. Leave it off when you want one JSON response that is simpler to retry and parse. Tool calls and structured output can stream differently by provider. See [Streaming](../guides/streaming.mdx).
 
+## Kimi images and video
+
+For Kimi K3.2 Flash, send base64 data URIs or upload a file to `POST /v1/files?provider=moonshotai` as multipart form data with fields `file` and `purpose` (`image` or `video`). Uploads are limited to 20 MiB including the multipart envelope. Use the returned ID in the same workspace with the same provider credentials. Kimi does not accept public image URLs.
+
+Chat Completions accepts both forms below in a user message's `content` array. Replace the example IDs with your upload IDs.
+
+```json
+[
+  { "type": "image_url", "image_url": "ms://IMAGE_ID" },
+  { "type": "video_url", "video_url": { "url": "ms://VIDEO_ID" } },
+  { "type": "text", "text": "Which scene matches the image?" }
+]
+```
+
+Use `DELETE /v1/files/{id}` to remove an upload.
+
+## Kimi request signatures
+
+On Chat Completions, Responses or Messages, send a fresh UUID in `X-Msh-Request-Nonce` to request proof of acceptance by the direct Moonshot API. This bypasses Phaseo's response cache. Read `Msh-Request-Timestamp` and `Msh-Request-Signature` from the HTTP headers, including for streams. For streams with gateway-managed tools, the signature covers the first upstream request. If either header is absent, treat the request as unverified.
+
+Use [Kimi's verification endpoint](https://platform.kimi.ai/docs/api/signatures-verify) with a Kimi API key, the original nonce, timestamp, signature and upstream model ID (for example, `kimi-k3.2-flash`). A valid signature confirms the model and acceptance time. It does not authenticate the response content or guarantee completion.
+
 ## Sampling
 
 <span id="temperature"></span>
@@ -386,6 +408,7 @@ Restricts which providers can serve the request and how they are ranked. `routin
 | `required_execution_region` | `string` | Run only in this region. |
 | `required_data_region` | `string` | Handle data only in this region. |
 | `require_zero_data_retention` | `boolean` | Only providers that meet zero data retention. |
+| `require_trusted_execution` | `boolean` | Only provider routes that run in a trusted execution environment (TEE). |
 | `max_price` | `object` | Ceilings for `prompt`, `completion`, `image`, `audio` or `request` cost. |
 | `quantizations` | `string[]` | Only offers whose catalogue quantization matches one of these. |
 

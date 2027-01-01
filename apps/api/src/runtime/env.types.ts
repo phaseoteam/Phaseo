@@ -18,6 +18,8 @@ export type GatewayBindings = {
     SUPABASE_SERVICE_ROLE_KEY: string;
 	GATEWAY_ROUTING_REGION?: "eu" | "us";
     GATEWAY_CACHE: KVNamespace;
+    PROVIDER_EXPERIMENTS?: DurableObjectNamespace;
+    PROVIDER_EXPERIMENT_PAIRS?: string;
     ROUTING_HEALTH?: DurableObjectNamespace<import("@core/routing-health-durable-object").RoutingHealthDurableObject>;
 	GATEWAY_IO_LOGS_BUCKET?: R2Bucket;
 	GATEWAY_ROUTING_ARCHIVES_BUCKET?: R2Bucket;
@@ -28,7 +30,6 @@ export type GatewayBindings = {
 	GATEWAY_IO_LOGS_BUCKET_NAME?: string;
 	GATEWAY_IO_LOGGING_MAX_BYTES?: string;
 	DATA_CONTRIBUTIONS_BUCKET?: R2Bucket;
-	DATA_CONTRIBUTIONS_BUCKET_NAME?: string;
 	DATA_CONTRIBUTIONS_MAX_BYTES?: string;
 	DATA_CONTRIBUTION_CLASSIFIER_ENABLED?: string;
 	DATA_CONTRIBUTION_CLASSIFIER_LIMIT?: string;
@@ -59,6 +60,10 @@ export type GatewayBindings = {
     OAUTH_STRICT_RATE_LIMITER?: RateLimit;
     OAUTH_TOKEN_RATE_LIMITER?: RateLimit;
 	REALTIME_RELAY_RATE_LIMITER?: RateLimit;
+	/** Weighted per-credential budget for the management API; see routes/v1/control/request-budget.ts. */
+	CONTROL_API_RATE_LIMITER?: RateLimit;
+	/** Unset or "enforce" (default), "shadow" or "off" for CONTROL_API_RATE_LIMITER. */
+	CONTROL_API_RATE_LIMIT_MODE?: string;
     REALTIME_RELAY?: DurableObjectNamespace;
 	PROVIDER_RATE_LIMITS?: DurableObjectNamespace;
 	CUSTOMER_RATE_LIMITS?: DurableObjectNamespace;
@@ -121,6 +126,7 @@ export type GatewayBindings = {
     GOOGLE_VIDEO_OAUTH_BEARER_TOKEN?: string;
     GOOGLE_AI_STUDIO_BASE_URL?: string;
     GOOGLE_BASE_URL?: string;
+	ANTHROPIC_TEAM_API_KEY?: string;
 	ANTHROPIC_API_KEY?: string;
 	ANTHROPIC_AWS_API_KEY?: string;
 	ANTHROPIC_AWS_BASE_URL?: string;
@@ -133,6 +139,11 @@ export type GatewayBindings = {
     AI21_BASE_URL?: string;
     AKASHML_API_KEY?: string;
     AKASHML_BASE_URL?: string;
+    /** JSON object of provider key name -> key, read when the named binding is unset (see runtime/provider-key-bundle.ts). */
+    GATEWAY_PROVIDER_KEYS?: string;
+    /** Further bundle parts, used when one secret's 5 KB limit is not enough. */
+    GATEWAY_PROVIDER_KEYS_2?: string;
+    GATEWAY_PROVIDER_KEYS_3?: string;
     PRIMALABS_API_KEY?: string;
     PRIMALABS_BASE_URL?: string;
     LG_EXAONE_PLATFORM?: string;
@@ -261,11 +272,14 @@ export type GatewayBindings = {
     MINIMAX_BASE_URL?: string;
     LTX_API_KEY?: string;
     LTX_BASE_URL?: string;
-    MISTRAL_API_KEY?: string;
+    MISTRAL_NON_ZDR_API_KEY?: string;
+    MISTRAL_ZDR_API_KEY?: string;
     MISTRAL_AI_API_KEY?: string;
     MISTRAL_BASE_URL?: string;
     MISTRAL_EU_BASE_URL?: string;
     ELEVENLABS_API_KEY?: string;
+    INWORLD_API_KEY?: string;
+    VERDA_API_KEY?: string;
     ELEVEN_LABS_API_KEY?: string;
     ELEVENLABS_BASE_URL?: string;
     SUNO_API_KEY?: string;
@@ -278,6 +292,7 @@ export type GatewayBindings = {
     MORPHEUS_API_KEY?: string;
     MORPHEUS_BASE_URL?: string;
     NEBIUS_API_KEY?: string;
+    NACE_API_KEY?: string;
     NEBIUS_TOKEN_FACTORY_API_KEY?: string;
     NEBIUS_BASE_URL?: string;
     NEBIUS_EU_NORTH_1_BASE_URL?: string;
@@ -285,6 +300,7 @@ export type GatewayBindings = {
     NEXTBIT_API_KEY?: string;
     NVIDIA_API_KEY?: string;
     NVIDIA_BASE_URL?: string;
+    MOSS_API_KEY?: string;
     STEPFUN_API_KEY?: string;
     STEPFUN_BASE_URL?: string;
     TENSORIX_API_KEY?: string;
@@ -380,6 +396,7 @@ export type GatewayBindings = {
     DISCORD_PRIVATE_MODEL_DISCOVERY_ROLE_ID?: string;
     DISCORD_USER_ID?: string;
     MODEL_DISCOVERY_SLACK_WEBHOOK_URL?: string;
+    MODEL_DISCOVERY_T3_WEBHOOK_URL?: string;
     MODEL_DISCOVERY_REVIEW_URL?: string;
     ENV?: string;
 	ACCOUNT_DELETION_PURGE_ENABLED?: string;
@@ -387,6 +404,8 @@ export type GatewayBindings = {
     GATEWAY_PUBLIC_BASE_URL?: string;
     PHASEO_WEB_BASE_URL?: string;
     PHASEO_OAUTH_PRIVATE_JWK?: string;
+    PHASEO_OAUTH_PRIVATE_JWKS?: string;
+    PHASEO_OAUTH_ACTIVE_KID?: string;
     PHASEO_OAUTH_TOKEN_PEPPER_ACTIVE?: string;
     PHASEO_OAUTH_TOKEN_PEPPER_PREVIOUS?: string;
     PHASEO_THIRD_PARTY_OAUTH_ENABLED?: string;
@@ -399,6 +418,7 @@ export type GatewayBindings = {
 	ASYNC_WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS?: string;
 	ASYNC_WEBHOOK_SECRET_ENCRYPTION_KEY_PREVIOUS_VERSION?: string;
     VIDEO_DOWNLOAD_SIGNING_SECRET?: string;
+    GATEWAY_PROBE_KEY_ID?: string;
     GATEWAY_INTERNAL_TEST_TOKEN?: string;
     GATEWAY_PERF_WORKSPACE_ID?: string;
     GATEWAY_PERF_ALLOWED_ENDPOINTS?: string;
@@ -422,6 +442,10 @@ export type GatewayBindings = {
     BATCH_RECONCILIATION_LEASE_SECONDS?: string;
     BATCH_RECONCILIATION_SHARD_COUNT?: string;
     BATCH_RECONCILIATION_SHARD_INDEX?: string;
+    RESPONSE_RECONCILIATION_ENABLED?: string;
+    RESPONSE_RECONCILIATION_LIMIT?: string;
+    RESPONSE_RECONCILIATION_CONCURRENCY?: string;
+    RESPONSE_RECONCILIATION_LEASE_SECONDS?: string;
 	BATCH_API_PREVIEW_PROVIDERS?: string;
 	BATCH_PROVIDER_WEBHOOK_REPLAY_ENABLED?: string;
 	BATCH_PROVIDER_WEBHOOK_REPLAY_LIMIT?: string;
@@ -431,6 +455,7 @@ export type GatewayBindings = {
     STATSIG_VIDEO_API_GATE?: string;
     STATSIG_REALTIME_VOICE_GATE?: string;
     STATSIG_CHAT_REALTIME_VOICE_GATE?: string;
+    STATSIG_LIVE_WEBRTC_GATE?: string;
     STATSIG_GATEWAY_IO_LOGGING_GATE?: string;
     STATSIG_DATA_CONTRIBUTION_GATE?: string;
     STATSIG_AUTO_ROUTING_GATE?: string;
@@ -461,9 +486,7 @@ export type GatewayBindings = {
     VIDEO_API_ENABLED?: string;
     PRICING_MONITOR_ENABLED?: string;
     WORKSPACE_INVOICING_ENABLED?: string;
-    ENTERPRISE_INVOICING_ENABLED?: string;
     STRIPE_SECRET_KEY?: string;
-    TEST_STRIPE_SECRET_KEY?: string;
     NODE_ENV?: string;
     BYOK_KMS_KEY_V1_B64?: string;
     BYOK_ACTIVE_KEY_VERSION?: string;

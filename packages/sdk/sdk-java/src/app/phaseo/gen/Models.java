@@ -41,13 +41,18 @@ public final class Models {
 
 	public static class AnthropicContentBlock {
 		public Object cache_control;
-		public String content;
+		public Object content;
+		public String data;
 		public String id;
 		public Object input;
+		public String mcp_server_name;
 		public String name;
+		public String signature;
 		public Object source;
 		public String text;
+		public String thinking;
 		public String tool_use_id;
+		public java.util.List<Object> tools;
 		public Object type;
 	}
 
@@ -62,11 +67,14 @@ public final class Models {
 		public Object debug;
 		public Boolean echo_upstream_request;
 		public Integer max_tokens;
+		public java.util.List<Object> mcp_servers;
 		public java.util.List<Object> messages;
 		public Boolean meta;
 		public Object metadata;
 		public String model;
 		public java.util.List<String> models;
+		public Object output_config;
+		public Object output_format;
 		public java.util.List<Object> plugins;
 		public Object prompt;
 		public String prompt_cache_key;
@@ -79,6 +87,7 @@ public final class Models {
 		public Boolean stream;
 		public Object system;
 		public Double temperature;
+		public Object thinking;
 		public Object tool_choice;
 		public java.util.List<Object> tools;
 		public Integer top_k;
@@ -91,8 +100,10 @@ public final class Models {
 		public java.util.List<Object> content;
 		public Object context_management;
 		public String id;
+		public java.util.List<Object> input_transformations;
 		public String model;
 		public Object role;
+		public Object stop_details;
 		public String stop_reason;
 		public String stop_sequence;
 		public String type;
@@ -116,6 +127,7 @@ public final class Models {
 		public String description;
 		public Object input_schema;
 		public String name;
+		public Boolean strict;
 	}
 
 	public static class AnthropicUsage {
@@ -364,6 +376,7 @@ public final class Models {
 		public String model;
 		public java.util.List<String> models;
 		public Object provider;
+		public Object transcript_mode;
 	}
 
 	public static class AudioTranscriptionResponse {
@@ -699,6 +712,19 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class ChatInputContentPart {
+	}
+
+	public static class ChatInputImagePart {
+		public Object image_url;
+		public Object type;
+	}
+
+	public static class ChatInputVideoPart {
+		public Object type;
+		public Object video_url;
+	}
+
 	public static class ChatMessage {
 		public Object audio;
 		public java.util.List<Object> audios;
@@ -989,6 +1015,12 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class DecisionBoxesQuestion {
+		public Object instructions;
+		public Integer max;
+		public Object type;
+	}
+
 	public static class DecisionBoxQuestion {
 		public String instructions;
 		public String name;
@@ -1006,6 +1038,7 @@ public final class Models {
 	public static class DecisionChoiceQuestion {
 		public Object criteria;
 		public Object instructions;
+		public Boolean multiple;
 		public Object type;
 	}
 
@@ -1015,6 +1048,11 @@ public final class Models {
 	public static class DecisionCreateResponse {
 	}
 
+	public static class DecisionDateQuestion {
+		public Object instructions;
+		public Object type;
+	}
+
 	public static class DecisionImage {
 		public String base64;
 		public Object content_type;
@@ -1022,6 +1060,19 @@ public final class Models {
 
 	public static class DecisionInputAudio {
 		public Object input_audio;
+		public Object type;
+	}
+
+	public static class DecisionInputFile {
+	}
+
+	public static class DecisionInputFileData {
+		public String file_data;
+		public Object type;
+	}
+
+	public static class DecisionInputFileUrl {
+		public String file_url;
 		public Object type;
 	}
 
@@ -1050,10 +1101,37 @@ public final class Models {
 	public static class DecisionInstructions {
 	}
 
+	public static class DecisionLocateAnswer {
+		public String name;
+		public java.util.List<Object> spans;
+		public Object type;
+	}
+
+	public static class DecisionLocateQuestion {
+		public String instructions;
+		public String name;
+		public Object type;
+	}
+
+	public static class DecisionLocateSpan {
+		public Integer end;
+		public Double score;
+		public Integer start;
+		public String text;
+	}
+
 	public static class DecisionNoulQuestion {
 		public Object criteria;
 		public Object instructions;
 		public Object type;
+	}
+
+	public static class DecisionNumberQuestion {
+		public Object instructions;
+		public java.util.List<Double> range;
+		public Double step;
+		public Object type;
+		public String unit;
 	}
 
 	public static class DecisionPredicateAnswer {
@@ -1070,6 +1148,13 @@ public final class Models {
 
 	public static class DecisionProviderOptions {
 		public Object typesafe;
+	}
+
+	public static class DecisionRankingQuestion {
+		public Object criteria;
+		public Object instructions;
+		public Integer top_k;
+		public Object type;
 	}
 
 	public static class DecisionRefusalAnswer {
@@ -1091,7 +1176,13 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class DecisionSpansQuestion {
+		public Object instructions;
+		public Object type;
+	}
+
 	public static class DecisionsRequest {
+		public java.util.List<String> audio;
 		public Object debug;
 		public Boolean echo_upstream_request;
 		public java.util.List<Object> images;
@@ -1120,6 +1211,11 @@ public final class Models {
 		public Integer output_tokens;
 		public Object output_tokens_details;
 		public Integer total_tokens;
+	}
+
+	public static class DecisionTextQuestion {
+		public Object instructions;
+		public Object type;
 	}
 
 	public static class DeletedResponse {
@@ -1191,6 +1287,7 @@ public final class Models {
 		public java.util.List<String> providerIgnore;
 		public java.util.List<String> providerOnly;
 		public java.util.List<String> providerOrder;
+		public Boolean requireTrustedExecution;
 		public Object routingMode;
 	}
 
@@ -1326,6 +1423,49 @@ public final class Models {
 		public java.util.List<String> sample_models;
 	}
 
+	public static class EndpointModel {
+		public java.util.List<String> endpoints;
+		public String id;
+		public java.util.List<String> input_modalities;
+		public java.util.List<String> input_types;
+		public Object limits;
+		public String model;
+		public String name;
+		public String object;
+		public Object organization;
+		public java.util.List<String> output_modalities;
+		public java.util.List<String> output_types;
+		public Object parameter_specs;
+		public Object pricing;
+		public java.util.List<Object> providers;
+		public String status;
+		public java.util.List<String> supported_parameters;
+		public Object supported_parameters_detail;
+		public java.util.List<String> supported_params;
+		public Object supported_params_detail;
+	}
+
+	public static class EndpointModelProvider {
+		public java.util.List<String> endpoints;
+		public String id;
+		public java.util.List<String> input_modalities;
+		public String name;
+		public java.util.List<String> output_modalities;
+		public Object parameter_specs;
+		public Object pricing;
+		public Boolean routable;
+		public Object status;
+		public java.util.List<String> supported_parameters;
+		public Object supported_parameters_detail;
+		public java.util.List<String> supported_params;
+		public Object supported_params_detail;
+	}
+
+	public static class EndpointModelsResponse {
+		public java.util.List<Object> data;
+		public String object;
+	}
+
 	public static class ErrorFailureSampleItem {
 		public String provider;
 		public Boolean retryable;
@@ -1417,6 +1557,11 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class ExtractionDocument {
+		public String base64;
+		public Object content_type;
+	}
+
 	public static class ExtractionDurationField {
 		public Integer decimals;
 		public String instructions;
@@ -1462,6 +1607,7 @@ public final class Models {
 	}
 
 	public static class ExtractionRequest {
+		public java.util.List<Object> documents;
 		public Object fields;
 		public java.util.List<Object> images;
 		public String input;
@@ -1495,7 +1641,7 @@ public final class Models {
 
 	public static class ExtractionUsage {
 		public Integer input_tokens;
-		public Object output_tokens;
+		public Integer output_tokens;
 		public Integer total_tokens;
 	}
 
@@ -1783,6 +1929,7 @@ public final class Models {
 		public Boolean include_text;
 		public String language;
 		public Integer max_results;
+		public String mode;
 		public Integer page;
 		public Object parameters;
 		public Object type;
@@ -1827,6 +1974,8 @@ public final class Models {
 		public Boolean privacy_enable_free_may_train;
 		public Boolean privacy_enable_input_output_logging;
 		public Boolean privacy_enable_paid_may_train;
+		public Boolean privacy_enable_safety_retention;
+		public Boolean privacy_zdr_allow_safety_retention;
 		public Boolean privacy_zdr_only;
 		public Object prompt_injection_action;
 		public Boolean prompt_injection_enabled;
@@ -1850,6 +1999,8 @@ public final class Models {
 		public Boolean privacyEnableFreeMayTrain;
 		public Boolean privacyEnableInputOutputLogging;
 		public Boolean privacyEnablePaidMayTrain;
+		public Boolean privacyEnableSafetyRetention;
+		public Boolean privacyZdrAllowSafetyRetention;
 		public Boolean privacyZdrOnly;
 		public Object promptInjectionAction;
 		public Boolean promptInjectionEnabled;
@@ -1931,6 +2082,8 @@ public final class Models {
 		public Boolean privacyEnableFreeMayTrain;
 		public Boolean privacyEnableInputOutputLogging;
 		public Boolean privacyEnablePaidMayTrain;
+		public Boolean privacyEnableSafetyRetention;
+		public Boolean privacyZdrAllowSafetyRetention;
 		public Boolean privacyZdrOnly;
 		public Object promptInjectionAction;
 		public Boolean promptInjectionEnabled;
@@ -1960,6 +2113,8 @@ public final class Models {
 		public Boolean privacyEnableFreeMayTrain;
 		public Boolean privacyEnableInputOutputLogging;
 		public Boolean privacyEnablePaidMayTrain;
+		public Boolean privacyEnableSafetyRetention;
+		public Boolean privacyZdrAllowSafetyRetention;
 		public Boolean privacyZdrOnly;
 		public Object promptInjectionAction;
 		public Boolean promptInjectionEnabled;
@@ -2099,7 +2254,13 @@ public final class Models {
 		public Object type;
 	}
 
+	public static class LegacyDecisionLocateQuestion {
+		public String instructions;
+		public Object type;
+	}
+
 	public static class LegacyDecisionsRequest {
+		public java.util.List<String> audio;
 		public Object debug;
 		public Boolean echo_upstream_request;
 		public java.util.List<Object> images;
@@ -2125,6 +2286,19 @@ public final class Models {
 	public static class ListFilesResponse {
 		public java.util.List<Object> data;
 		public String object;
+	}
+
+	public static class LiveSessionStatus {
+		public Object billing;
+		public Object ended;
+		public String expires_at;
+		public String id;
+		public String model;
+		public String session_id;
+		public Boolean standby;
+		public String status;
+		public Object transport;
+		public java.util.List<Object> warnings;
 	}
 
 	public static class ManagementKeyCollectionResponse {
@@ -2301,6 +2475,7 @@ public final class Models {
 		public Object routing;
 		public Object status;
 		public Object status_reason;
+		public Boolean trusted_execution;
 	}
 
 	public static class ModelEndpointsResponse {
@@ -2406,6 +2581,7 @@ public final class Models {
 		public Boolean echo_upstream_request;
 		public Object elevenlabs;
 		public Object format;
+		public Object input_audio;
 		public String model;
 		public java.util.List<String> models;
 		public String prompt;
@@ -2415,6 +2591,7 @@ public final class Models {
 
 	public static class MusicGenerateResponse {
 		public String audio_base64;
+		public String audio_mime_type;
 		public String audio_url;
 		public String id;
 		public String model;
@@ -2679,6 +2856,10 @@ public final class Models {
 	public static class OcrResponse {
 	}
 
+	public static class OpenAIClockToolDefinition {
+		public Object type;
+	}
+
 	public static class OpenAIDecisionChoiceQuestion {
 		public java.util.List<Object> choices;
 		public String instructions;
@@ -2734,6 +2915,11 @@ public final class Models {
 		public Integer max_tokens;
 		public Object mode;
 		public Object summary;
+	}
+
+	public static class OpenAIVideoReadToolDefinition {
+		public Object execution;
+		public Object type;
 	}
 
 	public static class OpenAIWebSearchToolDefinition {
@@ -3256,6 +3442,7 @@ public final class Models {
 		public Object anthropic;
 		public Object google;
 		public Object openai;
+		public Object scaledown;
 		public Object xai;
 	}
 
@@ -3272,10 +3459,12 @@ public final class Models {
 		public Object preferred_min_throughput;
 		public java.util.List<String> quantizations;
 		public Boolean require_parameters;
+		public Boolean require_trusted_execution;
 		public Boolean require_zero_data_retention;
 		public String required_data_region;
 		public String required_execution_region;
 		public Object sort;
+		public Boolean tee;
 		public Boolean zdr;
 	}
 
@@ -3444,14 +3633,29 @@ public final class Models {
 	}
 
 	public static class ResponsesInputItem {
+		public String audio_url;
+		public String call_id;
+		public Double compression;
 		public Object content;
+		public String current_time;
+		public String deadline;
 		public String encrypted_content;
+		public Double end_seconds;
+		public Object execution;
+		public String file_id;
 		public Object format;
+		public Object frames;
 		public String id;
+		public java.util.List<String> modalities;
+		public Object output;
+		public String reason;
 		public Object role;
 		public String signature;
+		public Double start_seconds;
+		public String status;
 		public java.util.List<Object> summary;
 		public String type;
+		public String video_id;
 	}
 
 	public static class ResponsesOutputAudioPart {
@@ -3475,19 +3679,40 @@ public final class Models {
 	public static class ResponsesOutputItem {
 		public String arguments;
 		public String call_id;
+		public Double compression;
 		public java.util.List<Object> content;
+		public String current_time;
+		public String deadline;
 		public String encrypted_content;
+		public Double end_seconds;
+		public Object execution;
+		public Object frames;
 		public String id;
+		public java.util.List<String> modalities;
 		public String name;
+		public Object output;
+		public String reason;
 		public String role;
+		public Double start_seconds;
+		public String status;
 		public java.util.List<Object> summary;
 		public String type;
+		public String video_id;
 	}
 
 	public static class ResponsesOutputTextPart {
 		public java.util.List<Object> annotations;
 		public String text;
 		public Object type;
+	}
+
+	public static class ResponsesReasoningConfig {
+		public Object effort;
+		public Boolean enabled;
+		public Object experimental;
+		public Integer max_tokens;
+		public Object mode;
+		public Object summary;
 	}
 
 	public static class ResponsesReasoningSummaryPart {
@@ -3502,6 +3727,7 @@ public final class Models {
 
 	public static class ResponsesRequest {
 		public Boolean background;
+		public Object background_options;
 		public Object cache_control;
 		public Object debug;
 		public Boolean echo_upstream_request;
@@ -3538,9 +3764,11 @@ public final class Models {
 		public Object truncation;
 		public Boolean usage;
 		public String user;
+		public Object webhook;
 	}
 
 	public static class ResponsesResponse {
+		public Boolean background;
 		public java.util.List<Object> content;
 		public Integer cost_cents;
 		public Double cost_nanos;
@@ -3548,6 +3776,7 @@ public final class Models {
 		public String currency;
 		public String finish_reason;
 		public String id;
+		public Object incomplete_details;
 		public Object meta;
 		public String model;
 		public String nativeResponseId;
@@ -3562,6 +3791,9 @@ public final class Models {
 		public String stop_reason;
 		public String type;
 		public Object usage;
+	}
+
+	public static class ResponsesTool {
 	}
 
 	public static class SearchModelsToolDefinition {
@@ -3888,6 +4120,34 @@ public final class Models {
 	public static class TextToolChoice {
 	}
 
+	public static class ThreeDContent {
+		public Object format;
+		public String url;
+	}
+
+	public static class ThreeDGenerationRequest {
+		public Boolean enable_pbr;
+		public Integer face_count;
+		public String image_url;
+		public java.util.List<Object> images;
+		public String model;
+		public Object output_format;
+		public String prompt;
+	}
+
+	public static class ThreeDJob {
+		public String error;
+		public String expires_at;
+		public String id;
+		public String model;
+		public Object status;
+	}
+
+	public static class ThreeDView {
+		public Object role;
+		public String url;
+	}
+
 	public static class ToolCall {
 		public Object function;
 		public String id;
@@ -4045,10 +4305,13 @@ public final class Models {
 	}
 
 	public static class VideoModelCapability {
+		public java.util.List<String> input_modalities;
 		public java.util.List<String> input_types;
 		public String model;
 		public String name;
+		public java.util.List<String> output_modalities;
 		public java.util.List<String> output_types;
+		public Object parameter_specs;
 		public Object pricing;
 		public java.util.List<Object> providers;
 		public String status;
@@ -4060,6 +4323,8 @@ public final class Models {
 
 	public static class VideoModelProviderCapability {
 		public String id;
+		public java.util.List<String> input_modalities;
+		public java.util.List<String> output_modalities;
 		public Object parameter_specs;
 		public java.util.List<String> supported_parameters;
 		public Object supported_parameters_detail;
@@ -4173,6 +4438,7 @@ public final class Models {
 		public java.util.List<String> include_domains;
 		public Integer max_results;
 		public Integer max_uses;
+		public String mode;
 		public Object search_context_size;
 	}
 
@@ -4842,6 +5108,8 @@ public final class Models {
 		public Boolean privacy_enable_free_may_train;
 		public Boolean privacy_enable_input_output_logging;
 		public Boolean privacy_enable_paid_may_train;
+		public Boolean privacy_enable_safety_retention;
+		public Boolean privacy_zdr_allow_safety_retention;
 		public Boolean privacy_zdr_only;
 		public Boolean provider_restriction_enforce_allowed;
 		public Object provider_restriction_mode;
@@ -4871,6 +5139,8 @@ public final class Models {
 		public Boolean privacy_enable_free_may_train;
 		public Boolean privacy_enable_input_output_logging;
 		public Boolean privacy_enable_paid_may_train;
+		public Boolean privacy_enable_safety_retention;
+		public Boolean privacy_zdr_allow_safety_retention;
 		public Boolean privacy_zdr_only;
 		public Boolean provider_restriction_enforce_allowed;
 		public Object provider_restriction_mode;

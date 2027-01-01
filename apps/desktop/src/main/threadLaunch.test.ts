@@ -10,6 +10,7 @@ import { threadTools, validateDelegate, validateLaunch, validateLaunchBatch } fr
 import { defaultPreferences } from "../shared/preferences";
 import { threadToolLabel } from "../shared/orchestration";
 import { IssueIsPullRequestError, type IssueDetails } from "../shared/issueView";
+import { snoozeForever } from "../shared/threadLifecycle";
 
 /** Each run blocks until cancelled, so launched chats stay active while the test inspects them. */
 function gated() {
@@ -322,6 +323,10 @@ describe("organize_thread", () => {
 		expect(await tools.organize!(parentId, "pin")).toMatchObject({ id: parentId, pinned: true });
 		const launched = await tools.launch!({ requestId: "l", title: "Launched", prompt: "Work" });
 		expect(await tools.organize!(launched.id, "rename", "Renamed")).toMatchObject({ title: "Renamed" });
+		// A snooze with no end reads as such, not as a date in year 9999.
+		expect(await tools.organize!(parentId, "snooze", undefined, undefined, snoozeForever)).toMatchObject({ snoozedUntil: "until woken" });
+		expect(await tools.organize!(parentId, "snooze", undefined, undefined, "2099-01-01T00:00:00.000Z")).toMatchObject({ snoozedUntil: "2099-01-01T00:00:00.000Z" });
+		await tools.organize!(parentId, "wake");
 		await expect(tools.organize!(launched.id, "rename")).rejects.toThrow("Invalid chat title");
 		// The store refuses unread before a finished turn, and naming needs a title model; both reach the agent as errors.
 		await expect(tools.organize!(launched.id, "mark_unread")).rejects.toThrow("no finished turn");

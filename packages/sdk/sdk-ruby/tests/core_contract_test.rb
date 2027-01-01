@@ -97,4 +97,37 @@ rescue ArgumentError
   nil
 end
 
+require_relative "../lib/index"
+
+speech = PhaseoSdk::Phaseo.new(api_key: "test", enable_deprecation_warnings: false)
+fixture = "ID3\x00\xff\x80".b
+problem = '{"error":{"code":"invalid_voice"}}'
+http = Object.new
+responses = [
+  [Net::HTTPOK.new("1.1", "200", "OK"), "audio/mpeg", fixture],
+  [Net::HTTPOK.new("1.1", "200", "OK"), "application/json; charset=utf-8", '{"audio":"example"}'],
+  [Net::HTTPBadRequest.new("1.1", "400", "Bad Request"), "application/json", problem]
+]
+http.define_singleton_method(:request) do |req|
+  raise "unexpected path" unless req.path.end_with?("/audio/speech")
+  response, type, data = responses.shift
+  response["Content-Type"] = type
+  response.instance_variable_set(:@read, true)
+  response.instance_variable_set(:@body, data)
+  response
+end
+speech.raw_client.define_singleton_method(:build_request) do |**args|
+  [http, Net::HTTP::Post.new(args.fetch(:path))]
+end
+audio = speech.create_speech({})
+raise "speech bytes changed" unless audio == fixture && audio.encoding == Encoding::BINARY
+raise "JSON success changed" unless speech.generate_speech({}) == { "audio" => "example" }
+begin
+  speech.create_speech({})
+  raise "expected speech error"
+rescue Phaseo::Gen::RequestError => error
+  raise unless error.status_code == 400 && error.code == "invalid_voice" && error.response_body == problem
+end
+
+
 puts "ruby core contract tests ok"

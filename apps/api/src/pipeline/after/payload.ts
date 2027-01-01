@@ -3,11 +3,13 @@
 // Why: Keeps post-execution side-effects consistent.
 // How: Encodes IR into protocol-specific client responses.
 
+import { schemaEnforcementError } from "@core/finish-reason";
 import type { PipelineContext } from "../before/types";
 import type { RequestResult } from "../execute";
 import type { GatewayCompletionsChoice } from "@core/types";
 import type { IRChatResponse, IRUsage } from "@core/ir";
 import { encodeAnthropicMessagesResponse } from "@/protocols/anthropic-messages/encode";
+import { encodeOpenAIResponsesResponse } from "@/protocols/openai-responses/encode";
 import { shapeUsageForClient } from "../usage";
 import { irUsageToOpenAIStyle, openAICacheWriteTtlDetails } from "@core/cache-usage";
 
@@ -128,7 +130,7 @@ function buildResponsesPayload(ctx: PipelineContext, result: RequestResult): Any
         ? Math.floor(ctx.meta.startedAtMs / 1000)
         : Math.floor(Date.now() / 1000);
     const now = Math.floor(Date.now() / 1000);
-    const status = raw?.status ?? deriveResponsesStatus(ir);
+    const status = ir?.asyncStatus ?? raw?.status ?? deriveResponsesStatus(ir);
     const rawUsage = raw?.usage && typeof raw.usage === "object" ? raw.usage : undefined;
     const irUsage = ir?.usage ? encodeResponsesUsage(ir.usage) : undefined;
     // IR usage is authoritative for canonical token mapping.
@@ -142,8 +144,11 @@ function buildResponsesPayload(ctx: PipelineContext, result: RequestResult): Any
         Array.isArray(rawOutputItems) && rawOutputItems.length > 0
             ? sanitizeResponsesOutputItems(rawOutputItems)
             : null;
+    const hasOrderedNativeOutput = ir?.choices.some((choice) => choice.message.responsesOutput?.length);
     const outputRaw =
-        Array.isArray(sanitizedRawOutputItems) && sanitizedRawOutputItems.length > 0
+        hasOrderedNativeOutput && ir
+            ? encodeOpenAIResponsesResponse(ir, ctx.requestId).output
+            : Array.isArray(sanitizedRawOutputItems) && sanitizedRawOutputItems.length > 0
             ? sanitizedRawOutputItems
             : irOutputItems;
     const output = backfillAssistantPhaseFromIr(outputRaw, ir);
@@ -158,7 +163,7 @@ function buildResponsesPayload(ctx: PipelineContext, result: RequestResult): Any
         status,
         finish_reason: raw?.finish_reason ?? ir?.choices?.[0]?.finishReason ?? null,
         completed_at: raw?.completed_at ?? (status === "completed" ? now : null),
-        error: raw?.error ?? null,
+        error: raw?.error ?? (ir?.choices[0]?.finishDetail === "schema_enforcement_failed" ? schemaEnforcementError : null),
         incomplete_details: raw?.incomplete_details ?? null,
         instructions: raw?.instructions ?? request.instructions ?? null,
         max_output_tokens: raw?.max_output_tokens ?? request.max_output_tokens ?? null,
@@ -242,6 +247,7 @@ function resolveClientModel(
 }
 
 function deriveResponsesStatus(ir?: IRChatResponse) {
+    if (ir?.asyncStatus) return ir.asyncStatus;
     const mainChoice = ir?.choices?.[0];
     if (!mainChoice) return "completed";
     if (mainChoice.finishReason === "error") return "failed";

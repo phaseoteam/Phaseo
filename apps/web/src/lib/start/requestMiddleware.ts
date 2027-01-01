@@ -1,8 +1,9 @@
+import { fetchWebApi } from "@/lib/web-api/service";
 // Global request middleware. In order: site redirects (siteRules.ts), proxied
 // paths (web API, docs, analytics), then the page rules (write-method guard,
-// markdown negotiation, legacy redirects, blog gates, locale negotiation and
-// the Supabase session refresh) before the route runs. Site header rules are
-// added to every response.
+// markdown negotiation, legacy redirects, blog gates, locale negotiation, the
+// Supabase session refresh and the signed-out page cache) before the route
+// runs. Site header rules are added to every response.
 import { isRedirect } from "@tanstack/react-router";
 import { createMiddleware } from "@tanstack/react-start";
 import { headerRules, redirects, type HostCondition } from "./siteRules";
@@ -10,6 +11,7 @@ import { readRequestCookie, serializeCookie } from "@/lib/http/cookies";
 import { defaultLocale, isPublicLocale, publicLocales, type PublicLocale } from "@/i18n/locales";
 import { localizePublicPath } from "@/lib/auth/localized-paths";
 import { requestOverride } from "@/lib/start/request-override";
+import { isPageCacheRefresh, pageCacheKey, withPageCache } from "@/lib/start/pageCache";
 
 const LOCALE_COOKIE = "PHASEO_LOCALE";
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -139,10 +141,11 @@ function redirectResponse(location: string, status: number): Response {
 	return new Response(null, { status, headers: { location } });
 }
 
-async function proxyTo(request: Request, target: string, init: { headers?: Headers } = {}): Promise<Response> {
+async function proxyTo(request: Request, target: string, init: { headers?: Headers; webApi?: boolean } = {}): Promise<Response> {
 	const headers = new Headers(init.headers ?? request.headers);
 	headers.delete("host");
-	const upstream = await fetch(target, {
+	const send = init.webApi ? fetchWebApi : fetch;
+	const upstream = await send(target, {
 		method: request.method,
 		headers,
 		body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer(),
@@ -201,10 +204,10 @@ async function handle(request: Request, next: () => Promise<Response>): Promise<
 	// 2. External rewrites (on phaseo.app Cloudflare routes the web API first).
 	if (WEB_API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || pathname === "/api/_web") {
 		const origin = (process.env.WEB_API_ORIGIN ?? "https://phaseo.app").replace(/\/+$/, "");
-		if (pathname.startsWith("/api/_web")) return proxyTo(request, `${origin}${pathname}${url.search}`, { headers: (() => { const h = new Headers(request.headers); h.delete("cookie"); return h; })() });
+		if (pathname.startsWith("/api/_web")) return proxyTo(request, `${origin}${pathname}${url.search}`, { webApi: true, headers: (() => { const h = new Headers(request.headers); h.delete("cookie"); return h; })() });
 		const { refreshSession } = await import("./session");
 		const session = await refreshSession(request);
-		const response = await proxyTo(request, `${origin}${pathname}${url.search}`, { headers: session.forwardedHeaders });
+		const response = await proxyTo(request, `${origin}${pathname}${url.search}`, { webApi: true, headers: session.forwardedHeaders });
 		return withCookies(response, session.cookies.map((c) => serializeCookie(c.name, c.value, c.options as never)));
 	}
 	if (pathname === "/docs" || pathname.startsWith("/docs/")) return proxyTo(request, `${MINTLIFY_ORIGIN}${pathname}${url.search}`);
@@ -271,6 +274,9 @@ async function handle(request: Request, next: () => Promise<Response>): Promise<
 	const linkHeader = new Headers({ link: alternateLinks(url, withoutLocalePrefix(pathname)) });
 
 	if (needsSession(pathname)) return runWithSession(request, next, cookies, linkHeader);
+	// Heavy public pages are shared between signed-out visitors (lib/start/pageCache).
+	const cacheKey = pageCacheKey(request, withoutLocalePrefix(pathname));
+	if (cacheKey) return withCookies(await withPageCache(cacheKey, next, { refresh: isPageCacheRefresh(request) }), cookies, linkHeader);
 	return withCookies(await next(), cookies, linkHeader);
 }
 

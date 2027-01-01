@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "@/lib/navigation";
 import { ArrowLeft, Info } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import {
 	Dialog,
@@ -25,6 +26,8 @@ import { isAnalyticsCaptureAllowed } from "@/lib/clientErrorReporting";
 import { captureProductEvent } from "@/lib/productAnalytics";
 import { COUNTRY_OPTIONS } from "@/lib/countryCodes";
 import { PurchaseLocationStep, type LocationPreview } from "./PurchaseLocationStep";
+import { ConfirmItsYouStep, type PurchaseStepUp } from "./ConfirmItsYouStep";
+import { collectRiskSignals } from "@/lib/client/riskSignals";
 import { cn } from "@/lib/utils";
 import { formatCardBrand } from "./cardBrand";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
@@ -141,7 +144,14 @@ export default function CreditsPurchaseDialog({
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const shouldReduceMotion = useReducedMotion();
-	const [step, setStep] = useState<"location" | "payment">("location");
+	const [step, setStep] = useState<"location" | "payment" | "confirm">("location");
+	// Set when the server asks "Confirm it's you" before this purchase.
+	const [stepUp, setStepUp] = useState<PurchaseStepUp | null>(null);
+	// When the payment step first showed, for the risk score's "paid instantly" signal.
+	const paymentShownAtRef = useRef<number | null>(null);
+	useEffect(() => {
+		if (step === "payment" && paymentShownAtRef.current === null) paymentShownAtRef.current = performance.now();
+	}, [step]);
 	const [countryCode, setCountryCode] = useState(declaredCountryCode ?? "");
 	const [locationPreview, setLocationPreview] = useState<LocationPreview | null>(null);
 	const [isLocationAcknowledged, setIsLocationAcknowledged] = useState(false);
@@ -163,6 +173,7 @@ export default function CreditsPurchaseDialog({
 	const [mode, setMode] = useState<"oneoff" | "pay_and_save">("pay_and_save");
 
 	const [isLoading, setIsLoading] = useState(false);
+	const payInFlightRef = useRef(false);
 	const [err, setErr] = useState<string | null>(null);
 
 	// Use a string for the raw input so the user can freely delete/enter
@@ -310,6 +321,8 @@ export default function CreditsPurchaseDialog({
 
 	function closeDialog() {
 		setStep("location");
+		setStepUp(null);
+		paymentShownAtRef.current = null;
 		setCountryCode(declaredCountryCode ?? "");
 		setLocationPreview(null);
 		setIsLocationAcknowledged(false);
@@ -317,8 +330,58 @@ export default function CreditsPurchaseDialog({
 		onClose();
 	}
 
-	async function handlePay() {
+	/** The server wants "Confirm it's you" (or held the purchase): show that instead of an error. */
+	function handleRiskResponse(status: number, data: any, workspaceId: string | null, amountCents: number): boolean {
+		// The check couldn't run, so nothing was charged: say so and let them try again.
+		if (status === 503 && data?.error === "purchase_check_unavailable") {
+			clearPaymentAttemptParam();
+			setStep("payment");
+			setErr(t("credits.stepUp.checkUnavailable" as never));
+			return true;
+		}
+		if (status !== 403) return false;
+		if (data?.error === "step_up_required" && typeof data.assessment_id === "string" && workspaceId) {
+			clearPaymentAttemptParam();
+			setStepUp({
+				assessmentId: data.assessment_id,
+				workspaceId,
+				amountCents,
+				methods: Array.isArray(data.methods) && data.methods.includes("totp") ? ["totp"] : ["email"],
+			});
+			setStep("confirm");
+			return true;
+		}
+		if (data?.error === "purchase_held") {
+			clearPaymentAttemptParam();
+			setStep("payment");
+			setErr(t("credits.stepUp.held" as never));
+			return true;
+		}
+		return false;
+	}
+
+	function clearPaymentAttemptParam() {
+		try {
+			const params = new URLSearchParams(searchParams?.toString() ?? "");
+			if (!params.has("payment_attempt")) return;
+			params.delete("payment_attempt");
+			const query = params.toString();
+			router.replace(query ? `${window.location.pathname}?${query}` : window.location.pathname);
+		} catch {
+			// non-fatal
+		}
+	}
+
+	async function handlePay(riskAssessmentId?: string) {
 		if (disabled || !locationPreview || locationPreview.countryCode !== countryCode) return;
+		// One purchase at a time: a second click before the first finishes does nothing.
+		if (payInFlightRef.current) return;
+		payInFlightRef.current = true;
+		// The saved-card charge uses this as Stripe's idempotency key, so a retried request for
+		// this attempt can't charge twice. A new attempt (after this one ends) gets a new id.
+		const purchaseAttemptId = crypto.randomUUID();
+		const riskSignals = collectRiskSignals(paymentShownAtRef.current);
+		const amountCents = Math.round(total * 100);
 		setErr(null);
 		setIsLoading(true);
 
@@ -370,9 +433,13 @@ export default function CreditsPurchaseDialog({
 					event_type: "top_up",
 					workspace_id: workspaceId,
 					country_code: countryCode,
+					purchase_attempt_id: purchaseAttemptId,
+					risk_signals: riskSignals,
+					risk_assessment_id: riskAssessmentId ?? null,
 				} as any });
 
 				const { data, status, ok } = response;
+				if (handleRiskResponse(status, data, workspaceId, amountCents)) return;
 
 				// --- 402: additional action needed (e.g. 3DS) ---
 				if (status === 402) {
@@ -456,10 +523,13 @@ export default function CreditsPurchaseDialog({
 					user_id: clientUserId ?? null,
 					workspace_id: workspaceId,
 					country_code: countryCode,
+					risk_signals: riskSignals,
+					risk_assessment_id: riskAssessmentId ?? null,
 				}),
 			});
 
 			const data = await response.json();
+			if (handleRiskResponse(response.status, data, workspaceId, amountCents)) return;
 			if (!response.ok) {
 				throw new Error(
 					data?.error || data?.message || `Server ${response.status}`
@@ -469,6 +539,7 @@ export default function CreditsPurchaseDialog({
 		} catch {
 			setErr(text("genericPaymentFailure"));
 		} finally {
+			payInFlightRef.current = false;
 			setIsLoading(false);
 		}
 	}
@@ -490,12 +561,14 @@ export default function CreditsPurchaseDialog({
 				{/* Remove number input spinners for the amount input */}
 				<style>{`#amount::-webkit-outer-spin-button, #amount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; } #amount { -moz-appearance: textfield; }`}</style>
 				<DialogTitle className="sr-only">
-					{step === "location" ? text("confirmLocation") : text("topUpCredits")}
+					{step === "location" ? text("confirmLocation") : step === "confirm" ? t("credits.stepUp.title" as never) : text("topUpCredits")}
 				</DialogTitle>
 				<DialogDescription className="sr-only">
 					{step === "location"
 						? text("locationDescription")
-						: text("checkoutDescription")}
+						: step === "confirm"
+							? t("credits.stepUp.whyAsked" as never)
+							: text("checkoutDescription")}
 				</DialogDescription>
 				<motion.div
 					className="w-full min-w-0"
@@ -507,12 +580,12 @@ export default function CreditsPurchaseDialog({
 					<AnimatePresence
 						initial={false}
 						mode="popLayout"
-						custom={shouldReduceMotion ? 0 : step === "payment" ? 1 : -1}
+						custom={shouldReduceMotion ? 0 : step === "location" ? -1 : 1}
 					>
 						<motion.div
 							key={step}
 							className="w-full min-w-0"
-							custom={shouldReduceMotion ? 0 : step === "payment" ? 1 : -1}
+							custom={shouldReduceMotion ? 0 : step === "location" ? -1 : 1}
 							variants={CHECKOUT_STEP_VARIANTS}
 							initial="initial"
 							animate="animate"
@@ -546,6 +619,18 @@ export default function CreditsPurchaseDialog({
 						}}
 						onReview={reviewPurchaseLocation}
 						preview={locationPreview}
+					/>
+				) : step === "confirm" && stepUp ? (
+					<ConfirmItsYouStep
+						stepUp={stepUp}
+						onBack={() => {
+							setStepUp(null);
+							setStep("payment");
+						}}
+						onConfirmed={async () => {
+							setStep("payment");
+							await handlePay(stepUp.assessmentId);
+						}}
 					/>
 				) : (
 					<>
@@ -757,9 +842,9 @@ export default function CreditsPurchaseDialog({
 					</section>
 
 					{err && (
-					<div className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-sm text-destructive">
+					<Callout tone="critical" role="alert">
 							{err}
-						</div>
+						</Callout>
 					)}
 				</div>
 
@@ -781,7 +866,7 @@ export default function CreditsPurchaseDialog({
 							<Button
 								className="min-w-48 rounded-md bg-foreground text-background hover:bg-foreground/90 hover:text-background"
 								disabled={disabled}
-								onClick={handlePay}
+								onClick={() => handlePay()}
 							>
 								{isLoading ? (
 									<span className="inline-flex items-center gap-2">

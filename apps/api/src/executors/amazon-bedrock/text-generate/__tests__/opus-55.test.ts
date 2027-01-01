@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { executor } from "../index";
+import { executor, bedrockInvokeBody } from "../index";
 import { decodeProtocol, encodeProtocol } from "@protocols/index";
 import type { Protocol } from "@protocols/detect";
 import type { ExecutorExecuteArgs } from "@executors/types";
@@ -8,6 +8,13 @@ import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../../../tests/h
 import { opusMessage, opusStream, requestForProtocol, protocols, toolRoundTrip, priceOpusUsage } from "../../../../../tests/helpers/opus-55";
 
 afterEach(() => teardownTestRuntime());
+
+it("sends thinking binding and title betas in the Bedrock runtime body", () => {
+	const thinking = { type: "adaptive", display: "titles", block_binding: { prefix_mismatch_behavior: "error" } };
+	expect(bedrockInvokeBody({ thinking }, "anthropic.claude-sonnet-5-6")).toMatchObject({
+		thinking, anthropic_beta: expect.arrayContaining(["thinking-binding-controls-2026-08-01", "thinking-display-titles-2026-12-01"]),
+	});
+});
 function args(protocol: Protocol, stream = false, region = "us-east-1", model = "anthropic.claude-opus-5-5", extra: Record<string, unknown> = {}): ExecutorExecuteArgs {
 	setupRuntimeFromEnv({ AMAZON_BEDROCK_API_KEY: "mock-managed-key", AMAZON_BEDROCK_REGION: region } as any);
 	return {

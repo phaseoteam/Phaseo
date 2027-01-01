@@ -103,14 +103,11 @@ function stubDatabase(overrides: Record<string, unknown> = {}) {
 	return fetchMock;
 }
 
-/** Family totals and release-date bounds, answered the way the database would aggregate them. */
-function familyAggregateStubs(options: { total: number; active: number; released?: [string, string]; announced?: [string, string] }) {
-	const bound = (dates: [string, string] | undefined, column: string) => (url: string) =>
-		dates ? [{ [column]: url.includes(`order=${column}.asc`) ? dates[0] : dates[1] }] : [];
+function familyAggregateStubs(options: { total: number; active: number; firstReleased?: string; firstAnnounced?: string }) {
 	return {
 		"v2_models?select=model_slug&": (url: string) => (url.includes("status=eq.active") ? options.active : options.total),
-		"v2_models?select=released_at&": bound(options.released, "released_at"),
-		"v2_models?select=announced_at&": bound(options.announced, "announced_at"),
+		"v2_models?select=released_at&": options.firstReleased ? [{ released_at: options.firstReleased }] : [],
+		"v2_models?select=announced_at&": options.firstAnnounced ? [{ announced_at: options.firstAnnounced }] : [],
 	};
 }
 
@@ -252,7 +249,7 @@ describe("entity card route", () => {
 				{ model_slug: "acme/rocket-2", name: "Rocket 2", released_at: "2026-10-01", announced_at: null },
 				{ model_slug: "acme/rocket-1", name: "Rocket 1", released_at: "2025-03-01", announced_at: null },
 			] : []),
-			...familyAggregateStubs({ total: 2, active: 1, released: ["2025-03-01", "2026-10-01"] }),
+			...familyAggregateStubs({ total: 2, active: 1, firstReleased: "2025-03-01" }),
 			// Only the requested country's organisations are read.
 			"v2_labs?select=lab_slug%2Cname&": (url: string) => (url.includes("country_code=in.(GB,gb)") ? [{ lab_slug: "acme", name: "Acme" }] : []),
 		});
@@ -283,7 +280,7 @@ describe("entity card route", () => {
 				{ model_slug: "acme/rocket-248", name: "Rocket 248", released_at: "2026-08-01" },
 			] : []),
 			// The oldest member only has an announcement date; the newest bound is a release date.
-			...familyAggregateStubs({ total: 250, active: 180, released: ["2021-06-01", "2026-10-01"], announced: ["2020-01-15", "2024-02-01"] }),
+			...familyAggregateStubs({ total: 250, active: 180, firstReleased: "2021-06-01", firstAnnounced: "2020-01-15" }),
 		});
 		const response = await get("family/acme/rocket");
 		expect(response.status).toBe(200);
@@ -299,6 +296,7 @@ describe("entity card route", () => {
 		});
 		const calls = fetchMock.mock.calls.map(([input, init]) => ({ url: decodeURIComponent(String(input)), method: init?.method ?? "GET" }));
 		const familyModelReads = calls.filter((call) => call.url.includes("/v2_models?"));
+		expect(calls).toHaveLength(8);
 		// Totals are HEAD count queries; every row read is bounded to the preview or a single date.
 		expect(familyModelReads.filter((call) => call.method === "HEAD")).toHaveLength(2);
 		for (const call of familyModelReads.filter((call) => call.method !== "HEAD")) expect(call.url).toMatch(/limit=(1|3)(&|$)/);
@@ -360,6 +358,19 @@ describe("entity card route", () => {
 		]);
 	});
 
+	it("keeps undated members in the preview without inventing a release date", async () => {
+		stubDatabase({
+			"v2_model_families": [{ family_slug: "acme/rocket", name: "Rocket" }],
+			"v2_models?select=model_slug%2Cname%2Creleased_at%2Cannounced_at&": (url: string) =>
+				url.includes("announced_at=is.null") ? [{ model_slug: "acme/rocket-x", name: "Rocket X", released_at: null, announced_at: null }] : [],
+			...familyAggregateStubs({ total: 1, active: 1 }),
+		});
+		const response = await get("family/acme/rocket");
+		await expect(response.json()).resolves.toMatchObject({
+			card: { firstRelease: null, latestRelease: null, members: { items: [{ id: "acme/rocket-x" }], more: 0 } },
+		});
+	});
+
 	it("previews the newest family members by release date, else announcement date", async () => {
 		stubDatabase({
 			"v2_model_families": [{ family_slug: "acme/rocket", name: "Rocket", lab_slug: "acme", lab: { lab_slug: "acme", name: "Acme" } }],
@@ -371,7 +382,7 @@ describe("entity card route", () => {
 				if (url.includes("announced_at=not.is.null")) return [{ model_slug: "acme/rocket-3", name: "Rocket 3", released_at: null, announced_at: "2026-10-20" }];
 				return [{ model_slug: "acme/rocket-x", name: "Rocket X", released_at: null, announced_at: null }];
 			},
-			...familyAggregateStubs({ total: 4, active: 2, released: ["2025-03-01", "2026-06-01"], announced: ["2026-10-20", "2026-10-20"] }),
+			...familyAggregateStubs({ total: 4, active: 2, firstReleased: "2025-03-01", firstAnnounced: "2026-10-20" }),
 		});
 		const response = await get("family/acme/rocket");
 		expect(response.status).toBe(200);

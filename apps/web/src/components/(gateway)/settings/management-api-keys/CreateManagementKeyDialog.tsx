@@ -11,6 +11,7 @@ import {
 	DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Plus, ShieldAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { createManagementKeyAction } from "@/features/settings/management-api-keys/actions";
@@ -25,6 +26,7 @@ import { toast } from "sonner";
 import { SecretRevealActions } from "../keys/SecretRevealActions";
 import { useTranslations } from "@/i18n/react";
 import { localizedSettingsError } from "@/i18n/error-messages";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 const KEY_TEMPLATES = [
 	{
@@ -118,13 +120,13 @@ export default function CreateManagementKeyDialog({
 		}
 		try {
 			setLoading(true);
-			const res: any = await createManagementKeyAction({ data: {
+			const res: any = await runWithStepUp(() => createManagementKeyAction({ data: {
 				name,
 				creatorUserId: currentUserId as string,
 				workspaceId: selectedWorkspaceId,
 				template,
 				expiresAt,
-			} });
+			} }));
 			setPlainKey(res?.plaintext ?? null);
 			void invalidateSettings();
 		} catch (err: unknown) {
@@ -179,10 +181,9 @@ export default function CreateManagementKeyDialog({
 					<DialogDescription>
 						{t("strings.phraseChooseTheMinimumAccessThisManagementAPIKeyNeeds" as never)}
 					</DialogDescription>
-					<p className="rounded-md bg-amber-500/10 px-3 py-2 text-sm leading-5 text-amber-700 dark:text-amber-400">
-						<strong>{t("keys.keyShownOnce")}</strong>{" "}
+					<Callout tone="warning" title={t("keys.keyShownOnce")}>
 						{t("strings.phraseAndGrantsElevatedPrivilegesStoreItSecurely" as never)}
-					</p>
+					</Callout>
 				</DialogHeader>
 
 				{!plainKey ? (

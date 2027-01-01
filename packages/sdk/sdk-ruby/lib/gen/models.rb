@@ -50,22 +50,32 @@ module Phaseo
     # @!attribute [rw] cache_control
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] content
+    #   @return [String, Array<Hash{String => Object}>, Hash{String => Object}, nil]
+    # @!attribute [rw] data
     #   @return [String, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
     # @!attribute [rw] input
     #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] mcp_server_name
+    #   @return [String, nil]
     # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] signature
     #   @return [String, nil]
     # @!attribute [rw] source
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] text
     #   @return [String, nil]
+    # @!attribute [rw] thinking
+    #   @return [String, nil]
     # @!attribute [rw] tool_use_id
     #   @return [String, nil]
+    # @!attribute [rw] tools
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] type
     #   @return [String, nil]
-    AnthropicContentBlock = Struct.new(:cache_control, :content, :id, :input, :name, :source, :text, :tool_use_id, :type, keyword_init: true)
+    AnthropicContentBlock = Struct.new(:cache_control, :content, :data, :id, :input, :mcp_server_name, :name, :signature, :source, :text, :thinking, :tool_use_id, :tools, :type, keyword_init: true)
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>]
     # @!attribute [rw] role
@@ -81,6 +91,8 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] max_tokens
     #   @return [Integer]
+    # @!attribute [rw] mcp_servers
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] messages
     #   @return [Array<Hash{String => Object}>]
     # @!attribute [rw] meta
@@ -91,6 +103,10 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] models
     #   @return [Array<String>, nil]
+    # @!attribute [rw] output_config
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] output_format
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] plugins
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] prompt
@@ -115,6 +131,8 @@ module Phaseo
     #   @return [String, Array<Hash{String => Object}>, nil]
     # @!attribute [rw] temperature
     #   @return [Float, nil]
+    # @!attribute [rw] thinking
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] tool_choice
     #   @return [Hash{String => Object}, String, nil]
     # @!attribute [rw] tools
@@ -127,17 +145,21 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] user
     #   @return [String, nil]
-    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :messages, :meta, :metadata, :model, :models, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
+    AnthropicMessagesRequest = Struct.new(:cache_control, :context_management, :debug, :echo_upstream_request, :max_tokens, :mcp_servers, :messages, :meta, :metadata, :model, :models, :output_config, :output_format, :plugins, :prompt, :prompt_cache_key, :provider, :provider_options, :reasoning, :service_tier, :session_id, :stop_sequences, :stream, :system, :temperature, :thinking, :tool_choice, :tools, :top_k, :top_p, :usage, :user, keyword_init: true)
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] context_management
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] input_transformations
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] model
     #   @return [String, nil]
     # @!attribute [rw] role
     #   @return [String, nil]
+    # @!attribute [rw] stop_details
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] stop_reason
     #   @return [String, nil]
     # @!attribute [rw] stop_sequence
@@ -146,7 +168,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    AnthropicMessagesResponse = Struct.new(:content, :context_management, :id, :model, :role, :stop_reason, :stop_sequence, :type, :usage, keyword_init: true)
+    AnthropicMessagesResponse = Struct.new(:content, :context_management, :id, :input_transformations, :model, :role, :stop_details, :stop_reason, :stop_sequence, :type, :usage, keyword_init: true)
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>]
     # @!attribute [rw] output_config
@@ -169,7 +191,9 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] name
     #   @return [String]
-    AnthropicTool = Struct.new(:async, :description, :input_schema, :name, keyword_init: true)
+    # @!attribute [rw] strict
+    #   @return [Boolean, nil]
+    AnthropicTool = Struct.new(:async, :description, :input_schema, :name, :strict, keyword_init: true)
     # @!attribute [rw] cache_creation
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] cache_creation_input_tokens
@@ -525,7 +549,9 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] provider
     #   @return [Hash{String => Object}, nil]
-    AudioTranscriptionRequest = Struct.new(:audio_b64, :audio_url, :chunking_strategy, :known_speaker_names, :known_speaker_references, :language, :model, :models, :provider, keyword_init: true)
+    # @!attribute [rw] transcript_mode
+    #   @return [String, nil]
+    AudioTranscriptionRequest = Struct.new(:audio_b64, :audio_url, :chunking_strategy, :known_speaker_names, :known_speaker_references, :language, :model, :models, :provider, :transcript_mode, keyword_init: true)
     # @!attribute [rw] text
     #   @return [String, nil]
     AudioTranscriptionResponse = Struct.new(:text, keyword_init: true)
@@ -1042,6 +1068,17 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     ChatImageOutputPart = Struct.new(:image_url, :mime_type, :type, keyword_init: true)
+    ChatInputContentPart = Object
+    # @!attribute [rw] image_url
+    #   @return [String, Hash{String => Object}]
+    # @!attribute [rw] type
+    #   @return [String]
+    ChatInputImagePart = Struct.new(:image_url, :type, keyword_init: true)
+    # @!attribute [rw] type
+    #   @return [String]
+    # @!attribute [rw] video_url
+    #   @return [String, Hash{String => Object}]
+    ChatInputVideoPart = Struct.new(:type, :video_url, keyword_init: true)
     # @!attribute [rw] audio
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] audios
@@ -1443,6 +1480,13 @@ module Phaseo
     #   @return [String]
     DecisionBoxAnswer = Struct.new(:box, :confidence, :name, :type, keyword_init: true)
     # @!attribute [rw] instructions
+    #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] max
+    #   @return [Integer, nil]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionBoxesQuestion = Struct.new(:instructions, :max, :type, keyword_init: true)
+    # @!attribute [rw] instructions
     #   @return [String]
     # @!attribute [rw] name
     #   @return [String, nil]
@@ -1464,11 +1508,18 @@ module Phaseo
     #   @return [Hash{String => Object}]
     # @!attribute [rw] instructions
     #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] multiple
+    #   @return [Boolean, nil]
     # @!attribute [rw] type
     #   @return [String]
-    DecisionChoiceQuestion = Struct.new(:criteria, :instructions, :type, keyword_init: true)
+    DecisionChoiceQuestion = Struct.new(:criteria, :instructions, :multiple, :type, keyword_init: true)
     DecisionCreateRequest = Object
     DecisionCreateResponse = Object
+    # @!attribute [rw] instructions
+    #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionDateQuestion = Struct.new(:instructions, :type, keyword_init: true)
     # @!attribute [rw] base64
     #   @return [String]
     # @!attribute [rw] content_type
@@ -1479,6 +1530,17 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     DecisionInputAudio = Struct.new(:input_audio, :type, keyword_init: true)
+    DecisionInputFile = Object
+    # @!attribute [rw] file_data
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionInputFileData = Struct.new(:file_data, :type, keyword_init: true)
+    # @!attribute [rw] file_url
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionInputFileUrl = Struct.new(:file_url, :type, keyword_init: true)
     # @!attribute [rw] detail
     #   @return [String, nil]
     # @!attribute [rw] image_url
@@ -1504,6 +1566,29 @@ module Phaseo
     #   @return [String, Hash{String => Object}]
     DecisionInputVideo = Struct.new(:type, :video_url, keyword_init: true)
     DecisionInstructions = Object
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] spans
+    #   @return [Array<Hash{String => Object}>]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionLocateAnswer = Struct.new(:name, :spans, :type, keyword_init: true)
+    # @!attribute [rw] instructions
+    #   @return [String]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionLocateQuestion = Struct.new(:instructions, :name, :type, keyword_init: true)
+    # @!attribute [rw] end
+    #   @return [Integer]
+    # @!attribute [rw] score
+    #   @return [Float]
+    # @!attribute [rw] start
+    #   @return [Integer]
+    # @!attribute [rw] text
+    #   @return [String]
+    DecisionLocateSpan = Struct.new(:end, :score, :start, :text, keyword_init: true)
     # @!attribute [rw] criteria
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] instructions
@@ -1511,6 +1596,17 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     DecisionNoulQuestion = Struct.new(:criteria, :instructions, :type, keyword_init: true)
+    # @!attribute [rw] instructions
+    #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] range
+    #   @return [Array<Float>, nil]
+    # @!attribute [rw] step
+    #   @return [Float, nil]
+    # @!attribute [rw] type
+    #   @return [String]
+    # @!attribute [rw] unit
+    #   @return [String, nil]
+    DecisionNumberQuestion = Struct.new(:instructions, :range, :step, :type, :unit, keyword_init: true)
     # @!attribute [rw] name
     #   @return [String, nil]
     # @!attribute [rw] probability
@@ -1528,6 +1624,15 @@ module Phaseo
     # @!attribute [rw] typesafe
     #   @return [Hash{String => Object}, nil]
     DecisionProviderOptions = Struct.new(:typesafe, keyword_init: true)
+    # @!attribute [rw] criteria
+    #   @return [Hash{String => Object}]
+    # @!attribute [rw] instructions
+    #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] top_k
+    #   @return [Integer, nil]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionRankingQuestion = Struct.new(:criteria, :instructions, :top_k, :type, keyword_init: true)
     # @!attribute [rw] name
     #   @return [String, nil]
     # @!attribute [rw] type
@@ -1551,6 +1656,13 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     DecisionScoreQuestion = Struct.new(:criteria, :instructions, :type, keyword_init: true)
+    # @!attribute [rw] instructions
+    #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionSpansQuestion = Struct.new(:instructions, :type, keyword_init: true)
+    # @!attribute [rw] audio
+    #   @return [Array<String>, nil]
     # @!attribute [rw] debug
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] echo_upstream_request
@@ -1575,7 +1687,7 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] state
     #   @return [String, Hash{String => Object}, Array<Object>]
-    DecisionsRequest = Struct.new(:debug, :echo_upstream_request, :images, :meta, :metadata, :model, :models, :provider, :provider_options, :questions, :routing, :state, keyword_init: true)
+    DecisionsRequest = Struct.new(:audio, :debug, :echo_upstream_request, :images, :meta, :metadata, :model, :models, :provider, :provider_options, :questions, :routing, :state, keyword_init: true)
     # @!attribute [rw] answers
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] meta
@@ -1598,6 +1710,11 @@ module Phaseo
     # @!attribute [rw] total_tokens
     #   @return [Integer, nil]
     DecisionsUsage = Struct.new(:input_tokens, :input_tokens_details, :output_tokens, :output_tokens_details, :total_tokens, keyword_init: true)
+    # @!attribute [rw] instructions
+    #   @return [String, Hash{String => Object}, Array<Object>]
+    # @!attribute [rw] type
+    #   @return [String]
+    DecisionTextQuestion = Struct.new(:instructions, :type, keyword_init: true)
     # @!attribute [rw] deleted
     #   @return [String]
     DeletedResponse = Struct.new(:deleted, keyword_init: true)
@@ -1694,9 +1811,11 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] providerOrder
     #   @return [Array<String>, nil]
+    # @!attribute [rw] requireTrustedExecution
+    #   @return [Boolean, nil]
     # @!attribute [rw] routingMode
     #   @return [String, nil]
-    DynamicRouteAction = Struct.new(:allowFallbacks, :model, :modelFallbacks, :providerIgnore, :providerOnly, :providerOrder, :routingMode, keyword_init: true)
+    DynamicRouteAction = Struct.new(:allowFallbacks, :model, :modelFallbacks, :providerIgnore, :providerOnly, :providerOrder, :requireTrustedExecution, :routingMode, keyword_init: true)
     # @!attribute [rw] field
     #   @return [String]
     # @!attribute [rw] metadataKey
@@ -1861,6 +1980,77 @@ module Phaseo
     # @!attribute [rw] sample_models
     #   @return [Array<String>]
     EndpointCatalogueResponse = Struct.new(:data, :endpoints, :ok, :sample_models, keyword_init: true)
+    # @!attribute [rw] endpoints
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] input_types
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] limits
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] model
+    #   @return [String, nil]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] object
+    #   @return [String, nil]
+    # @!attribute [rw] organization
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] output_types
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] parameter_specs
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] pricing
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] providers
+    #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
+    # @!attribute [rw] supported_parameters
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_parameters_detail
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] supported_params
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_params_detail
+    #   @return [Hash{String => Object}, nil]
+    EndpointModel = Struct.new(:endpoints, :id, :input_modalities, :input_types, :limits, :model, :name, :object, :organization, :output_modalities, :output_types, :parameter_specs, :pricing, :providers, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    # @!attribute [rw] endpoints
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] name
+    #   @return [String, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] parameter_specs
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] pricing
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] routable
+    #   @return [Boolean, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
+    # @!attribute [rw] supported_parameters
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_parameters_detail
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] supported_params
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] supported_params_detail
+    #   @return [Hash{String => Object}, nil]
+    EndpointModelProvider = Struct.new(:endpoints, :id, :input_modalities, :name, :output_modalities, :parameter_specs, :pricing, :routable, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    # @!attribute [rw] data
+    #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] object
+    #   @return [String, nil]
+    EndpointModelsResponse = Struct.new(:data, :object, keyword_init: true)
     # @!attribute [rw] provider
     #   @return [String, nil]
     # @!attribute [rw] retryable
@@ -1988,6 +2178,11 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     ExtractionDatetimeField = Struct.new(:instructions, :type, keyword_init: true)
+    # @!attribute [rw] base64
+    #   @return [String]
+    # @!attribute [rw] content_type
+    #   @return [String]
+    ExtractionDocument = Struct.new(:base64, :content_type, keyword_init: true)
     # @!attribute [rw] decimals
     #   @return [Integer, nil]
     # @!attribute [rw] instructions
@@ -2041,6 +2236,8 @@ module Phaseo
     # @!attribute [rw] unit
     #   @return [String, nil]
     ExtractionNumberField = Struct.new(:decimals, :instructions, :integer, :type, :unit, keyword_init: true)
+    # @!attribute [rw] documents
+    #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] fields
     #   @return [Hash{String => Object}]
     # @!attribute [rw] images
@@ -2051,7 +2248,7 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] reference_date
     #   @return [String, nil]
-    ExtractionRequest = Struct.new(:fields, :images, :input, :model, :reference_date, keyword_init: true)
+    ExtractionRequest = Struct.new(:documents, :fields, :images, :input, :model, :reference_date, keyword_init: true)
     # @!attribute [rw] answers
     #   @return [Hash{String => Object}]
     # @!attribute [rw] model
@@ -2083,7 +2280,7 @@ module Phaseo
     # @!attribute [rw] input_tokens
     #   @return [Integer]
     # @!attribute [rw] output_tokens
-    #   @return [String]
+    #   @return [Integer]
     # @!attribute [rw] total_tokens
     #   @return [Integer]
     ExtractionUsage = Struct.new(:input_tokens, :output_tokens, :total_tokens, keyword_init: true)
@@ -2483,13 +2680,15 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] max_results
     #   @return [Integer, nil]
+    # @!attribute [rw] mode
+    #   @return [String, nil]
     # @!attribute [rw] page
     #   @return [Integer, nil]
     # @!attribute [rw] parameters
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] type
     #   @return [String]
-    GatewayWebSearchToolDefinition = Struct.new(:engine, :include_highlights, :include_text, :language, :max_results, :page, :parameters, :type, keyword_init: true)
+    GatewayWebSearchToolDefinition = Struct.new(:engine, :include_highlights, :include_text, :language, :max_results, :mode, :page, :parameters, :type, keyword_init: true)
     # @!attribute [rw] app_id
     #   @return [String, nil]
     # @!attribute [rw] byok
@@ -2561,6 +2760,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacy_enable_paid_may_train
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_enable_safety_retention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_zdr_allow_safety_retention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacy_zdr_only
     #   @return [Boolean, nil]
     # @!attribute [rw] prompt_injection_action
@@ -2583,7 +2786,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] workspace_id
     #   @return [String]
-    Guardrail = Struct.new(:allowed_api_model_ids, :created_at, :description, :enabled, :id, :model_restriction_mode, :name, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_zdr_only, :prompt_injection_action, :prompt_injection_enabled, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :sensitive_info_default_action, :sensitive_info_enabled, :sensitive_info_rules, :updated_at, :workspace_id, keyword_init: true)
+    Guardrail = Struct.new(:allowed_api_model_ids, :created_at, :description, :enabled, :id, :model_restriction_mode, :name, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_enable_safety_retention, :privacy_zdr_allow_safety_retention, :privacy_zdr_only, :prompt_injection_action, :prompt_injection_enabled, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :sensitive_info_default_action, :sensitive_info_enabled, :sensitive_info_rules, :updated_at, :workspace_id, keyword_init: true)
     # @!attribute [rw] allowedApiModelIds
     #   @return [Array<String>, nil]
     # @!attribute [rw] description
@@ -2601,6 +2804,10 @@ module Phaseo
     # @!attribute [rw] privacyEnableInputOutputLogging
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyEnablePaidMayTrain
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyEnableSafetyRetention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyZdrAllowSafetyRetention
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyZdrOnly
     #   @return [Boolean, nil]
@@ -2620,7 +2827,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] sensitiveInfoRules
     #   @return [Array<Hash{String => Object}>, nil]
-    GuardrailCreateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
+    GuardrailCreateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyEnableSafetyRetention, :privacyZdrAllowSafetyRetention, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
     # @!attribute [rw] deleted
     #   @return [String]
     GuardrailDeleteResponse = Struct.new(:deleted, keyword_init: true)
@@ -2699,6 +2906,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyEnablePaidMayTrain
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacyEnableSafetyRetention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyZdrAllowSafetyRetention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacyZdrOnly
     #   @return [Boolean, nil]
     # @!attribute [rw] promptInjectionAction
@@ -2717,7 +2928,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] sensitiveInfoRules
     #   @return [Array<Hash{String => Object}>, nil]
-    GuardrailPolicyInput = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
+    GuardrailPolicyInput = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyEnableSafetyRetention, :privacyZdrAllowSafetyRetention, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
     # @!attribute [rw] removed_count
     #   @return [Integer]
     GuardrailRemoveResponse = Struct.new(:removed_count, keyword_init: true)
@@ -2742,6 +2953,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacyEnablePaidMayTrain
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacyEnableSafetyRetention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacyZdrAllowSafetyRetention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacyZdrOnly
     #   @return [Boolean, nil]
     # @!attribute [rw] promptInjectionAction
@@ -2760,7 +2975,7 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] sensitiveInfoRules
     #   @return [Array<Hash{String => Object}>, nil]
-    GuardrailUpdateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
+    GuardrailUpdateRequest = Struct.new(:allowedApiModelIds, :description, :enabled, :modelRestrictionMode, :name, :privacyEnableFreeMayPublishPrompts, :privacyEnableFreeMayTrain, :privacyEnableInputOutputLogging, :privacyEnablePaidMayTrain, :privacyEnableSafetyRetention, :privacyZdrAllowSafetyRetention, :privacyZdrOnly, :promptInjectionAction, :promptInjectionEnabled, :providerRestrictionEnforceAllowed, :providerRestrictionMode, :providerRestrictionProviderIds, :sensitiveInfoDefaultAction, :sensitiveInfoEnabled, :sensitiveInfoRules, keyword_init: true)
     # @!attribute [rw] user_ids
     #   @return [Array<String>]
     GuardrailUserIdsRequest = Struct.new(:user_ids, keyword_init: true)
@@ -2937,6 +3152,13 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     LegacyDecisionBoxQuestion = Struct.new(:instructions, :type, keyword_init: true)
+    # @!attribute [rw] instructions
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    LegacyDecisionLocateQuestion = Struct.new(:instructions, :type, keyword_init: true)
+    # @!attribute [rw] audio
+    #   @return [Array<String>, nil]
     # @!attribute [rw] debug
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] echo_upstream_request
@@ -2961,7 +3183,7 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] state
     #   @return [String, Hash{String => Object}, Array<Object>]
-    LegacyDecisionsRequest = Struct.new(:debug, :echo_upstream_request, :images, :meta, :metadata, :model, :models, :provider, :provider_options, :questions, :routing, :state, keyword_init: true)
+    LegacyDecisionsRequest = Struct.new(:audio, :debug, :echo_upstream_request, :images, :meta, :metadata, :model, :models, :provider, :provider_options, :questions, :routing, :state, keyword_init: true)
     # @!attribute [rw] answers
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] meta
@@ -2978,6 +3200,27 @@ module Phaseo
     # @!attribute [rw] object
     #   @return [String, nil]
     ListFilesResponse = Struct.new(:data, :object, keyword_init: true)
+    # @!attribute [rw] billing
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] ended
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] expires_at
+    #   @return [String, nil]
+    # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] model
+    #   @return [String, nil]
+    # @!attribute [rw] session_id
+    #   @return [String, nil]
+    # @!attribute [rw] standby
+    #   @return [Boolean, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
+    # @!attribute [rw] transport
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] warnings
+    #   @return [Array<Hash{String => Object}>, nil]
+    LiveSessionStatus = Struct.new(:billing, :ended, :expires_at, :id, :model, :session_id, :standby, :status, :transport, :warnings, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Array<Hash{String => Object}>]
     ManagementKeyCollectionResponse = Struct.new(:data, keyword_init: true)
@@ -3229,7 +3472,9 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] status_reason
     #   @return [String]
-    ModelEndpointCapability = Struct.new(:capabilities, :capability_id, :collection, :effective, :endpoint, :id, :modalities, :model, :pricing, :provider, :public_path, :routable, :routing, :status, :status_reason, keyword_init: true)
+    # @!attribute [rw] trusted_execution
+    #   @return [Boolean]
+    ModelEndpointCapability = Struct.new(:capabilities, :capability_id, :collection, :effective, :endpoint, :id, :modalities, :model, :pricing, :provider, :public_path, :routable, :routing, :status, :status_reason, :trusted_execution, keyword_init: true)
     # @!attribute [rw] availability_mode
     #   @return [String]
     # @!attribute [rw] description
@@ -3384,6 +3629,8 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] format
     #   @return [String, nil]
+    # @!attribute [rw] input_audio
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] model
     #   @return [String]
     # @!attribute [rw] models
@@ -3394,8 +3641,10 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] suno
     #   @return [Hash{String => Object}, nil]
-    MusicGenerateRequest = Struct.new(:debug, :duration, :echo_upstream_request, :elevenlabs, :format, :model, :models, :prompt, :provider, :suno, keyword_init: true)
+    MusicGenerateRequest = Struct.new(:debug, :duration, :echo_upstream_request, :elevenlabs, :format, :input_audio, :model, :models, :prompt, :provider, :suno, keyword_init: true)
     # @!attribute [rw] audio_base64
+    #   @return [String, nil]
+    # @!attribute [rw] audio_mime_type
     #   @return [String, nil]
     # @!attribute [rw] audio_url
     #   @return [String, nil]
@@ -3417,7 +3666,7 @@ module Phaseo
     #   @return [String]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    MusicGenerateResponse = Struct.new(:audio_base64, :audio_url, :id, :model, :nativeResponseId, :object, :output, :provider, :result, :status, :usage, keyword_init: true)
+    MusicGenerateResponse = Struct.new(:audio_base64, :audio_mime_type, :audio_url, :id, :model, :nativeResponseId, :object, :output, :provider, :result, :status, :usage, keyword_init: true)
     # @!attribute [rw] created_at
     #   @return [String, nil]
     # @!attribute [rw] decided_at
@@ -3777,6 +4026,9 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     OcrRequest = Struct.new(:debug, :echo_upstream_request, :image, :language, :model, :models, :provider, keyword_init: true)
     OcrResponse = Struct.new(:_unused, keyword_init: true)
+    # @!attribute [rw] type
+    #   @return [String]
+    OpenAIClockToolDefinition = Struct.new(:type, keyword_init: true)
     # @!attribute [rw] choices
     #   @return [Array<Hash{String => Object}>]
     # @!attribute [rw] instructions
@@ -3856,6 +4108,11 @@ module Phaseo
     # @!attribute [rw] summary
     #   @return [String, nil]
     OpenAIReasoningConfig = Struct.new(:effort, :enabled, :max_tokens, :mode, :summary, keyword_init: true)
+    # @!attribute [rw] execution
+    #   @return [String]
+    # @!attribute [rw] type
+    #   @return [String]
+    OpenAIVideoReadToolDefinition = Struct.new(:execution, :type, keyword_init: true)
     # @!attribute [rw] filters
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] search_context_size
@@ -4554,9 +4811,11 @@ module Phaseo
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] openai
     #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] scaledown
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] xai
     #   @return [Hash{String => Object}, nil]
-    ProviderOptions = Struct.new(:anthropic, :google, :openai, :xai, keyword_init: true)
+    ProviderOptions = Struct.new(:anthropic, :google, :openai, :scaledown, :xai, keyword_init: true)
     # @!attribute [rw] allow_fallbacks
     #   @return [Boolean, nil]
     # @!attribute [rw] data_collection
@@ -4581,6 +4840,8 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] require_parameters
     #   @return [Boolean, nil]
+    # @!attribute [rw] require_trusted_execution
+    #   @return [Boolean, nil]
     # @!attribute [rw] require_zero_data_retention
     #   @return [Boolean, nil]
     # @!attribute [rw] required_data_region
@@ -4589,9 +4850,11 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] sort
     #   @return [String, Hash{String => Object}, nil]
+    # @!attribute [rw] tee
+    #   @return [Boolean, nil]
     # @!attribute [rw] zdr
     #   @return [Boolean, nil]
-    ProviderRoutingOptions = Struct.new(:allow_fallbacks, :data_collection, :enforce_distillable_text, :ignore, :include_alpha, :max_price, :only, :order, :preferred_max_latency, :preferred_min_throughput, :quantizations, :require_parameters, :require_zero_data_retention, :required_data_region, :required_execution_region, :sort, :zdr, keyword_init: true)
+    ProviderRoutingOptions = Struct.new(:allow_fallbacks, :data_collection, :enforce_distillable_text, :ignore, :include_alpha, :max_price, :only, :order, :preferred_max_latency, :preferred_min_throughput, :quantizations, :require_parameters, :require_trusted_execution, :require_zero_data_retention, :required_data_region, :required_execution_region, :sort, :tee, :zdr, keyword_init: true)
     # @!attribute [rw] created_at
     #   @return [String, nil]
     # @!attribute [rw] id
@@ -4810,23 +5073,53 @@ module Phaseo
     # @!attribute [rw] mode
     #   @return [String, nil]
     ResponseHealingPlugin = Struct.new(:enabled, :id, :mode, keyword_init: true)
+    # @!attribute [rw] audio_url
+    #   @return [String, nil]
+    # @!attribute [rw] call_id
+    #   @return [String, nil]
+    # @!attribute [rw] compression
+    #   @return [Float, nil]
     # @!attribute [rw] content
     #   @return [String, Array<Hash{String => Object}>, Hash{String => Object}, nil]
+    # @!attribute [rw] current_time
+    #   @return [String, nil]
+    # @!attribute [rw] deadline
+    #   @return [String, nil]
     # @!attribute [rw] encrypted_content
     #   @return [String, nil]
-    # @!attribute [rw] format
+    # @!attribute [rw] end_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] execution
     #   @return [String, nil]
+    # @!attribute [rw] file_id
+    #   @return [String, nil]
+    # @!attribute [rw] format
+    #   @return [String, Hash{String => Object}, nil]
+    # @!attribute [rw] frames
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] id
+    #   @return [String, nil]
+    # @!attribute [rw] modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] output
+    #   @return [String, Hash{String => Object}, Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] reason
     #   @return [String, nil]
     # @!attribute [rw] role
     #   @return [String, nil]
     # @!attribute [rw] signature
     #   @return [String, nil]
+    # @!attribute [rw] start_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] status
+    #   @return [String, nil]
     # @!attribute [rw] summary
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] type
     #   @return [String, nil]
-    ResponsesInputItem = Struct.new(:content, :encrypted_content, :format, :id, :role, :signature, :summary, :type, keyword_init: true)
+    # @!attribute [rw] video_id
+    #   @return [String, nil]
+    ResponsesInputItem = Struct.new(:audio_url, :call_id, :compression, :content, :current_time, :deadline, :encrypted_content, :end_seconds, :execution, :file_id, :format, :frames, :id, :modalities, :output, :reason, :role, :signature, :start_seconds, :status, :summary, :type, :video_id, keyword_init: true)
     # @!attribute [rw] audio_url
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] b64_json
@@ -4852,21 +5145,45 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] call_id
     #   @return [String, nil]
+    # @!attribute [rw] compression
+    #   @return [Float, nil]
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] current_time
+    #   @return [String, nil]
+    # @!attribute [rw] deadline
+    #   @return [String, nil]
     # @!attribute [rw] encrypted_content
     #   @return [String, nil]
+    # @!attribute [rw] end_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] execution
+    #   @return [String, nil]
+    # @!attribute [rw] frames
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] name
     #   @return [String, nil]
+    # @!attribute [rw] output
+    #   @return [String, Hash{String => Object}, nil]
+    # @!attribute [rw] reason
+    #   @return [String, nil]
     # @!attribute [rw] role
+    #   @return [String, nil]
+    # @!attribute [rw] start_seconds
+    #   @return [Float, nil]
+    # @!attribute [rw] status
     #   @return [String, nil]
     # @!attribute [rw] summary
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] type
     #   @return [String, nil]
-    ResponsesOutputItem = Struct.new(:arguments, :call_id, :content, :encrypted_content, :id, :name, :role, :summary, :type, keyword_init: true)
+    # @!attribute [rw] video_id
+    #   @return [String, nil]
+    ResponsesOutputItem = Struct.new(:arguments, :call_id, :compression, :content, :current_time, :deadline, :encrypted_content, :end_seconds, :execution, :frames, :id, :modalities, :name, :output, :reason, :role, :start_seconds, :status, :summary, :type, :video_id, keyword_init: true)
     # @!attribute [rw] annotations
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] text
@@ -4874,6 +5191,19 @@ module Phaseo
     # @!attribute [rw] type
     #   @return [String]
     ResponsesOutputTextPart = Struct.new(:annotations, :text, :type, keyword_init: true)
+    # @!attribute [rw] effort
+    #   @return [String, nil]
+    # @!attribute [rw] enabled
+    #   @return [Boolean, nil]
+    # @!attribute [rw] experimental
+    #   @return [Hash{String => Object}, nil]
+    # @!attribute [rw] max_tokens
+    #   @return [Integer, nil]
+    # @!attribute [rw] mode
+    #   @return [String, nil]
+    # @!attribute [rw] summary
+    #   @return [String, nil]
+    ResponsesReasoningConfig = Struct.new(:effort, :enabled, :experimental, :max_tokens, :mode, :summary, keyword_init: true)
     # @!attribute [rw] text
     #   @return [String]
     # @!attribute [rw] type
@@ -4886,6 +5216,8 @@ module Phaseo
     ResponsesReasoningTextPart = Struct.new(:text, :type, keyword_init: true)
     # @!attribute [rw] background
     #   @return [Boolean, nil]
+    # @!attribute [rw] background_options
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] cache_control
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] debug
@@ -4958,7 +5290,11 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] user
     #   @return [String, nil]
-    ResponsesRequest = Struct.new(:background, :cache_control, :debug, :echo_upstream_request, :image_config, :include, :input, :instructions, :max_output_tokens, :meta, :metadata, :modalities, :model, :models, :parallel_tool_calls, :plugins, :previous_response_id, :prompt, :prompt_cache_key, :prompt_cache_options, :prompt_cache_retention, :provider, :provider_options, :reasoning, :safety_identifier, :service_tier, :session_id, :store, :stream, :temperature, :text, :tool_choice, :tools, :top_p, :truncation, :usage, :user, keyword_init: true)
+    # @!attribute [rw] webhook
+    #   @return [Hash{String => Object}, nil]
+    ResponsesRequest = Struct.new(:background, :background_options, :cache_control, :debug, :echo_upstream_request, :image_config, :include, :input, :instructions, :max_output_tokens, :meta, :metadata, :modalities, :model, :models, :parallel_tool_calls, :plugins, :previous_response_id, :prompt, :prompt_cache_key, :prompt_cache_options, :prompt_cache_retention, :provider, :provider_options, :reasoning, :safety_identifier, :service_tier, :session_id, :store, :stream, :temperature, :text, :tool_choice, :tools, :top_p, :truncation, :usage, :user, :webhook, keyword_init: true)
+    # @!attribute [rw] background
+    #   @return [Boolean, nil]
     # @!attribute [rw] content
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] cost_cents
@@ -4973,6 +5309,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] incomplete_details
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] meta
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] model
@@ -5001,7 +5339,8 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] usage
     #   @return [Hash{String => Object}, nil]
-    ResponsesResponse = Struct.new(:content, :cost_cents, :cost_nanos, :created, :currency, :finish_reason, :id, :meta, :model, :nativeResponseId, :object, :output, :output_items, :pricing_lines, :provider, :provider_id, :role, :status, :stop_reason, :type, :usage, keyword_init: true)
+    ResponsesResponse = Struct.new(:background, :content, :cost_cents, :cost_nanos, :created, :currency, :finish_reason, :id, :incomplete_details, :meta, :model, :nativeResponseId, :object, :output, :output_items, :pricing_lines, :provider, :provider_id, :role, :status, :stop_reason, :type, :usage, keyword_init: true)
+    ResponsesTool = Object
     # @!attribute [rw] parameters
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] type
@@ -5450,6 +5789,42 @@ module Phaseo
     #   @return [String]
     TextModerationInput = Struct.new(:text, :type, keyword_init: true)
     TextToolChoice = Object
+    # @!attribute [rw] format
+    #   @return [String]
+    # @!attribute [rw] url
+    #   @return [String]
+    ThreeDContent = Struct.new(:format, :url, keyword_init: true)
+    # @!attribute [rw] enable_pbr
+    #   @return [Boolean, nil]
+    # @!attribute [rw] face_count
+    #   @return [Integer, nil]
+    # @!attribute [rw] image_url
+    #   @return [String, nil]
+    # @!attribute [rw] images
+    #   @return [Array<Hash{String => Object}>, nil]
+    # @!attribute [rw] model
+    #   @return [String]
+    # @!attribute [rw] output_format
+    #   @return [String, nil]
+    # @!attribute [rw] prompt
+    #   @return [String, nil]
+    ThreeDGenerationRequest = Struct.new(:enable_pbr, :face_count, :image_url, :images, :model, :output_format, :prompt, keyword_init: true)
+    # @!attribute [rw] error
+    #   @return [String, nil]
+    # @!attribute [rw] expires_at
+    #   @return [String, nil]
+    # @!attribute [rw] id
+    #   @return [String]
+    # @!attribute [rw] model
+    #   @return [String]
+    # @!attribute [rw] status
+    #   @return [String]
+    ThreeDJob = Struct.new(:error, :expires_at, :id, :model, :status, keyword_init: true)
+    # @!attribute [rw] role
+    #   @return [String]
+    # @!attribute [rw] url
+    #   @return [String]
+    ThreeDView = Struct.new(:role, :url, keyword_init: true)
     # @!attribute [rw] function
     #   @return [Hash{String => Object}]
     # @!attribute [rw] id
@@ -5687,14 +6062,20 @@ module Phaseo
     # @!attribute [rw] object
     #   @return [String, nil]
     VideoListResponse = Struct.new(:data, :first_id, :has_more, :last_id, :object, keyword_init: true)
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] input_types
     #   @return [Array<String>, nil]
     # @!attribute [rw] model
     #   @return [String, nil]
     # @!attribute [rw] name
     #   @return [String, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] output_types
     #   @return [Array<String>, nil]
+    # @!attribute [rw] parameter_specs
+    #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] pricing
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] providers
@@ -5709,9 +6090,13 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] supported_params_detail
     #   @return [Hash{String => Object}, nil]
-    VideoModelCapability = Struct.new(:input_types, :model, :name, :output_types, :pricing, :providers, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    VideoModelCapability = Struct.new(:input_modalities, :input_types, :model, :name, :output_modalities, :output_types, :parameter_specs, :pricing, :providers, :status, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
     # @!attribute [rw] id
     #   @return [String, nil]
+    # @!attribute [rw] input_modalities
+    #   @return [Array<String>, nil]
+    # @!attribute [rw] output_modalities
+    #   @return [Array<String>, nil]
     # @!attribute [rw] parameter_specs
     #   @return [Hash{String => Object}, nil]
     # @!attribute [rw] supported_parameters
@@ -5722,7 +6107,7 @@ module Phaseo
     #   @return [Array<String>, nil]
     # @!attribute [rw] supported_params_detail
     #   @return [Hash{String => Object}, nil]
-    VideoModelProviderCapability = Struct.new(:id, :parameter_specs, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
+    VideoModelProviderCapability = Struct.new(:id, :input_modalities, :output_modalities, :parameter_specs, :supported_parameters, :supported_parameters_detail, :supported_params, :supported_params_detail, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Array<Hash{String => Object}>, nil]
     # @!attribute [rw] object
@@ -5868,9 +6253,11 @@ module Phaseo
     #   @return [Integer, nil]
     # @!attribute [rw] max_uses
     #   @return [Integer, nil]
+    # @!attribute [rw] mode
+    #   @return [String, nil]
     # @!attribute [rw] search_context_size
     #   @return [String, nil]
-    WebSearchPlugin = Struct.new(:enabled, :engine, :exclude_domains, :id, :include_domains, :max_results, :max_uses, :search_context_size, keyword_init: true)
+    WebSearchPlugin = Struct.new(:enabled, :engine, :exclude_domains, :id, :include_domains, :max_results, :max_uses, :mode, :search_context_size, keyword_init: true)
     # @!attribute [rw] audience
     #   @return [String]
     # @!attribute [rw] claim_conditions
@@ -6686,6 +7073,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacy_enable_paid_may_train
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_enable_safety_retention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_zdr_allow_safety_retention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacy_zdr_only
     #   @return [Boolean, nil]
     # @!attribute [rw] provider_restriction_enforce_allowed
@@ -6706,7 +7097,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] workspace_id
     #   @return [String]
-    WorkspaceSettings = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, :updated_at, :workspace_id, keyword_init: true)
+    WorkspaceSettings = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_enable_safety_retention, :privacy_zdr_allow_safety_retention, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, :updated_at, :workspace_id, keyword_init: true)
     # @!attribute [rw] data
     #   @return [Hash{String => Object}]
     WorkspaceSettingsResponse = Struct.new(:data, keyword_init: true)
@@ -6734,6 +7125,10 @@ module Phaseo
     #   @return [Boolean, nil]
     # @!attribute [rw] privacy_enable_paid_may_train
     #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_enable_safety_retention
+    #   @return [Boolean, nil]
+    # @!attribute [rw] privacy_zdr_allow_safety_retention
+    #   @return [Boolean, nil]
     # @!attribute [rw] privacy_zdr_only
     #   @return [Boolean, nil]
     # @!attribute [rw] provider_restriction_enforce_allowed
@@ -6750,7 +7145,7 @@ module Phaseo
     #   @return [String, nil]
     # @!attribute [rw] routing_mode
     #   @return [String, nil]
-    WorkspaceSettingsUpdateRequest = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, keyword_init: true)
+    WorkspaceSettingsUpdateRequest = Struct.new(:alpha_channel_enabled, :beta_channel_enabled, :byok_fallback_enabled, :io_logging_enabled, :io_logging_include_provider_payloads, :model_successor_max_price_increase_percent, :model_successor_price_policy, :model_successor_redirect_enabled, :privacy_enable_free_may_publish_prompts, :privacy_enable_free_may_train, :privacy_enable_input_output_logging, :privacy_enable_paid_may_train, :privacy_enable_safety_retention, :privacy_zdr_allow_safety_retention, :privacy_zdr_only, :provider_restriction_enforce_allowed, :provider_restriction_mode, :provider_restriction_provider_ids, :response_healing_enabled, :response_healing_locked, :response_healing_mode, :routing_mode, keyword_init: true)
     WorkspaceSpendAttribution = Object
     WorkspaceSpendReportCadence = Object
     WorkspaceSpendReportIncludeAdmins = Object

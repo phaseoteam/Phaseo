@@ -3,7 +3,9 @@ import { requireUser } from "@/auth/requireUser";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
+import { requireStepUp, stepUpRequiredBody } from "@/auth/stepUp";
 import { requireAccountWorkspace } from "./context";
+import { refuseIfWorkspaceRestricted, WorkspaceRestrictedError, WorkspaceStatusUnavailableError } from "@/auth/restrictedWorkspace";
 import { invalidateGatewayKey } from "./settings-keys";
 import { getProviderAccountMode } from "./provider-account";
 import { workspaceHasAddon } from "@/billing/workspaceAddons";
@@ -156,7 +158,7 @@ accountSettingsTeamsRouter.get("/teams", async (c) => {
 	const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
 	const [teamsResult, membersResult, invitesResult, requestsResult, walletsResult, ssoResult] = await Promise.all([
 		client.from("workspaces").select("id,name,publisher_handle,logo_url").in("id", accessibleIds),
-		client.from("workspace_members").select("workspace_id,user_id,role").in("workspace_id", accessibleIds),
+		client.from("workspace_members").select("workspace_id,user_id,role,users(display_name)").in("workspace_id", accessibleIds),
 		client.from("workspace_invites").select("*,users(display_name)").in("workspace_id", accessibleIds).or(`expires_at.is.null,expires_at.gte.${sevenDaysAgo}`),
 		client.from("workspace_join_requests").select("id,workspace_id,requester_user_id,status,created_at,decided_at,teams:workspaces(name),requester:users!workspace_join_requests_requester_user_id_fkey(user_id,display_name),decider:users!workspace_join_requests_decided_by_fkey(user_id,display_name)").in("workspace_id", accessibleIds).or(`decided_at.is.null,decided_at.gte.${sevenDaysAgo}`),
 		client.from("wallets").select("workspace_id,balance_nanos").in("workspace_id", accessibleIds),
@@ -164,15 +166,11 @@ accountSettingsTeamsRouter.get("/teams", async (c) => {
 	]);
 	if ([teamsResult, membersResult, invitesResult, requestsResult, walletsResult, ssoResult].some((result) => result.error)) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	const teams = (teamsResult.data ?? []).map((row) => ({ id: String(row.id), name: String(row.name), publisherHandle: String(row.publisher_handle ?? "").trim() || null, logoUrl: requestAwareAvatarUrl(c.env, c.req.raw, row.logo_url) })).filter((row) => row.id && row.name);
-	const memberRows = membersResult.data ?? [];
-	const memberIds = Array.from(new Set(memberRows.map((row) => String(row.user_id ?? "")).filter(Boolean)));
-	const usersResult = memberIds.length ? await client.from("users").select("user_id,display_name").in("user_id", memberIds) : { data: [], error: null };
-	if (usersResult.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	const names = new Map((usersResult.data ?? []).map((row) => [row.user_id, row.display_name ?? null]));
 	const membersByTeam: Record<string, unknown[]> = {};
-	for (const row of memberRows) {
+	for (const { users, ...row } of membersResult.data ?? []) {
 		if (!row.workspace_id) continue;
-		(membersByTeam[row.workspace_id] ||= []).push({ ...row, display_name: names.get(row.user_id) ?? null });
+		const profile = Array.isArray(users) ? users[0] : users;
+		(membersByTeam[row.workspace_id] ||= []).push({ ...row, display_name: profile?.display_name ?? null });
 	}
 	const group = (rows: Array<Record<string, unknown>>) => {
 		const grouped: Record<string, unknown[]> = {};
@@ -285,21 +283,22 @@ accountSettingsTeamsRouter.delete("/teams/:workspaceId", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const workspaceId = c.req.param("workspaceId");
 	const client = getDataClient(c.env);
-	const [userRow, workspace] = await Promise.all([
-		client.from("users").select("default_workspace_id").eq("user_id", user.id).maybeSingle(),
-		client.from("workspaces").select("owner_user_id").eq("id", workspaceId).maybeSingle(),
-	]);
-	if (userRow.error || workspace.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	if (userRow.data?.default_workspace_id === workspaceId) return c.json({ error: "personal_workspace" }, 409, PRIVATE_NO_STORE_HEADERS);
-	if (!workspace.data) return c.json({ error: "not_found" }, 404, PRIVATE_NO_STORE_HEADERS);
-	if (workspace.data.owner_user_id !== user.id) return c.json({ error: "owner_required" }, 403, PRIVATE_NO_STORE_HEADERS);
-	for (const table of ["workspace_members", "workspace_invites", "workspace_join_requests"] as const) {
-		const result = await retryTransaction(() => client.from(table).delete().eq("workspace_id", workspaceId));
-		if (result.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: client, user: user, workspaceId: workspaceId, action: "deletions" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
+	// One transaction under the workspace row lock (public.delete_owned_team_workspace): the owner,
+	// personal-workspace, restriction and balance checks and every delete commit or roll back together,
+	// so a restriction landing mid-way can't leave members, invites or join requests deleted.
+	const result = await retryTransaction(() => client.rpc("delete_owned_team_workspace", { p_workspace_id: workspaceId, p_user_id: user.id }));
+	if (result.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	switch (result.data as string | null) {
+		case "deleted": return c.json({ success: true }, 200, PRIVATE_NO_STORE_HEADERS);
+		case "personal_workspace": return c.json({ error: "personal_workspace" }, 409, PRIVATE_NO_STORE_HEADERS);
+		case "not_found": return c.json({ error: "not_found" }, 404, PRIVATE_NO_STORE_HEADERS);
+		case "owner_required": return c.json({ error: "owner_required" }, 403, PRIVATE_NO_STORE_HEADERS);
+		// Restricted mode: a workspace under review is kept, members and all, until staff unrestrict it.
+		case "workspace_restricted": throw new WorkspaceRestrictedError(workspaceId);
+		case "workspace_has_outstanding_balance": return c.json({ error: "workspace_has_outstanding_balance" }, 409, PRIVATE_NO_STORE_HEADERS);
+		default: return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
-	const removed = await retryTransaction(() => client.from("workspaces").delete().eq("id", workspaceId));
-	if (removed.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	return c.json({ success: true }, 200, PRIVATE_NO_STORE_HEADERS);
 });
 
 accountSettingsTeamsRouter.post("/teams/:workspaceId/invites", async (c) => {
@@ -311,6 +310,7 @@ accountSettingsTeamsRouter.post("/teams/:workspaceId/invites", async (c) => {
 	const role = ["admin", "member"].includes(String(body.role).toLowerCase()) ? String(body.role).toLowerCase() : "member";
 	// Like role changes, making someone an admin is the owner's call.
 	if (role === "admin" && !context.isOwner) return c.json({ error: "forbidden", message: "Only the workspace owner can invite admins." }, 403, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: context.client, user: user, workspaceId: context.workspaceId, action: "members" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	// The server picks the code, so its strength never depends on the client; any token sent is ignored.
 	const token = generateInviteCode();
 	try {
@@ -367,6 +367,8 @@ accountSettingsTeamsRouter.post("/teams/invites/accept", async (c) => {
 		const invite = await client.from("workspace_invites").select("id,workspace_id,expires_at,max_uses,uses_count").eq("token_fingerprint", await inviteFingerprint(c.env, token)).or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
 		if (invite.error) throw invite.error;
 		if (!invite.data || (invite.data.max_uses != null && (invite.data.uses_count ?? 0) >= invite.data.max_uses)) return c.json({ success: false, error: "Invalid or expired invite" }, 404, PRIVATE_NO_STORE_HEADERS);
+		// Restricted mode: nobody asks to join a workspace under review.
+		await refuseIfWorkspaceRestricted(client, String(invite.data.workspace_id));
 		const [membership, pending] = await Promise.all([
 			client.from("workspace_members").select("workspace_id").eq("workspace_id", invite.data.workspace_id).eq("user_id", user.id).maybeSingle(),
 			client.from("workspace_join_requests").select("id").eq("workspace_id", invite.data.workspace_id).eq("requester_user_id", user.id).eq("status", "pending").maybeSingle(),
@@ -378,6 +380,7 @@ accountSettingsTeamsRouter.post("/teams/invites/accept", async (c) => {
 		if (created.error) throw created.error;
 		return c.json({ success: true, requestId: created.data?.id }, 200, PRIVATE_NO_STORE_HEADERS);
 	} catch (error) {
+		if (error instanceof WorkspaceRestrictedError || error instanceof WorkspaceStatusUnavailableError) throw error;
 		console.error("[web-api/teams] accept invite failed", error);
 		return c.json({ success: false, error: "Could not create join request" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
@@ -410,6 +413,7 @@ accountSettingsTeamsRouter.put("/teams/:workspaceId/members/:userId", async (c) 
 	const body: { role?: string } = await c.req.json<{ role?: string }>().catch(() => ({}));
 	const role = String(body.role ?? "").toLowerCase();
 	if (!["admin", "member"].includes(role)) return c.json({ error: "invalid_role" }, 400, PRIVATE_NO_STORE_HEADERS);
+	const stepUp = await requireStepUp({ client: context.client, user: context.user, workspaceId: context.workspaceId, action: "members" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS);
 	const workspace = await context.client.from("workspaces").select("owner_user_id").eq("id", context.workspaceId).maybeSingle();
 	if (workspace.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	if (workspace.data?.owner_user_id === targetUserId) return c.json({ error: "owner_role_fixed" }, 409, PRIVATE_NO_STORE_HEADERS);
@@ -431,6 +435,8 @@ accountSettingsTeamsRouter.delete("/teams/:workspaceId/members/:userId", async (
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const isSelf = user.id === targetUserId;
 	if (!isSelf && !context.isOwner) return c.json({ workspaceId, userId: targetUserId, ok: false, message: "Only the workspace owner can remove another member." }, 403, PRIVATE_NO_STORE_HEADERS);
+	// Leaving a workspace yourself is never asked about; removing someone else is a members change.
+	if (!isSelf) { const stepUp = await requireStepUp({ client: context.client, user: user, workspaceId: workspaceId, action: "members" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS); }
 	const [workspace, target] = await Promise.all([
 		context.client.from("workspaces").select("owner_user_id").eq("id", workspaceId).maybeSingle(),
 		context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", targetUserId).maybeSingle(),
@@ -455,7 +461,17 @@ for (const decision of ["approve", "reject"] as const) {
 		if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 		const userClient = getAuthenticatedDataClient(c.env, c.req.raw);
 		if (!userClient) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
+		// Restricted mode: nobody joins a workspace under review. Turning a request away is still allowed.
+		if (decision === "approve") {
+			const client = getDataClient(c.env);
+			const joinRequest = await client.from("workspace_join_requests").select("workspace_id").eq("id", c.req.param("requestId")).maybeSingle();
+			if (joinRequest.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+			if (joinRequest.data?.workspace_id) await refuseIfWorkspaceRestricted(client, String(joinRequest.data.workspace_id));
+			// Approving adds a member: "Confirm it's you" first when settings ask (the function checks too).
+			if (joinRequest.data?.workspace_id) { const stepUp = await requireStepUp({ client, user, workspaceId: String(joinRequest.data.workspace_id), action: "members" }); if (stepUp) return c.json(stepUp, 403, PRIVATE_NO_STORE_HEADERS); }
+		}
 		const result = await retryTransaction(() => userClient.rpc(`${decision}_workspace_join_request`, { p_request_id: c.req.param("requestId") }));
+		if (result.error?.code === "42501" && result.error.message === "step_up_required") return c.json(stepUpRequiredBody("members", user), 403, PRIVATE_NO_STORE_HEADERS);
 		// 42501: not allowed, such as an admin approving an invite that makes someone an admin.
 		if (result.error?.code === "42501") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 		if (result.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);

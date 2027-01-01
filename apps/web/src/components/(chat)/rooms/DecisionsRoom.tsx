@@ -1,3 +1,5 @@
+import { providerLock } from "@/lib/chat/providerLock";
+import { FAKE_PROVIDER_ID } from "../playground/provider-options";
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
@@ -86,6 +88,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const DEFAULT_MODEL_ID = "typesafe/jev-1.13.0";
 const DEFAULT_USER_MESSAGE_ACCENT_COLOR = "#111111";
@@ -197,6 +200,11 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 	const [metadataOpenRunId, setMetadataOpenRunId] = useState<string | null>(null);
 	const [editingRunId, setEditingRunId] = useState<string | null>(null);
 	const [editingValue, setEditingValue] = useState("");
+	const editingTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+	// Editing a prompt opens a textarea in place of the message; move focus into it.
+	useEffect(() => {
+		if (editingRunId) editingTextareaRef.current?.focus();
+	}, [editingRunId]);
 	const [error, setError] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const scrollViewportRef = useRef<HTMLDivElement | null>(null);
@@ -589,6 +597,9 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 				body: JSON.stringify({
 					requestBody: {
 						...request,
+						...(modelSettings.getProfileForModel(request.model).providerId === FAKE_PROVIDER_ID
+							? providerLock(FAKE_PROVIDER_ID, request.model)
+							: {}),
 						meta: true,
 					},
 					appHeaders: APP_HEADERS,
@@ -698,7 +709,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 	async function copyRunResult(run: DecisionRun) {
 		if (run.result === null || run.result === undefined) return;
 		try {
-			await navigator.clipboard.writeText(JSON.stringify(run.result, null, 2));
+			if (!(await writeClipboardText(JSON.stringify(run.result, null, 2)))) throw new Error("Clipboard write failed");
 			setCopiedRunId(run.id);
 			window.setTimeout(() => {
 				setCopiedRunId((currentRunId) =>
@@ -712,7 +723,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 
 	async function copyRunInput(run: DecisionRun) {
 		try {
-			await navigator.clipboard.writeText(run.input);
+			if (!(await writeClipboardText(run.input))) throw new Error("Clipboard write failed");
 			setCopiedInputRunId(run.id);
 			window.setTimeout(() => {
 				setCopiedInputRunId((currentRunId) =>
@@ -804,7 +815,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 				</div>
 			</header>
 
-			<main className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-5 md:px-6">
+			<div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-5 md:px-6">
 				<div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-5">
 					{activeRuns.length === 0 ? (
 						<RoomEmptyState
@@ -889,7 +900,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 														{editingRunId === run.id ? (
 															<div className="grid gap-3">
 																<Textarea
-																	autoFocus
+																	ref={editingTextareaRef}
 																	value={editingValue}
 																	onChange={(event) => setEditingValue(event.target.value)}
 																	onKeyDown={(event) => {
@@ -1004,7 +1015,7 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 						</MessageScroller.Provider>
 					)}
 				</div>
-			</main>
+			</div>
 
 			<RoomComposerFooter>
 				<div className="mx-auto w-full max-w-3xl">

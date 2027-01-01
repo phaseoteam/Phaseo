@@ -97,7 +97,7 @@ const PageRow = memo(function PageRow({ entry, selected, matchedElsewhere, speed
 					<span className="ml-auto flex shrink-0 items-center gap-1.5 text-2xs"><DiffStat additions={entry.additions} deletions={entry.deletions} className="font-mono" /></span>
 				</span>
 				<span className="@container/pr-row-meta flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
-					{matchedElsewhere && <Tip label="Matched in the description"><span className="flex min-w-6 items-center gap-1 overflow-hidden rounded-full border border-border/60 px-1 text-[10px]"><span className="sr-only">matched in the description</span><Search aria-hidden className="size-3 shrink-0" /><span aria-hidden className="hidden truncate @xs/pr-row-meta:block">matched in the description</span></span></Tip>}
+					{matchedElsewhere && <Tip label="Matched in the description"><span className="flex min-w-6 items-center gap-1 overflow-hidden rounded-[4px] border border-border/60 px-1 text-[10px]"><span className="sr-only">matched in the description</span><Search aria-hidden className="size-3 shrink-0" /><span aria-hidden className="hidden truncate @xs/pr-row-meta:block">matched in the description</span></span></Tip>}
 					<Tip label={entry.author?.login ?? "ghost"}><span className="inline-flex max-w-40 min-w-3.5 items-center gap-1"><ActorAvatar actor={entry.author} className="size-3.5" /><span className="sr-only @xs/pr-row-meta:not-sr-only @xs/pr-row-meta:truncate">{entry.author?.login ?? "ghost"}</span></span></Tip>
 					<span className="truncate">{entry.repository}</span>
 					{entry.labels.length > 0 && <RowLabels labels={entry.labels} />}
@@ -190,7 +190,7 @@ function FiltersMenu({ preferences, update, authors, labels, projects }: { prefe
 	const count = activeFilterCount(preferences);
 	const scalar = (value: string) => value === "all" ? undefined : value;
 	return <DropdownMenu>
-		<DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label={count ? `Filters, ${count} on` : "Filters"} />}><ListFilter className="size-4" /><span>Filters</span>{count > 0 && <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">{count}</span>}</DropdownMenuTrigger>
+		<DropdownMenuTrigger render={<Button variant="outline" size="sm" aria-label={count ? `Filters, ${count} on` : "Filters"} />}><ListFilter className="size-4" /><span>Filters</span>{count > 0 && <span className="rounded-[4px] bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">{count}</span>}</DropdownMenuTrigger>
 		<DropdownMenuContent align="end" className="w-60">
 			<RadioSubmenu label="State" value={preferences.state} options={stateOptions} onChange={state => update({ state })} />
 			<RadioSubmenu label="Involvement" value={preferences.involvement} options={involvementOptions} onChange={involvement => update({ involvement })} />

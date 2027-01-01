@@ -123,6 +123,7 @@ Run the cases against Haiku, Sonnet and Opus (or the Codex default model) before
 - `phaseo-changelog`: combined, product, SDK and data changelog writing workflow
 - `phaseo-issue-artifacts`: short GitHub issue bodies with a self-contained HTML plan or root-cause page attached via `gh issue artifact create`
 - `realtime-maintenance`: announced maintenance windows for deploying the `phaseo-realtime` voice relay without ending live calls
+- `phaseo-ui-sdk-components`: custom web components built on UI SDK and styled to match `@phaseo/ui` (base-rhea)
 - `seo-audit`, `supabase-postgres-best-practices`, `yeet`: general development helpers
 
 ## Third-party skills
@@ -143,3 +144,12 @@ Reinstall or update them with:
 npx skills@latest add emilkowalski/skills -a codex --copy -y -s animation-vocabulary pick-ui-library prototype emil-design-eng animate choreograph apple-design gestures mobile-native animation-performance break-ui review-animations find-animation-opportunities improve-animations remove-animations animate-expo ask-sonner
 pnpm skills:sync
 ```
+
+`ui-sdk` from [`vercel-labs/ui`](https://github.com/vercel-labs/ui) (Apache-2.0) teaches UI SDK itself. Pair it with `phaseo-ui-sdk-components` for where the code goes and how it should look. Reinstall or update it with:
+
+```bash
+npx skills@latest add vercel-labs/ui -a codex --copy -y -s ui-sdk
+pnpm skills:sync
+```
+
+The skills CLI rewrites all of `skills-lock.json` in a newer format when it runs. Keep only the entries for the skills you reinstalled.

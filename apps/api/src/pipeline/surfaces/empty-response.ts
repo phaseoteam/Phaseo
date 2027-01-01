@@ -20,14 +20,17 @@ export type EmptyResponseDiagnostics = {
 };
 
 export function hasUsableIRChatResponse(response: IRChatResponse | undefined): boolean {
+	// A queued or running background response has no output yet by design; the client polls for it.
+	if (response?.asyncStatus) return true;
 	if (!response?.choices?.length) return false;
 	return response.choices.some((choice) => {
+		if (choice.finishDetail === "reasoning_deadline_exceeded") return true;
 		if (choice.message?.refusal?.trim()) return true;
 		// An empty placeholder tool call (no name, no arguments) is not output.
 		if (countBillableToolCalls(choice.message?.toolCalls) > 0) return true;
 		return (choice.message?.content ?? []).some((part) => {
 			if (part.type === "text" || part.type === "reasoning_text") return part.text.trim().length > 0;
-			return part.type === "image" || part.type === "audio" || part.type === "video";
+			return part.type === "image" || part.type === "audio" || part.type === "video" || part.type === "responses_item";
 		});
 	});
 }

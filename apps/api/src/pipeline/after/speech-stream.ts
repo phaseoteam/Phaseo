@@ -24,7 +24,7 @@ import { alertUnexpectedZeroCostMedia } from "./media-zero-cost";
 export type SpeechStreamOutcome = "completed" | "cancelled" | "errored";
 
 /** Client headers kept from the provider response; the rest (rate limits, cookies, ids) stay upstream. */
-const FORWARDED_HEADERS = ["content-type", "content-disposition"];
+const FORWARDED_HEADERS = ["content-type", "content-disposition", "x-sample-rate", "x-channels", "x-bit-depth"];
 
 function hasUsage(usage: unknown): usage is Record<string, any> {
 	return Boolean(usage && typeof usage === "object" && Object.keys(usage as object).length > 0);

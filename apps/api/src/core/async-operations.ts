@@ -4,7 +4,9 @@
 
 import { getSupabaseAdmin } from "@/runtime/env";
 
-export type AsyncOperationKind = "video" | "batch" | "music";
+// "response": a background Responses request (OpenAI `background: true`), see core/response-finalization.
+// gateway_set_async_operation_status only takes video and batch, so response status is written with upsert.
+export type AsyncOperationKind = "video" | "batch" | "3d" | "music" | "response";
 const ASYNC_OPERATION_L1_TTL_MS = 1_000;
 
 export type AsyncOperationRecord = {
@@ -31,7 +33,7 @@ export type AsyncOperationRecord = {
 
 export type PendingAsyncWebhookDelivery = {
 	workspaceId: string;
-	kind: "video" | "batch";
+	kind: "video" | "batch" | "response";
 	internalId: string;
 	deliveryKey: string;
 	eventType: string;
@@ -329,7 +331,7 @@ export async function listPendingAsyncWebhookDeliveries(limit = 100): Promise<Pe
 		.from("gateway_async_webhook_deliveries")
 		.select("workspace_id,kind,internal_id,delivery_key,event_type,phase,progress,previous_status,current_status")
 		.or(`and(status.eq.pending,next_attempt_at.lte.${new Date(now).toISOString()}),and(status.eq.claimed,claimed_at.lte.${staleBefore})`)
-		.in("kind", ["video", "batch"])
+		.in("kind", ["video", "batch", "response"])
 		.not("event_type", "is", null)
 		.neq("event_type", "")
 		.not("phase", "is", null)
@@ -338,7 +340,7 @@ export async function listPendingAsyncWebhookDeliveries(limit = 100): Promise<Pe
 		.limit(normalizedLimit);
 	if (error) throw error;
 	return (data ?? []).flatMap((row: any) => {
-		if (row.kind !== "video" && row.kind !== "batch") return [];
+		if (row.kind !== "video" && row.kind !== "batch" && row.kind !== "response") return [];
 		if (!normalizeText(row.event_type) || !normalizeText(row.phase)) return [];
 		return [{
 			workspaceId: String(row.workspace_id),
@@ -456,7 +458,10 @@ export async function claimAsyncOperationsForReconciliation(args: {
 	return (data ?? []).map((row) => mapRow(row as AsyncOperationRow));
 }
 
+export type ReconciliationClaim = Pick<AsyncOperationRecord, "reconcileLockedBy" | "reconcileAttempts">;
+
 export async function updateAsyncOperationReconciliation(args: {
+	claim: ReconciliationClaim;
 	workspaceId: string;
 	kind: AsyncOperationKind;
 	internalId: string;
@@ -467,6 +472,8 @@ export async function updateAsyncOperationReconciliation(args: {
 	const workspaceId = normalizeText(args.workspaceId);
 	const internalId = normalizeText(args.internalId);
 	if (!workspaceId || !internalId) return;
+	const { reconcileLockedBy, reconcileAttempts } = args.claim;
+	if (!reconcileLockedBy || !Number.isSafeInteger(reconcileAttempts) || reconcileAttempts < 1) return;
 
 	const now = new Date().toISOString();
 	const patch: Record<string, unknown> = {
@@ -486,7 +493,11 @@ export async function updateAsyncOperationReconciliation(args: {
 		.update(patch)
 		.eq("workspace_id", workspaceId)
 		.eq("kind", args.kind)
-		.eq("internal_id", internalId);
+		.eq("internal_id", internalId)
+		// Reclaims increment attempts even for the same worker. Billing clears the
+		// lease, so a late update matching zero rows is also safe after settlement.
+		.eq("reconcile_locked_by", reconcileLockedBy)
+		.eq("reconcile_attempts", reconcileAttempts);
 	if (error) throw error;
 	invalidateAsyncOperationCache(workspaceId, args.kind, internalId);
 }
@@ -693,22 +704,21 @@ export async function setAsyncOperationStatus(args: {
 	internalId: string;
 	status: string;
 	metaPatch?: Record<string, unknown>;
-	nextReconcileAt?: string | null;
 }): Promise<void> {
 	const workspaceId = normalizeText(args.workspaceId);
 	const internalId = normalizeText(args.internalId);
 	const status = normalizeText(args.status);
 	if (!workspaceId || !internalId || !status) return;
 
-	const updateNextReconcile = Object.prototype.hasOwnProperty.call(args, "nextReconcileAt");
+	// Status writes can come from stale polls. Only the claim owner schedules retries.
 	const { error } = await getSupabaseAdmin().rpc("gateway_set_async_operation_status", {
 		p_workspace_id: workspaceId,
 		p_kind: args.kind,
 		p_internal_id: internalId,
 		p_status: status,
 		p_meta_patch: normalizeMeta(args.metaPatch),
-		p_update_next_reconcile: updateNextReconcile,
-		p_next_reconcile_at: updateNextReconcile ? normalizeText(args.nextReconcileAt) : null,
+		p_update_next_reconcile: false,
+		p_next_reconcile_at: null,
 	});
 	if (error) throw error;
 	invalidateAsyncOperationCache(workspaceId, args.kind, internalId);

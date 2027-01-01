@@ -1,5 +1,8 @@
 import { Hono } from "hono";
 import { requireUser } from "@/auth/requireUser";
+import { platformAdminAccess } from "@/security/adminAccess";
+import { refuseIfWorkspaceRestricted } from "@/auth/restrictedWorkspace";
+import { authenticatorConfirms, hasVerifiedTotp, stepUpConfirmed } from "@/auth/stepUp";
 import { getAuthenticatedDataClient, getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
@@ -39,7 +42,12 @@ function cookieValue(request: Request, name: string): string | null {
 	return null;
 }
 
-async function requireWorkspace(c: { req: { raw: Request; query: (key: string) => string | undefined }; env: Env }) {
+/**
+ * The signed-in member's workspace for a credits route. refuseRestricted is for the actions restricted mode
+ * refuses (money in, notification destinations): they throw for a restricted workspace, and fail closed when its
+ * status can't be read. Every other credits route never looks the status up.
+ */
+async function requireWorkspace(c: { req: { raw: Request; query: (key: string) => string | undefined }; env: Env }, options: { refuseRestricted?: boolean } = {}) {
 	const user = await requireUser(c.req.raw, c.env);
 	const workspaceId = c.req.query("workspaceId")?.trim()
 		?? cookieValue(c.req.raw, "activeWorkspaceId")?.trim();
@@ -54,6 +62,7 @@ async function requireWorkspace(c: { req: { raw: Request; query: (key: string) =
 		.eq("user_id", user.id)
 		.maybeSingle();
 	if (error || !data) return null;
+	if (options.refuseRestricted) await refuseIfWorkspaceRestricted(client, workspaceId);
 	return { client, user, userClient, workspaceId };
 }
 
@@ -85,7 +94,7 @@ creditsRouter.get("/admin/grants", async (c) => {
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
 	if (role.error) return c.json({ error: "admin_check_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	if (String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (!(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await client.from("credit_grants").select("id,code,amount_nanos,max_redemptions,redemptions_count,expires_at,is_active,created_at,disabled_at,note").order("created_at", { ascending: false }).limit(250);
 	if (result.error) return c.json({ error: "credit_grants_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	return c.json({ grants: result.data ?? [] }, 200, PRIVATE_NO_STORE_HEADERS);
@@ -97,7 +106,7 @@ creditsRouter.post("/admin/grants", async (c) => {
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
 	if (role.error) return c.json({ error: "admin_check_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
-	if (String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (!(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const code = String(body.code ?? "").trim().toUpperCase();
 	const amountNanos = Number(body.amount_nanos);
@@ -123,7 +132,7 @@ creditsRouter.put("/admin/grants/:grantId", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const maxRedemptions = Math.max(1, Math.trunc(Number(body.max_redemptions) || 1));
 	const redemptionsCount = Math.min(Math.max(0, Math.trunc(Number(body.redemptions_count) || 0)), maxRedemptions);
@@ -138,7 +147,7 @@ creditsRouter.post("/admin/grants/:grantId/disable", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await client.from("credit_grants").update({ is_active: false, disabled_at: new Date().toISOString() }).eq("id", c.req.param("grantId"));
 	if (result.error) return c.json({ error: "credit_grant_write_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	return c.json({ ok: true }, 200, PRIVATE_NO_STORE_HEADERS);
@@ -149,7 +158,7 @@ creditsRouter.delete("/admin/grants/:grantId", async (c) => {
 	if (!user) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const client = getDataClient(c.env);
 	const role = await client.from("users").select("role").eq("user_id", user.id).maybeSingle();
-	if (role.error || String(role.data?.role ?? "").toLowerCase() !== "admin") return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	if (role.error || !(await platformAdminAccess(c.env, user, role.data?.role))) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const grantId = c.req.param("grantId");
 	const history = await client.from("credit_grant_redemptions").select("id", { count: "exact", head: true }).eq("grant_id", grantId);
 	if (history.error) return c.json({ error: "credit_grant_write_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
@@ -208,12 +217,25 @@ creditsRouter.get("/tier-summary", async (c) => {
 creditsRouter.put("/auto-top-up", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: body.enabled !== false });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const enabled = body.enabled !== false;
-	const mfaEnabled = context.user.factors.some((factor) => factor.factor_type === "totp" && factor.status === "verified");
+	const mfaEnabled = hasVerifiedTotp(context.user);
+	// Auto Top-Up charges the card with no one there to confirm, so turning it on or changing it needs
+	// two-factor sign-in and an authenticator code from the last 10 minutes (an emailed code while the
+	// authenticator is under a day old, so one added from a stolen session can't). Turning it off never does.
+	if (enabled && !mfaEnabled) return c.json({ error: "mfa_required", message: "Set up two-factor authentication before turning on Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
+	if (enabled && !(await stepUpConfirmed(context.client, context.user))) {
+		const byApp = authenticatorConfirms(context.user.factors);
+		return c.json({
+			error: "step_up_required",
+			action: "auto_top_up",
+			methods: [byApp ? "totp" : "email"],
+			message: byApp ? "Enter a code from your authenticator app to change Auto Top-Up." : "Enter the code we email you to change Auto Top-Up. Your authenticator app can confirm once it's a day old.",
+		}, 403, PRIVATE_NO_STORE_HEADERS);
+	}
 	const topUpAmount = Number(body.topUpAmount ?? 0);
 	const balanceThreshold = Number(body.balanceThreshold ?? 0);
 	// Same range the Stripe webhook credits ($5 to $1,000,000); wallets_auto_top_up_amount_check enforces it too.
@@ -227,13 +249,14 @@ creditsRouter.put("/auto-top-up", async (c) => {
 		p_amount_nanos: enabled ? topUpAmount : 0,
 		p_payment_method_id: enabled ? (typeof body.paymentMethodId === "string" ? body.paymentMethodId.trim() || null : null) : null,
 		p_mfa_enabled: mfaEnabled,
-		p_mfa_bypass_acknowledged: body.mfaBypassAcknowledged === true,
-		p_mfa_bypass_phrase: typeof body.mfaBypassPhrase === "string" ? body.mfaBypassPhrase : null,
+		// The "I accept the risk" bypass is gone; public.update_workspace_auto_top_up ignores these.
+		p_mfa_bypass_acknowledged: false,
+		p_mfa_bypass_phrase: null,
 		p_actor_user_id: context.user.id,
 		p_request_id: c.req.header("x-request-id") ?? null,
 	});
 	if (result.error) {
-		if (result.error.message.includes("mfa_required")) return c.json({ error: "mfa_required", message: "Enable two-factor authentication before enabling Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
+		if (result.error.message.includes("mfa_required")) return c.json({ error: "mfa_required", message: "Set up two-factor authentication before turning on Auto Top-Up" }, 400, PRIVATE_NO_STORE_HEADERS);
 		return c.json({ error: "credits_update_failed" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
 	return c.json({ data: result.data ?? [] }, 200, PRIVATE_NO_STORE_HEADERS);
@@ -294,7 +317,7 @@ creditsRouter.put("/notification-preferences", async (c) => {
 creditsRouter.post("/notification-destinations", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -366,7 +389,7 @@ creditsRouter.put("/notification-routes/:eventKind", async (c) => {
 creditsRouter.post("/notification-destinations/test", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -390,7 +413,7 @@ creditsRouter.post("/notification-destinations/test", async (c) => {
 creditsRouter.post("/notification-destinations/:destinationId/test", async (c) => {
 	const body: Record<string, unknown> = await c.req.json<Record<string, unknown>>().catch(() => ({}));
 	const workspaceId = String(body.workspaceId ?? "").trim();
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "unauthorized" }, 401, PRIVATE_NO_STORE_HEADERS);
 	const membership = await context.client.from("workspace_members").select("role").eq("workspace_id", workspaceId).eq("user_id", context.user.id).maybeSingle();
 	if (membership.error || !["owner", "admin"].includes(String(membership.data?.role ?? "").toLowerCase())) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
@@ -416,7 +439,7 @@ creditsRouter.post("/redeem", async (c) => {
 	const workspaceId = String(body.workspaceId ?? "").trim();
 	const code = String(body.code ?? "").trim().toUpperCase();
 	if (!/^[A-Z0-9_-]{2,}$/.test(code)) return c.json({ status: "invalid_code_format", message: "Credit code format is invalid." }, 400, PRIVATE_NO_STORE_HEADERS);
-	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env });
+	const context = await requireWorkspace({ req: { raw: c.req.raw, query: (key) => key === "workspaceId" ? workspaceId : undefined }, env: c.env }, { refuseRestricted: true });
 	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
 	const result = await context.userClient.rpc("redeem_credit_code", { p_code: code, p_workspace_id: workspaceId });
 	if (result.error) return c.json({ status: "error", message: "We could not redeem that credit code right now." }, 503, PRIVATE_NO_STORE_HEADERS);

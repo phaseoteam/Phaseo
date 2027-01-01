@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { browserProfileLimits, browserProfiles, browserSearchEngineLabels, browserSearchEngines, customSearchUrlLimit, defaultBrowserProfileId, newBrowserProfileName, validSearchUrlTemplate, type BrowserPreferences, type BrowserProfile, type BrowserSearchEngine } from "../../shared/browserPreferences";
+import { agentBrowserChoiceLabels, agentBrowserChoices, browserProfileLimits, browserProfiles, browserSearchEngineLabels, browserSearchEngines, customSearchUrlLimit, defaultBrowserProfileId, newBrowserProfileName, validSearchUrlTemplate, type BrowserPreferences, type BrowserProfile, type BrowserSearchEngine } from "../../shared/browserPreferences";
 import { errorText } from "../app/workspace";
 import { Select } from "../components/Select";
 import { Button } from "../components/ui/button";
@@ -10,9 +10,10 @@ import { isMac } from "../lib/shortcuts";
 import { cn } from "../lib/utils";
 import { usePreferences } from "./GeneralSettings";
 import { SettingsButton, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "./SettingsLayout";
+import { YourBrowserSettings } from "./YourBrowserSettings";
 
 /** Search words for Settings → Browser. */
-export const browserSettingsKeywords = "browser links open links in system browser default browser in-app external ctrl cmd click terminal links search engine address bar url bar duckduckgo google bing brave kagi ecosia custom search url agent browser tools agents web pages automation profiles profile cookies logins sign in site data storage cache clear delete remove rename incognito partition";
+export const browserSettingsKeywords = "browser links open links in system browser default browser in-app external ctrl cmd click terminal links search engine address bar url bar duckduckgo google bing brave kagi ecosia custom search url agent browser tools agents web pages automation your browser chrome edge brave extension pair pairing lend tab handoff allowed sites tab groups idle profiles profile cookies logins sign in site data storage cache clear delete remove rename incognito partition";
 
 /** A profile's data is deleted only after the person confirms what goes. */
 type PendingProfileAction = { kind: "remove" | "clear"; profile: BrowserProfile };
@@ -33,9 +34,13 @@ export function BrowserSettings() {
 			<SearchEngine browser={browser} disabled={disabled} set={set} />
 		</SettingsSection>
 		<SettingsSection title="Agents" label="Agent browser tools">
-			<SettingsRow title="Agent browser tools" description="Let agents open, read and use pages in this browser. When off, agents aren't offered the browser tools at all. Projects can override this in Project settings. Applies from an agent's next turn."
+			<SettingsRow title="Agent browser tools" description="Let agents open, read and use web pages. When off, agents aren't offered browser tools at all. Projects can override this in Project settings. Applies from an agent's next turn."
 				control={<Switch aria-label="Agent browser tools" disabled={disabled} checked={browser.agentTools} onCheckedChange={value => void set({ agentTools: value })} />} />
+			<SettingsRow title="Browser agents use" description={browser.agentBrowser === "builtin" ? "Phaseo's browser: the pane beside your chats, with its own profiles. You can watch every page an agent opens." : browser.agentBrowser === "yours" ? "Your browser: your own Chrome, Edge or Brave, signed in as you, through the Phaseo extension." : "Both: agents use Phaseo's browser, and your own browser when the work needs your logins or a tab you lend."}
+				control={<Select label="Browser agents use" disabled={disabled || !browser.agentTools} value={browser.agentBrowser} onValueChange={value => { if ((agentBrowserChoices as readonly string[]).includes(value)) void set({ agentBrowser: value as BrowserPreferences["agentBrowser"] }); }}
+					options={agentBrowserChoices.map(choice => ({ value: choice, label: agentBrowserChoiceLabels[choice] }))} />} />
 		</SettingsSection>
+		{browser.agentTools && browser.agentBrowser !== "builtin" && <YourBrowserSettings browser={browser} disabled={disabled} set={set} />}
 		<Profiles browser={browser} disabled={disabled} set={set} />
 	</SettingsPageLayout>;
 }

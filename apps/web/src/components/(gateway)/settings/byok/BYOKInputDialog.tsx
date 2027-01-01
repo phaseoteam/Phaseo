@@ -32,6 +32,7 @@ import {
 	createByokKeyAction,
 	updateByokKeyAction,
 } from "@/features/settings/byok/actions";
+import { runWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Props = {
 	providerId?: string;
@@ -281,19 +282,19 @@ export default function BYOKInputDialog({
 		try {
 			setLoading(true);
 			if (initial && initial.id) {
-				await write(updateByokKeyAction({ data: { id: initial.id, updates: {
+				await write(runWithStepUp(() => updateByokKeyAction({ data: { id: initial.id, updates: {
 					name: normalizedName,
 					value: submission.value ?? undefined,
 					enabled,
 					always_use: alwaysUse,
 					allowedModelSlugs,
 					allowedApiKeyIds,
-				} } }));
+				} } })));
 			toast.success(submission.value ? t("credits.Key updated and replaced" as never) : t("strings.Key updated" as never));
 			} else {
-				await write(createByokKeyAction(
+				await write(runWithStepUp(() => createByokKeyAction(
 					{ data: { name: normalizedName, providerId: providerId as string, value: submission.value as string, enabled, always_use: alwaysUse, allowedModelSlugs, allowedApiKeyIds } },
-				));
+				)));
 		toast.success(t("credits.Key saved" as never));
 			}
 			setOpen(false);

@@ -6,7 +6,7 @@ import type {
 import { getCatalogPricingSummariesCached } from "@/lib/fetchers/models/getCatalogPricingSummaries";
 import { withMissingCatalogPricing } from "@/lib/models/withMissingCatalogPricing";
 import { publicFetcher } from "@/lib/query/publicFetcher";
-import { fetchAuthenticatedPrivateModels } from "@/lib/query/privateModels";
+import { catalogueViewer, fetchAuthenticatedPrivateModels } from "@/lib/query/privateModels";
 import { fetchAdminStagedModels } from "@/lib/query/stagedModels";
 import {
 	hasAuthenticatedAccountQueryScope,
@@ -175,11 +175,12 @@ async function fetchModelsPageDataForVersion(
 	const canReadAccountData = hasAuthenticatedAccountQueryScope(
 		options.accountQueryScope,
 	);
+	const viewer = canReadAccountData ? await catalogueViewer(options) : null;
 	const [privateModels, providerPreviews, stagedModels] = await Promise.all([
-		canReadAccountData
+		viewer
 			? fetchAuthenticatedPrivateModels<ModelsPageModel>("page", {
 					signal: options.signal,
-					accessToken: options.accessToken,
+					viewer,
 					workspaceId: options.accountQueryScope?.workspaceId,
 				})
 			: Promise.resolve([] as ModelsPageModel[]),
@@ -190,8 +191,8 @@ async function fetchModelsPageDataForVersion(
 						signal: options.signal,
 					})
 			: Promise.resolve([]),
-		canReadAccountData
-			? fetchAdminStagedModels({ signal: options.signal, accessToken: options.accessToken })
+		viewer
+			? viewer.isAdmin.then(allowed => allowed ? fetchAdminStagedModels({ signal: options.signal, accessToken: viewer.accessToken ?? undefined }) : [])
 			: Promise.resolve([]),
 	]);
 	if (privateModels.length > 0) {

@@ -105,14 +105,18 @@ import type {
 	IRVideoGenerationRequest,
 	IRVideoGenerationResponse,
 } from "@core/ir";
-import type { ExecutorExecuteArgs } from "@executors/types";
+import type { ExecutorExecuteArgs, ProviderReceiptCheck } from "@executors/types";
 import { createUpstreamTimingTracker } from "@executors/_shared/timing/upstream";
 import { getReasoningEffortAllowlist, normalizeIRForProvider } from "./normalize";
 import { clearDroppedParams, recordDroppedParams } from "./unsupportedParams";
 import { preferTwelveHourCacheRoutes } from "./prompt-cache-ttl";
 import { normalizeCapability } from "@/executors";
 import { isSynchronousMediaCapability } from "@core/synchronous-media";
-import { decisionQuestionLimit, filterCandidatesByModalities, filterEmbeddingCandidatesByModalities, filterDecisionCandidatesByModalities, routeUploadedFileIds } from "./modalities";
+import {
+	decisionIrForRoute, decisionQuestionLimit, filterCandidatesByModalities, filterEmbeddingCandidatesByModalities, filterDecisionCandidatesByModalities,
+	requiredTypedDecisionFeatures, routeDecisionCandidates, routeGivesChoiceProbabilities, routeServesTypedDecisionFeatures,
+	routeUploadedFileIds,
+} from "./modalities";
 import { loadPriceCard } from "../pricing";
 import { stripUsagePricing } from "../usage";
 import { getEffectiveRoutingHints } from "../requestRouting";
@@ -120,10 +124,11 @@ import { sanitizeUrlForLogging } from "@/lib/security/sanitizeUrl";
 import { withoutStackFrames } from "@/lib/safe-json";
 import { extractDownstreamRateLimitHeaders } from "../upstream-rate-limit-headers";
 import { guardFreeRouteQuota, type FreeQuotaTiming } from "@core/customer-rate-limits";
-import { chargeRateLimitPolicyTokens, guardRateLimitPolicies } from "@core/rate-limit-policies";
+import { chargeRateLimitPolicyTokens, guardRateLimitPolicies, prepareRateLimitPlan } from "@core/rate-limit-policies";
 import { applySpendRuleBlocks } from "@core/spend-blocks";
 import { shouldRecordLastUsed } from "@core/last-used-throttle";
 import { applyUpstreamPromptCacheKey, resolveUpstreamPromptCacheKey } from "./prompt-cache-key";
+import { assignDeployment, type Exposure } from "./provider-experiment";
 import { resolveSessionAffinityPreference } from "./sticky-routing";
 import {
 	chargeManagedProvider,
@@ -505,6 +510,8 @@ function recordProviderAttempt(
  * Similar to RequestResult but works with IR
  */
 export type IRRequestResult = {
+	// Hand a single exposure to the existing stream finalizer. null denotes caller cancellation.
+	finishExperimentStream?: (ok: boolean | null, tokens: number, ttft: number | null) => void;
 	healthContext?: { observationId: string; startedAt: number; probe: boolean; isProbe: boolean; provider: string; model: string };
 	kind: "completed" | "stream";
 	allowEmptySuccess?: boolean;
@@ -522,6 +529,7 @@ export type IRRequestResult = {
 		| IRVideoGenerationResponse
 		| IROcrResponse
 		| IRParseResponse
+		| import("@core/three-d-schema").ThreeDJob
 		| IRMusicGenerateResponse; // IR response (for completed requests)
 	normalized?: GatewayResponsePayload;
 	upstream: Response;
@@ -543,6 +551,8 @@ export type IRRequestResult = {
 	providerRateLimitReservation?: ProviderQuotaCharge | null;
 	mappedRequest?: string;
 	rawResponse?: any;
+	/** Provider-signed receipt check; settles once the upstream body has been read. */
+	providerReceipt?: Promise<ProviderReceiptCheck>;
 };
 
 export type RequestResult = IRRequestResult;
@@ -602,6 +612,10 @@ export async function doRequestWithIR(
 		candidates = candidates.filter(candidate => candidate.inputModalities?.includes("image") && candidate.capabilityParams?.images === true);
 		if (!candidates.length) return Response.json({ error: "unsupported_parameter", message: "No extraction route supports image input.", request_id: ctx.requestId }, { status: 400 });
 	}
+	if (normalizedCapability === "extraction.extract" && (ir as IRExtractionRequest).documents?.length) {
+		candidates = candidates.filter(candidate => candidate.inputModalities?.includes("file") && candidate.capabilityParams?.documents === true);
+		if (!candidates.length) return Response.json({ error: "unsupported_parameter", message: "No extraction route supports document input.", request_id: ctx.requestId }, { status: 400 });
+	}
 	if (normalizedCapability === "decisions.make" && (ir as IRDecisionsRequest).decisionContext) {
 		const native = (ir as IRDecisionsRequest).decisionContext!;
 		const requestsImageDetail = typeof native.input !== "string" && native.input.some(message =>
@@ -618,7 +632,9 @@ export async function doRequestWithIR(
 	}
 	if (normalizedCapability === "decisions.make") {
 		const decisionRoutes = candidates;
-		candidates = filterDecisionCandidatesByModalities(candidates, ir as IRDecisionsRequest);
+		const routed = routeDecisionCandidates(candidates, ir as IRDecisionsRequest);
+		candidates = routed.candidates;
+		if (routed.dropAudio) delete (ir as IRDecisionsRequest).audio;
 		if (!candidates.length) {
 			const decisions = ir as IRDecisionsRequest;
 			const questionCount = Object.keys(decisions.questions ?? {}).length;
@@ -631,6 +647,27 @@ export async function doRequestWithIR(
 				return Response.json({ error: "unsupported_parameter", model: ctx.model, endpoint: ctx.endpoint,
 					request_id: ctx.requestId,
 					message: `This request has ${questionCount} questions, and none of the routes available for this request accepts more than ${questionLimit}.`,
+				}, { status: 400 });
+			}
+			if (Object.values(decisions.questions ?? {}).some(question => question.type === "locate") &&
+				!decisionRoutes.some(route => route.capabilityParams?.locate === true)) {
+				return Response.json({ error: "unsupported_parameter", model: ctx.model, endpoint: ctx.endpoint,
+					request_id: ctx.requestId,
+					message: "No route for this model supports locate questions. Use a model that lists locate support, such as perplexity/pplx-decider-v1.3 or perplexity/pplx-decider-flash-v1.3.",
+				}, { status: 400 });
+			}
+			const typedFeatures = requiredTypedDecisionFeatures(decisions);
+			if (typedFeatures.length && !decisionRoutes.some(route => routeServesTypedDecisionFeatures(route, typedFeatures))) {
+				return Response.json({ error: "unsupported_parameter", model: ctx.model, endpoint: ctx.endpoint,
+					request_id: ctx.requestId,
+					message: `No route for this model answers ${typedFeatures.join(", ")} questions. Use a model that lists them, such as liquid-ai/d1.2 or liquid-ai/d1.2-ultra.`,
+				}, { status: 400 });
+			}
+			if (Object.values(decisions.questions ?? {}).some(question => question.type === "ranking") &&
+				!decisionRoutes.some(routeGivesChoiceProbabilities)) {
+				return Response.json({ error: "unsupported_parameter", model: ctx.model, endpoint: ctx.endpoint,
+					request_id: ctx.requestId,
+					message: "No route for this model returns choice probabilities, which ranking questions need. Use a model that answers choice questions with probabilities, such as liquid-ai/d1.2.",
 				}, { status: 400 });
 			}
 			if (Object.values(decisions.questions ?? {}).some(question => question.type === "box") ||
@@ -909,6 +946,8 @@ async function attemptProviderWithIR(
 	// Resolve pricing and enforce customer admission before acquiring a health probe.
 	let pricingCard = candidate.pricingCard ?? null;
 	if (!pricingCard) {
+		// Overlap independent reads. The guard below still owns all quota mutations.
+		prepareRateLimitPlan(ctx);
 		pricingCard = await timing.timer.span(`${attemptPrefix}_load_pricecard`, () =>
 			loadPriceCard(candidate.providerId, candidateApiModelId ?? baseModel, ctx.capability, providerModelSlug, candidate.accessScope === "internal"),
 		);
@@ -1020,6 +1059,15 @@ async function attemptProviderWithIR(
 		) || undefined,
 	});
 	let providerRateLimitReservation: ProviderQuotaCharge | null = null;
+	let exposure: Exposure | null = null;
+	function finishExperiment(ok: boolean | null, status: number, tokens: number, ttft?: number | null) {
+		const assigned = exposure;
+		if (!assigned) return;
+		exposure = null;
+		const duration = performance.now() - experimentStart;
+		assigned.finish(ok, status, duration, tokens, ttft);
+	}
+	let experimentStart = 0;
 	try {
 		timing.timer.mark("adapter_start");
 		if (!timing.internal.adapterMarked) {
@@ -1134,7 +1182,14 @@ async function attemptProviderWithIR(
 			: normalizedIr;
 		const executorIr = isTextGenerate
 			? applyUpstreamPromptCacheKey(tieredIr as IRChatRequest, candidate.providerId, upstreamPromptCacheKey)
-			: tieredIr;
+			: normalizedCapability === "decisions.make"
+				? decisionIrForRoute(tieredIr as IRDecisionsRequest, candidate)
+				: tieredIr;
+		if (callKind === "initial" && credential.kind !== "byok" && !isProbe && isTextGenerate) {
+			exposure = await assignDeployment(ctx, candidate, candidateApiModelId ?? baseModel, catalogTier?.name ?? "standard", pricingCard);
+			if (exposure) experimentStart = performance.now();
+		}
+		const deployment = exposure?.upstream ?? providerModelSlug;
 		const buildExecutorArgs = () =>
 			({
 				ir: executorIr,
@@ -1146,7 +1201,7 @@ async function attemptProviderWithIR(
 				endpoint: ctx.endpoint,
 				protocol: ctx.protocol as any,
 				capability: ctx.capability,
-				providerModelSlug,
+				providerModelSlug: deployment,
 				privateEndpoint: candidate.privateEndpoint ?? null,
 				capabilityParams: candidate.capabilityParams,
 				maxInputTokens: candidate.maxInputTokens,
@@ -1172,6 +1227,7 @@ async function attemptProviderWithIR(
 					cacheAffinityKey: upstreamPromptCacheKey?.key ?? null,
 					requestUserId: ctx.meta.requestUserId ?? null,
 					trace: ctx.meta.trace ?? null,
+					moonshotNonce: ctx.meta.moonshotNonce,
 					testId: ctx.meta.testId ?? null,
 					apiKeyRef: ctx.meta.apiKeyRef ?? null,
 					authMethod: ctx.meta.authMethod ?? "api_key",
@@ -1296,6 +1352,12 @@ async function attemptProviderWithIR(
 					ctx.meta.routingTiming[`${attemptPrefix}_request_build`] = Math.max(0, executorResult.timing.requestBuildMs);
 				}
 			}
+			if (typeof executorResult.timing.userProfileMs === "number") {
+				timing.timer.record(`${attemptPrefix}_user_profile`, executorResult.timing.userProfileMs);
+				if (firstDispatchHere && ctx.meta.routingTiming) {
+					ctx.meta.routingTiming[`${attemptPrefix}_user_profile`] = Math.max(0, executorResult.timing.userProfileMs);
+				}
+			}
 			if (typeof executorResult.timing.upstreamFetchStartMs === "number") {
 				// An executor that reports its own dispatch clock: same first-dispatch snapshot.
 				ctx.meta.routingTiming ??= timing.timer.snapshot();
@@ -1396,6 +1458,7 @@ async function attemptProviderWithIR(
 				credentialSource: executorResult.keySource ?? credentialLog.key_source,
 				finishReason: (executorResult.ir as any)?.choices?.[0]?.finishReason ?? executorResult.bill?.finish_reason ?? null,
 			});
+			if (!ctx.stream) finishExperiment(executorResult.upstream.ok && healthImpact === "success", executorResult.upstream.status, tokensOut);
 			dispatchProviderHealthBackground(async () => {
 				const healthUpdate = await onCallEnd(ctx.endpoint, {
 					...healthObservation,
@@ -1418,6 +1481,7 @@ async function attemptProviderWithIR(
 			});
 		}
 		if (!executorResult.upstream.ok) {
+			finishExperiment(false, executorResult.upstream.status, 0);
 			const terminalFailure = "terminal" in executorResult && executorResult.terminal === true;
 			const upstreamFailure = await readUpstreamFailurePayload(executorResult);
 			const payloadUsage = upstreamFailure.payload && typeof upstreamFailure.payload === "object"
@@ -1551,7 +1615,11 @@ async function attemptProviderWithIR(
 			providerRateLimitReservation,
 			mappedRequest: executorResult.mappedRequest,
 			rawResponse: executorResult.rawResponse,
+			providerReceipt: executorResult.providerReceipt,
 		};
+		if (ctx.stream && exposure) {
+			result.finishExperimentStream = (ok, tokens, ttft) => finishExperiment(ok, executorResult.upstream.status, tokens, ttft);
+		}
 		result.healthContext = {
 			...healthObservation,
 			provider: healthProvider,
@@ -1610,6 +1678,7 @@ async function attemptProviderWithIR(
 
 		return { ok: true, result };
 	} catch (err) {
+		finishExperiment(false, 0, 0);
 		// Only release when the shared tracker proves no upstream request was dispatched.
 		// Dispatched failures can still consume provider tokens even when no usage is returned.
 		if (providerRateLimitReservation && upstreamTracker.snapshot().upstreamRequestCount === 0) {
@@ -1699,6 +1768,6 @@ async function attemptProviderWithIR(
 				message,
 			});
 		}
-		return { ok: false, stopFallback: ctx.capability === "video.generate" || chargedMediaFailure };
+		return { ok: false, stopFallback: ctx.capability === "3d.generate" || ctx.capability === "video.generate" || chargedMediaFailure };
 	}
 }

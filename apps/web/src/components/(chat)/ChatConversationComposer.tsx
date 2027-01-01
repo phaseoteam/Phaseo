@@ -32,7 +32,6 @@ import {
 	FileSearch,
 	GripVertical,
 	ImagePlus,
-	Info,
 	Mic,
 	Paperclip,
 	Pencil,
@@ -81,6 +80,7 @@ import {
 	AttachmentTitle,
 } from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import {
 	Popover,
@@ -1941,6 +1941,7 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 					<label className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
 						<Switch
 							size="sm"
+							aria-label={toolLabel}
 							checked={toolEnabled}
 							onCheckedChange={(checked) => setServerToolEnabled(toolType, checked)}
 						/>
@@ -2058,6 +2059,7 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 								<span>{tUi("chatComposer.highlights")}</span>
 								<Switch
 									size="sm"
+									aria-label={tUi("chatComposer.highlights")}
 									checked={webSearchConfig.includeHighlights !== false}
 									onCheckedChange={(includeHighlights) =>
 										updateWebSearchConfig({ includeHighlights })
@@ -2068,6 +2070,7 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 								<span>{tUi("chatComposer.fullText")}</span>
 								<Switch
 									size="sm"
+									aria-label={tUi("chatComposer.fullText")}
 									checked={webSearchConfig.includeText === true}
 									onCheckedChange={(includeText) =>
 										updateWebSearchConfig({ includeText })
@@ -3128,24 +3131,28 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 											{label}
 										</span>
 										{onEditQueuedPrompt ? (
-											<button
+											<Button
 												type="button"
+												variant="ghost"
+												size="icon-xs"
 								aria-label={tUi("accessibility.editQueuedPrompt")}
 												onClick={() => onEditQueuedPrompt(prompt.id)}
-												className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+												className="text-muted-foreground hover:bg-background hover:text-foreground dark:hover:bg-background"
 											>
-												<Pencil className="h-3.5 w-3.5" />
-											</button>
+												<Pencil className="size-3.5" />
+											</Button>
 										) : null}
 										{onRemoveQueuedPrompt ? (
-											<button
+											<Button
 												type="button"
+												variant="ghost"
+												size="icon-xs"
 								aria-label={tUi("accessibility.removeQueuedPrompt")}
 												onClick={() => onRemoveQueuedPrompt(prompt.id)}
-												className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition hover:bg-background hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+												className="text-muted-foreground hover:bg-background hover:text-destructive dark:hover:bg-background"
 											>
-												<Trash2 className="h-3.5 w-3.5" />
-											</button>
+												<Trash2 className="size-3.5" />
+											</Button>
 										) : null}
 									</div>
 								);
@@ -3154,27 +3161,23 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 					</div>
 				) : null}
 				{sendGateType === "auth" ? (
-					<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/30 dark:text-amber-100">
-						<div className="flex items-start gap-2 text-sm">
-							<Info className="mt-0.5 h-4 w-4 shrink-0" />
-							<div className="space-y-0.5">
-								<p className="font-medium">
-									{tUi("chatComposer.createAccountPrompt")}
-								</p>
-								<p className="text-xs opacity-90">
-									{tUi("chatComposer.signUpPrompt")}
-								</p>
-							</div>
-						</div>
-						<div className="flex items-center gap-2">
-							<Button asChild size="sm">
-								<Link href={`/sign-up?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.createAccount")}</Link>
-							</Button>
-							<Button asChild variant="outline" size="sm">
-								<Link href={`/sign-in?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.signIn")}</Link>
-							</Button>
-						</div>
-					</div>
+					<Callout
+						tone="info"
+						role="status"
+						title={tUi("chatComposer.createAccountPrompt")}
+						action={
+							<>
+								<Button asChild size="sm">
+									<Link href={`/sign-up?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.createAccount")}</Link>
+								</Button>
+								<Button asChild variant="outline" size="sm">
+									<Link href={`/sign-in?returnUrl=${encodeURIComponent(authReturnUrl)}`}>{tUi("chatComposer.signIn")}</Link>
+								</Button>
+							</>
+						}
+					>
+						{tUi("chatComposer.signUpPrompt")}
+					</Callout>
 				) : null}
 				{attachments.length > 0 ? (
 					renderAttachmentStrip()
@@ -3261,7 +3264,6 @@ export function ChatConversationComposer(props: ChatConversationComposerProps) {
 										<Search className="h-3.5 w-3.5 shrink-0" />
 										<Input
 											ref={slashSearchInputRef}
-											autoFocus
 											value={commandSearch}
 											onChange={(event) =>
 												setCommandSearch(event.target.value)

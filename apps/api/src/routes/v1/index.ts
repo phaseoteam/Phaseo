@@ -6,12 +6,9 @@
 import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
 
-import { inferenceRouter } from "./data";
 import { lazyRouter } from "@/routes/lazy";
 import { EXPOSED_UPSTREAM_RATE_LIMIT_HEADERS } from "@/pipeline/upstream-rate-limit-headers";
-import { RATE_LIMIT_POLICY_HEADERS } from "@core/rate-limit-policies";
-import { DROPPED_PARAMS_HEADER } from "@/pipeline/execute/unsupportedParams";
-import { SPEND_WARNING_HEADER } from "@core/spend-blocks";
+import { RATE_LIMIT_POLICY_HEADERS, DROPPED_PARAMS_HEADER, SPEND_WARNING_HEADER } from "@core/gateway-headers";
 
 export const v1Router = new Hono<Env>();
 
@@ -20,9 +17,10 @@ const CORS_HEADERS: Record<string, string> = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-        "Authorization, Content-Type, traceparent, tracestate, x-title, http-referer, x-app-id, x-app-name, x-app-categories, x-phaseo-client, x-phaseo-client-version, x-phaseo-metadata, x-gateway-debug, x-phaseo-debug, X-Phaseo-Strictness, x-phaseo-cache-revalidate",
+        "Authorization, Content-Type, traceparent, tracestate, x-title, http-referer, x-app-id, x-app-name, x-app-categories, x-phaseo-client, x-phaseo-client-version, x-phaseo-metadata, x-gateway-debug, x-phaseo-debug, X-Phaseo-Strictness, x-phaseo-cache-revalidate, X-Msh-Request-Nonce",
 	"Access-Control-Expose-Headers": [
 		...EXPOSED_UPSTREAM_RATE_LIMIT_HEADERS,
+		"Msh-Request-Signature", "Msh-Request-Timestamp",
 		...RATE_LIMIT_POLICY_HEADERS,
 		DROPPED_PARAMS_HEADER,
 		SPEND_WARNING_HEADER,
@@ -56,7 +54,9 @@ v1Router.use(
     },
 );
 
-v1Router.route("/", inferenceRouter);
+// Keep liveness checks independent of inference and platform initialization.
+v1Router.get("/health", c => c.json({ status: "ok" }));
+v1Router.all("*", lazyRouter(null, async () => (await import("./data")).inferenceRouter));
 v1Router.all("*", lazyRouter(null, async () => {
     const [{ platformRouter }, { experimentsRoutes }] = await Promise.all([
         import("./control"), import("./experiments"),

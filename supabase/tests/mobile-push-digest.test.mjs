@@ -12,7 +12,7 @@ const v2File = '../migrations/20261019170840_mobile_push_categories_and_grouping
 const digestFile = '../migrations/20261019175553_mobile_push_weekly_digest.sql';
 // Migrations after the digest, replayed so its cases run on the final functions. The catalogue
 // claim and the deliveries table's comment were redefined there and are checked by their suites.
-const laterFiles = ['../migrations/20261019175633_mobile_push_workspace_alerts.sql', '../migrations/20261019181507_mobile_push_budget_alerts.sql'];
+const laterFiles = ['../migrations/20261019175633_mobile_push_workspace_alerts.sql', '../migrations/20261019181507_mobile_push_budget_alerts.sql', '../migrations/20261218215906_mobile_release_batches.sql'];
 const redefinedLater = /claim_mobile_push_deliveries\.sql$/;
 const schemaFiles = [
     '../schemas/public/tables/mobile_push_digests.sql',
@@ -69,7 +69,7 @@ try {
     const laterMigrations = await Promise.all(laterFiles.map(read));
     for (const file of schemaFiles) {
         const text = (await read(file)).trim();
-        assert.ok(redefinedLater.test(file) ? laterMigrations.some(next => next.includes(text)) : migration.includes(text), `${file} is in the migration`);
+        assert.ok(redefinedLater.test(file) ? laterMigrations.some(next => next.includes(text.split(/\n(?:GRANT|REVOKE) /)[0].trim())) : migration.includes(text), `${file} is in the migration`);
     }
     const deliveriesTable = await read('../schemas/public/tables/mobile_push_deliveries.sql');
     const eventsTable = await read('../schemas/public/tables/catalogue_notification_events.sql');

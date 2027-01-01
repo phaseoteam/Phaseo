@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import type { Account, Attachment, Harness, ModelOption, Task, WorkspaceCommand } from "../shared/workspace";
+import { finalResponse, retiredHarnesses, type Account, type Attachment, type Harness, type ModelOption, type Task, type WorkspaceCommand } from "../shared/workspace";
 import { agentLimitMessage, type AgentCatalog, type AgentCatalogAccount, type AgentCatalogModel, type ChildWorktree, type DelegateRequest, type PendingQuestion, type LaunchRequest, type LaunchResult, type LaunchWorkspace, type ScheduledTask, type ThreadTools, waitDefaultMs, waitMaximumMs } from "../shared/orchestration";
-import { validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
+import { requireNextRun, validateMissionCommand, type Mission, type MissionCommand } from "../shared/missions";
 import { tagsInUse } from "../shared/tags";
+import { isSnoozedForever } from "../shared/threadLifecycle";
 import type { WorkspaceOverview } from "../shared/workspaceOverview";
 import type { WorkspaceStore } from "./workspaceStore";
 import type { AttachmentService } from "./attachments";
@@ -19,6 +20,7 @@ import { githubRepository } from "./projectPullRequests";
 import { isPullRequestUrl, issueUrl, parseIssueReference, sameIssue, validateIssueLinks, type IssueDetails, type TaskIssueLink } from "../shared/issueView";
 import type { IssueRead, IssueToolTarget, ThreadIssueEntry } from "../shared/orchestration";
 import { untrustedBlock, untrustedNotice } from "../shared/untrustedContent";
+import { parseTrackerIssueUrl, sameTrackerAddress, sameTrackerIssue, validateTrackerIssueLinks } from "../shared/issueTrackers";
 import { withoutHtmlComments } from "../shared/htmlText";
 import { generatedBranchName } from "../shared/worktreeChat";
 import { harnessDisabled } from "../shared/projectSettings";
@@ -83,13 +85,13 @@ export function childPrivileges(parent: Pick<Task, "mode" | "permissionMode">, r
 	return { mode: request.mode ?? parent.mode, permissionMode: request.permissionMode ?? parent.permissionMode };
 }
 /** Harnesses an agent can target by name; ACP agents need a configured agent and are only reachable by inheritance. */
-const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "grok"] as const satisfies readonly Harness[];
+const delegationHarnesses = ["phaseo", "codex", "claude", "opencode", "pi", "cursor", "antigravity"] as const satisfies readonly Harness[];
 const accountRequired = (harness: Harness) => harness === "phaseo" || harness === "cursor";
-const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Cursor" };
+const harnessName: Partial<Record<Harness, string>> = { phaseo: "Phaseo", cursor: "Grok Build" };
 const catalogBytes = 60000;
 type PreparedLaunch = { request: LaunchRequest; worktree?: { sourceId: string; branch: string; baseRef: string }; command: Extract<WorkspaceCommand, { type: "create-task" }> };
 const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
-const scheduledTask = ({ id, title, prompt, templateTaskId, threadTaskId, schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error }: Mission): ScheduledTask => ({ id, title, prompt: prompt.slice(0, 8000), templateTaskId, ...(threadTaskId ? { threadTaskId } : {}), schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error });
+const scheduledTask = ({ id, title, prompt, templateTaskId, threadTaskId, schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error, missedAt }: Mission): ScheduledTask => ({ id, title, prompt: prompt.slice(0, 8000), templateTaskId, ...(threadTaskId ? { threadTaskId } : {}), schedule, enabled, nextRunAt, lastRunAt, lastTaskId, lastStatus, runCount, error, ...(missedAt ? { missedAt } : {}) });
 
 export class WorkspaceThreads {
 	private readonly listeners = new Set<() => void>();
@@ -157,9 +159,9 @@ export class WorkspaceThreads {
 			const installation = installations.find(value => value.harness === harness);
 			const accounts = this.usableAccounts(harness);
 			try { this.host.assertHarnessAvailable(harness); } catch (error) { unavailable.push({ harness, reason: error instanceof Error ? error.message : "Unavailable." }); continue; }
-			if (!(delegationHarnesses as readonly Harness[]).includes(harness)) unavailable.push({ harness, reason: "Agents can only delegate to this harness by inheriting it from this chat." });
+			if (retiredHarnesses.includes(harness)) unavailable.push({ harness, reason: "Grok CLI is no longer supported. Choose Grok Build or another agent." });
+			else if (!(delegationHarnesses as readonly Harness[]).includes(harness)) unavailable.push({ harness, reason: "Agents can only delegate to this harness by inheriting it from this chat." });
 			else if (installation && !installation.installed) unavailable.push({ harness, reason: installation.error ?? "Not installed." });
-			else if (harness === "grok" && parent.mode === "chat") unavailable.push({ harness, reason: "Grok supports Code and Plan; children of this Chat run in Chat mode." });
 			else if (accountRequired(harness) && !accounts.length) unavailable.push({ harness, reason: "No usable account is connected." });
 			else for (const account of accountRequired(harness) || accounts.length ? accounts : [undefined]) targets.push({ harness, account });
 		}
@@ -405,7 +407,7 @@ export class WorkspaceThreads {
 						const child = launched(id);
 						if (!abandoned && !this.host.isClosing() && active(child.status)) return;
 						clearTimeout(timer); this.listeners.delete(listener); signal?.removeEventListener("abort", abort);
-						resolve({ thread: summary(child), timedOut: abandoned && active(child.status), result: child.status === "completed" ? child.messages.findLast(message => message.role === "assistant")?.text.slice(0, 32000) : undefined });
+						resolve({ thread: summary(child), timedOut: abandoned && active(child.status), result: child.status === "completed" ? finalResponse(child.messages)?.slice(0, 32000) : undefined });
 					};
 					const listener = () => check(); const abort = () => check(true);
 					const timer = setTimeout(abort, timeoutMs);
@@ -416,7 +418,9 @@ export class WorkspaceThreads {
 		};
 	}
 	forThread(parentId: string): ThreadTools {
-		const summary = (task: Pick<Task, "id" | "title" | "harness" | "model" | "status" | "parentId"> & { error?: string; tags?: string[] }) => ({ id: task.id, title: task.title, harness: task.harness, model: task.model, status: task.status, parentId: task.parentId, error: task.error, ...(task.tags?.length ? { tags: task.tags } : {}) });
+		// Agents see groups only while Thread groups is on, as the person does.
+		const groups = this.host.store.getPreferences().threadGroups;
+		const summary = (task: Pick<Task, "id" | "title" | "harness" | "model" | "status" | "parentId"> & { error?: string; tags?: string[]; group?: Task["group"] }) => ({ id: task.id, title: task.title, harness: task.harness, model: task.model, status: task.status, parentId: task.parentId, error: task.error, ...(task.tags?.length ? { tags: task.tags } : {}), ...(groups && task.group ? { group: { id: task.group.id, name: task.group.name } } : {}) });
 		/** Owned: a child this chat delegated, forked or handed off, plus, where `launched`, a top-level chat it launched. */
 		const scoped = (id: string, childOnly = false, launched = false) => {
 			const task = this.host.store.getTask(id);
@@ -576,7 +580,7 @@ export class WorkspaceThreads {
 						// Upgrade to always-wake: nobody is waiting any more, so the result is delivered as a message. Launched chats never deliver.
 						const deliveryQueued = abandoned && active(child.status) && !this.host.isClosing() && Boolean(child.delegation) && child.delegation?.kind !== "stage";
 						if (deliveryQueued && !child.delegation?.background) this.host.store.requestDelegationWake(id);
-						resolve({ thread: summary(child), timedOut: abandoned, result: child.status === "completed" ? child.messages.findLast(message => message.role === "assistant")?.text.slice(0, 32000) : undefined, ...(deliveryQueued ? { deliveryQueued } : {}), ...child.delegation && child.projectId !== parent.projectId ? childWorktree(child) : {}, ...asking.length ? { pendingQuestions: asking.map(request => request.id) } : {} });
+						resolve({ thread: summary(child), timedOut: abandoned, result: child.status === "completed" ? finalResponse(child.messages)?.slice(0, 32000) : undefined, ...(deliveryQueued ? { deliveryQueued } : {}), ...child.delegation && child.projectId !== parent.projectId ? childWorktree(child) : {}, ...asking.length ? { pendingQuestions: asking.map(request => request.id) } : {} });
 					};
 					const listener = () => check(); const abort = () => check(true);
 					const timer = setTimeout(abort, timeoutMs);
@@ -647,8 +651,18 @@ export class WorkspaceThreads {
 					if (task.status === "running" || task.status === "waiting" || (task.status === "idle" && task.queue.length)) await this.host.command({ type: "cancel", id });
 					await this.host.command({ type: "update-task", id, archived: true });
 				}
-				const current = this.host.store.getTask(id); return { ...summary(current), pinned: current.pinned, archived: current.archived, tags: current.tags ?? [], settled: current.settledOverride === "settled", ...(current.settleWhenTurnEnds ? { settlesWhenTurnEnds: true } : {}), ...(current.snoozedUntil ? { snoozedUntil: current.snoozedUntil } : {}), ...(action === "tag" ? { tagsInUse: tagsInUse(this.host.store.getOverview().tasks).slice(0, 50) } : {}) };
+				const current = this.host.store.getTask(id); return { ...summary(current), pinned: current.pinned, archived: current.archived, tags: current.tags ?? [], settled: current.settledOverride === "settled", ...(current.settleWhenTurnEnds ? { settlesWhenTurnEnds: true } : {}), ...(current.snoozedUntil ? { snoozedUntil: isSnoozedForever(current.snoozedUntil) ? "until woken" : current.snoozedUntil } : {}), ...(action === "tag" ? { tagsInUse: tagsInUse(this.host.store.getOverview().tasks).slice(0, 50) } : {}) };
 			},
+			...groups ? { group: async (ids: string[], name?: string) => {
+				// This chat and the chats it launched; agents it delegated and side chats never join groups.
+				for (const id of ids) { const task = id === parentId ? this.host.store.getTask(id) : scoped(id, false, true); if (task.delegation?.parentTaskId) throw new Error("Agents and side chats can't join groups."); }
+				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");
+				// The runtime refuses this too if Thread groups was turned off since this turn started.
+				await this.host.command({ type: "set-group", ids, group: name === undefined ? null : { name } });
+				const tasks = ids.map(id => this.host.store.getTask(id));
+				const id = tasks[0]?.group?.id, members = id ? this.host.store.getOverview().tasks.filter(task => task.group?.id === id && !task.archived).length : 0;
+				return { threads: tasks.map(summary), ...(id ? { group: { id, name: tasks[0].group!.name, members } } : {}) };
+			} } : {},
 			pullRequest: async (requested, action, target) => {
 				const id = requested ?? parentId, task = id === parentId ? this.host.store.getTask(id) : scoped(id, true, true);
 				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");
@@ -681,6 +695,25 @@ export class WorkspaceThreads {
 				const id = requested ?? parentId, task = id === parentId ? this.host.store.getTask(id) : scoped(id, true, true);
 				if (this.host.isClosing()) throw new Error("The workspace is shutting down.");
 				if (action === "watch" && task.delegation?.parentTaskId) throw new Error("This chat is a delegated agent, so it cannot watch issues. Its parent chat owns the issue: finish your task and report back instead.");
+				// A Linear or Jira URL links through its connected account; only GitHub issues can be watched.
+				const address = target.url ? parseTrackerIssueUrl(target.url) : undefined;
+				if (address) {
+					if (action === "watch" || action === "unwatch") throw new Error("Only GitHub issues can be watched. Linear and Jira issues can be linked.");
+					const trackerLinks = () => validateTrackerIssueLinks(this.host.store.getTask(id).trackerIssues) ?? [];
+					if (action === "unlink") {
+						// The workspace or site counts too: two connected Jira sites can both have ENG-7.
+						const link = trackerLinks().find(entry => { const stored = parseTrackerIssueUrl(entry.url); return Boolean(stored) && sameTrackerAddress(stored!, address); });
+						if (!link) return { tracker: address.tracker, key: address.key, url: target.url!, wasLinked: false };
+						await this.host.command({ type: "unlink-tracker-issue", id, accountId: link.accountId, key: link.key });
+						return { tracker: link.tracker, key: link.key, url: link.url, wasLinked: true };
+					}
+					const before = trackerLinks();
+					const command: Extract<WorkspaceCommand, { type: "link-tracker-issue" }> = { type: "link-tracker-issue", id, url: target.url!, source: "agent" };
+					await this.host.command(command);
+					const resolved = command.resolved;
+					if (!resolved) throw new Error("Could not link the issue.");
+					return { tracker: resolved.tracker, key: resolved.key, url: resolved.url, alreadyLinked: before.some(link => sameTrackerIssue(link, resolved)) };
+				}
 				const parsed = issueToolReference(target);
 				const links = () => validateIssueLinks(this.host.store.getTask(id).issues) ?? [];
 				const find = (repository?: string) => links().filter(link => link.number === parsed.number && (!repository || sameIssue(link, { repository, number: parsed.number })));
@@ -752,6 +785,8 @@ export class WorkspaceThreads {
 				const { caller, command } = this.scheduler(parentId, "Scheduling a task"), templateTaskId = request.templateTaskId ?? parentId;
 				if (request.postInThisChat && templateTaskId !== parentId) throw new Error("A schedule that posts in this chat runs like this chat; omit templateTaskId.");
 				this.assertTemplate(caller, templateTaskId);
+				// Refused before saving, so a one-off in the past leaves no paused task behind.
+				if (request.enabled !== false) requireNextRun(request.schedule, Date.now());
 				const before = new Set(this.host.store.missions.list().map(mission => mission.id));
 				const saved = command(validateMissionCommand({ type: "save", title: request.title, prompt: request.prompt, templateTaskId, ...(request.postInThisChat ? { threadTaskId: parentId } : {}), schedule: request.schedule })).find(mission => !before.has(mission.id));
 				if (!saved) throw new Error("The schedule could not be saved.");

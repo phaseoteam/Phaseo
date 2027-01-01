@@ -6,7 +6,6 @@ import {
 	emptyDimension,
 	emptyDraft,
 	formatPercent,
-	formatUsd,
 	keyFromName,
 	logsHrefForLabel,
 	moveItem,
@@ -140,13 +139,6 @@ describe("editor helpers", () => {
 		expect(keyFromName("Cost centre")).toBe("cost_centre");
 		expect(keyFromName("  Équipe / région ")).toBe("equipe_region");
 		expect(keyFromName("x".repeat(80))).toHaveLength(64);
-	});
-
-	it("formats money in US dollars and keeps sub-cent costs visible", () => {
-		expect(formatUsd(12.5)).toBe("$12.50");
-		expect(formatUsd(0)).toBe("$0.00");
-		expect(formatUsd(0.000042)).toBe("$0.000042");
-		expect(formatUsd(1234.5)).toBe("$1,234.50");
 	});
 
 	it("formats sample rates as percentages", () => {

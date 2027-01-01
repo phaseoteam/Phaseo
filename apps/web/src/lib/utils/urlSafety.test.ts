@@ -57,4 +57,14 @@ describe("normalizePlaygroundMediaUrl", () => {
 			}),
 		).toBeNull();
 	});
+
+	it("allows base64 SVG data only when asked to", () => {
+		const svg = "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=";
+		expect(normalizePlaygroundMediaUrl(svg, { allowImageData: true, allowSvgData: true })).toBe(svg);
+		expect(normalizePlaygroundMediaUrl(svg, { allowSvgData: true })).toBeNull();
+		// Only base64: a plain-text SVG data URL is not accepted.
+		expect(
+			normalizePlaygroundMediaUrl("data:image/svg+xml,<svg onload=alert(1)>", { allowImageData: true, allowSvgData: true }),
+		).toBeNull();
+	});
 });

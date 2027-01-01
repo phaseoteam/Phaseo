@@ -538,6 +538,9 @@ inline constexpr std::string_view GOOGLE_LYRIA_3_CLIP_PREVIEW = "google/lyria-3-
 // Model ID: google/lyria-3-pro-preview
 // Model page: https://phaseo.app/models/google/lyria-3-pro-preview
 inline constexpr std::string_view GOOGLE_LYRIA_3_PRO_PREVIEW = "google/lyria-3-pro-preview";
+// Model ID: google/lyria-4
+// Model page: https://phaseo.app/models/google/lyria-4
+inline constexpr std::string_view GOOGLE_LYRIA_4 = "google/lyria-4";
 // Model ID: google/veo-3.1
 // Model page: https://phaseo.app/models/google/veo-3.1
 inline constexpr std::string_view GOOGLE_VEO_3_1 = "google/veo-3.1";
@@ -2056,7 +2059,7 @@ inline constexpr std::string_view ZAI_GLM_5 = "zai/glm-5";
 // Deprecated alias for deepseek/deepseek-v4; use deepseek/deepseek-v4-pro. Remove in the next major SDK release.
 inline constexpr std::string_view DEEPSEEK_DEEPSEEK_V4 = DEEPSEEK_DEEPSEEK_V4_PRO;
 
-inline constexpr std::array<std::string_view, 681> ALL = {
+inline constexpr std::array<std::string_view, 682> ALL = {
 	AI21_JAMBA_1_5_LARGE,
 	AI21_JAMBA_1_5_MINI,
 	AI21_JAMBA_LARGE_1_5,
@@ -2233,6 +2236,7 @@ inline constexpr std::array<std::string_view, 681> ALL = {
 	GOOGLE_IMAGEN_4_0_PREVIEW,
 	GOOGLE_LYRIA_3_CLIP_PREVIEW,
 	GOOGLE_LYRIA_3_PRO_PREVIEW,
+	GOOGLE_LYRIA_4,
 	GOOGLE_VEO_3_1,
 	GOOGLE_VEO_3_1_FAST,
 	GOOGLE_VEO_3_1_FAST_PREVIEW,

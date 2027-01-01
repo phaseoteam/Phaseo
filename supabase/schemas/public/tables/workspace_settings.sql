@@ -67,6 +67,8 @@ CREATE TABLE "public"."workspace_settings" (
   "billing_time_zone"                            text                     NOT NULL DEFAULT 'UTC'::text,
   "spend_report_cadence"                         text                     NOT NULL DEFAULT 'weekly'::text,
   "spend_report_include_admins"                  boolean                  NOT NULL DEFAULT false,
+  "privacy_enable_safety_retention"              boolean                  NOT NULL DEFAULT true,
+  "privacy_zdr_allow_safety_retention"           boolean                  NOT NULL DEFAULT false,
   CONSTRAINT "workspace_settings_alpha_requires_beta_channel_check" CHECK (((alpha_channel_enabled = false) OR (beta_channel_enabled = true))),
   CONSTRAINT "workspace_settings_auto_routing_custom_prices_valid" CHECK (((auto_routing_spend_profile <> 'custom'::text) OR ((auto_routing_max_input_price_per_million IS
     NOT NULL) AND (auto_routing_max_input_price_per_million >= (0)::numeric) AND (auto_routing_max_output_price_per_million IS
@@ -125,7 +127,7 @@ CREATE TRIGGER protect_data_contribution_settings
   EXECUTE FUNCTION public.protect_data_contribution_settings();
 
 CREATE TRIGGER sync_workspace_baseline_guardrail
-  AFTER INSERT OR UPDATE OF privacy_enable_paid_may_train, privacy_enable_free_may_train, privacy_enable_free_may_publish_prompts, privacy_enable_input_output_logging, privacy_zdr_only, provider_restriction_mode, provider_restriction_provider_ids, provider_restriction_enforce_allowed, model_restriction_mode, model_restriction_model_ids ON public.workspace_settings
+  AFTER INSERT OR UPDATE OF privacy_enable_paid_may_train, privacy_enable_free_may_train, privacy_enable_free_may_publish_prompts, privacy_enable_input_output_logging, privacy_zdr_only, privacy_enable_safety_retention, privacy_zdr_allow_safety_retention, provider_restriction_mode, provider_restriction_provider_ids, provider_restriction_enforce_allowed, model_restriction_mode, model_restriction_model_ids ON public.workspace_settings
   FOR EACH ROW
   EXECUTE FUNCTION private.sync_workspace_baseline_guardrail();
 

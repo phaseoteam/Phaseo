@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "@/index";
-import { CATALOGUE_CACHE_SCHEMA_VERSION, fetchGatewayMonitorRows, internalProviderFilters, isMissingTierHealthRpcError, publicProviderId } from "@/routes/public/models";
+import { BACKGROUND_WINDOWS_TIMEOUT_MS, CATALOGUE_CACHE_SCHEMA_VERSION, fetchGatewayMonitorRows, internalProviderFilters, isMissingTierHealthRpcError, publicProviderId } from "@/routes/public/models";
+
+// Every model these route tests ask about is public; models.visibility.test.ts covers the guard.
+vi.mock("@/models/public-visibility", () => ({
+	FREE_ROUTER_MODEL_ID: "phaseo/free",
+	resolvePublicModelId: async (_env: unknown, modelId: string) => modelId,
+}));
 
 const env = {
 	ENV: "development" as const,
@@ -15,7 +21,40 @@ afterEach(() => {
 });
 
 describe("progressive model catalogue", () => {
-	it.each(["get_public_monitor_rows_payload", "v2_model_provider_routes?", "get_v2_provider_region_map", "v2_providers?"])("bounds a stalled enrichment query: %s", async (stage) => {
+	it("counts once and reads only the public lab fields across model pages", async () => {
+		const pages: Array<{ offset: number; limit: number; exact: boolean }> = [];
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const query = new URL(String(input)).searchParams;
+			expect(query.get("select")).toContain("organisation:v2_labs!v2_models_lab_slug_fkey(name,colour:metadata->colour)");
+			expect(query.get("hidden")).toBe("eq.false");
+			expect(query.get("status")).toBe("neq.disabled");
+			expect(query.get("order")).toBe("name.asc");
+			const offset = Number(query.get("offset"));
+			const limit = Number(query.get("limit"));
+			const exact = new Headers(init?.headers).get("prefer")?.includes("count=exact") ?? false;
+			pages.push({ offset, limit, exact });
+			return Response.json(Array.from({ length: limit }, (_, i) => ({
+				model_slug: `lab/${offset + i}`,
+				organisation: i === 1 ? null : { name: "Lab", colour: i ? null : "#123456" },
+			})), { headers: { "content-range": `${offset}-${offset + limit - 1}/${exact ? 1200 : "*"}` } });
+		});
+
+		const response = await app.request("/api/_web/models?include_gateway_data=false&limit=1001&offset=7", {}, env);
+		expect(response.status).toBe(200);
+		expect(pages).toEqual([
+			{ offset: 7, limit: 1000, exact: true },
+			{ offset: 1007, limit: 1, exact: false },
+		]);
+		const payload = await response.json() as { models: Array<{ model_id: string; organisation: unknown }> };
+		expect(payload).toMatchObject({ total: 1200, offset: 7, limit: 1001 });
+		expect(payload.models).toHaveLength(1001);
+		expect(payload.models[0].organisation).toEqual({ name: "Lab", colour: "#123456" });
+		expect(payload.models[1].organisation).toBeNull();
+		expect(payload.models[2].organisation).toEqual({ name: "Lab", colour: null });
+		expect(payload.models[1000].model_id).toBe("lab/1007");
+	});
+
+	it.each(["get_public_read_snapshot"])("bounds a stalled enrichment query: %s", async (stage) => {
 		const controller = new AbortController();
 		const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
 		let stalled = false;
@@ -28,7 +67,7 @@ describe("progressive model catalogue", () => {
 					else init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
 				});
 			}
-			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
+			if (String(input).includes("get_public_read_snapshot")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
 			if (!String(input).includes("v2_models?")) return new Response("[]");
 			return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
 		}));
@@ -42,8 +81,10 @@ describe("progressive model catalogue", () => {
 	});
 	it("returns model metadata with incomplete gateway data when monitor enrichment times out", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout" }), { status: 500 });
+			if (String(input).includes("get_public_read_snapshot")) return new Response(JSON.stringify({ code: "57014", message: "canceling statement due to statement timeout" }), { status: 500 });
 			if (String(input).includes("v2_models?")) return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
+			// The BYOK-only lookup runs alongside the monitor enrichment.
+			if (String(input).includes("v2_providers?") || String(input).includes("v2_model_provider_routes?")) return new Response("[]");
 			throw new Error("Unexpected request");
 		}));
 		const response = await app.request("/api/_web/models?limit=10", {}, env);
@@ -57,7 +98,7 @@ describe("progressive model catalogue", () => {
 	});
 	it("keeps the normal catalogue cache policy when gateway enrichment succeeds", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
+			if (String(input).includes("get_public_read_snapshot")) return new Response(JSON.stringify([{ model_id: "public/model", provider_api_model_id: "route", provider_id: "provider" }]));
 			if (String(input).includes("v2_models?")) return new Response(JSON.stringify([{ model_slug: "public/model", name: "Public", status: "active" }]), { headers: { "content-range": "0-0/1" } });
 			return new Response("[]");
 		}));
@@ -66,12 +107,33 @@ describe("progressive model catalogue", () => {
 		expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("public, max-age=300");
 		expect(await response.json()).toMatchObject({ gateway_data_complete: true, models: [{ model_id: "public/model" }] });
 	});
+	it("flags models that are callable only with the customer's own provider key", async () => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input));
+			if (url.pathname.endsWith("/get_public_read_snapshot")) return Response.json([]);
+			if (url.pathname.endsWith("/v2_models")) return new Response(JSON.stringify([
+				{ model_slug: "anthropic/claude-mythos-5.2", name: "Claude Mythos 5.2", status: "active" },
+				{ model_slug: "openai/daybreak-red-latest", name: "Daybreak Red", status: "active" },
+			]), { headers: { "content-range": "0-1/2" } });
+			if (url.pathname.endsWith("/v2_model_provider_routes")) {
+				return Response.json(url.searchParams.get("select") === "model_slug"
+					? [{ model_slug: "anthropic/claude-mythos-5.2" }]
+					: [{ model_slug: "anthropic/claude-mythos-5.2", provider_slug: "anthropic", credential_mode: "byok_only", status: "active", access_scope: "public" }]);
+			}
+			return Response.json([]);
+		}));
+		const response = await app.request("/api/_web/models?limit=10", {}, env);
+		const body = await response.json() as { models: Array<{ model_id: string; gateway_byok_only?: boolean }> };
+		expect(body.models.find((model) => model.model_id === "anthropic/claude-mythos-5.2")?.gateway_byok_only).toBe(true);
+		expect(body.models.find((model) => model.model_id === "openai/daybreak-red-latest")?.gateway_byok_only).toBeUndefined();
+	});
 	it("returns a usable catalogue and router card without querying usage", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			if (url.includes("get_v2_public_model_weekly_metrics") || url.includes("get_free_router_usage_summary")) throw new Error("usage must not block the catalogue");
 			if (url.includes("get_public_models_page_payload")) return new Response(JSON.stringify([
 				{ model_id: "public/model", name: "Public", popularity_tokens_week: 999 },
+				{ model_id: "google/lyria-4", name: "Lyria 4", primary_date: "2026-12-15T00:00:00Z", release_date: "2026-12-15T00:00:00Z", announcement_date: null },
 			]));
 			if (url.includes("v2_models?")) return new Response(JSON.stringify([
 				{ model_slug: "public/model:free", name: "Free", lab_slug: "public" },
@@ -85,6 +147,7 @@ describe("progressive model catalogue", () => {
 		expect(response.status).toBe(200);
 		const result = await response.json() as { models: Array<Record<string, unknown>> };
 		expect(result.models.find((row) => row.model_id === "public/model")?.popularity_tokens_week).toBeNull();
+		expect(result.models.find((row) => row.model_id === "google/lyria-4")).toMatchObject({ release_date: "2026-12-15T00:00:00Z", announcement_date: null });
 		expect(result.models.find((row) => row.model_id === "phaseo/free")).toMatchObject({ gateway_status: "active", router_requests_30d: null });
 	});
 
@@ -303,9 +366,56 @@ describe("public model canonical resolution", () => {
 });
 
 describe("stealth provider filters", () => {
+	it("shares compact snapshots across requests, redacts stealth and rotates on revision", async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal("caches", { default: {
+			match: async (key: string) => store.has(key) ? new Response(store.get(key)) : undefined,
+			put: async (key: string, response: Response) => { store.set(key, await response.text()); },
+		} });
+		const signals: AbortSignal[] = [];
+		let revision = "a".repeat(32);
+		let reads = 0;
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const kind = JSON.parse(String(init?.body)).p_kind;
+			if (String(input).includes("get_public_read_revision")) {
+				expect(kind).toBe("monitor");
+				signals.push(init?.signal as AbortSignal);
+				return Response.json(revision);
+			}
+			expect(kind).toBe("monitor_compact");
+			reads++;
+			return Response.json([{ model_id: "lab/a", api_model_id: "lab/a", provider_id: "private",
+				is_stealth: true, capability_id: "text.generate", features: ["tools"],
+				supported_parameters: ["tools", "temperature"], execution_regions: ["us"] }]);
+		}));
+		const controller = new AbortController();
+		const background: Promise<unknown>[] = [];
+		const optional = fetchGatewayMonitorRows(env, "v2", controller.signal, task => background.push(task));
+		const full = fetchGatewayMonitorRows(env);
+		controller.abort();
+		await expect(optional).rejects.toMatchObject({ name: "AbortError" });
+		expect(background).toHaveLength(1);
+		await Promise.all(background);
+		await full;
+		expect(signals).toHaveLength(2);
+		expect(signals[0]).not.toBe(signals[1]);
+		expect(signals.every(signal => signal && !signal.aborted)).toBe(true);
+		expect([...store.values()].join("")).not.toContain("private");
+		const rows = await fetchGatewayMonitorRows(env);
+		expect(reads).toBe(1);
+		expect(rows.get("lab/a")?.[0]).toMatchObject({
+			provider: { id: "stealth", features: ["tools"], executionRegions: [], listedInputPrice: null },
+			supportedParameters: ["temperature", "tools"],
+		});
+		revision = "b".repeat(32);
+		for (const key of store.keys()) if (key.includes("/payload-digest/")) store.delete(key);
+		await fetchGatewayMonitorRows(env);
+		expect(reads).toBe(2);
+	});
+
 	it("loads more than 1,000 monitor rows without repeating the RPC", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-			if (String(input).includes("get_public_monitor_rows_payload")) {
+			if (String(input).includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify(Array.from({ length: 1001 }, (_, index) => ({
 					model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
 					provider_id: "test", capability_id: "text.generate", capability_status: "active",
@@ -316,52 +426,28 @@ describe("stealth provider filters", () => {
 		vi.stubGlobal("fetch", fetchMock);
 		const result = await fetchGatewayMonitorRows(env);
 		expect(result.size).toBe(1001);
-		expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("get_public_monitor_rows_payload"))).toHaveLength(1);
+		expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("get_public_read_snapshot"))).toHaveLength(1);
 	});
 
-	it("looks up route flags for every chunk concurrently", async () => {
+	it("uses projected flags without follow-up route queries", async () => {
 		const routeCount = 450;
-		let pendingRouteLookups = 0;
-		let maxConcurrentRouteLookups = 0;
-		const routeChunkSizes: number[] = [];
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
-				return new Response(JSON.stringify(Array.from({ length: routeCount }, (_, index) => ({
-					model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
-					provider_api_model_id: `route-${index}`, provider_id: index === 449 ? "external-provider" : "test",
-					capability_id: "text.generate", capability_status: "active",
-				}))));
-			}
-			if (url.includes("v2_model_provider_routes")) {
-				const routeIds = decodeURIComponent(url).match(/route-\d+/g) ?? [];
-				routeChunkSizes.push(routeIds.length);
-				pendingRouteLookups += 1;
-				maxConcurrentRouteLookups = Math.max(maxConcurrentRouteLookups, pendingRouteLookups);
-				await new Promise((resolve) => setTimeout(resolve, 5));
-				pendingRouteLookups -= 1;
-				return new Response(JSON.stringify(routeIds.flatMap((routeId) => {
-					if (routeId === "route-420") return [{ provider_model_id: routeId, is_stealth: true }];
-					if (routeId === "route-449") return [{ provider_model_id: routeId, metadata: { external_routing_override: true } }];
-					return [];
-				})));
-			}
-			if (url.includes("v2_providers?")) {
-				return new Response(JSON.stringify([{ provider_slug: "external-provider", status: "external" }]));
-			}
-			return new Response("[]");
+			if (url.includes("get_public_read_snapshot")) return Response.json(Array.from({ length: routeCount }, (_, index) => ({
+				model_id: `test/model-${index}`, api_model_id: `test/model-${index}`,
+				provider_api_model_id: `route-${index}`, provider_id: index >= 447 ? "external-provider" : "provider",
+				capability_id: "text.generate", provider_status: index >= 447 ? "external" : "active", is_stealth: index === 420, external_routing_override: index === 449,
+			})));
+			return Response.json([]);
 		});
 		vi.stubGlobal("fetch", fetchMock);
-
 		const result = await fetchGatewayMonitorRows(env);
-
-		expect(routeChunkSizes.sort((left, right) => right - left)).toEqual([200, 200, 50]);
-		expect(maxConcurrentRouteLookups).toBe(3);
-		// Flags from the last chunk still apply: stealth redaction and the
-		// external-provider override.
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(result.get("test/model-420")?.[0]).toMatchObject({ provider: { id: "stealth" } });
 		expect(result.get("test/model-449")?.[0]).toMatchObject({ provider: { id: "external-provider" } });
-		expect(result.size).toBe(routeCount);
+		expect(result.has("test/model-447")).toBe(false);
+		expect(result.has("test/model-448")).toBe(false);
+		expect(result.size).toBe(routeCount - 2);
 	});
 
 	it("rebuilds on Worker invocation instead of renewing an inner stale response", async () => {
@@ -395,10 +481,10 @@ describe("stealth provider filters", () => {
 	it("redacts service-role monitor rows before building the public catalogue", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([{
 				model_id: "stealth/preview",
 				model_name: "Preview",
-				provider_api_model_id: "stealth:preview",
+				provider_api_model_id: "stealth:preview", is_stealth: true, execution_regions: ["private-region"],
 				provider_id: "private-provider",
 				api_provider_name: "Private Provider",
 				api_model_id: "stealth/preview",
@@ -419,6 +505,7 @@ describe("stealth provider filters", () => {
 		expect(serialized).toContain('"id":"stealth"');
 		expect(serialized).toContain('"name":"Stealth"');
 		expect(serialized).not.toContain("private-provider");
+		expect(serialized).not.toContain("private-region");
 		expect(serialized).not.toContain("secret-upstream-model");
 		expect(serialized).not.toContain("Private Provider");
 	});
@@ -545,7 +632,7 @@ describe("public model routes", () => {
 			],
 			facets: { statusCounts: { active: 1, coming_soon: 1, not_active: 1 } },
 		});
-		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_monitor_rows_payload"))).toBe(false);
+		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_read_snapshot"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_models_page_payload"))).toBe(true);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_public_models_page_rows"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_model_catalogue_rows"))).toBe(false);
@@ -634,7 +721,7 @@ describe("public model routes", () => {
 			],
 			facets: { statusCounts: { active: 2 } },
 		});
-		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_monitor_rows_payload"))).toBe(false);
+		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_read_snapshot"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("data_models?"))).toBe(false);
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_public_models_page_payload"))).toBe(true);
 	});
@@ -642,10 +729,10 @@ describe("public model routes", () => {
 	it("serves compact table rows without loading the nested model catalogue", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				const monitorRow = {
 				model_id: "openai/gpt-test", api_model_id: "openai/gpt-test", model_name: "GPT Test",
-				organisation_id: "openai", organisation_name: "OpenAI", provider_id: "openai",
+				organisation_id: "openai", organisation_name: "OpenAI", provider_id: "openai", execution_regions: ["US"],
 				api_provider_name: "OpenAI", capability_id: "responses", capability_status: "active",
 				is_active_gateway: true, input_modalities: ["text"], output_modalities: ["text"],
 				capability_params: { properties: { temperature: { type: "number" } } },
@@ -722,7 +809,7 @@ describe("public model routes", () => {
 	it("keeps free provider offers separate in the compact table projection", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([{
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([{
 				model_id: "poolside/laguna-s-2.1",
 				api_model_id: "poolside/laguna-s-2.1:free",
 				model_name: "Laguna S 2.1",
@@ -771,7 +858,7 @@ describe("public model routes", () => {
 		};
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([
 				{ ...base, model_id: "poolside/laguna-s-2.1:free", api_model_id: "poolside/laguna-s-2.1:free",
 					provider_api_model_id: "poolside:laguna:free", is_free_variant: true, model_license: null },
 				{ ...base, model_id: "poolside/laguna-s-2.1", api_model_id: "poolside/laguna-s-2.1",
@@ -804,7 +891,7 @@ describe("public model routes", () => {
 		};
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) return new Response(JSON.stringify([
+			if (url.includes("get_public_read_snapshot")) return new Response(JSON.stringify([
 				{ ...base, model_id: "alibaba/happyhorse-1.0", api_model_id: "alibaba/happyhorse-1.0",
 					model_name: "HappyHorse 1.0", provider_api_model_id: "venice:happyhorse",
 					capability_id: "video.generate", input_price: null, output_price: null,
@@ -884,7 +971,7 @@ describe("public model routes", () => {
 	it("supports the parallel V2 catalogue and rejects unknown versions", async () => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify([]), { status: 200 });
 			}
 			return new Response(
@@ -919,12 +1006,13 @@ describe("public model routes", () => {
 	it("preserves provider execution regions in gateway monitor rows", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(
 					JSON.stringify([
 						{
 							model_id: "openai/gpt-test",
 							api_model_id: "gpt-test",
+							execution_regions: ["US","eu"],
 							provider_id: "openai",
 							capability_id: "chat/completions",
 							capability_status: "active",
@@ -969,12 +1057,12 @@ describe("public model routes", () => {
 	it("excludes external providers from models-page monitor rows", async () => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
-			if (url.includes("get_public_monitor_rows_payload")) {
+			if (url.includes("get_public_read_snapshot")) {
 				return new Response(JSON.stringify([
 					{
 						model_id: "google/gemini-3.5-flash",
 						api_model_id: "google/gemini-3.5-flash",
-						provider_id: " OpenRouter ",
+						provider_id: " OpenRouter ", provider_status: "external",
 						capability_id: "text.generate",
 						capability_status: "active",
 						is_active_gateway: false,
@@ -1048,6 +1136,23 @@ describe("public model routes", () => {
 		expect(performance.headers.get("cloudflare-cdn-cache-control")).toBe("public, max-age=900, stale-while-revalidate=900, stale-if-error=3600");
 		expect(performance.headers.get("cache-control")).toBe("public, max-age=0");
 		expect(performance.headers.get("cache-tag")).toContain("web-api-model-telemetry-openai2Fgpt-test");
+	});
+
+	it("never scales synced leaderboard percentages, which are stored in points", async () => {
+		const row = (benchmark_id: string, score: number, source_id: string | null) => ({ result_id: `result-${benchmark_id}`, benchmark_id, score: String(score), score_numeric: score, is_self_reported: false, other_info: null, source_link: null, result_rank: 1, benchmark_name: benchmark_id, total_models: 10, ascending_order: true, benchmark_type: "percentage", source_id });
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+			if (String(input).includes("/rpc/get_v2_model_benchmarks")) {
+				return new Response(JSON.stringify([row("arc-a", 0.21, "arc-prize"), row("arc-b", 0.76, "arc-prize"), row("arc-c", 1, "arc-prize"), row("arc-d", 57, "arc-prize"), row("legacy", 0.76, null)]), { status: 200 });
+			}
+			return new Response(JSON.stringify([]), { status: 200 });
+		}));
+
+		const response = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-test/benchmarks", {}, env);
+		const body = await response.json() as { results: Array<{ source_id: string | null }>; highlights: Array<{ benchmarkId: string; score: number; scoreDisplay: string }> };
+		expect(body.results[0].source_id).toBe("arc-prize");
+		expect(Object.fromEntries(body.highlights.map((item) => [item.benchmarkId, [item.score, item.scoreDisplay]]))).toEqual({
+			"arc-a": [0.21, "0.21%"], "arc-b": [0.76, "0.76%"], "arc-c": [1, "1%"], "arc-d": [57, "57%"], legacy: [76, "76%"],
+		});
 	});
 
 	it("keeps the model page healthy when the optional performance rollup fails", async () => {
@@ -1518,9 +1623,6 @@ describe("public model routes", () => {
 		expect(payload.metrics.providerHourly7d).toEqual([
 			expect.objectContaining({ provider: "poolside", requests: 20, cachedInputPct: 80, cacheTelemetryRequests: 19 }),
 		]);
-		expect(payload.metrics.providerHourly7d).toEqual([
-			expect.objectContaining({ provider: "poolside", requests: 20 }),
-		]);
 		expect(payload.metrics.providerPercentileDaily7d).toHaveLength(5);
 		expect(payload.metrics.providerPercentileDaily7d).toContainEqual(
 			expect.objectContaining({
@@ -1650,6 +1752,49 @@ describe("public model routes", () => {
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_availability"))).toBe(true);
 	});
 
+	it("includes default and standard gateway routes without promoting batch-only offers", async () => {
+		const tiers: unknown[] = [];
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			tiers.push(JSON.parse(String(init?.body)).p_service_tier);
+			return Response.json(["standard", "default", "batch"].map((id) => ({
+				provider: { api_provider_id: id, status: "active" },
+				provider_models: [{
+					id, api_provider_id: id, model_id: "thenlper/gte-base", endpoint: "text.embed",
+					service_tier: id, is_active_gateway: true,
+				}],
+			})));
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/models/thenlper%2Fgte-base/gateway-metadata-source", {}, env);
+		expect(tiers).toEqual([null]);
+		await expect(response.json()).resolves.toMatchObject({
+			source: { providerModels: [{ provider_id: "standard" }, { provider_id: "default" }] },
+		});
+	});
+
+	it.each([
+		["standard", false], ["default", false], ["standard", true], ["default", true],
+	] as const)("keeps the active %s route and parameters (stealth group %s)", async (activeTier, stealth) => {
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const tier = JSON.parse(String(init?.body)).p_service_tier;
+			if (stealth && tier === null) return Response.json([{ provider: { api_provider_id: "stealth" }, provider_models: [] }]);
+			const tiers = tier === null ? ["default", "standard"] : [tier];
+			return Response.json([{
+				provider: { api_provider_id: "test", status: "active" },
+				provider_models: tiers.map((name) => ({
+					id: "test:lab/model", api_provider_id: "test", model_id: "lab/model", endpoint: "text.embed",
+					service_tier: name, is_active_gateway: name === activeTier, execution_region: name === activeTier ? "us" : null,
+					params: name === activeTier ? { input: true } : {},
+				})),
+			}]);
+		}));
+		const response = await app.request("https://phaseo.app/api/_web/models/lab%2Fmodel/gateway-metadata-source", {}, env);
+		await expect(response.json()).resolves.toMatchObject({
+			source: { providerModels: [{ is_active_gateway: true }], caps: [{ params: { input: true } }] },
+		});
+	});
+
 	it("preserves each service tier availability without dropping alternate pricing plans", async () => {
 		const fetchMock = vi.fn(async (
 			input: RequestInfo | URL,
@@ -1710,6 +1855,135 @@ describe("public model routes", () => {
 		);
 		expect(pricingCalls.map((call) => JSON.parse(String(call[1]?.body)).p_service_tier))
 			.toEqual([null]);
+	});
+
+	it("adds background windows to the provider table, never to headline prices", async () => {
+		const windows = {
+			status: "official",
+			source_url: "https://developers.openai.com/api/docs/pricing",
+			checked_at: "2026-12-10",
+			windows: [{ window: "2h", standard_multiplier: 0.7 }, { window: "8h", standard_multiplier: 0.6 }],
+		};
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/rpc/get_v2_model_pricing")) {
+				return Response.json([{
+					provider: { api_provider_id: "openai", status: "active" },
+					provider_models: [
+						{ id: "openai:openai/gpt-6.2-sol", api_provider_id: "openai", model_id: "openai/gpt-6.2-sol", endpoint: "text.generate", service_tier: "standard", is_active_gateway: true },
+						{ id: "openai:openai/gpt-6.2-pro", api_provider_id: "openai", model_id: "openai/gpt-6.2-pro", endpoint: "text.generate", service_tier: "standard", is_active_gateway: true },
+					],
+					pricing_rules: [
+						{ id: "sol-input", model_key: "openai:openai/gpt-6.2-sol:text.generate", pricing_plan: "standard", meter: "input_text_tokens", price_per_unit: 2, unit_size: 1_000_000 },
+						{ id: "pro-input", model_key: "openai:openai/gpt-6.2-pro:text.generate", pricing_plan: "standard", meter: "input_text_tokens", price_per_unit: 20, unit_size: 1_000_000 },
+					],
+				}]);
+			}
+			if (url.includes("/v2_model_provider_routes")) {
+				expect(url).toContain("is_stealth=eq.false");
+				return Response.json([
+					{ provider_model_id: "openai:openai/gpt-6.2-sol", windows },
+					{ provider_model_id: "openai:openai/gpt-6.2-pro", windows: { status: "official", windows: [{ window: "2h", standard_multiplier: 1.5 }] } },
+				]);
+			}
+			return Response.json([]);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+
+		const table = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-sol/pricing?include_external=true", {}, env);
+		expect(table.status).toBe(200);
+		const body = await table.json() as { providers: Array<{ provider_models: Array<Record<string, unknown>>; pricing_rules: Array<Record<string, unknown>> }> };
+		expect(body.providers[0]?.provider_models[0]?.background_completion_windows).toEqual(windows);
+		// Malformed metadata is ignored.
+		expect(body.providers[0]?.provider_models[1]).not.toHaveProperty("background_completion_windows");
+		// No pricing rule is added: the web derives the window prices from Standard.
+		expect(body.providers[0]?.pricing_rules.map((rule) => rule.id)).toEqual(["sol-input", "pro-input"]);
+
+		const source = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-sol/pricing?shape=source", {}, env);
+		expect(JSON.stringify(await source.json())).not.toContain("background_completion_windows");
+	});
+
+	it("returns prices without windows when the window lookup is slow", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes("/rpc/get_v2_model_pricing")) {
+					return Response.json([{
+						provider: { api_provider_id: "openai", status: "active" },
+						provider_models: [{ id: "openai:openai/gpt-6.2-astra", api_provider_id: "openai", model_id: "openai/gpt-6.2-astra", endpoint: "text.generate", service_tier: "standard", is_active_gateway: true }],
+						pricing_rules: [{ id: "astra-input", model_key: "openai:openai/gpt-6.2-astra:text.generate", pricing_plan: "standard", meter: "input_text_tokens", price_per_unit: 8, unit_size: 1_000_000 }],
+					}]);
+				}
+				// The route metadata read never answers.
+				if (url.includes("/v2_model_provider_routes")) return new Promise<Response>(() => {});
+				return Response.json([]);
+			}));
+
+			const pending = app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-6.2-astra/pricing", {}, env);
+			await vi.advanceTimersByTimeAsync(BACKGROUND_WINDOWS_TIMEOUT_MS);
+			const response = await pending;
+			expect(response.status).toBe(200);
+			const body = await response.json() as { providers: Array<{ provider_models: Array<Record<string, unknown>>; pricing_rules: Array<Record<string, unknown>> }> };
+			expect(body.providers[0]?.pricing_rules.map((rule) => rule.id)).toEqual(["astra-input"]);
+			expect(body.providers[0]?.provider_models[0]).not.toHaveProperty("background_completion_windows");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("lists external providers only for the provider table, never for headline prices", async () => {
+		const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (!String(input).includes("/rpc/get_v2_model_pricing")) return Response.json([]);
+			const includeExternal = JSON.parse(String(init?.body)).p_include_external === true;
+			return Response.json([
+				{ provider: { api_provider_id: "z-ai", status: "active" }, provider_models: [{ is_active_gateway: true }], pricing_rules: [{ id: "z-ai-input" }] },
+				...(includeExternal
+					? [{ provider: { api_provider_id: "zenmux", status: "external" }, provider_models: [{ is_active_gateway: false }], pricing_rules: [{ id: "zenmux-input" }] }]
+					: []),
+			]);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		const load = async (query: string) => {
+			const response = await app.request(`https://phaseo.app/api/_web/models/z-ai%2Fglm-5.4-ext/pricing${query}`, {}, env);
+			expect(response.status).toBe(200);
+			return response.json() as Promise<{ providers?: Array<{ provider: { api_provider_id: string; status: string } }>; pricing_rules?: Array<{ id: string }> }>;
+		};
+
+		const table = await load("?include_external=true");
+		expect(table.providers?.map((row) => [row.provider.api_provider_id, row.provider.status])).toEqual([
+			["z-ai", "active"],
+			["zenmux", "external"],
+		]);
+		expect((await load("")).providers?.map((row) => row.provider.api_provider_id)).toEqual(["z-ai"]);
+		expect((await load("?shape=source&include_external=true")).pricing_rules?.map((rule) => rule.id)).toEqual(["z-ai-input"]);
+	});
+
+	it("shows an external listing as available there, without its data policy or regions", async () => {
+		const policy = {
+			data_policy_tier: "trains", prompt_training_policy: "may_train", zero_data_retention: false,
+			residency_mode: "global", default_execution_regions: ["us"], privacy_policy_url: "https://example.com/privacy",
+		};
+		const route = { is_active_gateway: false, data_policy: { training: "may_train" }, execution_region: "us", data_region: "us", provider_model_slug: "m" };
+		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("/rpc/get_v2_model_pricing")
+			? Response.json([
+				{ provider: { api_provider_id: "z-ai", status: "active", ...policy }, provider_models: [{ ...route, is_active_gateway: true }], pricing_rules: [] },
+				{ provider: { api_provider_id: "zenmux", api_provider_name: "ZenMux", link: "https://zenmux.ai", status: "external", ...policy }, provider_models: [route], pricing_rules: [{ id: "zenmux-input" }] },
+				{ provider: { api_provider_id: "routed", status: "external", ...policy }, provider_models: [{ ...route, is_active_gateway: true }], pricing_rules: [] },
+			])
+			: Response.json([])));
+
+		const response = await app.request("https://phaseo.app/api/_web/models/z-ai%2Fglm-5.4-policy/pricing?include_external=true", {}, env);
+		const { providers } = await response.json() as { providers: Array<{ provider: Record<string, unknown>; provider_models: Array<Record<string, unknown>>; pricing_rules: unknown[] }> };
+		const [firstParty, listing, routed] = providers;
+
+		expect(listing.provider).toEqual({ api_provider_id: "zenmux", api_provider_name: "ZenMux", link: "https://zenmux.ai", status: "external" });
+		expect(listing.provider_models).toEqual([{ is_active_gateway: false, provider_model_slug: "m" }]);
+		expect(listing.pricing_rules).toEqual([{ id: "zenmux-input" }]);
+		// Phaseo routes to these, so their policy still describes where requests go.
+		expect(firstParty.provider).toMatchObject(policy);
+		expect(routed.provider).toMatchObject(policy);
+		expect(routed.provider_models[0]).toMatchObject({ data_policy: { training: "may_train" }, execution_region: "us" });
 	});
 
 	it("includes stored parameters and training tokens for a limited-access model", async () => {
@@ -1817,18 +2091,47 @@ describe("public model routes", () => {
 		});
 	});
 
-	it("uses a targeted model lookup without calling the wide overview RPC", async () => {
+	it.each(["/rpc/v2_model_has_routable_route", "/v2_model_provider_routes?"])(
+		"returns 503 for model and header when %s fails",
+		async (failedLookup) => {
+			vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes(failedLookup)) return Response.json({ message: "statement timeout" }, { status: 500 });
+				if (url.includes("/v2_models?")) return Response.json([{
+					model_slug: "lab/test", lab_slug: "lab", catalogue_status: "available",
+				}]);
+				if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(false);
+				return Response.json([]);
+			}));
+			for (const suffix of ["", "/header"]) {
+				const response = await app.request("https://phaseo.app/api/_web/models/lab%2Ftest" + suffix, {}, env);
+				expect(response.status).toBe(503);
+				expect(response.headers.get("cloudflare-cdn-cache-control")).toBeNull();
+			}
+		},
+	);
+
+	it.each([
+		[false, true, "coming_soon", "Available"],
+		[true, false, "active", "Retired"],
+		[false, false, "not_active", "Retired"],
+		[true, false, "active", "Deprecated"],
+		[true, true, "active", "Available"],
+		[false, false, "not_active", "Available"],
+	] as const)("reports live %s, planned %s as %s for %s models", async (live, planned, expected, lifecycle) => {
 		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
+			if (url.includes("/rpc/v2_model_has_routable_route")) return Response.json(live);
+			if (url.includes("/v2_model_provider_routes?")) return Response.json(planned ? [{ provider_model_id: "p:test" }] : []);
 			if (url.includes("/v2_models?")) return new Response(JSON.stringify([{
 				model_slug: "openai/gpt-test",
 				name: "GPT Test",
 				description: "A test model",
 				lab_slug: "openai",
 				status: "active",
-				catalogue_status: "active",
+				catalogue_status: lifecycle.toLowerCase(),
 				released_at: "2026-07-01T00:00:00Z",
-				announced_at: null,
+				announced_at: "2026-06-01T00:00:00Z",
 				input_modalities: ["text"],
 				output_modalities: ["text"],
 				metadata: { limits: { context: 128000 } },
@@ -1849,11 +2152,19 @@ describe("public model routes", () => {
 		await expect(response.json()).resolves.toMatchObject({
 			model: {
 				model_id: "openai/gpt-test",
+				status: lifecycle,
+				gateway_status: expected,
+				announcement_date: "2026-06-01T00:00:00Z",
+				release_date: "2026-07-01T00:00:00Z",
 				name: "GPT Test",
 				description: "A test model",
 				organisation: { name: "OpenAI" },
 				model_details: [{ detail_name: "input_context_length", detail_value: 128000 }],
 			},
+		});
+		const header = await app.request("https://phaseo.app/api/_web/models/openai%2Fgpt-test/header", {}, env);
+		await expect(header.json()).resolves.toMatchObject({
+			header: { status: lifecycle, gateway_status: expected },
 		});
 		expect(fetchMock.mock.calls.some(([input]) => String(input).includes("get_v2_model_overview"))).toBe(false);
 	});
@@ -1984,23 +2295,31 @@ describe("public model routes", () => {
 		]);
 	});
 
-	it("resolves aliases to a validated public model notice", async () => {
+	it.each(["visible", "hidden", "disabled"])("prefers the alias target when its model is %s for notices", async (visibility) => {
 		vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
-			const url = String(input);
-			if (url.includes("v2_model_aliases")) {
-				return new Response(JSON.stringify([{
-					model_slug: "openai/gpt-test",
-				}]), { status: 200 });
+			const { pathname, searchParams } = new URL(String(input));
+			const target = "openai/gpt-test";
+			if (pathname.endsWith("/v2_model_aliases")) {
+				return Response.json([{ model_slug: target }]);
 			}
-			if (url.includes("v2_model_page_notices")) {
-				return new Response(JSON.stringify([{
-					api_model_id: "openai/gpt-test",
+			if (pathname.endsWith("/v2_model_provider_routes")) {
+				return Response.json([{ model_slug: "provider-match" }]);
+			}
+			const isTarget = searchParams.get("model_slug") === `eq.${target}`;
+			const excluded = (prefix: string) =>
+				(visibility === "hidden" && searchParams.get(`${prefix}hidden`) === "eq.false")
+				|| (visibility === "disabled" && searchParams.get(`${prefix}status`) === "neq.disabled");
+			if (pathname.endsWith("/v2_model_page_notices")) {
+				if (!isTarget) return Response.json([]);
+				if (searchParams.get("select")?.includes("model:v2_models!inner(") && excluded("model.")) return Response.json([]);
+				return Response.json([{
 					tone: "warning",
 					markdown: "This model is changing.",
-				}]), { status: 200 });
+				}]);
 			}
-			if (url.includes("v2_models")) {
-				return new Response(JSON.stringify([{ model_slug: "openai/gpt-test" }]), { status: 200 });
+			if (pathname.endsWith("/v2_models")) {
+				if (isTarget && excluded("")) return Response.json([]);
+				return Response.json([{ model_slug: isTarget ? target : "gpt-test-alias" }]);
 			}
 			return new Response(JSON.stringify([]), { status: 200 });
 		}));
@@ -2017,12 +2336,13 @@ describe("public model routes", () => {
 		);
 		expect(response.headers.get("cache-tag")).toContain("web-api-model-notices");
 		await expect(response.json()).resolves.toEqual({
-			notice: {
+			notice: visibility === "visible" ? {
 				apiModelId: "openai/gpt-test",
 				tone: "warning",
 				markdown: "This model is changing.",
-			},
+			} : null,
 		});
+		expect(fetch).toHaveBeenCalledTimes(5);
 	});
 
 	it("computes realtime model medians across aliases with a short cache", async () => {

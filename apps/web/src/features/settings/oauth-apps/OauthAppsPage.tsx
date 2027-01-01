@@ -11,6 +11,7 @@ import {
 	EmptyTitle,
 } from "@/components/ui/empty";
 import { UserRoundX } from "lucide-react";
+import { Callout } from "@/components/ui/callout";
 import SettingsSectionFallback from "@/components/(gateway)/settings/SettingsSectionFallback";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
 import OAuthAppsContent from "./OAuthAppsContent";
@@ -65,39 +66,36 @@ export default function OAuthAppsPage() {
 
 	return (
 		<div className="min-w-0 space-y-8">
-			<div className="rounded-lg border border-yellow-200 bg-yellow-50 dark:border-yellow-900 dark:bg-yellow-950 p-4">
-				<div className="flex items-start gap-3">
-					<div className="flex-shrink-0">
-						<span className="inline-flex items-center rounded-md bg-yellow-100 dark:bg-yellow-900 px-2 py-1 text-xs font-medium text-yellow-800 dark:text-yellow-200">
+			<Callout
+				tone="warning"
+				title={
+					<span className="inline-flex flex-wrap items-center gap-2">
+						<span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
 							{t("alphaLabel")}
 						</span>
-					</div>
-					<div className="flex-1">
-						<h3 className="text-sm font-semibold text-yellow-900 dark:text-yellow-100">
-							{t("alphaTitle")}
-						</h3>
-						<p className="text-sm text-yellow-800 dark:text-yellow-200 mt-1">
-							{t.rich("alphaNotice", {
-								issueLink: (chunks) => (
-									<a
-										href="https://github.com/phaseoteam/Phaseo/issues/new/choose"
-										target="_blank"
-										rel="noopener noreferrer"
-										className="underline hover:no-underline"
-									>
-										{chunks}
-									</a>
-								),
-							})}
-						</p>
-						<ul className="text-xs text-yellow-700 dark:text-yellow-300 mt-2 space-y-1 list-disc list-inside">
-							<li>{t("warningProduction")}</li>
-							<li>{t("warningChanges")}</li>
-							<li>{t("warningCritical")}</li>
-						</ul>
-					</div>
+						{t("alphaTitle")}
+					</span>
+				}
+			>
+				<div>
+					{t.rich("alphaNotice", {
+						issueLink: (chunks) => (
+							<a
+								href="https://github.com/phaseoteam/Phaseo/issues/new/choose"
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{chunks}
+							</a>
+						),
+					})}
 				</div>
-			</div>
+				<ul className="mt-2 list-inside list-disc space-y-1 text-xs">
+					<li>{t("warningProduction")}</li>
+					<li>{t("warningChanges")}</li>
+					<li>{t("warningCritical")}</li>
+				</ul>
+			</Callout>
 
 			<Suspense fallback={<SettingsSectionFallback />}>
 				<OAuthAppsContent />

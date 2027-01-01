@@ -8,9 +8,13 @@ import type { Env } from "@/runtime/types";
 import { makeEndpointHandler } from "@pipeline/index";
 import { ResponsesSchema } from "@core/schemas";
 import { withRuntime } from "../../utils";
+import { cancelBackgroundResponseHandler, getBackgroundResponseHandler } from "./responses.background";
 
 const responsesHandler = makeEndpointHandler({ endpoint: "responses", schema: ResponsesSchema });
 
 export const responsesRoutes = new Hono<Env>();
 
 responsesRoutes.post("/", withRuntime(responsesHandler));
+// Background responses (background: true): retrieve and cancel by the gateway ID.
+responsesRoutes.get("/:responseId", withRuntime(getBackgroundResponseHandler));
+responsesRoutes.post("/:responseId/cancel", withRuntime(cancelBackgroundResponseHandler));

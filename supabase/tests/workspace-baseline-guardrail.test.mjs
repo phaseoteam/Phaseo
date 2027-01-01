@@ -23,13 +23,20 @@ assert(migrationName > levelsName, 'phase B runs after phase A');
 const levelsMigration = await read(`../migrations/${levelsName}`);
 const migration = await read(`../migrations/${migrationName}`);
 const manifest = JSON.parse(await read('../schemas/.pgdelta-export.json'));
+// A later migration may redefine these objects (for example to add a privacy column). The schema file
+// must then match the newest migration that defines it, which is the one replay ends with.
+const laterMigrations = await Promise.all(migrations.filter((name) => name.endsWith('.sql') && name >= migrationName).sort()
+  .map(async (name) => ({ name, text: normalize(await read(`../migrations/${name}`)) })));
+const newestDefining = (needle) => laterMigrations.filter((entry) => entry.text.includes(needle)).at(-1) ?? { name: migrationName, text: normalize(migration) };
 for (const file of [
   'private/functions/protect_workspace_baseline_guardrail.sql',
   'private/functions/ensure_workspace_baseline_guardrail.sql',
   'private/functions/sync_workspace_baseline_guardrail.sql',
   'public/functions/save_workspace_baseline_guardrail.sql',
 ]) {
-  assert(normalize(migration).includes(normalize(await read(`../schemas/${file}`))), `${file} is in ${migrationName}`);
+  const definition = normalize(await read(`../schemas/${file}`));
+  const defining = newestDefining(definition.split('\n')[0]);
+  assert(defining.text.includes(definition), `${file} is in ${defining.name}`);
   for (const list of ['loadOrder', 'files']) assert(manifest[list].includes(file), `${file} is in the manifest's ${list}`);
 }
 const resolveFile = normalize(await read('../schemas/public/functions/resolve_key_guardrails.sql'));
@@ -48,7 +55,11 @@ for (const [file, name] of [
   ['public/tables/workspace_guardrails.sql', 'sync_workspace_baseline_guardrail'],
   ['public/tables/workspace_guardrail_assignments.sql', 'protect_workspace_baseline_guardrail'],
   ['public/tables/workspace_settings.sql', 'sync_workspace_baseline_guardrail'],
-]) assert(normalize(migration).includes(await triggerIn(file, name)), `${file} trigger ${name} is in ${migrationName}`);
+]) {
+  const trigger = await triggerIn(file, name);
+  const defining = newestDefining(trigger.split('\n')[0] + '\n' + trigger.split('\n')[1].split(' OF ')[0]);
+  assert(defining.text.includes(trigger), `${file} trigger ${name} is in ${defining.name}`);
+}
 const guardrailsTable = normalize(await read('../schemas/public/tables/workspace_guardrails.sql'));
 assert(guardrailsTable.includes('"is_workspace_baseline"                   boolean                  NOT NULL DEFAULT false,'), 'the table file declares the flag');
 for (const needle of ['workspace_guardrails_baseline_kind_check', 'CREATE UNIQUE INDEX workspace_guardrails_one_baseline_idx']) {

@@ -1,11 +1,40 @@
-import { fetchSubscriptionCatalogue } from "@/models/subscriptions";
+import { fetchRelatedPlans, sharedSubscriptionCatalogue } from "@/models/subscriptions";
+import { profileLinks, publicClaims, reportedDatacenters, publicPrivacyEvidence } from "./provider-trust";
 import { Hono } from "hono";
 import { PUBLIC_LIVE_DATA_CACHE } from "@/cache/publicLiveData";
+import { sharedPayload } from "@/cache/sharedPayload";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { withPublicCache, type PublicCachePolicy } from "@/http/cache";
 import { fetchModelsPageCatalogue } from "@/models/page-catalogue";
 import { AA_METRICS, ARTIFICIAL_ANALYSIS_ID, artificialAnalysisCatalogue, fetchArtificialAnalysisCoverage } from "@/benchmarks/artificial-analysis-catalogue";
+import { mapDirectoryRows } from "@/benchmarks/reader";
+
+/** Result columns the benchmark page reads; scraped results carry effort, harness, interval, cost and timing. */
+const BENCHMARK_RESULT_COLUMNS = "result_id,model_slug,score,score_numeric,is_self_reported,other_info,source_link,created_at,updated_at,rank,variant,result_key,source_id,source_model_label,effort,harness,config,ci_low,ci_high,cost_usd,duration_seconds,output_tokens,observed_on";
+
+/** Statuses that keep a model off public pages; mirrors catalog_model_is_public in the database. */
+const NON_PUBLIC_MODEL_STATUSES = new Set(["disabled", "not_ready", "coming_soon", "testing", "draft", "pending"]);
+
+/**
+ * Whether a model may appear on public pages: not hidden, not in a pre-release status, released, and not
+ * served through a stealth route. The service-role client bypasses row security, so readers apply it here.
+ */
+function isPublicCatalogueModel(model: { hidden?: boolean | null; status?: string | null; released_at?: string | null }, stealth: boolean, now = Date.now()): boolean {
+	if (model.hidden !== false || stealth) return false;
+	if (model.status && NON_PUBLIC_MODEL_STATUSES.has(model.status)) return false;
+	if (model.released_at) {
+		const released = new Date(model.released_at).getTime();
+		if (Number.isFinite(released) && released > now) return false;
+	}
+	return true;
+}
+
+function finiteOrNull(value: unknown): number | null {
+	if (value == null || value === "") return null;
+	const parsed = typeof value === "number" ? value : Number(value);
+	return Number.isFinite(parsed) ? parsed : null;
+}
 
 const REFERENCE_CACHE: PublicCachePolicy = {
 	edgeTtlSeconds: 24 * 60 * 60,
@@ -16,6 +45,14 @@ const REFERENCE_CACHE: PublicCachePolicy = {
 function policy(tag: string): PublicCachePolicy {
 	return { ...REFERENCE_CACHE, cacheTags: [...(REFERENCE_CACHE.cacheTags ?? []), tag] };
 }
+
+/**
+ * Benchmark pages are crawled ~16k times a day across ~2,000 benchmarks, and each page reads
+ * ~120 kB of results plus its models. One shared copy per benchmark, well inside the page's own
+ * edge lifetime (24 h; 15 minutes for Artificial Analysis).
+ */
+const BENCHMARK_PAGE_SHARE_TTL_SECONDS = 6 * 60 * 60;
+const ARTIFICIAL_ANALYSIS_PAGE_SHARE_TTL_SECONDS = 15 * 60;
 
 export const publicReferenceDataRouter = new Hono<{ Bindings: Env }>();
 
@@ -191,6 +228,21 @@ publicReferenceDataRouter.get("/benchmarks", async (c) => {
 	}
 });
 
+/** Every benchmark with public results, aggregated in the database for the benchmarks index. */
+publicReferenceDataRouter.get("/benchmark-directory", async (c) => {
+	try {
+		// A single ordered JSON array avoids repeating the aggregate for each PostgREST page.
+		const { data, error } = await getDataClient(c.env).rpc("get_public_read_snapshot", { p_kind: "benchmarks" });
+		if (error) throw error;
+		if (!Array.isArray(data)) throw new Error("Invalid benchmark directory snapshot");
+		const benchmarks = mapDirectoryRows(data);
+		return withPublicCache(c.json({ benchmarks }), { ...policy("web-api-benchmarks"), ...PUBLIC_LIVE_DATA_CACHE });
+	} catch (error) {
+		console.error("[web-api/reference] benchmark directory failed", error);
+		return c.json({ error: "benchmark_directory_unavailable" }, 503);
+	}
+});
+
 publicReferenceDataRouter.get("/benchmarks/:benchmarkId", async (c) => {
 	const benchmarkId = c.req.param("benchmarkId");
 	try {
@@ -221,39 +273,68 @@ publicReferenceDataRouter.get("/benchmarks/:benchmarkId", async (c) => {
 				// One MVCC snapshot for all four measures. Nested rows avoid a combined
 				// PostgREST row cap truncating a later metric in the comparison.
 				const { data, error } = await client.from("v2_benchmarks")
-					.select("benchmark_id,results:v2_benchmark_results(result_id,model_slug,score,is_self_reported,other_info,source_link,created_at,updated_at,rank,variant,result_key)")
+					.select(`benchmark_id,results:v2_benchmark_results(${BENCHMARK_RESULT_COLUMNS})`)
 					.in("benchmark_id", comparisonMetrics.map((metric) => metric.id))
 					.or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`, { referencedTable: "results" });
 				return { error, data: (data ?? []).flatMap((row) => row.results.map((result) => ({ ...result, benchmark_id: row.benchmark_id }))) };
 			}
 			return client.from("v2_benchmark_results")
-				.select("benchmark_id,result_id,model_slug,score,is_self_reported,other_info,source_link,created_at,updated_at,rank,variant,result_key")
+				.select(`benchmark_id,${BENCHMARK_RESULT_COLUMNS}`)
 				.or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`)
 				.eq("benchmark_id", resolvedId)
 				.order("rank", { ascending: true, nullsFirst: false });
 		};
-		const [benchmarkResult, resultsResult] = await Promise.all([
-			client.from("v2_benchmarks")
-				.select("benchmark_id,name,category,ascending_order,total_models,link,benchmark_type")
-				.eq("benchmark_id", resolvedId)
-				.maybeSingle(),
-			fetchResults(),
+		const page = await sharedPayload(`benchmark-page/v1/${encodeURIComponent(resolvedId)}/${(comparisonMetrics ?? []).map((metric) => encodeURIComponent(metric.id)).join(",")}`,
+			comparisonMetrics ? ARTIFICIAL_ANALYSIS_PAGE_SHARE_TTL_SECONDS : BENCHMARK_PAGE_SHARE_TTL_SECONDS, async () => {
+			const [benchmarkResult, resultsResult] = await Promise.all([
+				client.from("v2_benchmarks")
+					.select("benchmark_id,name,category,ascending_order,total_models,link,benchmark_type,source_id,description,unit")
+					.eq("benchmark_id", resolvedId)
+					.maybeSingle(),
+				fetchResults(),
+			]);
+			if (benchmarkResult.error) throw benchmarkResult.error;
+			if (resultsResult.error) throw resultsResult.error;
+			const data = benchmarkResult.data;
+			if (!data) return null;
+			const sourceIds = [...new Set([data.source_id, ...(resultsResult.data ?? []).map((row) => row.source_id)].filter((id): id is string => typeof id === "string" && id.length > 0))];
+			const sourcesResult = sourceIds.length > 0
+				? await client.from("v2_benchmark_sources").select("source_id,name,publisher,url,attribution,last_success_at").in("source_id", sourceIds)
+				: { data: [], error: null };
+			if (sourcesResult.error) throw sourcesResult.error;
+			return { benchmark: data, results: resultsResult.data ?? [], sources: sourcesResult.data ?? [] };
+		});
+		if (!page) return notFound(c, "benchmark");
+		const data = page.benchmark;
+		const resultsResult = { data: page.results };
+		const sourcesResult = { data: page.sources };
+		// Which models may be shown (hidden, stealth) is always read live, never from the shared copy.
+		const modelSlugs = [...new Set(resultsResult.data.map((row) => row.model_slug).filter(Boolean))];
+		const [modelsResult, stealthResult] = await Promise.all([
+			modelSlugs.length > 0
+				? client.from("v2_models")
+					.select("model_slug,name,released_at,announced_at,lab_slug,hidden,status,lab:v2_labs!v2_models_lab_slug_fkey(lab_slug,name,metadata)")
+					.in("model_slug", modelSlugs)
+				: Promise.resolve({ data: [], error: null }),
+			modelSlugs.length > 0
+				? client.from("v2_model_provider_routes").select("model_slug").eq("is_stealth", true).in("model_slug", modelSlugs)
+				: Promise.resolve({ data: [], error: null }),
 		]);
-		if (benchmarkResult.error) throw benchmarkResult.error;
-		if (resultsResult.error) throw resultsResult.error;
-		const data = benchmarkResult.data;
-		if (!data) return notFound(c, "benchmark");
-		const modelSlugs = [...new Set((resultsResult.data ?? []).map((row) => row.model_slug).filter(Boolean))];
-		const modelsResult = modelSlugs.length > 0
-			? await client.from("v2_models")
-				.select("model_slug,name,released_at,announced_at,lab_slug,hidden,lab:v2_labs!v2_models_lab_slug_fkey(lab_slug,name,metadata)")
-				.in("model_slug", modelSlugs)
-			: { data: [], error: null };
 		if (modelsResult.error) throw modelsResult.error;
+		if (stealthResult.error) throw stealthResult.error;
+		const stealthSlugs = new Set(((stealthResult.data ?? []) as Array<{ model_slug: string }>).map((route) => route.model_slug));
+		const sources = ((sourcesResult.data ?? []) as Array<Record<string, unknown>>).map((source) => ({
+			id: String(source.source_id),
+			name: String(source.name ?? source.source_id),
+			publisher: typeof source.publisher === "string" ? source.publisher : null,
+			url: typeof source.url === "string" ? source.url : null,
+			attribution: typeof source.attribution === "string" ? source.attribution : null,
+			last_success_at: typeof source.last_success_at === "string" ? source.last_success_at : null,
+		}));
 		const modelsBySlug = new Map((modelsResult.data ?? []).map((model) => [model.model_slug, model]));
 		const results = (resultsResult.data ?? []).flatMap((result) => {
 			const model = modelsBySlug.get(result.model_slug);
-			if (!model || model.hidden) return [];
+			if (!model || !isPublicCatalogueModel(model, stealthSlugs.has(model.model_slug))) return [];
 			const labRow = Array.isArray(model.lab) ? model.lab[0] : model.lab;
 			const organisation = labRow ? labOrganisation(labRow) : null;
 			return [{
@@ -269,6 +350,18 @@ publicReferenceDataRouter.get("/benchmarks/:benchmarkId", async (c) => {
 				created_at: result.created_at ?? null,
 				updated_at: result.updated_at ?? null,
 				rank: result.rank ?? null,
+				score_numeric: finiteOrNull(result.score_numeric),
+				source_id: result.source_id ?? null,
+				source_model_label: result.source_model_label ?? null,
+				effort: result.effort ?? null,
+				harness: result.harness ?? null,
+				config: result.config ?? null,
+				ci_low: finiteOrNull(result.ci_low),
+				ci_high: finiteOrNull(result.ci_high),
+				cost_usd: finiteOrNull(result.cost_usd),
+				duration_seconds: finiteOrNull(result.duration_seconds),
+				output_tokens: finiteOrNull(result.output_tokens),
+				observed_on: result.observed_on ?? null,
 				model: {
 					model_id: model.model_slug,
 					name: model.name ?? null,
@@ -295,6 +388,10 @@ publicReferenceDataRouter.get("/benchmarks/:benchmarkId", async (c) => {
 				total_models: data.total_models ?? null,
 				link: data.link ?? null,
 				type: data.benchmark_type ?? null,
+				source_id: data.source_id ?? null,
+				description: data.description ?? null,
+				unit: data.unit ?? null,
+				sources,
 				results: results.filter((result) => result.benchmark_id === resolvedId),
 			},
 		}), benchmarkId === ARTIFICIAL_ANALYSIS_ID
@@ -315,7 +412,7 @@ publicReferenceDataRouter.get("/api-providers/:providerId/header", async (c) => 
 	if (["inception", "inceptron", "nextbit"].includes(providerId.toLowerCase())) return notFound(c, "api_provider");
 	try {
 		const { data, error } = await getDataClient(c.env).from("v2_providers")
-			.select("provider_slug,name,country_code,subdivision_code,status,metadata")
+			.select("provider_slug,name,country_code,subdivision_code,status,metadata,default_execution_regions,default_data_regions,data_policy_tier,prompt_training_policy,data_retention_days,zero_data_retention")
 			.eq("provider_slug", providerId).maybeSingle();
 		if (error) throw error;
 		if (!data) return notFound(c, "api_provider");
@@ -324,6 +421,20 @@ publicReferenceDataRouter.get("/api-providers/:providerId/header", async (c) => 
 			? retirement.successor_provider_slug : null;
 		return withPublicCache(c.json({ provider: {
 			api_provider_id: data.provider_slug,
+			coming_soon: data.status === "not_ready" && data.metadata?.directory_listing === true,
+			links: profileLinks(data.metadata ?? {}),
+			privacy_evidence: publicPrivacyEvidence(data.metadata?.privacy_evidence),
+			data_policy_tier: data.data_policy_tier ?? null,
+			reported_datacenters: reportedDatacenters(data.metadata?.verified_datacenters),
+			default_execution_regions: data.default_execution_regions ?? [],
+			default_data_regions: data.default_data_regions ?? [],
+			prompt_training_policy: data.prompt_training_policy ?? null,
+			data_retention_days: data.data_retention_days ?? null,
+			zero_data_retention: data.status === "not_ready" && !data.zero_data_retention ? null : data.zero_data_retention ?? null,
+			formats: Array.isArray(data.metadata?.api_formats)
+				? [...new Set(data.metadata.api_formats.filter((value: unknown) => typeof value === "string" && /^[a-z0-9._-]{1,80}$/i.test(value)))]
+				: [],
+			claims: publicClaims(data.metadata?.trust_claims),
 			api_provider_name: data.name,
 			country_code: data.country_code,
 			subdivision_code: data.subdivision_code,
@@ -425,7 +536,7 @@ publicReferenceDataRouter.get("/families/:familyId", async (c) => {
 
 publicReferenceDataRouter.get("/subscription-plans", async (c) => {
 	try {
-		const subscriptionPlans = await fetchSubscriptionCatalogue(getDataClient(c.env));
+		const subscriptionPlans = await sharedSubscriptionCatalogue(c.env);
 		return withPublicCache(c.json({ subscription_plans: subscriptionPlans }), policy("web-api-subscription-plans"));
 	} catch (error) {
 		console.error("[web-api/reference] subscription plans failed", error);
@@ -436,9 +547,11 @@ publicReferenceDataRouter.get("/subscription-plans", async (c) => {
 publicReferenceDataRouter.get("/subscription-plans/:planId", async (c) => {
 	const planId = c.req.param("planId");
 	try {
-		const [plan] = await fetchSubscriptionCatalogue(getDataClient(c.env), planId);
+		const client = getDataClient(c.env);
+		const [plan] = await sharedSubscriptionCatalogue(c.env, planId);
 		if (!plan) return notFound(c, "subscription_plan");
-		return withPublicCache(c.json({ subscription_plan: plan }), policy(`web-api-subscription-plan-${encodeURIComponent(planId).replace(/%/g, "")}`));
+		const related_plans = await fetchRelatedPlans(client, plan);
+		return withPublicCache(c.json({ subscription_plan: { ...plan, related_plans } }), policy(`web-api-subscription-plan-${encodeURIComponent(planId).replace(/%/g, "")}`));
 	} catch (error) {
 		console.error("[web-api/reference] subscription plan failed", { planId, error });
 		return c.json({ error: "subscription_plan_unavailable" }, 503);

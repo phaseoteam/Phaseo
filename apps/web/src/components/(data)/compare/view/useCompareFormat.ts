@@ -1,7 +1,11 @@
+import { formatUsd, formatUsdCost, formatUsdExact } from "@phaseo/app-kit/format";
+
+/** A published price with every digit it was published with: "$1.2341", "$10", "$0.075". */
+const exactPrice = (value: number): string => formatUsdExact(value) ?? "—";
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
-import { asUtc, CONDITION_FIELDS, describeCondition, formatUsd, parseLegacyCondition, type ConditionWords } from "./compareViewMath";
+import { asUtc, CONDITION_FIELDS, describeCondition, parseLegacyCondition, type ConditionWords } from "./compareViewMath";
 import type { CompareUsageWindow, CompareViewPriceRow } from "./types";
 
 const MODALITY_KEYS: Record<string, string> = {
@@ -46,7 +50,15 @@ export function useCompareFormat() {
 	return useMemo(() => {
 		const known = (key: string | undefined, fallback: string) => (key ? tCompare(key as never) : fallback);
 		const numberLocale = locale.startsWith("en") ? "en-US" : locale;
-		const compactTokens = (value: number, digits = 3) => new Intl.NumberFormat(numberLocale, { notation: "compact", maximumSignificantDigits: digits }).format(value);
+		const compactFormats = new Map<number, Intl.NumberFormat>();
+		const compactTokens = (value: number, digits = 3) => {
+			let formatter = compactFormats.get(digits);
+			if (!formatter) {
+				formatter = new Intl.NumberFormat(numberLocale, { notation: "compact", maximumSignificantDigits: digits });
+				compactFormats.set(digits, formatter);
+			}
+			return formatter.format(value);
+		};
 		const conditionWords: ConditionWords = {
 			field: (field) => (CONDITION_FIELDS[field] ? t(`conditionFields.${CONDITION_FIELDS[field]}` as never) : capitalise(field)),
 			is: (field, value) => t("conditionIs", { field, value }),
@@ -58,7 +70,12 @@ export function useCompareFormat() {
 			seconds: (value) => new Intl.NumberFormat(numberLocale, { style: "unit", unit: "second", unitDisplay: "short" }).format(value),
 		};
 		return {
-			usd: formatUsd,
+			/** A published price, with every digit: "$1.25", "$10", "$0.0625". */
+			usd: exactPrice,
+			/** What one request costs: "$0.0042". */
+			cost: (value: number) => formatUsdCost(value) ?? "—",
+			/** An amount of money, such as a month's total: "$1,234.50". */
+			amount: formatUsd,
 			tokens: (value: number) => format.number(value, { maximumFractionDigits: 0 }),
 			/** "400K", "1.05M": exact counts read slowly side by side. English uses the US capitals ("1.05M", not en-GB's "1.05m"). */
 			compactTokens,
@@ -81,9 +98,9 @@ export function useCompareFormat() {
 				window ? t(`window${window}`) : t("window5d"),
 			/** "$10.00" for token prices (the section states per 1M), "$0.10 per 1K characters" otherwise. */
 			price: (row: Pick<CompareViewPriceRow, "price" | "per" | "unit">, { tokenUnit = false } = {}) => {
-				if (row.unit === "token" && !tokenUnit) return formatUsd((row.price / row.per) * 1_000_000);
+				if (row.unit === "token" && !tokenUnit) return exactPrice((row.price / row.per) * 1_000_000);
 				const quantity = row.unit === "token" ? 1_000_000 : row.per;
-				const value = formatUsd((row.price / row.per) * quantity);
+				const value = exactPrice((row.price / row.per) * quantity);
 				return t("pricePer", {
 					price: value,
 					quantity: quantity === 1 ? "" : quantity >= 1_000_000 ? "1M" : quantity >= 1000 ? `${quantity / 1000}K` : String(quantity),

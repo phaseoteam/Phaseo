@@ -47,7 +47,7 @@ fmt.Printf("%T\n", audio) // check the concrete type before writing it to a file
 ```
 
 ```csharp C#
-var audio = await client.CreateSpeech(new Dictionary<string, object>
+byte[] audio = await client.CreateSpeech(new Dictionary<string, object>
 {
     ["model"] = "openai/gpt-4o-mini-tts",
     ["input"] = "Hello world",
@@ -75,16 +75,12 @@ audio = client.generate_speech(
 ```
 
 ```java Java
-String body = """
-{
-  "model": "openai/gpt-4o-mini-tts",
-  "input": "Hello world",
-  "voice": "alloy",
-  "format": "mp3"
-}
-""";
-
-byte[] audio = client.rawClient().requestBytes("POST", "/audio/speech", null, null, body);
+byte[] audio = client.createSpeech(java.util.Map.of(
+    "model", "openai/gpt-4o-mini-tts",
+    "input", "Hello world",
+    "voice", "alloy",
+    "format", "mp3"
+));
 java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 ```
 
@@ -97,10 +93,10 @@ java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 | TypeScript | `client.generateSpeech(request)` | `Blob` |
 | Python | `client.generate_speech(request)` または `client.audio.speech.create(request)` | `bytes` |
 | Go | `client.CreateSpeech(ctx, req)` | `interface{}`。ファイルに書き込む前に具体的な型を確認してください |
-| C# | `client.CreateSpeech(request)` | `object?`。ファイルに書き込む前に具体的な型を確認してください |
-| PHP | `$client->createSpeech($request)` | 音声。ファイルに書き込む前に値の型を確認してください |
+| C# | `await client.CreateSpeech(request)` | `byte[]` |
+| PHP | `$client->createSpeech($request)` | バイナリ文字列 |
 | Ruby | `client.generate_speech(...)`、別名 `create_speech` | 音声。ファイルに書き込む前に値のクラスを確認してください |
-| Java | 音声合成のメソッドはありません。`client.rawClient().requestBytes("POST", "/audio/speech", ...)` で JSON 本文を送信します | `byte[]` |
+| Java | `client.createSpeech(request)` | `byte[]` |
 
 Rust には音声合成のメソッドがなく、`post()` ヘルパーはレスポンスを JSON として解析するため、音声を返せません。
 

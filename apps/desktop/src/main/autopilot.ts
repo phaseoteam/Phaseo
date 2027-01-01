@@ -2,6 +2,7 @@ import type { AgentForm, FormAnswer } from "../shared/agentForms";
 import { optionValue, questionOptions } from "../shared/agentQuestions";
 import type { WorkspacePreferences } from "../shared/preferences";
 import type { AgentQuestion, Message, Task } from "../shared/workspace";
+import { messagesSinceClear } from "../shared/contextClear";
 
 /**
  * Autopilot (experimental) stands in for the person while an agent works: a model answers the agent's questions, forms
@@ -23,8 +24,10 @@ const firstAsk = (messages: readonly Message[]) => messages.find(message => mess
 /** What the model is told about the chat: its goal, its parent's when an agent started it, and the latest messages. */
 export function autopilotBrief(task: Pick<Task, "title" | "messages">, parent?: Pick<Task, "title" | "messages">): AutopilotBrief {
 	const recent = (messages: readonly Message[], count: number) => messages.flatMap(message => said(message) ?? []).slice(-count);
+	// After /clear the agent works from the marker on, so Autopilot reads the same slice.
+	const messages = messagesSinceClear(task.messages);
 	return {
-		title: task.title, goal: clip(firstAsk(task.messages), 6000), recent: recent(task.messages, 8),
+		title: task.title, goal: clip(firstAsk(messages), 6000), recent: recent(messages, 8),
 		...parent ? { parent: { title: parent.title, goal: clip(firstAsk(parent.messages), 4000), recent: recent(parent.messages, 4) } } : {},
 	};
 }

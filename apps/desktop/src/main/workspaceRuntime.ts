@@ -6,18 +6,21 @@ import type { InstructionDocument } from "../shared/instructions";
 import { completeChat, generateTitle } from "./chatTitles";
 import { mentionPlainText } from "../shared/mentions";
 import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import { autoSettleAt } from "../shared/threadLifecycle";
 import { addUsage, formatSpend, isPhaseoUsageId } from "../shared/usageAmounts";
 import { usageKind } from "../shared/usageLedger";
 import { autopilotOwner, chatSpend } from "../shared/chatSpend";
 import { answerForm, answerQuestions, autopilotBrief, autopilotModel, judgeTurn, reviewAction, reviewPlan, type AutopilotCall, type TurnVerdict } from "./autopilot";
 import type { AgentForm } from "../shared/agentForms";
-import { agentBrowserToolsEnabled } from "../shared/browserPreferences";
+import { agentBrowsers } from "../shared/browserPreferences";
+import { userBrowserApproval, type UserBrowserTools } from "../shared/userBrowser";
 import { autoSettleRules, settingsProject, settleScriptTarget, worktreeCreateScripts, type ProjectScript, type ProjectUpdate } from "../shared/projectSettings";
 import { runProjectCommand } from "./runProjectCommand";
 import { mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest } from "../shared/workspace";
+import type { AgentActivity, AgentConnection, ApprovalDecision, ModelOption, Task, WorkspaceCommand, AgentQuestion, QuestionRequest, ProjectFolderState } from "../shared/workspace";
+import { applyTaskMove, dropCheckpoints, moveTaskBlocker, moveTaskTarget } from "./taskMove";
 import { optionValue, questionAnswerError, questionOptions } from "../shared/agentQuestions";
 import { WorkspaceThreads } from "./workspaceThreads";
 import { git } from "./gitProcess";
@@ -37,16 +40,19 @@ import { validateIssueDraft, type IssueDraft } from "../shared/triage";
 import { OrchestratorMcp } from "./orchestratorMcp";
 import { QuestionDeferredError } from "./phaseoQuestionTools";
 import { CodexAdapter } from "./codexAdapter";
-import { WorkspaceStore } from "./workspaceStore";
+import { recentTurns, WorkspaceStore } from "./workspaceStore";
 import type { WorkspaceOverview } from "../shared/workspaceOverview";
 import { ClaudeAdapter } from "./claudeAdapter";
 import { AgentInputRejectedError, type AgentAdapter, type AgentCallbacks } from "./agentAdapter";
 import type { Harness } from "../shared/workspace";
 import type { SecretVault } from "./secretVault";
 import { McpHeaderSecrets } from "./mcpHeaders";
+import { McpOAuth } from "./mcpOAuth";
 import { PhaseoAdapter } from "./phaseoAdapter";
 import { PhaseoCodingAdapter, type PhaseoExtras } from "./phaseoCodingAdapter";
 import { closePhaseoMcpConnection } from "./phaseoMcp";
+import { prepareAgentMcpServers } from "./agentMcpServers";
+import type { AgentMcpServer } from "../shared/agentMcp";
 import { OpenCodeAdapter } from "./openCodeAdapter";
 import { AcpAdapter } from "./acpAdapter";
 import { PiAdapter } from "./piAdapter";
@@ -59,8 +65,9 @@ import { formAnswerError } from "../shared/agentForms";
 import { OpenCodeService } from "./openCodeService";
 import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
-import type { Attachment } from "../shared/workspace";
-import type { McpCommand, McpConnection } from "../shared/mcp";
+import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Attachment } from "../shared/workspace";
+import { feedFences, type FenceState } from "./markdownFences";
+import { chatMcpConnections, mcpInScope, supportsSavedMcp, validateMcpCommand, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -72,8 +79,7 @@ import { limitRecoveryPlan, usageLimitError } from "../shared/usageLimitRecovery
 import { compactBeforeExpiryMs, idleCompactionDue, lastTurnEnded, promptCacheMs } from "../shared/idleCompaction";
 import { secretLifetimeMs, secretRef, secretRefPattern, type SecretRequest, type SecretRequestInput, type SecretRequestResult } from "../shared/secretRequests";
 import { branchNamePrompt, temporaryWorktreeBranch, type WorktreeChatRequest } from "../shared/worktreeChat";
-import { grokModelCatalog } from "./grokModelCatalog";
-import { GrokAdapter } from "./grokAdapter";
+import { AntigravityAdapter } from "./antigravityAdapter";
 import { codexModels } from "./modelCatalog";
 import type { Mission, MissionCommand } from "../shared/missions";
 import { span, startSpan, type ActiveSpan } from "./diagnostics/tracer";
@@ -84,15 +90,20 @@ import { assertForkCheckoutSafe } from "./factory/agents";
 const hasRequests = (task: { approvals?: unknown[]; questions?: { responseMode?: string }[]; forms?: unknown[] }) => Boolean(task.approvals?.length || task.questions?.some(request => request.responseMode !== "message") || task.forms?.length);
 /** Under Cursor's 60-second MCP tool-call limit, with time to return the tool result. */
 export const cursorQuestionWindowMs = 50_000;
+/** A server on this computer, which is asked whether it needs a sign-in only once it has OAuth settings. */
+const safeLocal = (url: string) => { try { return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname); } catch { return false; } };
 const keepMessageQuestions = (questions?: QuestionRequest[]) => questions?.filter(request => request.responseMode === "message") ?? [];
 
 function createAdapter(harness: Harness, agent?: AgentConnection, openCode?: OpenCodeService, mcp: McpConnection[] = [], projectId?: string): AgentAdapter {
-	const active = mcp.filter(connection => connection.enabled && !connection.archived && (!connection.projectId || connection.projectId === projectId));
+	// `mcp` comes through chatMcpConnections, so `enabled` is already the chat's own choice where it made one.
+	const active = mcp.filter(connection => connection.enabled && (connection.orchestration || mcpInScope(connection, projectId)));
 	if (harness === "codex") return new CodexAdapter(mcp);
 	if (harness === "claude") return new ClaudeAdapter(active);
 	if (harness === "opencode") return new OpenCodeAdapter(openCode ? signal => openCode.connect(signal) : undefined, mcp, openCode?.mcp, openCode ? (signal, options) => openCode.isolated(signal, options) : undefined);
 	if (harness === "pi") return new PiAdapter(active);
-	if (harness === "grok") return new GrokAdapter(active);
+	// Grok CLI is retired; its old chats stay readable and continue on another agent through a handoff.
+	if (retiredHarnesses.includes(harness)) throw new Error(retiredHarnessNotice);
+	if (harness === "antigravity") return new AntigravityAdapter(active);
 	if (harness === "acp" && agent) return new AcpAdapter(agent, active);
 	throw new Error(`${harness} execution is not connected yet. Your message remains queued.`);
 }
@@ -148,7 +159,7 @@ export class WorkspaceRuntime {
 	/** Runs a setup action to completion in a terminal of the chat (TerminalService.runSetup). */
 	runSetupScript?: (projectId: string, script: ProjectScript, taskId: string) => { terminalId: string; exited: Promise<number | undefined> };
 	/** When a Claude or Codex account's exhausted plan limit resets (ms), from the limits Settings → Usage reads. */
-	usageLimitReset?: (harness: "claude" | "codex", accountId?: string) => Promise<number | undefined>;
+	usageLimitReset?: (harness: "claude" | "codex", accountId?: string, model?: string) => Promise<number | undefined>;
 	/** Secret requests waiting for the person, by request. */
 	private readonly secretWaits = new Map<string, { taskId: string; resolve: (status: SecretRequest["status"]) => void }>();
 	/** Scheduled resumes of limited chats, by chat. */
@@ -164,16 +175,29 @@ export class WorkspaceRuntime {
 	private readonly settledByTurn = new Set<string>();
 	/** The browser tools for one chat, on its own browser tabs; set by the app once it has a window. */
 	browserTools?: (chatId: string) => BrowserAgentTools;
+	/** The tools in the person's own browser for one chat (Your browser); set by the app once the extension bridge runs. */
+	userBrowserTools?: (chatId: string) => UserBrowserTools;
+	/** Whether a browser is paired with Your browser. With Both chosen, its tools are only offered once one is, so chats don't carry tools they can't use. */
+	userBrowserPaired?: () => boolean;
+	/** Sites each chat's agent may act on in the person's browser without asking again ("allow on this site"), until the app quits. */
+	private readonly userBrowserGrants = new Map<string, Set<string>>();
 	/** html_preview's hidden-window render; set by the app once it is ready. */
 	htmlPreview?: (request: HtmlPreviewRequest) => Promise<HtmlPreviewResult>;
 	/** The running turn of each chat, so a tool can add to its timeline (html_render). */
 	private readonly turnNotes = new Map<string, (activity: AgentActivity) => void>();
+	/**
+	 * The running turn's steering hooks: `reserve` takes the turn's next timeline position, so a steer lands among the turn's
+	 * steps at the moment it was sent; `boundary` marks an accepted steer, so text streamed after it starts a new entry below it.
+	 */
+	private readonly turnOrders = new Map<string, { reserve: () => number; boundary: () => void }>();
 	/** Claude turns' background tasks, for background_wait. */
 	private readonly backgroundWork = new Map<string, BackgroundWork>();
 	/** Review guides for the agent tools; set by the app once its guide store exists. */
 	pullRequestGuideTools?: { write: (root: string, repository: string, number: number) => Promise<"started" | "running">; read: (root: string, repository: string, number: number) => Promise<PullRequestGuideResult> };
 	/** GitHub issue reads through gh: linking and read_issue, and the context `#` references add to a prompt. Tests replace it. */
 	github: { readIssue: (root: string, repository: string, number: number) => Promise<IssueDetails>; referenceContext: (root: string, urls: string[]) => Promise<string> } = { readIssue: (root, repository, number) => readIssue(root, repository, number), referenceContext: (root, urls) => githubReferenceContext(root, urls) };
+	/** Linear and Jira issue links: a URL read through its connected account. Set by the app once its trackers load. */
+	issueTrackers?: { resolve: (url: string) => Promise<{ tracker: "linear" | "jira"; accountId: string; key: string; url: string; title: string }> };
 	/** Files an issue through gh and returns what gh prints, ending with the issue's URL; the body goes in on stdin, so no file holds it. Tests replace it. */
 	createIssue = (root: string, repository: string, title: string, body: string) => runGh(root, ["issue", "create", "--repo", repository, "--title", title, "--body-file", "-"], body);
 	/** The person's instructions for every chat, set by the app once loaded; read_global_instructions and update_global_instructions. */
@@ -187,6 +211,10 @@ export class WorkspaceRuntime {
 		this.store = new WorkspaceStore(path.join(directory, "workspace.sqlite"));
 		// MCP header values move to the vault; until they can, they stay in settings and are still never broadcast.
 		this.mcpHeaders = new McpHeaderSecrets(vault); void this.mcpHeaders.migrate(this.store).catch(() => {});
+		this.mcpOAuth = new McpOAuth(vault, undefined, (id, status) => {
+			this.mcpRevisions.set(id, (this.mcpRevisions.get(id) ?? 0) + 1);
+			this.setMcpSignIn(id, status);
+		});
 		this.attachments = new AttachmentService(path.join(directory, "attachments"), this.store);
 		this.openCode = new OpenCodeService(directory);
 		const modelDiscovery = () => this.discoverThreadModels, installationDiscovery = () => this.discoverInstallations, missions = () => this.missionCommand, guides = () => this.pullRequestGuideTools;
@@ -317,8 +345,8 @@ export class WorkspaceRuntime {
 		if (!lastUser || this.autopilotJudged.get(id) === lastUser.id) return;
 		this.autopilotJudged.set(id, lastUser.id);
 		const ofTurn = (value: { id: string }) => value.id.startsWith(`${lastUser.id}:`);
-		const answer = task.messages.findLast(message => message.role === "assistant" && ofTurn(message))?.text ?? "";
-		const usedTools = (task.activities ?? []).some(activity => ofTurn(activity) && activity.type === "tool" && !activity.id.includes(":autopilot:") && !activity.id.includes(":question:"));
+		const answer = finalResponse(task.messages, ofTurn) ?? "";
+		const usedTools = (task.activities ?? []).some(activity => ofTurn(activity) && activity.type === "tool" && !activity.id.includes(":autopilot:") && !activity.id.includes(":question:") && !activity.id.startsWith(`${lastUser.id}:mcp-skipped:`));
 		const person = task.messages.findLastIndex(message => message.role === "user" && !message.notice && !message.autopilot);
 		const followUps = task.messages.slice(person + 1).filter(message => message.role === "user" && message.autopilot).length;
 		const record = (activity: AgentActivity) => this.appendActivity(id, lastUser.id, activity);
@@ -476,6 +504,9 @@ export class WorkspaceRuntime {
 	/** After a chat settles, by the person, its agent or auto-settle: clean up after it in the background. */
 	private settled(id: string) {
 		if (this.closing) return;
+		// A settled chat is put away: a resume armed for its usage limit is dropped, so it doesn't start again at the reset.
+		clearTimeout(this.limitTimers.get(id)); this.limitTimers.delete(id);
+		try { const task = this.store.getTask(id); if (task.usageLimit?.resumeAt) { task.usageLimit.resumeAt = task.usageLimit.autoResume = undefined; this.store.saveTask(task, true); this.broadcast(); } } catch { /* Deleted meanwhile. */ }
 		const work = this.cleanUpSettled(id).catch(() => undefined);
 		this.settleCleanups.add(work); void work.finally(() => this.settleCleanups.delete(work));
 	}
@@ -637,11 +668,15 @@ export class WorkspaceRuntime {
 		const tools = { ...this.threads.forThread(parentId), moveToWorktree: (request: WorktreeMove) => this.moveToWorktree(parentId, request), ...this.store.getTask(parentId).harness === "claude" ? { backgroundWait: async (ids: string[], waiting: boolean) => { const work = this.backgroundWork.get(parentId); if (!work) throw new Error("This chat has no running turn."); return work.wait(ids, waiting); } } : {}, ...code ? { requestSecret: (input: SecretRequestInput, signal?: AbortSignal) => this.requestSecret(parentId, input, signal) } : {}, ...this.factoryTools ? { factory: this.factoryTools(parentId) } : {}, ...this.triageProject(parentId) ? { draftIssue: (draft: unknown) => this.draftIssue(parentId, draft) } : {} };
 		const global = this.globalInstructions, instructions = global ? { globalInstructions: { read: () => global.read(), save: (content: string, expectedHash: string) => global.save({ content, expectedHash }) } } : {};
 		const html = this.htmlPreview ? { html: { preview: this.htmlPreview, render: async (request: HtmlRenderRequest) => this.htmlRender(parentId, request) } } : {};
-		return this.browserTools && this.agentBrowserTools(parentId) ? { ...tools, ...html, ...instructions, browser: this.browserTools(parentId) } : { ...tools, ...html, ...instructions }; }
-	/** Whether a chat's agent gets the built-in browser's tools (Settings → Browser, or its project's own choice). Off, they are not offered at all. */
-	private agentBrowserTools(chatId: string) {
-		const task = this.store.getTask(chatId);
-		return agentBrowserToolsEnabled(this.store.getPreferences().browser, task.projectId ? settingsProject(this.store.getProjects(), task.projectId)?.settings : undefined);
+		const browsers = this.agentBrowsers(parentId);
+		return { ...tools, ...html, ...instructions, ...this.browserTools && browsers.builtin ? { browser: this.browserTools(parentId) } : {}, ...this.userBrowserTools && browsers.yours ? { userBrowser: this.userBrowserTools(parentId) } : {} }; }
+	/** Which browsers a chat's agent gets (Settings → Browser, or its project's own on/off choice). Off, no browser tools are offered at all. */
+	private agentBrowsers(chatId: string) {
+		const task = this.store.getTask(chatId), browser = this.store.getPreferences().browser;
+		const browsers = agentBrowsers(browser, task.projectId ? settingsProject(this.store.getProjects(), task.projectId)?.settings : undefined, task.harness);
+		// Both: Phaseo's browser covers the chat until a browser is paired. Your browser alone keeps its tools, which say how to pair one.
+		if (browsers.yours && browser.agentBrowser === "both" && this.userBrowserPaired && !this.userBrowserPaired()) return { ...browsers, yours: false };
+		return browsers;
 	}
 	private readonly moving = new Set<string>();
 	/**
@@ -667,6 +702,55 @@ export class WorkspaceRuntime {
 			return { projectId, branch: request.branch, continuation: Boolean(request.continuationPrompt), message: request.continuationPrompt ? "Moved. End your turn now: the continuation prompt starts the next turn inside the worktree, with this conversation." : "Moved. End your turn now: the chat continues inside the worktree when the user sends the next message." };
 		} finally { this.moving.delete(id); }
 	}
+	/** Move to project (main/taskMove.ts). Nothing awaits between the checks and the save, so no turn can start in between. */
+	private moveTaskProject(id: string, projectId: string | null) {
+		const task = this.store.getTask(id);
+		const blocked = moveTaskBlocker(task, this.executions.has(id) || this.steeringExecutions.has(id) || this.moving.has(id) || this.worktreeSetups.has(id));
+		if (blocked) throw new Error(blocked);
+		const projects = this.store.getProjects(), target = moveTaskTarget(task, projects, projectId);
+		if (target) this.assertProjectAvailable(target.id);
+		applyTaskMove(task, projects.find(project => project.id === task.projectId), target);
+		this.store.saveTask(task); this.broadcast();
+		return this.store.getOverview();
+	}
+	/** Whether a project's folder is on disk, for the missing-folder notice. A removed worktree is "removed", not missing. */
+	projectFolderState(projectId: string): ProjectFolderState {
+		const project = this.store.getProjects().find(value => value.id === projectId);
+		if (!project) throw new Error("Project no longer exists.");
+		if (project.worktree?.removedAt) return "removed";
+		try { return statSync(project.directory).isDirectory() ? "present" : "missing"; } catch { return "missing"; }
+	}
+	/**
+	 * Points a project whose folder is gone at a folder the person chose (Choose folder…). The new folder must exist, be a
+	 * directory and belong to no other project. Its chats' native sessions ran in the old folder, so each starts fresh
+	 * with its conversation as context. Worktrees keep their recorded checkout, so only projects can be relinked.
+	 */
+	relinkProject(projectId: string, folder: string): WorkspaceOverview {
+		if (this.closing) throw new Error("The workspace is shutting down.");
+		const project = this.store.getProjects().find(value => value.id === projectId);
+		if (!project) throw new Error("Project no longer exists.");
+		if (project.worktree) throw new Error("A worktree can't be pointed at another folder. Move its chats to another project instead.");
+		if (this.projectFolderState(projectId) !== "missing") throw new Error("The project folder is still there, so there is nothing to relink.");
+		if (typeof folder !== "string" || !path.isAbsolute(folder)) throw new Error("Choose a folder on this computer.");
+		let directory: string;
+		try { if (!statSync(folder).isDirectory()) throw new Error("not a folder"); directory = realpathSync(folder); } catch { throw new Error("Choose a folder that exists."); }
+		const resolved = (value: string) => { try { return realpathSync(value); } catch { return path.resolve(value); } };
+		if (this.store.getProjects().some(value => value.id !== projectId && !value.worktree?.removedAt && !path.relative(resolved(value.directory), directory))) throw new Error("Another project already uses this folder. Move the chat to that project instead.");
+		const chats = this.store.getOverview().tasks.filter(task => task.projectId === projectId);
+		if (chats.some(task => this.executions.has(task.id) || ["running", "waiting"].includes(task.status))) throw new Error("Stop the chats running in this project before choosing its folder.");
+		project.directory = directory; this.store.saveProject(project);
+		for (const { id } of chats) {
+			const task = this.store.getTask(id);
+			// Nothing proves the chosen folder is the same checkout, so its snapshots could restore another checkout's files.
+			const dropped = dropCheckpoints(task);
+			if (!dropped && !task.nativeSessionId && !task.nativeForkFrom) continue;
+			task.nativeSessionId = undefined; task.nativeForkFrom = undefined;
+			if (task.harness !== "phaseo") task.handoffFrom = task.harness;
+			this.store.saveTask(task, true);
+		}
+		this.broadcast();
+		return this.store.getOverview();
+	}
 	/** Puts a page on the chat's running turn; the chat shows it above the reply. */
 	private htmlRender(id: string, request: HtmlRenderRequest) {
 		const note = this.turnNotes.get(id);
@@ -690,9 +774,11 @@ export class WorkspaceRuntime {
 		return { saved: true as const, repository: triage.repository, message: "The draft is shown beside this chat. The person reads it and decides whether to file it; do not file it yourself. If they file it, it is linked to this chat." };
 	}
 	/** The person's choice on a drafted issue: file it (with their edits) through gh and link it to the chat, or discard it. */
-	async issueDraftAction(id: string, action: "file" | "discard", edit?: unknown): Promise<IssueDraft> {
+	async issueDraftAction(id: string, action: "file" | "discard", edit?: unknown, draftedAt?: string): Promise<IssueDraft> {
 		const task = this.store.getTask(id), draft = task.issueDraft;
 		if (!draft || draft.status !== "draft") throw new Error("This chat has no issue draft waiting.");
+		// A phone names the draft the person read; the agent may have replaced it since.
+		if (draftedAt !== undefined && draftedAt !== draft.draftedAt) throw new Error("The agent replaced this issue draft. Read the new one before filing or discarding it.");
 		if (this.filingIssues.has(id)) throw new Error("This issue is already being filed.");
 		if (action === "discard") { task.issueDraft = { ...draft, status: "discarded" }; this.store.saveTask(task); this.broadcast(); return task.issueDraft; }
 		const { title, body } = validateIssueDraft(edit ?? draft);
@@ -719,8 +805,8 @@ export class WorkspaceRuntime {
 	}
 	assertProjectAvailable(projectId: string) {
 		const project = this.store.getProjects().find(value => value.id === projectId);
-		if (!project || project.worktree?.removedAt) throw new Error("This project is unavailable. Use Handoff to continue in another project.");
-		try { realpathSync(project.directory); } catch { throw new Error("The project folder is unavailable. Open its current location or use Handoff."); }
+		if (!project || project.worktree?.removedAt) throw new Error("This project is unavailable. Move this chat to another project, or use Handoff.");
+		try { realpathSync(project.directory); } catch { throw new Error("The project folder is missing. Choose its new location, or move this chat to another project."); }
 		if ([...this.removingWorktrees].some(id => { const removing = this.store.getProjects().find(value => value.id === id); if (!removing) return false; try { return !path.relative(realpathSync(removing.directory), realpathSync(project.directory)); } catch { return !path.relative(removing.directory, project.directory); } })) throw new Error("Worktree removal is in progress.");
 	}
 	/** Snapshot work still running git in a project; close waits for it so the folder is released. */
@@ -738,7 +824,8 @@ export class WorkspaceRuntime {
 		if (this.closing) return;
 		try {
 			const task = this.store.getTask(id); const input = task.messages.find(item => item.id === messageId);
-			if (!input) return;
+			// A chat moved, or a project relinked, while the snapshot was taken: it belongs to the old folder.
+			if (!input || this.store.getProjects().find(project => project.id === task.projectId)?.directory !== directory) return;
 			input.checkpoint = { before: start, ...(end ? { after: end } : {}) }; this.store.saveTask(task); this.broadcast();
 		} catch { /* The chat was deleted while the snapshot was taken. */ }
 	}
@@ -779,9 +866,12 @@ export class WorkspaceRuntime {
 	private async readLimitReset(id: string) {
 		let task; try { task = this.store.getTask(id); } catch { return; }
 		if (task.harness !== "claude" && task.harness !== "codex") return;
-		const resetsAt = await this.usageLimitReset?.(task.harness, task.accountId).catch(() => undefined);
+		const model = task.model;
+		const resetsAt = await this.usageLimitReset?.(task.harness, task.accountId, model).catch(() => undefined);
 		if (!resetsAt || this.closing) return;
 		try { task = this.store.getTask(id); } catch { return; }
+		// A reset read for the model the chat had before a change belongs to that model, not this one.
+		if (task.model !== model) return;
 		if (task.status !== "limited" || !task.usageLimit) return;
 		task.usageLimit.resetsAt = new Date(resetsAt).toISOString(); this.store.saveTask(task, true); this.broadcast();
 	}
@@ -806,7 +896,7 @@ export class WorkspaceRuntime {
 			this.limitTimers.delete(id);
 			if (this.closing) return;
 			let task; try { task = this.store.getTask(id); } catch { return; }
-			if (task.status !== "limited" || task.usageLimit?.resumeAt !== resumeAt) return;
+			if (task.status !== "limited" || task.usageLimit?.resumeAt !== resumeAt || task.settledOverride === "settled") return;
 			if (Date.parse(resumeAt) > Date.now()) { this.armLimitResume(id, resumeAt); return; }
 			void this.command({ type: "resume", id }).catch(() => {});
 		}, wait);
@@ -910,9 +1000,9 @@ export class WorkspaceRuntime {
 		const directory = path.join(this.directory, "secrets");
 		try { for (const name of readdirSync(directory)) { const file = path.join(directory, name); if (Date.now() - statSync(file).mtimeMs > secretLifetimeMs) rmSync(file, { force: true }); } } catch { /* No secret files yet. */ }
 	}
-	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. */
+	/** Top-level chats the last quit interrupted that have not run since, for the offer to continue them. Retired agents' chats can't resume, so they continue elsewhere instead. */
 	quitInterrupted() {
-		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
+		return this.store.getOverview().tasks.filter(task => task.status === "interrupted" && !task.archived && !task.delegation && !retiredHarnesses.includes(task.harness)).flatMap(task => { try { return this.store.getTask(task.id).interruptedByQuit ? [task.id] : []; } catch { return []; } });
 	}
 	/** The last worktree cleanup, for Settings; kept until the app quits. */
 	lastWorktreeCleanup?: WorktreeCleanupReport;
@@ -1022,16 +1112,89 @@ export class WorkspaceRuntime {
 	}
 	/** MCP header values, kept in the vault by connection (see McpHeaderSecrets). */
 	private readonly mcpHeaders: McpHeaderSecrets;
-	/** Saved MCP connections with header values filled in for those `projectId` uses, for connecting. Main only. */
-	resolvedMcpConnections(projectId?: string) { return this.mcpHeaders.resolve(this.store.getMcpConnections(), connection => connection.enabled && !connection.archived && (!connection.projectId || connection.projectId === projectId)); }
+	/** OAuth sign-ins for HTTP servers (mcpOAuth.ts); main sets `open` to the system browser. */
+	readonly mcpOAuth: McpOAuth;
+	/** When each server was last asked whether it needs a sign-in, so opening Settings doesn't ask again every time. */
+	private readonly mcpChecks = new Map<string, number>();
+	/** Counts saves and changes to the sign-in so a pending check cannot overwrite either with an older answer. */
+	private readonly mcpRevisions = new Map<string, number>();
+	/**
+	 * Saved MCP connections as a chat's turn connects to them: `enabled` is the chat's own choice (`mcpServers`) over
+	 * Settings', then header values and OAuth tokens are filled in for those it uses. Main only.
+	 */
+	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>, skipped?: (connection: McpConnection, warning: string) => void) {
+		const wanted = (connection: McpConnection) => connection.enabled && mcpInScope(connection, projectId);
+		return this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted, skipped);
+	}
+	/** Records what main learned about a server's sign-in, for Settings and the chat's server list. */
+	private setMcpSignIn(id: string, status: McpOAuthStatus | undefined) {
+		const connection = this.store.getMcpConnections().find(value => value.id === id);
+		if (connection?.transport !== "http" || connection.oauth?.status === status || (!connection.oauth && !status)) return;
+		if (status === "expired" && connection.oauth?.status !== "signed-in") return;
+		const { status: _status, ...rest } = connection.oauth ?? {};
+		this.store.saveMcp({ ...connection, ...(status || Object.keys(rest).length ? { oauth: { ...rest, ...status ? { status } : {} } } : { oauth: undefined }) });
+		this.broadcast();
+	}
+	/**
+	 * Asks HTTP servers whether they need a sign-in (or a new one), at most every five minutes each unless `force`. Servers
+	 * on this computer are asked only once they have OAuth settings, so local servers aren't sent requests they didn't ask for.
+	 */
+	private async checkMcp(connections: McpConnection[], force = false) {
+		await Promise.all(connections.map(async connection => {
+			if (connection.transport !== "http" || connection.archived || (!connection.oauth && safeLocal(connection.url))) return;
+			if (!force && Date.now() - (this.mcpChecks.get(connection.id) ?? 0) < 5 * 60_000) return;
+			this.mcpChecks.set(connection.id, Date.now());
+			const revision = this.mcpRevisions.get(connection.id) ?? 0;
+			const [resolved] = await this.mcpHeaders.resolve([connection]).catch(() => [connection]);
+			const status = await this.mcpOAuth.check(resolved);
+			// A sign-in, sign-out or edit that finished while the server was asked wins over this older answer.
+			const current = this.store.getMcpConnections().find(value => value.id === connection.id);
+			if (current?.transport === "http" && current.url === connection.url && current.oauth?.status === connection.oauth?.status && (this.mcpRevisions.get(connection.id) ?? 0) === revision) this.setMcpSignIn(connection.id, status);
+		}));
+	}
+	/** Where other agents' config files are looked for; tests point it at a fixture home. */
+	agentMcpLookup: { home: string; env: NodeJS.ProcessEnv } = { home: homedir(), env: process.env };
+	private prepareAgentMcp() {
+		const projects = this.store.getOverview().projects.filter(project => !project.archived && !project.worktree && !project.triage);
+		return prepareAgentMcpServers({ ...this.agentMcpLookup, platform: process.platform, projects }, this.store.getMcpConnections());
+	}
+	/** MCP servers other agents on this computer are set up with, for Settings to offer; names only, never values. */
+	async agentMcpServers(): Promise<AgentMcpServer[]> { return (await this.prepareAgentMcp()).map(entry => entry.server); }
 	async mcp(command: McpCommand): Promise<WorkspaceOverview> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
+		if (command.type === "check") { await this.checkMcp(this.store.getMcpConnections()); return this.store.getOverview(); }
+		if (command.type === "import") {
+			// The config files are read again here, so the values never pass through a window.
+			const entry = (await this.prepareAgentMcp()).find(value => value.server.key === command.key);
+			if (!entry) throw new Error("That server is no longer in the agent's settings.");
+			if (entry.server.added) throw new Error(`${entry.server.name} is already in your servers.`);
+			if (entry.server.problem) throw new Error(entry.server.problem);
+			const { found } = entry, common = { id: randomUUID(), name: found.name.trim().slice(0, 100), ...(found.projectId ? { projectId: found.projectId } : {}), enabled: !found.disabled && !found.missing.length };
+			if (found.transport === "stdio") return this.mcp(validateMcpCommand({ type: "save", connection: { ...common, transport: "stdio", executable: found.executable!, arguments: found.args, ...(Object.keys(found.env).length ? { secretEnvironment: Object.keys(found.env) } : {}) }, ...(Object.keys(found.env).length ? { environment: found.env } : {}) }));
+			return this.mcp(validateMcpCommand({ type: "save", connection: { ...common, transport: "http", url: found.url, ...(Object.keys(found.headers).length ? { secretHeaders: Object.keys(found.headers) } : {}) }, ...(Object.keys(found.headers).length ? { headers: found.headers } : {}) }));
+		}
+		if (command.type !== "save") {
+			const target = this.store.getMcpConnections().find(value => value.id === command.id);
+			if (!target || target.transport !== "http") throw new Error("This MCP server no longer exists.");
+			if (command.type === "cancel-sign-in") this.mcpOAuth.cancel(target.id);
+			else if (command.type === "sign-out") await this.mcpOAuth.signOut(target);
+			else await this.mcpOAuth.signIn(target);
+			// A server kept warm between turns would keep the old token.
+			await closePhaseoMcpConnection(target.id);
+			this.broadcast(); return this.store.getOverview();
+		}
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
-		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "grok"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
-		const stored = await this.mcpHeaders.save(connection, command.headers, this.store.getMcpConnections().find(value => value.id === connection.id));
+		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
+		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id), before = saved();
+		const withHeaders = await this.mcpHeaders.save(connection, connection.transport === "http" ? command.headers : command.environment, before);
+		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
 		this.store.saveMcp(stored);
+		// Only now that the new row is stored do the values it replaced go.
+		this.mcpHeaders.forget(before, stored);
+		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
+		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
 		await closePhaseoMcpConnection(connection.id);
 		this.broadcast(); return this.store.getOverview();
@@ -1041,12 +1204,12 @@ export class WorkspaceRuntime {
 		try { return await execution; } finally { this.imports.delete(execution); }
 	}
 	private async initialModels(command: Extract<WorkspaceCommand, { type: "create-task" | "handoff" }>) {
-		if (!(command.harness === "grok" && command.reasoningEffort) && !(command.harness === "codex" && command.serviceTier)) return undefined;
+		if (!(command.harness === "codex" && command.serviceTier)) return undefined;
 		if (command.projectId) this.assertProjectAvailable(command.projectId);
 		const project = command.projectId ? this.store.getProjects().find(value => value.id === command.projectId) : undefined;
 		const account = command.accountId ? this.store.getAccounts().find(value => value.id === command.accountId && value.harness === command.harness && value.configured && !value.archived) : undefined;
 		if (command.accountId && !account) throw new Error("Account is unavailable for this harness. Restore it or sign in first.");
-		const discovery = command.harness === "codex" ? codexModels(project?.directory ?? this.directory, account) : grokModelCatalog(project?.directory ?? this.directory, account);
+		const discovery = codexModels(project?.directory ?? this.directory, account);
 		this.modelDiscoveries.add(discovery);
 		let models;
 		try { models = await discovery; } finally { this.modelDiscoveries.delete(discovery); }
@@ -1055,7 +1218,7 @@ export class WorkspaceRuntime {
 	}
 	private async performImport(command: Extract<WorkspaceCommand, { type: "create-task" }>, conversation: ImportedConversation): Promise<{ workspace: WorkspaceOverview; taskId: string }> {
 		if (this.closing) throw new Error("The workspace is shutting down.");
-		const initialModels = (command.harness === "grok" && command.reasoningEffort || command.harness === "codex" && command.serviceTier) ? await this.initialModels(command) : undefined;
+		const initialModels = command.harness === "codex" && command.serviceTier ? await this.initialModels(command) : undefined;
 		const prepared = new Map<string, Attachment>();
 		let committed = false;
 		try {
@@ -1096,7 +1259,7 @@ export class WorkspaceRuntime {
 		if (this.closing) throw new Error("The workspace is shutting down.");
 		if (command.type === "delete-task") return this.deleteTask(command.id, command.onlyIfUnused === true);
 		if (command.type === "side-chat") {
-			const side = this.store.createSideChat(command.id, command.text);
+			const side = this.store.createSideChat(command.id, command.text, command.title);
 			this.broadcast(); if (side.queue.length) this.start(side.id);
 			return this.store.getOverview();
 		}
@@ -1108,8 +1271,12 @@ export class WorkspaceRuntime {
 		if (command.type === "remove-project") return this.removeProject(command.id);
 		if (command.type === "regenerate-title") { await this.nameChat(command.id, true); return this.store.getOverview(); }
 		if (command.type === "resume-at-reset") return this.resumeAtReset(command.id, command.cancel === true);
+		if (command.type === "move-task-project") return this.moveTaskProject(command.id, command.projectId);
 		const firstMessage = command.type === "send" && this.store.getTask(command.id).title === "New task";
 		if (command.type === "reorder") { this.store.reorder(command.ids); this.broadcast(); return this.store.getOverview(); }
+		if (command.type === "set-group" || command.type === "rename-group" || command.type === "ungroup") { this.store.changeGroups(command, this.store.getPreferences().threadGroups); this.broadcast(); return this.store.getOverview(); }
+		// The person's own fork joins its source's group (Thread groups); agents' forks go through the thread tools.
+		if (command.type === "fork") { this.store.forkTask(command); this.broadcast(); return this.store.getOverview(); }
 		if (command.type === "organize-project") {
 			const project = this.store.getProjects().find(value => value.id === command.id);
 			if (!project || project.worktree) throw new Error("Choose a project, not a worktree.");
@@ -1131,7 +1298,10 @@ export class WorkspaceRuntime {
 			const execution = this.steer(command).finally(() => this.steeringExecutions.delete(command.id));
 			this.steeringExecutions.set(command.id, execution); return execution;
 		}
+		if (command.type === "clear-context" && (this.executions.has(command.id) || this.steeringExecutions.has(command.id))) throw new Error("Stop this chat before clearing its context.");
 		if (command.type === "rewind") {
+			// Checked before any file is restored: a retired chat's draft could never be sent.
+			if (retiredHarnesses.includes(this.store.getTask(command.id).harness)) throw new Error(retiredHarnessNotice);
 			if (this.executions.has(command.id) || this.steeringExecutions.has(command.id)) throw new Error("Stop this chat before rewinding it.");
 			if (command.restoreFiles) {
 				const { project, before } = this.turnSnapshot(command.id, command.messageId);
@@ -1171,7 +1341,7 @@ export class WorkspaceRuntime {
 			const account = this.store.getAccounts().find(value => value.id === command.id); if (!account) throw new Error("Account no longer exists.");
 			if (this.signingInAccounts.has(account.id)) throw new Error("Finish or cancel account sign-in before changing this account.");
 			if (this.credentialChanges.has(account.id)) throw new Error("Wait for this account's credential change to finish.");
-			if (account.harness === "cursor" && command.endpoint !== undefined) throw new Error("Cursor accounts use the official SDK service.");
+			if (account.harness === "cursor" && command.endpoint !== undefined) throw new Error("Grok Build accounts use the official SDK service.");
 			if (command.endpoint !== undefined || command.apiKey !== undefined) {
 				if (account.kind !== "api") throw new Error("Native credentials are managed through native sign-in.");
 				if (this.store.getOverview().tasks.some(task => task.accountId === account.id && this.executions.has(task.id))) throw new Error("Stop this account's running tasks before changing its connection.");
@@ -1233,7 +1403,7 @@ export class WorkspaceRuntime {
 			for (const [id, pending] of this.forms) if (pending.taskId === command.id) { pending.resolve(null); this.forms.delete(id); }
 			await this.running.get(command.id)?.cancel();
 		}
-		const initialModels = (command.type === "create-task" || command.type === "handoff") && (command.harness === "grok" && command.reasoningEffort || command.harness === "codex" && command.serviceTier) ? await this.initialModels(command) : undefined;
+		const initialModels = (command.type === "create-task" || command.type === "handoff") && command.harness === "codex" && command.serviceTier ? await this.initialModels(command) : undefined;
 		if (command.type === "update-task" && command.serviceTier) {
 			const current = this.store.getTask(command.id);
 			if (current.harness !== "codex") throw new Error("This runtime does not offer speed selection.");
@@ -1256,6 +1426,13 @@ export class WorkspaceRuntime {
 			}
 			command.repository = repository; command.number = reference.number;
 		}
+		if (command.type === "link-tracker-issue") {
+			if (!this.issueTrackers) throw new Error("Linear and Jira are unavailable.");
+			this.store.getTask(command.id);
+			command.resolved = await this.issueTrackers.resolve(command.url);
+			this.store.apply(command); this.broadcast();
+			return this.store.getOverview();
+		}
 		if (command.type === "link-issue") {
 			const reference = parseIssueReference(command.reference);
 			if (!reference) throw new Error("Paste a GitHub issue URL or a number like #12.");
@@ -1274,18 +1451,8 @@ export class WorkspaceRuntime {
 			this.store.apply(command); this.store.syncIssueSnapshot(issue.repository, issue.number, issueLinkSnapshot(issue)); this.broadcast();
 			return this.store.getOverview();
 		}
-		// Grok checks a new effort against its model list; load it for chats created without one.
-		const grokTask = command.type === "update-task" && command.reasoningEffort ? this.store.getTask(command.id) : undefined;
-		const grokModel = grokTask?.harness === "grok" ? (command.type === "update-task" ? command.model : undefined) ?? grokTask.model : undefined;
-		if (command.type === "update-task" && grokTask && grokModel && !grokTask.nativeModels?.find(model => grokModel === "default" ? model.default : model.id === grokModel)?.reasoningEfforts?.some(effort => effort.id === command.reasoningEffort)) {
-			const current = grokTask;
-			const catalog = await this.initialModels({ type: "create-task", harness: "grok", projectId: current.projectId, accountId: current.accountId, model: command.model ?? current.model, mode: current.mode, reasoningEffort: command.reasoningEffort });
-			const latest = this.store.getTask(command.id);
-			if (this.executions.has(command.id) || latest.status === "running" || latest.status === "waiting" || latest.archived) throw new Error("Wait for this chat to stop before changing its settings.");
-			latest.nativeModels = catalog; this.store.saveTask(latest);
-		}
 		// Compact idle chats when you return: a large chat whose prompt cache has lapsed compacts before the new message.
-		if (command.type === "send" && !command.nativeAction && command.text.trim() !== "/compact" && !this.executions.has(command.id) && idleCompactionDue(this.store.getTask(command.id), this.store.getPreferences().threads.idleCompaction, "return")) this.store.apply({ type: "send", id: command.id, text: "/compact" });
+		if (command.type === "send" && !command.nativeAction && command.text.trim() !== "/compact" && !this.executions.has(command.id) && idleCompactionDue(this.idleView(command.id), this.store.getPreferences().threads.idleCompaction, "return")) this.store.apply({ type: "send", id: command.id, text: "/compact" });
 		const task = this.store.apply(command, initialModels);
 		this.broadcast();
 		if (command.type === "settle") this.settled(task.id);
@@ -1303,7 +1470,9 @@ export class WorkspaceRuntime {
 		task.questions = task.questions?.filter(value => value.id !== request.id);
 		if (task.status === "waiting") task.status = hasRequests(task) ? "waiting" : "running";
 		task.activities ??= [];
-		const timelineOrder = [...task.messages, ...task.activities].reduce((maximum, item) => Math.max(maximum, item.timelineOrder ?? 0), 0) + 1;
+		// A running turn hands out its own positions, some to text not yet saved, so the record takes the turn's next one; the
+		// steer that follows then takes a later one.
+		const timelineOrder = this.turnOrders.get(id)?.reserve() ?? [...task.messages, ...task.activities].reduce((maximum, item) => Math.max(maximum, item.timelineOrder ?? 0), 0) + 1;
 		task.activities.push({ ...questionRecord(request.id, request.questions, answers), timelineOrder });
 		this.store.saveTask(task); this.broadcast();
 		const text = request.questions.flatMap(question => { const values = (Object.hasOwn(answers, question.id) ? answers[question.id] : []).filter(value => value.trim()); return values.length ? [`${question.question}\n${values.map(value => questionOptions(question).find(option => optionValue(option) === value)?.label ?? value).join(", ")}`] : []; }).join("\n\n");
@@ -1326,7 +1495,8 @@ export class WorkspaceRuntime {
 		return checkpointChanges(project.directory, before);
 	}
 	private async steer(command: Extract<WorkspaceCommand, { type: "steer" }>): Promise<WorkspaceOverview> {
-		const task = this.store.getTask(command.id); const adapter = this.running.get(task.id);
+		// Only the latest turn is read and written back, so steering costs the same in a long chat as in a short one.
+		const task = this.store.getTaskLatestTurn(command.id); const adapter = this.running.get(task.id);
 		if (task.archived || !adapter?.steer || !["running", "waiting"].includes(task.status)) throw new Error("This task is not ready for live steering.");
 		if ((task.steering?.length ?? 0) >= 10) throw new Error("Resolve the outstanding steering instructions first.");
 		// A queued message leaves the queue as it is sent, so the turn ending meanwhile cannot also start it.
@@ -1335,6 +1505,10 @@ export class WorkspaceRuntime {
 		if (queued?.notice || queued?.sourceTaskId) throw new Error("Only your own queued messages can be sent into the turn.");
 		const attachments = queued ? queued.attachments : command.attachments?.map(id => { const value = this.store.getAttachment(id); if (!value || value.taskId !== task.id) throw new Error("This attachment belongs to another task or is unavailable."); return value; });
 		const message = { id: queued?.id ?? randomUUID(), text: queued?.text ?? command.text, attachments, createdAt: new Date().toISOString() };
+		// The steer takes the turn's next position now, so it shows after the steps and text the agent produced before it
+		// was sent and before what follows. A refused steer leaves an unused position, which only leaves a gap.
+		const turn = this.turnOrders.get(task.id);
+		const timelineOrder = turn?.reserve() ?? this.store.nextTimelineOrder(task.id, task);
 		if (queued) task.queue.splice(position, 1);
 		task.steering ??= []; task.steering.push({ ...message, status: "sending" }); this.store.saveTask(task); this.broadcast();
 		let sending = false;
@@ -1342,10 +1516,13 @@ export class WorkspaceRuntime {
 			const contents = await Promise.all((attachments ?? []).map(value => this.attachments.read(value.id)));
 			if (this.closing || this.running.get(task.id) !== adapter) throw new AgentInputRejectedError("The turn ended before this instruction was sent.");
 			sending = true; await adapter.steer!(message, contents);
-			const current = this.store.getTask(task.id); current.steering = current.steering?.filter(value => value.id !== message.id);
-			current.messages.push({ ...message, role: "user", delivery: "steer" }); this.store.saveTask(current);
+			// Only an accepted steer splits the stream: text the agent produces from here on goes in a new entry after the steer,
+			// even when the harness keeps the same item id (Pi always streams as "assistant"; Codex can reuse ids).
+			if (turn && this.turnOrders.get(task.id) === turn) turn.boundary();
+			const current = this.store.getTaskLatestTurn(task.id); current.steering = current.steering?.filter(value => value.id !== message.id);
+			current.messages.push({ ...message, role: "user", delivery: "steer", timelineOrder }); this.store.saveTask(current);
 		} catch (error) {
-			const current = this.store.getTask(task.id); const pending = current.steering?.find(value => value.id === message.id);
+			const current = this.store.getTaskLatestTurn(task.id); const pending = current.steering?.find(value => value.id === message.id);
 			const refused = !sending || error instanceof AgentInputRejectedError;
 			// A refused queued message goes back to its place in the queue rather than waiting for a decision.
 			if (pending && queued && refused) {
@@ -1360,17 +1537,27 @@ export class WorkspaceRuntime {
 		}
 		this.broadcast(); return this.store.getOverview();
 	}
+	/**
+	 * What the idle compaction rules read, from the chat's latest turn: its last message and the context size its last
+	 * usage report gave. Without a report there, the size is counted over the whole conversation, as before.
+	 */
+	private idleView(id: string): Parameters<typeof idleCompactionDue>[0] {
+		const task = this.store.getTask(id), recent = recentTurns(task, 1);
+		const reported = recent.activities.some(activity => activity.type === "usage" && !activity.id.includes("autopilot:"));
+		const { harness, status, archived, nativeSessionId, queue, snoozedUntil, settledOverride } = task;
+		return reported ? { harness, status, archived, nativeSessionId, queue, snoozedUntil, settledOverride, messages: recent.messages, activities: recent.activities } : task;
+	}
 	/** Compact idle chats before the cache expires: one check, in the minute before the finished turn's prompt cache lapses. */
 	private scheduleIdleCompaction(id: string) {
 		clearTimeout(this.compactionTimers.get(id)); this.compactionTimers.delete(id);
 		if (this.closing || this.store.getPreferences().threads.idleCompaction !== "beforeCacheExpires") return;
-		let task; try { task = this.store.getTask(id); } catch { return; }
+		let task; try { task = this.idleView(id); } catch { return; }
 		const ended = lastTurnEnded(task);
 		if (ended === undefined) return;
 		const timer = setTimeout(() => {
 			this.compactionTimers.delete(id);
 			if (this.closing || this.executions.has(id)) return;
-			let latest; try { latest = this.store.getTask(id); } catch { return; }
+			let latest; try { latest = this.idleView(id); } catch { return; }
 			if (idleCompactionDue(latest, this.store.getPreferences().threads.idleCompaction, "timer")) void this.command({ type: "send", id, text: "/compact" }).catch(() => {});
 		}, Math.max(0, ended + promptCacheMs - compactBeforeExpiryMs - Date.now()));
 		timer.unref?.(); this.compactionTimers.set(id, timer);
@@ -1425,6 +1612,8 @@ export class WorkspaceRuntime {
 		// The same for a fork's pull request, which also runs only on harnesses that honour the flag (checked in setup below).
 		if (!task.forkCheckout && [...this.lineage(task)].some(current => current.forkCheckout)) { task.forkCheckout = true; this.store.saveTask(task); }
 		let adapter: AgentAdapter;
+		/** Chosen MCP servers left out of this turn (a sign-in is needed); the turn shows each as a warning. */
+		const skippedMcp: { id: string; warning: string }[] = [];
 		let orchestration: Awaited<ReturnType<OrchestratorMcp["session"]>> | undefined;
 		// Set once the run's question handler exists; the orchestration server (created first) asks through it.
 		const asker: { ask?: AgentCallbacks["onQuestion"] } = {};
@@ -1436,19 +1625,35 @@ export class WorkspaceRuntime {
 			this.assertHarnessAvailable(task.harness);
 			assertForkCheckoutSafe(task, task.harness);
 			if (task.queue[0]?.nativeAction && !["opencode", "pi", "claude", "codex", "phaseo"].includes(task.harness)) throw new Error("This native action requires a supported native harness.");
+			// An Antigravity chat started without an account takes the first signed-in profile and keeps it, so later turns resume
+			// its session in the same profile and the account guards below apply.
+			if (task.harness === "antigravity" && !task.accountId) {
+				const profile = this.store.getAccounts().find(account => account.harness === "antigravity" && account.kind === "native" && account.configured && !account.archived);
+				if (profile) { const current = this.store.getTask(id); current.accountId = task.accountId = profile.id; this.store.saveTask(current, true); this.broadcast(); }
+			}
 			if (task.accountId && this.signingInAccounts.has(task.accountId)) throw new Error("Finish this account's sign-in before retrying the instruction.");
 			if (task.accountId && this.credentialChanges.has(task.accountId)) throw new Error("Wait for this account's credential change to finish.");
 			// Every mode gets the orchestration server; adapters admit only it in Chat. OpenCode denies every tool in Chat, and gets it
 			// elsewhere on a service of its own for the turn (see OpenCodeAdapter).
-			if (task.harness !== "phaseo" && !(task.harness === "opencode" && task.mode === "chat")) orchestration = await this.orchestratorMcp.session(this.threadTools(id), (name, args) => new Promise(resolve => {
+			if (task.harness !== "phaseo" && !(task.harness === "opencode" && task.mode === "chat")) orchestration = await this.orchestratorMcp.session(this.threadTools(id), async (name, args) => {
+				const early = this.store.getTask(id);
+				if (this.closing || early.status === "interrupted") return false;
+				if (early.permissionMode === "full-access" && !alwaysAskThreadTools.has(name)) return true;
+				// In the person's browser, an earlier "allow on this site" covers later actions there.
+				const site = name.startsWith("user_browser_") ? await userBrowserApproval(this.userBrowserTools?.(id), name, args, rule => this.userBrowserGrants.get(id)?.has(rule) ?? false) : {};
+				if (site.approve) return true;
+				return new Promise<boolean>(resolve => {
 				const current = this.store.getTask(id);
 				if (this.closing || current.status === "interrupted") { resolve(false); return; }
-				if (current.permissionMode === "full-access" && !alwaysAskThreadTools.has(name)) { resolve(true); return; }
 				const approvalId = randomUUID();
-				this.approvals.set(approvalId, { taskId: id, resolve: decision => resolve(decision === "accept") });
-				current.status = "waiting"; current.approvals ??= []; current.approvals.push({ id: approvalId, method: threadToolLabel(name, args), description: `${name.startsWith("browser_") ? "Allow the agent to use this chat's browser?" : "Allow this thread action with this chat's project and permissions?"}\n\n${JSON.stringify(args, null, 2).slice(0, 8000)}` });
+				this.approvals.set(approvalId, { taskId: id, resolve: decision => {
+					if (decision === "always" && site.always) { const grants = this.userBrowserGrants.get(id) ?? new Set<string>(); grants.add(site.always.rule); this.userBrowserGrants.set(id, grants); }
+					resolve(decision === "accept" || (decision === "always" && Boolean(site.always)));
+				} });
+				current.status = "waiting"; current.approvals ??= []; current.approvals.push({ id: approvalId, method: threadToolLabel(name, args), ...(site.always ? { always: site.always.label } : {}), description: `${name.startsWith("user_browser_") ? "Allow the agent to use your browser, signed in as you?" : name.startsWith("browser_") ? "Allow the agent to use this chat's browser?" : "Allow this thread action with this chat's project and permissions?"}\n\n${JSON.stringify(args, null, 2).slice(0, 8000)}` });
 				this.store.saveTask(current); this.broadcast();
-			}), task.harness === "cursor" ? async (questions, signal) => {
+				});
+			}, task.harness === "cursor" ? async (questions, signal) => {
 				const askUser = asker.ask; if (!askUser) throw new Error("Questions are not available yet.");
 				// Cursor's MCP client fails a tool call after 60 seconds; a question still open by then is answered by message instead.
 				const deadline = AbortSignal.timeout(cursorQuestionWindowMs);
@@ -1458,7 +1663,10 @@ export class WorkspaceRuntime {
 			} : undefined);
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); return; }
 			if (orchestration) this.orchestrationSessions.set(id, orchestration.close);
-			const saved = await this.resolvedMcpConnections(task.projectId), connections = [...saved, ...orchestration ? [orchestration.connection] : []];
+			const saved = supportsSavedMcp(task) ? await this.resolvedMcpConnections(task.projectId, task.mcpServers, (connection, warning) => skippedMcp.push({ id: connection.id, warning })) : [];
+			const connections = orchestration ? [...saved, orchestration.connection] : saved;
+			// Token refreshes can take a while: a workspace that started closing or a chat stopped meanwhile doesn't start the turn.
+			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); this.orchestrationSessions.delete(id); return; }
 			adapter = task.harness === "phaseo" ? task.mode === "chat" ? new PhaseoAdapter(credential, undefined, path.join(this.directory, "instructions"), this.store, saved, this.phaseo) : new PhaseoCodingAdapter(credential, this.store, undefined, saved, path.join(this.directory, "instructions"), this.phaseo) : task.harness === "cursor" ? new CursorAdapter(this.directory, credential, connections) : this.adapterFactory(task.harness, this.store.getAgents().find(agent => agent.id === task.agentId), this.openCode, connections, task.projectId);
 		}
 		catch (error) {
@@ -1471,20 +1679,46 @@ export class WorkspaceRuntime {
 		task = this.store.getTask(id);
 		if (!task.queue.length) { orchestration?.close(); this.orchestrationSessions.delete(id); return; }
 		this.running.set(id, adapter);
-		const message = task.queue.shift()!;
+		// The turn starts on the chat's latest turn alone: the next timeline position comes from SQL and the new message is
+		// written after the rows already there, so starting a turn costs the same in a long chat as in a short one.
+		const latest = this.store.getTaskLatestTurn(id);
+		const message = latest.queue.shift()!;
 		// The running total of what the chat used through Phaseo starts from its history, then grows as the turn streams.
-		if (!task.usageTotals) task.usageTotals = this.store.phaseoUsageTotals(id);
-		let timelineOrder = [...task.messages, ...(task.activities ?? [])].reduce((maximum, item) => Math.max(maximum, item.timelineOrder ?? 0), task.messages.length + (task.activities?.length ?? 0)) + 1;
-		task.messages.push({ ...message, startedAt: new Date().toISOString(), timelineOrder: timelineOrder++, role: "user", ...(message.sourceTaskId ? { delivery: "subagent" as const } : {}) }); task.status = "running"; task.error = undefined;
+		if (!latest.usageTotals) latest.usageTotals = this.store.phaseoUsageTotals(id);
+		let timelineOrder = this.store.nextTimelineOrder(id, latest);
+		latest.messages.push({ ...message, startedAt: new Date().toISOString(), timelineOrder: timelineOrder++, role: "user", ...(message.sourceTaskId ? { delivery: "subagent" as const } : {}) }); latest.status = "running"; latest.error = undefined;
 		// Chats starting together (a burst of sends, a scheduled batch) share one chat-list update.
-		this.store.saveTask(task); this.broadcastSoon();
+		this.store.saveTask(latest); this.broadcastSoon();
+		// The agent gets the chat with its conversation unread: what it reads (recentTurns, or all of it) loads then.
+		task = this.store.getTask(id);
 		const project = this.store.getProjects().find(value => value.id === task.projectId);
 		const cwd = project?.directory ?? path.join(this.directory, "tasks", id);
 		// Snapshot the project before the agent edits it, so the turn's changes can be reviewed on their own.
 		const checkpoint = project ? this.trackCheckpoint(captureCheckpoint(project.directory)) : undefined;
+		// Keyed by entry: an item's id, or the id with a suffix once an accepted steer split its stream.
 		const deltas = new Map<string, string>();
 		const eventOrder = new Map<string, number>();
+		// The entry each streamed item writes to now. An accepted steer clears it, so the item's next delta starts a new entry,
+		// placed after the steer; text buffered before the steer still flushes into the earlier entry. A continuation records
+		// its item (`roots`), so the answer's final response is still the whole item (finalResponse).
+		const entries = new Map<string, string>(), roots = new Map<string, string>(); let segment = 0;
+		const entryFor = (itemId: string) => {
+			let key = entries.get(itemId);
+			if (key === undefined) { key = eventOrder.has(`message:${itemId}`) ? `${itemId}~${segment}` : itemId; entries.set(itemId, key); if (key !== itemId) roots.set(key, itemId); }
+			return key;
+		};
 		const order = (key: string) => { if (!eventOrder.has(key)) eventOrder.set(key, timelineOrder++); return eventOrder.get(key)!; };
+		// A steer accepted inside a fenced code block splits the item once the block closes, so no fence spans two entries.
+		const fences = new Map<string, FenceState>(), splitting = new Set<string>();
+		const stream = (itemId: string, text: string) => {
+			const key = entryFor(itemId); let fence = fences.get(key); if (!fence) fences.set(key, fence = { line: "" });
+			const closed = feedFences(fence, text, splitting.has(itemId));
+			order(`message:${key}`); deltas.set(key, (deltas.get(key) ?? "") + (closed === undefined ? text : text.slice(0, closed)));
+			if (closed === undefined) return;
+			splitting.delete(itemId); entries.delete(itemId); fences.delete(key);
+			if (closed < text.length) stream(itemId, text.slice(closed));
+		};
+		const boundary = () => { segment++; for (const [itemId, key] of entries) if (fences.get(key)?.fence === undefined) entries.delete(itemId); else splitting.add(itemId); };
 		let activities: (AgentActivity & { append?: boolean })[] = [];
 		// A flush that costs more (a slow disk, many chats streaming, a long answer) waits longer, so streaming leaves the main process free.
 		let flushDelay = 40;
@@ -1499,7 +1733,7 @@ export class WorkspaceRuntime {
 				const messageId = `${message.id}:${itemId}`;
 				const existing = current.messages.find(value => value.id === messageId);
 				if (existing) { existing.text += text; rewritten += existing.text.length; }
-				else current.messages.push({ id: messageId, timelineOrder: order(`message:${itemId}`), text, role: "assistant", createdAt: new Date().toISOString() });
+				else current.messages.push({ id: messageId, timelineOrder: order(`message:${itemId}`), text, role: "assistant", ...(roots.has(itemId) ? { item: `${message.id}:${roots.get(itemId)}` } : {}), createdAt: new Date().toISOString() });
 			}
 			for (const activity of activities) {
 				current.activities ??= [];
@@ -1522,6 +1756,8 @@ export class WorkspaceRuntime {
 		let ended = false;
 		const note = (activity: AgentActivity) => { if (ended) { this.appendActivity(id, message.id, activity); return; } order(`activity:${activity.id}`); activities.push(activity); scheduleFlush(); };
 		this.turnNotes.set(id, note);
+		for (const skipped of skippedMcp) note({ id: `mcp-skipped:${skipped.id}`, type: "tool", title: "MCP server left out", text: skipped.warning, status: "failed" });
+		const steering = { reserve: () => timelineOrder++, boundary }; this.turnOrders.set(id, steering);
 		const background = task.harness === "claude" ? new BackgroundWork() : undefined;
 		if (background) this.backgroundWork.set(id, background);
 		const onQuestion: NonNullable<AgentCallbacks["onQuestion"]> = (questions, request) => new Promise(resolve => {
@@ -1551,14 +1787,26 @@ export class WorkspaceRuntime {
 		asker.ask = onQuestion;
 		try {
 			mkdirSync(cwd, { recursive: true });
-			const selectedAttachments = task.harness === "phaseo" || ((task.handoffFrom || (task.harness === "cursor" && task.nativeForkFrom)) && !task.nativeSessionId) ? task.messages.flatMap(message => message.attachments ?? []) : message.attachments ?? [];
-			if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
-			const attachmentIds = selectedAttachments.map(attachment => attachment.id);
-			const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
-			if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+			// A handoff (or a session started fresh mid-turn) carries the whole conversation's files; a resumed session only this message's.
+			// Recovering a lost session keeps the cap but never fails on older files: this request's go first, then the most recent that fit.
+			const turnAttachments = async (current: Task, recovering = false) => {
+				let selectedAttachments = current.harness === "phaseo" || ((current.handoffFrom || (current.harness === "cursor" && current.nativeForkFrom)) && !current.nativeSessionId) ? this.store.messagesWithAttachments(id).flatMap(value => value.attachments ?? []) : message.attachments ?? [];
+				if (recovering) {
+					const own = message.attachments ?? [], older = selectedAttachments.filter(attachment => !own.some(value => value.id === attachment.id)).reverse();
+					let total = own.reduce((sum, attachment) => sum + attachment.size, 0); const kept = new Set<string>();
+					for (const attachment of older) { if (kept.has(attachment.id)) continue; if (total + attachment.size > 100 * 1024 * 1024) continue; total += attachment.size; kept.add(attachment.id); }
+					selectedAttachments = [...own, ...older.filter(attachment => kept.delete(attachment.id))];
+				}
+				if (selectedAttachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				const attachmentIds = selectedAttachments.map(attachment => attachment.id);
+				const attachments = await Promise.all([...new Set(attachmentIds)].map(id => this.attachments.read(id)));
+				if (attachments.reduce((total, attachment) => total + attachment.size, 0) > 100 * 1024 * 1024) throw new Error("This conversation exceeds the 100 MB attachment limit. Start a new task with fewer files.");
+				return attachments;
+			};
+			const attachments = await turnAttachments(task, task.sessionLost);
 			const githubPrompt = message.githubReferences?.length ? await this.github.referenceContext(cwd, message.githubReferences).catch(() => "") : "";
 			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id);
-			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt), {
+			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt, { fit: task.sessionLost }), {
 				threads: this.threadTools(id),
 				...(background ? { background } : {}),
 				...(this.onTerminalAuth ? { onTerminalAuth: async (args: string[], env: Record<string, string>, title: string, signal: AbortSignal) => {
@@ -1570,9 +1818,14 @@ export class WorkspaceRuntime {
 				onModels: nativeModels => { const current = this.store.getTask(id); current.nativeModels = nativeModels; this.store.saveTask(current); this.broadcast(); },
 				onModes: nativeModes => { const current = this.store.getTask(id); current.nativeModes = nativeModes; this.store.saveTask(current); this.broadcast(); },
 				// A chat moved to a worktree mid-turn starts a new session there; the old folder's session is not kept.
-				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; this.store.saveTask(current); this.broadcast(); },
+				onSession: nativeSessionId => { const current = this.store.getTask(id); if (current.nativeSessionId === nativeSessionId || current.projectId !== task.projectId) return; current.nativeSessionId = nativeSessionId; current.sessionLost = undefined; this.store.saveTask(current); this.broadcast(); },
+				onSessionReset: async () => {
+					const current = this.store.getTask(id);
+					if (current.projectId === task.projectId) { current.nativeSessionId = undefined; current.nativeForkFrom = undefined; if (current.harness !== "phaseo") current.handoffFrom ??= current.harness; current.sessionLost = true; this.store.saveTask(current); this.broadcast(); }
+					return await turnAttachments(current, true);
+				},
 				onDelta: (itemId, text) => {
-					order(`message:${itemId}`); deltas.set(itemId, (deltas.get(itemId) ?? "") + text); scheduleFlush();
+					stream(itemId, text); scheduleFlush();
 				},
 				onActivity: note,
 				// Harnesses Phaseo doesn't bill report each response's tokens for the Usage page; a failed write costs only that.
@@ -1618,7 +1871,7 @@ export class WorkspaceRuntime {
 					void this.autopilotRespond(id, { kind: "form", requestId, form }, note);
 				}),
 				onQuestion,
-			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments) } : undefined);
+			}, this.store.getAccounts().find(account => account.id === task.accountId), attachments, message.nativeAction ? { ...message.nativeAction, arguments: handoffPrompt(task, message.nativeAction.arguments, { fit: task.sessionLost }) } : undefined);
 			flush(); ended = true; if (streamError) throw streamError;
 			const current = this.store.getTask(id);
 			if (current.status !== "interrupted") current.status = "completed";
@@ -1632,15 +1885,15 @@ export class WorkspaceRuntime {
 			if (current.status !== "interrupted") current.status = "failed";
 			current.error = error instanceof Error ? error.message : "Agent execution failed.";
 			// Usage-limit recovery: a plan limit leaves the chat limited, to resume when the limit resets.
-			const limit = (current.harness === "claude" || current.harness === "codex") && current.status === "failed" ? usageLimitError(current.error) : undefined;
+			const limit = (current.harness === "claude" || current.harness === "codex" || current.harness === "antigravity") && current.status === "failed" ? usageLimitError(current.error) : undefined;
 			if (limit) { current.status = "limited"; current.usageLimit = { at: new Date().toISOString(), ...limit.resetsAt ? { resetsAt: new Date(limit.resetsAt).toISOString() } : {} }; }
 			// A message the agent never answered goes back to the queue, so Resume sends it again.
 			if ((error instanceof AgentInputRejectedError || limit) && !current.messages.some(value => value.role === "assistant" && value.id.startsWith(`${message.id}:`))) { current.messages = current.messages.filter(value => value.id !== message.id); if (!current.queue.some(value => value.id === message.id)) current.queue.unshift(message); }
 			if (limit) void this.readLimitReset(id).catch(() => {}).then(() => this.applyLimitRecovery(id));
 			current.approvals = []; current.questions = keepMessageQuestions(current.questions); current.forms = []; this.store.saveTask(current);
 		} finally {
-			ended = true; if (this.turnNotes.get(id) === note) this.turnNotes.delete(id); if (background && this.backgroundWork.get(id) === background) this.backgroundWork.delete(id);
-			const finished = this.store.getTask(id); const input = finished.messages.find(item => item.id === message.id); if (input) { input.completedAt = new Date().toISOString(); this.store.saveTask(finished); }
+			ended = true; if (this.turnNotes.get(id) === note) this.turnNotes.delete(id); if (this.turnOrders.get(id) === steering) this.turnOrders.delete(id); if (background && this.backgroundWork.get(id) === background) this.backgroundWork.delete(id);
+			const finished = this.store.getTaskTail(id, message.id); const input = finished.messages.find(item => item.id === message.id); if (input) { input.completedAt = new Date().toISOString(); this.store.saveTask(finished); }
 			turn.setAttributes({ outcome: finished.status }); turn.end(finished.status === "failed" ? finished.error ?? "The turn failed." : undefined);
 			if (checkpoint && project) void this.trackCheckpoint(this.recordCheckpoint(id, message.id, checkpoint, project.directory));
 			this.streamFlushes.delete(id);

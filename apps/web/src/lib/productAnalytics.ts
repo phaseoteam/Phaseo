@@ -4,7 +4,10 @@ export const PRODUCT_ANALYTICS_EVENT = "phaseo:product-analytics";
 
 export type ProductAnalyticsEventMap = {
 	account_signup_started: { method: "email" | "github" | "gitlab" | "google" };
+	model_try_opened: { model_id: string };
+	model_try_succeeded: { model_id: string };
 	api_key_created: {
+		model_try_id?: string;
 		preset: "ci" | "development" | "production" | "sandbox";
 		surface: "onboarding" | "settings";
 	};
@@ -62,6 +65,10 @@ export type ProductAnalyticsEventMap = {
 		model_id: string;
 		surface: "model_page";
 	};
+	quickstart_agent_prompt_copied: {
+		endpoint: string;
+		model_id: string;
+	};
 	quickstart_api_key_clicked: { model_id: string };
 	quickstart_code_copied: {
 		code_kind: "api_key_environment" | "request";
@@ -113,4 +120,22 @@ export function captureProductEventOnce<K extends keyof ProductAnalyticsEventMap
 		// Without storage the event may repeat; PostHog surveys still show once per person.
 	}
 	captureProductEvent(event, properties);
+}
+
+const MODEL_TRY_KEY = "phaseo:model-try-key";
+
+export function rememberModelTryAttribution(model: string) {
+	try { sessionStorage.setItem(MODEL_TRY_KEY, JSON.stringify({ model, at: Date.now() })); } catch { /* Optional attribution. */ }
+}
+
+/** Attribute only the first key created soon after following the panel's key link. */
+export function takeModelTryAttribution() {
+	try {
+		const saved = sessionStorage.getItem(MODEL_TRY_KEY);
+		if (!saved) return {};
+		sessionStorage.removeItem(MODEL_TRY_KEY);
+		const { model, at } = JSON.parse(saved);
+		if (typeof model === "string" && Date.now() - at < 30 * 60_000) return { model_try_id: model };
+	} catch { /* Storage may be unavailable. */ }
+	return {};
 }

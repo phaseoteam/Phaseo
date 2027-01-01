@@ -822,8 +822,6 @@ func (g *GatewayAgentClient) Stream(ctx context.Context, request ModelRequest) <
 			events <- ModelStreamEvent{Err: errors.New("streaming with a custom Phaseo client requires APIKey, APIKeyProvider or PHASEO_API_KEY")}
 			return
 		}
-		request.Stream = true
-		// Reuse request construction and force streaming by capturing the configured request through a shallow clone.
 		model := firstNonEmpty(request.Model, g.options.Model, toPresetAlias(g.options.Preset), "phaseo/free")
 		tools := make([]interface{}, 0, len(request.Tools)+len(g.options.GatewayTools))
 		for _, tool := range request.Tools {
@@ -907,18 +905,18 @@ func (g *GatewayAgentClient) Stream(ctx context.Context, request ModelRequest) <
 			return
 		}
 		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
+		scanner.Buffer(nil, 4*1024*1024)
 		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if !strings.HasPrefix(line, "data:") {
+			data, ok := bytes.CutPrefix(bytes.TrimSpace(scanner.Bytes()), []byte("data:"))
+			if !ok {
 				continue
 			}
-			data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if data == "" || data == "[DONE]" {
+			data = bytes.TrimSpace(data)
+			if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
 				continue
 			}
 			raw := map[string]any{}
-			if json.Unmarshal([]byte(data), &raw) != nil {
+			if json.Unmarshal(data, &raw) != nil {
 				continue
 			}
 			eventType := stringValue(raw["type"])
@@ -1051,14 +1049,14 @@ type streamClientAdapter struct {
 func (s streamClientAdapter) Generate(ctx context.Context, request ModelRequest) (ModelResponse, error) {
 	request.Stream = true
 	var completed *ModelResponse
-	text := ""
+	var text strings.Builder
 	for event := range s.client.Stream(ctx, request) {
 		if event.Err != nil {
 			return ModelResponse{}, event.Err
 		}
 		switch event.Type {
 		case "response.output_text.delta":
-			text += event.Delta
+			text.WriteString(event.Delta)
 			emit(s.handler, event.Type, RunRecord{ID: "stream", AgentID: request.AgentID, Status: "running"}, map[string]any{"delta": event.Delta})
 		case "response.reasoning.delta":
 			emit(s.handler, event.Type, RunRecord{ID: "stream", AgentID: request.AgentID, Status: "running"}, map[string]any{"delta": event.Delta})
@@ -1071,7 +1069,7 @@ func (s streamClientAdapter) Generate(ctx context.Context, request ModelRequest)
 	if completed != nil {
 		return *completed, nil
 	}
-	return ModelResponse{Message: Message{Role: "assistant", Content: text}}, nil
+	return ModelResponse{Message: Message{Role: "assistant", Content: text.String()}}, nil
 }
 func (a *Agent) Stream(ctx context.Context, options RunOptions) *StreamResult {
 	streamCtx, cancel := context.WithCancel(ctx)

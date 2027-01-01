@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ArrowDownToLine, ArrowUpFromLine, GitBranch, GitBranchPlus, GitPullRequest, GitPullRequestCreate, List, RefreshCw, ShieldOff, Sparkles } from "lucide-react-native";
+import { ArrowDownToLine, ArrowUpFromLine, GitBranch, GitBranchPlus, GitPullRequest, GitPullRequestCreate, List, RefreshCw, ShieldOff, PenLine } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -73,7 +73,7 @@ function Git({ client, desktopId, projectId, chatId, where }: { client: DesktopC
   const title = "Git";
   const subtitle = where ?? status?.branch ?? null;
   if (!allowed || error?.code === "forbidden") {
-    return <Screen><Header back title={title} subtitle={subtitle} /><ConnectionNotice client={client} /><EmptyState className="flex-1" icon={ShieldOff} title="Reading code is off for this phone" body="Turn on Read code for this phone on the computer, in Settings → Phone." /></Screen>;
+    return <Screen><Header back title={title} subtitle={subtitle} /><ConnectionNotice client={client} /><EmptyState className="flex-1" icon={ShieldOff} title="Reading code is off for this phone" body="Turn on Read code for this phone on the computer, in Settings → Remote access." /></Screen>;
   }
   const body = error && !status ? <ErrorState className="flex-1" error={new Error(error.message)} onRetry={reload} />
     : !status ? <SkeletonRows count={5} />
@@ -83,13 +83,13 @@ function Git({ client, desktopId, projectId, chatId, where }: { client: DesktopC
         <Row icon={GitBranch} title={status.branch || "Not on a branch"} subtitle={upstreamLabel(status)} value={changedLabel(status.files.length)} onPress={writes ? openBranches : undefined} />
         <Progress running={running} error={failed} spinner={spinner} onDismiss={clearError} />
         {!writes ? (
-          <Callout className="mx-4 mt-4" title="Making changes is off for this phone">Turn on Make changes for this phone on the computer, in Settings → Phone, to commit, push and work on pull requests from here.</Callout>
+          <Callout className="mx-4 mt-4" title="Making changes is off for this phone">Turn on Make changes for this phone on the computer, in Settings → Remote access, to commit, push and work on pull requests from here.</Callout>
         ) : (
           <>
             <Section title="Commit" description={status.files.length ? "Commits what's staged on the computer, or every change when nothing is." : "Nothing to commit."}>
               <View className="gap-2 px-4 pt-1">
                 <TextField value={message} onChangeText={setMessage} placeholder="Commit message" multiline className="min-h-20" textAlignVertical="top" editable={!running} accessibilityLabel="Commit message" />
-                <Button className="self-start" label="Write message" icon={Sparkles} variant="outline" size="sm" disabled={Boolean(running) || !status.files.length} onPress={() => void writeMessage()} />
+                <Button className="self-start" label="Write message" icon={PenLine} variant="outline" size="sm" disabled={Boolean(running) || !status.files.length} onPress={() => void writeMessage()} />
                 <View className="flex-row gap-2">
                   <Button className="flex-1" label="Commit" variant="secondary" disabled={Boolean(running) || !message.trim() || !status.files.length} onPress={() => void commit(false)} />
                   <Button className="flex-1" label="Commit & push" disabled={Boolean(running) || !message.trim() || !status.files.length || !status.hasRemote} onPress={() => void commit(true)} />

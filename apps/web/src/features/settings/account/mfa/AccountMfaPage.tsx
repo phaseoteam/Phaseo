@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import SettingsSectionFallback from "@/components/(gateway)/settings/SettingsSectionFallback";
 import AccountMFAClient from "@/components/(gateway)/settings/account/AccountMFAClient";
 import SettingsPageHeader from "@/components/(gateway)/settings/SettingsPageHeader";
+import StepUpSettings from "@/components/step-up/StepUpSettings";
+import { Separator } from "@/components/ui/separator";
 import { accountMfaInitialDataQuery } from "../account.functions";
 
 export async function getAccountMfaMetadata() {
@@ -41,10 +43,14 @@ function AccountMFAContent() {
 	}
 
 	return (
-		<AccountMFAClient
-			hasPassword={initialData.hasPassword}
-			mfaEnabled={initialData.mfaEnabled}
-			mfaFactorId={initialData.mfaFactorId}
-		/>
+		<div className="space-y-8">
+			<AccountMFAClient
+				hasPassword={initialData.hasPassword}
+				mfaEnabled={initialData.mfaEnabled}
+				mfaFactorId={initialData.mfaFactorId}
+			/>
+			<Separator />
+			<StepUpSettings />
+		</div>
 	);
 }

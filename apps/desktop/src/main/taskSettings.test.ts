@@ -94,8 +94,10 @@ describe("project agents", () => {
 });
 
 describe("Antigravity", () => {
-	it("is not offered for chats until it has an adapter", () => {
-		expect(() => validateCommand({ type: "create-task", harness: "antigravity", model: "default", mode: "code" })).toThrow("not available yet");
-		expect(() => validateCommand({ type: "handoff", id: "source", harness: "antigravity", model: "default", mode: "code" })).toThrow("not available yet");
+	it("accepts chats, handoffs and native profiles", () => {
+		expect(() => validateCommand({ type: "create-task", harness: "antigravity", model: "default", mode: "code" })).not.toThrow();
+		expect(() => validateCommand({ type: "handoff", id: "source", harness: "antigravity", model: "default", mode: "code" })).not.toThrow();
+		expect(() => validateCommand({ type: "add-account", name: "Personal", harness: "antigravity", kind: "native" })).not.toThrow();
+		expect(() => validateCommand({ type: "add-account", name: "Key", harness: "antigravity", kind: "api", apiKey: "k" })).toThrow("Invalid account type");
 	});
 });

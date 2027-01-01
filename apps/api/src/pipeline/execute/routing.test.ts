@@ -1,3 +1,4 @@
+import { adapterFor } from "@providers/index";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeProviders } from "./routing";
 import { isRecoveryProbeRequest } from "./health.config";
@@ -408,7 +409,77 @@ describe("routeProviders testing mode", () => {
 		expect(residencyGate?.afterCount).toBe(1);
 	});
 
-	it("uses a distinct ZDR provider variant only when ZDR is required", async () => {
+	it("honours ZDR-first OCR order with registered Mistral adapters", async () => {
+		const order = ["mistral-zdr", "mistral"];
+		const providers = ["mistral", "mistral-zdr"].map((providerId) => ({
+			...candidate({ providerId, providerFamilyId: "mistral", zeroDataRetention: providerId === "mistral-zdr" }),
+			adapter: adapterFor(providerId, "ocr")!,
+		}));
+		const result = await routeProviders(providers, {
+			endpoint: "ocr", model: "mistral/ocr-3", workspaceId: "team_123", body: { provider: { order } },
+		});
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(order);
+	});
+
+	it.each(["audio.speech", "audio.transcription", "ocr"] as const)("routes %s across eligible accounts without requiring a ZDR opt-in", async (endpoint) => {
+		const standard = candidate({ providerId: "mistral", providerFamilyId: "mistral", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false });
+		const zdr = candidate({ providerId: "mistral-zdr", providerFamilyId: "mistral", offerScope: "specialized", offerLabel: "ZDR", dataPolicyVariant: "zdr", zeroDataRetention: true });
+		const ctx = { endpoint, model: "mistral/voxtral", workspaceId: "team_123", testingMode: false };
+		const providers = [standard, zdr];
+		const normal = await routeProviders(providers, ctx);
+		expect(normal.ranked.map((entry) => entry.candidate.providerId).sort()).toEqual(["mistral", "mistral-zdr"]);
+		const onlyLive = await routeProviders([zdr], ctx);
+		expect(onlyLive.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral-zdr"]);
+		const strict = await routeProviders(providers, { ...ctx, body: { routing: { zdr: true } } });
+		expect(strict.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral-zdr"]);
+		const workspace = await routeProviders(providers, { ...ctx, workspaceZdrOnly: true });
+		expect(workspace.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral-zdr"]);
+		const pinned = await routeProviders(providers, { ...ctx, body: { provider: { only: ["mistral"] } } });
+		expect(pinned.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral"]);
+	});
+
+	it.each(["region", "country"])("keeps a compliant standard sibling when the ZDR offer fails the %s gate", async (gate) => {
+		const standard = candidate({
+			providerId: "example", providerFamilyId: "example", offerScope: "global",
+			zeroDataRetention: true, executionRegions: ["eu"],
+		});
+		const zdr = candidate({
+			providerId: "example-zdr", providerFamilyId: "example", offerScope: "specialized",
+			dataPolicyVariant: "zdr", zeroDataRetention: true,
+			executionRegions: gate === "region" ? ["us"] : ["eu"],
+			availabilityPolicy: gate === "country" ? {
+				mode: "allowlist", countries: ["US"], countrySource: "request_origin", unknownCountry: "deny",
+			} : null,
+		});
+		const ctx = {
+			endpoint: "audio.speech" as const, model: "example/model", workspaceId: "team_123", requestCountry: "FR",
+			body: { provider: { required_execution_region: "eu", require_zero_data_retention: true } },
+		};
+		const result = await routeProviders([standard, zdr], ctx);
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(["example"]);
+		const blocked = await routeProviders([{ ...standard, zeroDataRetention: false }, zdr], ctx);
+		expect(blocked.ranked).toEqual([]);
+	});
+
+	it.each(["audio.transcription", "ocr"] as const)("excludes Mistral ZDR for %s file IDs even without fallback", async (endpoint) => {
+		const providers = [
+			candidate({ providerId: "mistral", providerFamilyId: "mistral", offerScope: "global", zeroDataRetention: false }),
+			candidate({ providerId: "mistral-zdr", providerFamilyId: "mistral", offerScope: "specialized", dataPolicyVariant: "zdr", zeroDataRetention: true }),
+		];
+		const ctx = {
+			endpoint, model: endpoint === "ocr" ? "mistral/ocr-3" : "mistral/voxtral", workspaceId: "team_123",
+			body: {
+				...(endpoint === "ocr" ? { document: { type: "file", file_id: "upload" } } : { file_id: "upload" }),
+				provider: { allow_fallbacks: false },
+			},
+		};
+		const result = await routeProviders(providers, ctx);
+		expect(result.ranked.map((entry) => entry.candidate.providerId)).toEqual(["mistral"]);
+		const strict = await routeProviders(providers, { ...ctx, body: { ...ctx.body, routing: { zdr: true } } });
+		expect(strict.ranked).toEqual([]);
+	});
+
+	it("uses a distinct ZDR provider variant for responses only when ZDR is required", async () => {
 		const providers = [
 			candidate({
 				providerId: "example",
@@ -453,6 +524,25 @@ describe("routeProviders testing mode", () => {
 				reason: "standard_offer_replaced_by_zdr_specialized_offer",
 			}),
 		]);
+	});
+
+	it("admits a specialized ZDR offer for a workspace ZDR policy without a request-level ZDR flag", async () => {
+		// With the safety-retention exception on, the gateway doesn't add routing.zdr to the request, so
+		// the workspace's ZDR policy reaches routing as workspaceZdrOnly. The ZDR offer stays eligible, a
+		// standard sibling gives way to it, and an unrelated safety-retention route is not held to strict ZDR.
+		const providers = [
+			candidate({ providerId: "example", providerFamilyId: "example", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false }),
+			candidate({ providerId: "example-zdr", providerFamilyId: "example", offerScope: "specialized", offerLabel: "ZDR", dataPolicyVariant: "zdr", zeroDataRetention: true }),
+			candidate({ providerId: "safety-co", providerFamilyId: "safety-co", offerScope: "global", dataPolicyVariant: "standard", zeroDataRetention: false }),
+		];
+		const result = await routeProviders(providers, {
+			endpoint: "responses",
+			model: "example/model",
+			workspaceId: "team_123",
+			testingMode: false,
+			workspaceZdrOnly: true,
+		});
+		expect(result.ranked.map((entry) => entry.candidate.providerId).sort()).toEqual(["example-zdr", "safety-co"]);
 	});
 
 	it("keeps regional offers out of the default routing pool when a global sibling exists", async () => {
@@ -853,6 +943,30 @@ describe("routeProviders testing mode", () => {
 		expect(result.diagnostics.routingMode).toBe("price");
 	});
 
+	it("keeps shared meter costs aligned with candidates after price sorting", async () => {
+		const cheap = textPricingCard(0.00001, 0.0001);
+		cheap.rules[1].meter = "output_text_tokens";
+		const result = await routeProviders(
+			[
+				candidate({ providerId: "openai", pricingCard: textPricingCard(0.00004, 0) }),
+				candidate({ providerId: "anthropic", pricingCard: cheap }),
+			],
+			{
+				endpoint: "responses",
+				model: "openai/gpt-4o-mini",
+				workspaceId: "team_123",
+				body: { provider: { sort: "price" } },
+			},
+		);
+
+		expect(result.ranked.map(({ candidate, scoreTrace }) => [
+			candidate.providerId, scoreTrace.inputs.priceMeters, scoreTrace.inputs.comparablePrice,
+		])).toEqual([
+			["anthropic", ["input_text_tokens"], 0.00001],
+			["openai", ["input_text_tokens"], 0.00004],
+		]);
+	});
+
 	it("keeps price dominant over latency and throughput in default routing on v8", async () => {
 		routingAlgorithmSetting = "v8";
 		readHealthManyMock.mockImplementation(() => ({
@@ -968,6 +1082,68 @@ describe("routeProviders testing mode", () => {
 		expect(limited.scoreTrace.routingCost!.rateLimitedShare).toBeGreaterThan(0);
 		expect(erroring.scoreTrace.routingCost!.providerErrorRate).toBeGreaterThan(0);
 		expect(limited.score).toBeGreaterThan(erroring.score);
+	});
+
+	it("compares the same eligible pool and seed without affecting the live order or reading health twice", async () => {
+		const log = vi.spyOn(console, "info").mockImplementation(() => {});
+		const pool = ["a", "b"].map(providerId => candidate({ providerId, pricingCard: textPricingCard(0.00001, 0.000005) }));
+		readHealthManyMock.mockImplementation(() => ({
+			a: { ...health("a", { tp_ewma_60s: 100 }), last_success_ms: Date.now(),
+				tpsWeight: 10, fastTps: 4, fastTpsWeight: 8, longTps: { value: 100, weight: 100 } },
+			b: health("b", { tp_ewma_60s: 70 }),
+		}));
+		try {
+			let changed = 0;
+			for (let n = 0; n < 24; n++) {
+				const context = { endpoint: "responses" as const, model: "m", workspaceId: "private", requestId: "req-" + n, body: { input: "sensitive" } };
+				routingAlgorithmSetting = "v9";
+				const baseline = await routeProviders(pool, context);
+				routingAlgorithmSetting = "v11";
+				const expected = await routeProviders(pool, context);
+				routingAlgorithmSetting = "v9-shadow-v11";
+				log.mockClear();
+				readHealthManyMock.mockClear();
+				const result = await routeProviders(pool, context);
+				expect(readHealthManyMock).toHaveBeenCalledTimes(1);
+				expect(result.diagnostics.algorithm).toEqual(baseline.diagnostics.algorithm);
+				expect(result.ranked.map(r => [r.candidate.providerId, r.score])).toEqual(baseline.ranked.map(r => [r.candidate.providerId, r.score]));
+				const provider = baseline.ranked[0].candidate.providerId;
+				const shadowProvider = expected.ranked[0].candidate.providerId;
+				if (provider !== shadowProvider) changed++;
+				expect(log).toHaveBeenCalledWith("[gateway] routing shadow", expect.objectContaining({ provider, shadowProvider, changed: provider !== shadowProvider }));
+				expect(JSON.stringify(log.mock.calls)).not.toMatch(/private|sensitive|req-/);
+			}
+			expect(changed).toBeGreaterThan(0);
+			log.mockClear();
+			await routeProviders(pool, { endpoint: "responses", model: "m", workspaceId: "t", body: { provider: { order: ["b"] } } });
+			expect(log).not.toHaveBeenCalled();
+		} finally {
+			log.mockRestore();
+			routingAlgorithmSetting = undefined;
+		}
+	});
+
+	it("exposes v11 cost estimates while keeping raw provider observations intact", async () => {
+		routingAlgorithmSetting = "v11";
+		try {
+			readHealthManyMock.mockImplementation(() => ({
+				a: { ...health("a", { tp_ewma_60s: 100 }), last_success_ms: Date.now(),
+					tpsWeight: 10, fastTps: 20, fastTpsWeight: 6, longTps: { value: 100, weight: 100 } },
+				b: health("b", { tp_ewma_60s: 70 }),
+			}));
+			const pool = ["a", "b"].map(providerId => candidate({ providerId, pricingCard: textPricingCard(0.00001, 0.000005) }));
+			const ctx = { endpoint: "responses" as const, model: "m", workspaceId: "t", body: {} };
+			const result = await routeProviders(pool, ctx);
+			const a = result.ranked.find(r => r.candidate.providerId === "a")!;
+			expect(result.diagnostics.algorithm.version).toBe("routing-cost-v11");
+			expect(a.health.tp_ewma_60s).toBe(100);
+			expect(a.scoreTrace.routingCost?.throughputTps).toBeCloseTo(28);
+			const ordered = await routeProviders(pool, { ...ctx, body: { provider: { order: ["a"] } } });
+			expect(ordered.diagnostics.algorithm.version).toBe("provider-score-v8");
+			expect(ordered.ranked[0].candidate.providerId).toBe("a");
+		} finally {
+			routingAlgorithmSetting = undefined;
+		}
 	});
 
 	it("keeps explicit sorts and non-text endpoints off the routing cost", async () => {

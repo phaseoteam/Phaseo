@@ -9,22 +9,37 @@ import {
 } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import { fetchPresetModels } from "./presets/presetModels";
 
+// Project in queryFn so SSR dehydrates only the editor fields. A query
+// observer's select would leave the complete catalogue in the cache.
 export const settingsApiProvidersQuery = () =>
 	queryOptions({
 		queryKey: ["settings-catalog", "api-providers"],
-		queryFn: () => fetchFrontendAPIProviders(),
+		queryFn: async () => {
+			const providers = await fetchFrontendAPIProviders();
+			return providers
+				.filter((provider) => provider.active_models > 0)
+				.map(({ api_provider_id, api_provider_name }) => ({ api_provider_id, api_provider_name }));
+		},
 	});
 
 export const settingsApiProviderHeaderQuery = (providerId: string) =>
 	queryOptions({
 		queryKey: ["settings-catalog", "api-provider-header", providerId],
-		queryFn: () => fetchFrontendAPIProviderHeader(providerId),
+		queryFn: async () => {
+			const provider = await fetchFrontendAPIProviderHeader(providerId);
+			return provider ? { api_provider_name: provider.api_provider_name } : null;
+		},
 	});
 
 export const settingsApiProviderModelsQuery = (providerId: string) =>
 	queryOptions({
 		queryKey: ["settings-catalog", "api-provider-models", providerId],
-		queryFn: () => fetchFrontendAPIProviderModels(providerId),
+		queryFn: async () => {
+			const models = await fetchFrontendAPIProviderModels(providerId);
+			return models
+				.filter((model) => model.is_active_gateway !== false)
+				.map(({ model_id, model_name }) => ({ model_id, model_name }));
+		},
 	});
 
 export const settingsPresetModelsQuery = () =>

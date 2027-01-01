@@ -12,18 +12,28 @@
   },
   "pnpm": {
     "overrides": {
-      "@hono/node-server@^1": "^1.19.15",
+      "@hono/node-server@^1": "2.1.9",
       "body-parser@^2": "^2.4.0",
-      "brace-expansion@^5": "^5.0.12",
+      "brace-expansion@^5": "5.1.6",
+      "cross-spawn@^7": "^7.1.2",
       "fast-uri": "^3.1.9",
-      "hono": "^4.13.7",
-      "ip-address@^10": "^10.7.1",
+      "glob@^13": "15.0.20",
+      "hono": "^4.13.26",
+      "ip-address@^10": "^10.7.4",
       "proxy-addr": "^2.0.8",
       "qs": "^6.16.1",
-      "tar": "^7.5.21",
+      "tar": "8.2.3",
       "undici@^7": "^7.30.1",
       "undici@^8": "^8.12.2",
-      "zod@^4": "^4.6.7"
+      "ws@^8": "^8.23.4",
+      "zod": "4.6.7",
+      "@vercel/sandbox>zod": "file:../patches/zod-v3",
+      "semver@^7": "^7.8.6",
+      "protobufjs": "7.6.6",
+      "minimatch@^10": "11.0.31"
+    },
+    "patchedDependencies": {
+      "zod@4.6.7": "../patches/zod@4.6.7.patch"
     }
   }
 }

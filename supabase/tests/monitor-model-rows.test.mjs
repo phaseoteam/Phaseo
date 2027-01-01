@@ -96,8 +96,26 @@ try {
   await db.exec((await read('./fixtures/monitor-model-rows-before.sql'))
     .replaceAll('get_monitor_model_rows', 'monitor_model_rows_before'));
   await db.exec(await read('../schemas/public/tables/public_monitor_weekly_usage.sql'));
-  await db.exec(await read('../schemas/public/functions/refresh_public_monitor_weekly_usage.sql'));
-  await db.exec(await read('../schemas/public/functions/get_monitor_model_rows.sql'));
+  await db.exec(await read('../schemas/private/tables/website_revisions.sql'));
+  await db.exec(await read('../schemas/private/functions/bump_website_revision.sql'));
+  await db.exec(await read('../schemas/private/tables/public_read_snapshots.sql'));
+  await db.exec(`
+    create table public.v2_models as
+      select model_id model_slug, hidden, 'MIT'::text license from private.v2_rpc_models_compat;
+    create table public.v2_providers(provider_slug text, status text);
+    insert into public.v2_providers values ('provider-a','active'), ('provider-b','external');
+    create table public.v2_model_provider_routes as
+      select provider_api_model_id provider_model_id, false is_stealth, '{}'::jsonb metadata,
+        effective_from, effective_to from private.v2_rpc_routes_compat;
+    create table public.v2_pricing_skus(effective_from timestamptz, effective_to timestamptz);
+    create table public.provider_catalog_sources(last_success_at timestamptz);
+    create function public.get_v2_provider_region_map(text[]) returns table(provider_slug text, regions text[])
+      language sql as $$select 'provider-a', array['eu']$$;
+    create table private.public_models_page_snapshot(singleton boolean, payload jsonb, valid_until timestamptz, input_signature text);
+    create function private.public_models_page_input_signature() returns text language sql as $$select 'current'$$;
+    create function public.get_public_models_page_payload_live(text,text,text) returns jsonb language sql as $$select '["live"]'::jsonb$$;
+  `);
+  await db.exec(await read('../migrations/20261231093000_optimise_monitor_snapshots.sql'));
 
   // Until the first refresh, catalogue rows still load without usage totals.
   const unrefreshed = await db.query('select * from public.get_monitor_model_rows(false)');
@@ -205,6 +223,90 @@ try {
   const decimalRefresh = await db.query(`select weekly_tokens_model from public.get_monitor_model_rows(false)
     where provider_api_model_id = 'route-a' and capability_id = 'text.generate'`);
   assert.equal(Number(decimalRefresh.rows[0].weekly_tokens_model), snapshotTokens + 1500, 'Decimal meter quantities count towards weekly tokens');
+  const scalar = async sql => (await db.query('select ' + sql + ' as value')).rows[0].value;
+  await db.exec(`
+    insert into private.public_models_page_snapshot values (true,
+      '[{"organisation_id":"a","id":3},{"organisation_id":"b"},{"organisation_id":"a","id":1},{}]',
+      now()+interval '1 minute','current');
+    update private.v2_rpc_capabilities_compat set params =
+      jsonb_build_object('description', E'Supports web\\nsearch and structured\\noutputs', 'properties',
+        '{"tools":{}, "reasoning":{}}'::jsonb) where provider_api_model_id='route-a';
+    update private.v2_rpc_capabilities_compat set status='internal_testing' where provider_api_model_id='route-empty';
+    update private.v2_rpc_routes_compat set model_id='model-b:free' where provider_api_model_id='route-a-free';
+    insert into public.v2_models values ('model-b:free',false,'unknown');
+  `);
+  const page = (args = '') => scalar('public.get_public_models_page_payload(' + args + ')');
+  assert.equal((await page()).length, 4);
+  assert.deepEqual((await page("null,null,'a'")).map(r => r.id), [3,1]);
+  assert.deepEqual(await page("null,null,'missing'"), []);
+  assert.deepEqual(await page("'us'"), ['live']);
+  assert.deepEqual(await page("null,'tier'"), ['live']);
+  await db.exec("update private.public_models_page_snapshot set input_signature='stale'");
+  assert.deepEqual(await page(), ['live']);
+  await db.exec("update private.public_models_page_snapshot set input_signature='current', valid_until=now()");
+  assert.deepEqual(await page(), ['live']);
+
+  // Compare the complete ordered wire response with the previously shipped builder.
+  await db.exec((await read('../migrations/20261230154000_compact_monitor_snapshot.sql'))
+    .replaceAll('get_public_read_snapshot', 'previous_snapshot'));
+  const compact = () => scalar("public.get_public_read_snapshot('monitor_compact')");
+  const expected = await scalar("public.previous_snapshot('monitor_compact')");
+  await db.exec('truncate private.public_read_snapshots');
+  const current = await compact();
+  assert.deepEqual(current, expected);
+  assert.deepEqual(current.map(r => r.provider_api_model_id), ['route-a','route-a','route-a-free','route-fallback']);
+  assert.deepEqual(current[0].features, ['reasoning','structured_outputs','tools','web_search']);
+  assert.equal(current[2].model_license, 'MIT', 'inherit from external base');
+  const revision = () => scalar("public.get_public_read_revision('monitor')");
+  const initial = await revision();
+  const catalogueId = () => scalar("(select ctid::text from private.public_read_snapshots where kind='monitor_catalogue')");
+  const original = await catalogueId();
+  const refresh = () => db.exec('select public.refresh_public_monitor_weekly_usage()');
+  const tuples = () => scalar('(select array_agg(ctid::text order by model_id,provider_id) from public.public_monitor_weekly_usage)');
+  const beforeRefresh = await tuples();
+  await refresh();
+  assert.deepEqual(await tuples(), beforeRefresh);
+  assert.equal(await revision(), initial);
+  await db.exec("delete from private.v2_rpc_gateway_requests_compat");
+  await refresh();
+  assert.notEqual(await revision(), initial);
+  assert.equal(await tuples(), null);
+  assert((await compact()).every(row => !('weekly_tokens_model' in row)));
+  assert.equal(await catalogueId(), original, 'usage-only rebuild reuses static data');
+  await db.exec(`
+    update public.v2_model_provider_routes set is_stealth=true where provider_model_id='route-b';
+    select private.bump_website_revision('pricing_all','');
+  `);
+  assert((await compact()).some(row => row.provider_api_model_id === 'route-b' && row.is_stealth));
+  assert.notEqual(await catalogueId(), original);
+  await db.exec(`
+    update public.v2_model_provider_routes set is_stealth=false, metadata='{"external_routing_override":true}'
+      where provider_model_id='route-b';
+    select private.bump_website_revision('monitor','');
+  `);
+  assert((await compact()).some(row => row.provider_api_model_id === 'route-b' && !row.is_stealth));
+  assert.equal(await scalar("has_table_privilege('anon','private.monitor_catalogue','select')"), false);
+  assert.equal(await scalar("has_table_privilege('authenticated','private.monitor_catalogue','select')"), false);
+  // Exercise a TOAST-sized catalogue and the usage-only merge under low work_mem.
+  await db.exec(`
+    set local work_mem='1MB';
+    update private.public_read_snapshots set payload=(
+      select jsonb_agg(jsonb_build_object('model_id','model-a','provider_id','provider-a',
+        'ordinal', i, 'name',repeat(md5(i::text),32)) order by i)
+      from generate_series(1,6200) i
+    ) where kind='monitor_catalogue';
+    insert into private.v2_rpc_gateway_requests_compat(canonical_model_id,provider,usage)
+      values ('model-a','provider-a','{"total_tokens":42}');
+  `);
+  await refresh();
+  assert.equal(await scalar(`(select count(*) from jsonb_array_elements(
+    public.get_public_read_snapshot('monitor_compact')) with ordinality t(item, i)
+    where (item->>'ordinal')::int = i and item->>'weekly_tokens_model_provider' = '42'
+      and item->>'weekly_tokens_model' = '42')`), 6200);
+  await db.exec("update private.public_read_snapshots set built_at=now()-interval '2 hours'");
+  assert.deepEqual(await compact().then(rows => rows.map(r => r.provider_api_model_id)),
+    ['route-a','route-a','route-a-free','route-b','route-fallback']);
+  console.log('Compact monitor parity, cache reuse, visibility, incremental refresh and organisation filters passed');
   console.log(JSON.stringify({
     cases: 'All columns equivalent; aliases, providers, visibility, pricing, weighted averages, NULLs, zero totals, 7-day boundary, snapshot refresh and grants passed',
     resolverCallsBefore: before.calls, resolverCallsAfter: after.calls,

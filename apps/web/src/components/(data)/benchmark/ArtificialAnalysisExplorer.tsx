@@ -9,15 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { localizedBenchmarkConfiguration } from "@/i18n/benchmark-display";
 import { artificialAnalysisChartColour, formatArtificialAnalysisScore } from "@/lib/benchmarks/artificialAnalysis";
-import type { ExplorerMetric, ExplorerPoint } from "@/lib/benchmarks/artificialAnalysisExplorer";
+import { availableExplorerMetrics, type ExplorerMetric, type ExplorerPoint } from "@/lib/benchmarks/artificialAnalysisExplorer";
 import { BenchmarkDisclosure } from "./BenchmarkDisclosure";
 import { MONEY_LOCALE } from "@/lib/displayPreferences";
 
 const views = ["cost-intelligence", "intelligence", "coding", "agentic", "cost"] as const;
 const scales = ["log", "linear"] as const;
-const metricKeys = ["intelligence", "coding", "agentic", "cost"] as const;
 const DEFAULT_MODELS = 10;
 const ALL_CONFIGURATIONS = "all";
 type View = typeof views[number];
@@ -55,8 +55,12 @@ export default function ArtificialAnalysisExplorer({ points, initialView = "cost
 	const format = (metric: ExplorerMetric, score: number) => formatArtificialAnalysisScore(metric === "cost" ? "aa-intelligence-index-cost-v4" : "aa-intelligence-index-v4", score, locale);
 	const compactCost = new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", notation: "compact", maximumFractionDigits: 1 });
 	const configuration = (point: Pick<ExplorerPoint, "variant" | "configuration_label">) => point.configuration_label?.match(/\(([^)]+)\)$/)?.[1] ?? localizedBenchmarkConfiguration(point.variant, tx);
-	const scatter = filters.aaView === "cost-intelligence";
-	const metric: ExplorerMetric = scatter ? "intelligence" : filters.aaView as ExplorerMetric;
+	const metricKeys = availableExplorerMetrics(points);
+	const availableViews: View[] = [...metricKeys];
+	if (points.some((point) => point.intelligence !== undefined && point.cost !== undefined)) availableViews.unshift("cost-intelligence");
+	const activeView = availableViews.includes(filters.aaView) ? filters.aaView : metricKeys[0] ?? "intelligence";
+	const scatter = activeView === "cost-intelligence";
+	const metric: ExplorerMetric = scatter ? "intelligence" : activeView as ExplorerMetric;
 	const logScale = scatter && filters.aaScale === "log";
 
 	const models = useMemo(() => {
@@ -115,7 +119,7 @@ export default function ArtificialAnalysisExplorer({ points, initialView = "cost
 	return <section id="comparisons" className="scroll-mt-24" aria-labelledby="aa-explorer-title">
 		<h2 id="aa-explorer-title" className="sr-only">{tx("Catalogue.benchmarks.tocIndexComparisons")}</h2>
 		<div className="flex gap-6 overflow-x-auto border-b" role="group" aria-label={tx("Catalogue.rankings.benchmarkMetric")}>
-			{views.map((view) => <button key={view} type="button" aria-pressed={filters.aaView === view} onClick={() => void setFilters({ aaView: view })} className={`shrink-0 border-b-2 py-3 text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${filters.aaView === view ? "border-foreground font-semibold" : "border-transparent text-muted-foreground"}`}>{viewLabel(view)}</button>)}
+			{availableViews.map((view) => <button key={view} type="button" aria-pressed={activeView === view} onClick={() => void setFilters({ aaView: view })} className={`shrink-0 border-b-2 py-3 text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeView === view ? "border-foreground font-semibold" : "border-transparent text-muted-foreground"}`}>{viewLabel(view)}</button>)}
 		</div>
 
 		<div className="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -143,10 +147,10 @@ export default function ArtificialAnalysisExplorer({ points, initialView = "cost
 
 		<div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
 		<div className="min-w-0">
-		{!plotted.length ? <div role="status" className="flex min-h-80 items-center justify-center border-y text-sm text-muted-foreground">{logExcluded ? <Button variant="outline" onClick={() => void setFilters({ aaScale: "linear" })}>{tx("Catalogue.compare.linearScale")}</Button> : selected.size ? tx("Common.ui.benchmarkChartCopy.noResultsAvailableForThisMetric") : tx("Common.ui.benchmarkChartCopy.selectModelsToCompare")}</div> : <figure>
-			<div className="h-[340px] sm:h-[460px]" role="img" aria-label={viewLabel(filters.aaView)}>
+		{!plotted.length ? <div role="status" className="flex min-h-80 items-center justify-center border-y text-sm text-muted-foreground">{logExcluded ? <Button variant="outline" onClick={() => void setFilters({ aaScale: "linear" })}>{tx("Catalogue.compare.linearScale")}</Button> : selected.size || !models.length ? tx("Common.ui.benchmarkChartCopy.noResultsAvailableForThisMetric") : tx("Common.ui.benchmarkChartCopy.selectModelsToCompare")}</div> : <figure>
+			<div className="h-[340px] sm:h-[460px]" role="img" aria-label={viewLabel(activeView)}>
 				<ResponsiveContainer width="100%" height="100%">
-					<ComposedChart margin={{ top: 12, right: 16, bottom: 28, left: 4 }}>
+					<ComposedChart accessibilityLayer={false} margin={{ top: 12, right: 16, bottom: 28, left: 4 }}>
 						<CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
 						<XAxis type="number" dataKey={scatter ? "cost" : "configurationIndex"} scale={logScale ? "log" : "auto"} domain={!scatter ? [-0.5, Math.max(0.5, configurations.length - 0.5)] : costTicks ? [costTicks[0], costTicks.at(-1)!] : logScale ? ["auto", "auto"] : [0, "auto"]} ticks={scatter ? costTicks : configurations.map((_, index) => index)} allowDataOverflow={false} tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--border)" }} tickFormatter={(value: number) => scatter ? compactCost.format(value) : localizedBenchmarkConfiguration(configurations[value], tx)} label={{ value: scatter ? tx("Catalogue.rankings.intelligenceValue.evaluationCostUsd") : tx("Common.ui.benchmarkChartCopy.modelConfiguration"), position: "bottom", offset: 10, ...axisLabel }} />
 						<YAxis type="number" dataKey={metric} tickFormatter={(value: number) => metric === "cost" ? compactCost.format(value) : String(value)} domain={[(min: number) => Math.max(0, Math.floor((min - 2) / 10) * 10), (max: number) => Math.ceil((max + 2) / 10) * 10]} allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} width={44} label={{ value: metricLabel(metric), angle: -90, position: "insideLeft", style: { textAnchor: "middle", ...axisLabel } }} />
@@ -175,18 +179,18 @@ export default function ArtificialAnalysisExplorer({ points, initialView = "cost
 
 		<BenchmarkDisclosure title={tx("Catalogue.rankings.intelligenceValue.evaluatedConfigurations")} count={rows.length.toLocaleString(locale)}>
 			<div className="max-h-[28rem] overflow-auto">
-				<table className="w-full text-left text-sm">
-					<caption className="sr-only">{viewLabel(filters.aaView)}</caption>
-					<thead className="sticky top-0 border-b bg-muted/30 text-xs text-muted-foreground backdrop-blur">
-						<tr><th scope="col" className="px-3 py-3 font-medium">{tx("Catalogue.rankings.intelligenceValue.modelConfiguration")}</th>{metricKeys.map((key) => <th key={key} scope="col" className="px-3 py-3 text-right font-medium">{metricLabel(key)}</th>)}</tr>
-					</thead>
-					<tbody className="divide-y">
-						{rows.map((point) => <tr key={point.id}>
-							<th scope="row" className="min-w-52 px-3 py-3 font-normal"><Link className="font-medium hover:underline" href={`/models/${point.model_id}`}>{point.model_name}</Link><p className="mt-0.5 text-xs text-muted-foreground">{configuration(point)}</p></th>
-							{metricKeys.map((key) => <td key={key} className="px-3 py-3 text-right tabular-nums">{point[key] === undefined ? "—" : format(key, point[key])}</td>)}
-						</tr>)}
-					</tbody>
-				</table>
+				<Table wrapInContainer={false} className="w-full text-left text-sm">
+					<TableCaption className="sr-only">{viewLabel(activeView)}</TableCaption>
+					<TableHeader className="sticky top-0 border-b bg-muted/30 text-xs text-muted-foreground backdrop-blur [&_tr]:border-0">
+						<TableRow className="hover:bg-transparent dark:hover:bg-transparent"><TableHead scope="col" className="h-auto px-3 py-3 font-medium text-inherit dark:text-inherit">{tx("Catalogue.rankings.intelligenceValue.modelConfiguration")}</TableHead>{metricKeys.map((key) => <TableHead key={key} scope="col" className="h-auto px-3 py-3 text-right font-medium text-inherit dark:text-inherit">{metricLabel(key)}</TableHead>)}</TableRow>
+					</TableHeader>
+					<TableBody className="divide-y">
+						{rows.map((point) => <TableRow key={point.id}>
+							<TableHead scope="row" className="h-auto min-w-52 px-3 py-3 font-normal text-inherit dark:text-inherit"><Link className="font-medium hover:underline" href={`/models/${point.model_id}`}>{point.model_name}</Link><p className="mt-0.5 text-xs text-muted-foreground">{configuration(point)}</p></TableHead>
+							{metricKeys.map((key) => <TableCell key={key} className="px-3 py-3 text-right tabular-nums">{point[key] === undefined ? "—" : format(key, point[key])}</TableCell>)}
+						</TableRow>)}
+					</TableBody>
+				</Table>
 			</div>
 		</BenchmarkDisclosure>
 	</section>;

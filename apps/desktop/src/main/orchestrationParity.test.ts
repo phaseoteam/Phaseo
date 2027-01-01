@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Client, StreamableHTTPClientTransport } from "./mcpTestClient";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import { WorkspaceStore } from "./workspaceStore";
 import { GlobalInstructions } from "./globalInstructions";
@@ -228,7 +227,7 @@ describe("orchestration parity", () => {
 			expect((await tools.agents!({ harness: "codex", query: "old" })).harnesses[0].accounts[0].models).toEqual([{ id: "old", name: "Old", legacy: true }]);
 			expect(discover).toHaveBeenCalledTimes(calls);
 			const chatCatalog = await runtime.threadTools(await parentOf(runtime, "chat")).agents!({ harness: "grok" });
-			expect(chatCatalog.unavailable[0].reason).toContain("Code and Plan");
+			expect(chatCatalog.unavailable[0].reason).toContain("Grok CLI is no longer supported");
 		});
 	});
 });

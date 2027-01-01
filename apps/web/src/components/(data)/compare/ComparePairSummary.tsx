@@ -1,10 +1,15 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
+
+/** A published price with every digit it was published with: "$1.2341", "$0.075". */
+const exactPrice = (value: number): string => formatUsdExact(value) ?? "—";
 import { useTranslations } from "@/i18n/react";
 import Link from "@/components/link";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { localizePublicPath } from "@/lib/auth/localized-paths";
 import type { PublicLocale } from "@/i18n/routing";
 import { pairPath } from "./comparePairs";
-import { formatUsd, tokenPrice } from "./view/compareViewMath";
+import { tokenPrice } from "./view/compareViewMath";
 import type { ComparePeerBoard, CompareViewModel, CompareViewUsageByModel } from "./view/types";
 
 export type ComparePairLink = { models: [{ id: string; name: string }, { id: string; name: string }] };
@@ -37,13 +42,13 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 	const indexEntries = models.map((model) => index?.entries.find((entry) => entry.modelId === model.id) ?? null);
 	const throughput = models.map((model) => usage[model.id]?.throughputP50TokPerSec30m ?? null);
 	const routed = models.every((model) => model.providers.length > 0);
-	const price = (value: number | null) => (value == null ? notListed : formatUsd(value));
+	const price = (value: number | null) => (value == null ? notListed : exactPrice(value));
 	const tokens = (value: number | null) => (value == null ? notListed : t("tokens", { count: count.format(value) }));
 
 	const describe = (model: CompareViewModel, position: 0 | 1) => {
 		const parts = [t("modelFrom", { name: model.name, lab: model.lab.name })];
 		if (context[position] != null) parts.push(t("modelContext", { tokens: count.format(context[position]!) }));
-		if (input[position] != null && output[position] != null) parts.push(t("modelPrice", { input: formatUsd(input[position]!), output: formatUsd(output[position]!) }));
+		if (input[position] != null && output[position] != null) parts.push(t("modelPrice", { input: exactPrice(input[position]!), output: exactPrice(output[position]!) }));
 		return parts.join(" ");
 	};
 
@@ -52,7 +57,7 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 		// Each price is compared on its own, so a tie on one never names a winner for it.
 		const cheaperIn = input[0] === input[1] ? null : input[0]! < input[1]! ? 0 : 1;
 		const cheaperOut = output[0] === output[1] ? null : output[0]! < output[1]! ? 0 : 1;
-		const detail = t("faqCheaperDetail", { a: a.name, aIn: formatUsd(input[0]!), aOut: formatUsd(output[0]!), b: b.name, bIn: formatUsd(input[1]!), bOut: formatUsd(output[1]!) });
+		const detail = t("faqCheaperDetail", { a: a.name, aIn: exactPrice(input[0]!), aOut: exactPrice(output[0]!), b: b.name, bIn: exactPrice(input[1]!), bOut: exactPrice(output[1]!) });
 		const lead = cheaperIn === null && cheaperOut === null
 			? t("faqCheaperSame")
 			: cheaperIn === null
@@ -147,25 +152,25 @@ export function ComparePairSummary({ locale, baseUrl, models, usage, peers, rela
 
 			<div className="space-y-3">
 				<h2 className="text-xl font-semibold tracking-tight">{t("glanceTitle", { a: a.name, b: b.name })}</h2>
-				<table className="w-full text-left text-sm">
-					<caption className="sr-only">{t("glanceCaption", { a: a.name, b: b.name })}</caption>
-					<thead className="text-xs text-muted-foreground">
-						<tr className="border-b border-border">
-							<th scope="col" className="py-2 pr-3 font-normal">{t("glanceAttribute")}</th>
-							<th scope="col" className="py-2 pr-3 font-medium text-foreground">{a.name}</th>
-							<th scope="col" className="py-2 font-medium text-foreground">{b.name}</th>
-						</tr>
-					</thead>
-					<tbody>
+				<Table wrapInContainer={false} className="w-full text-left text-sm">
+					<TableCaption className="sr-only">{t("glanceCaption", { a: a.name, b: b.name })}</TableCaption>
+					<TableHeader className="text-xs text-muted-foreground">
+						<TableRow className="border-b border-border hover:bg-transparent dark:hover:bg-transparent">
+							<TableHead scope="col" className="h-auto p-0 py-2 pr-3 font-normal text-inherit dark:text-inherit">{t("glanceAttribute")}</TableHead>
+							<TableHead scope="col" className="h-auto p-0 py-2 pr-3 font-medium text-foreground dark:text-foreground">{a.name}</TableHead>
+							<TableHead scope="col" className="h-auto p-0 py-2 font-medium text-foreground dark:text-foreground">{b.name}</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody className="[&_tr:last-child]:border-b">
 						{rows.map(([label, first, second]) => (
-							<tr key={label} className="border-b border-border/60">
-								<th scope="row" className="py-2 pr-3 font-normal text-muted-foreground">{label}</th>
-								<td className="py-2 pr-3 tabular-nums">{first}</td>
-								<td className="py-2 tabular-nums">{second}</td>
-							</tr>
+							<TableRow key={label} className="border-b border-border/60">
+								<TableHead scope="row" className="h-auto p-0 py-2 pr-3 font-normal text-muted-foreground dark:text-muted-foreground">{label}</TableHead>
+								<TableCell className="p-0 py-2 pr-3 tabular-nums">{first}</TableCell>
+								<TableCell className="p-0 py-2 tabular-nums">{second}</TableCell>
+							</TableRow>
 						))}
-					</tbody>
-				</table>
+					</TableBody>
+				</Table>
 				<p className="text-xs text-muted-foreground">{t("glanceNote")}</p>
 			</div>
 

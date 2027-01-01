@@ -1,3 +1,6 @@
+import { shellDataQuery } from "@/components/header/shellData";
+import { tryOptions } from "./modelTryModes";
+import { ModelTryButton, ModelTryLayout } from "@/components/(data)/model/ModelTryPanel";
 import { ReactNode, Suspense } from "react";
 import { useSuspenseQueries, useSuspenseQuery, type UseSuspenseQueryOptions } from "@tanstack/react-query";
 import { decisionModelCapabilities } from "@/lib/models/modelCapabilities";
@@ -32,6 +35,7 @@ import WorkspacePolicyNotice from "../WorkspacePolicyNotice";
 import { resolveLocalizedModelDescription } from "@/i18n/localized-model-description";
 import type { ModelOverviewPage } from "@/lib/fetchers/models/getModel";
 import type { ModelOverviewHeader } from "@/lib/fetchers/models/getModelOverviewHeader";
+import { isByokOnlyGateway } from "@/lib/models/byokOnly";
 import {
 	FREE_ROUTER_MODEL_ID,
 	FREE_ROUTER_NAME,
@@ -105,9 +109,9 @@ function getVisibleTabKeys(modelStatus?: string | null): string[] {
 	];
 }
 
-function ModelNotice({ modelId, includeHidden, status }: { modelId: string; includeHidden: boolean; status?: string | null }) {
+function ModelNotice({ modelId, includeHidden, status, byokOnly }: { modelId: string; includeHidden: boolean; status?: string | null; byokOnly: boolean }) {
 	const { data: notice } = useSuspenseQuery(modelPageNoticeQuery(modelId, includeHidden));
-	return notice ? <div className="mb-6"><ModelPageNotice notice={notice} /></div> : <ModelStatusBanner status={status} className="mb-6" />;
+	return notice ? <div className="mb-6"><ModelPageNotice notice={notice} /></div> : <ModelStatusBanner status={status} byokOnly={byokOnly} className="mb-6" />;
 }
 
 function ModelStickyHeaderContent({ modelId, chatModelId, organisationId, organisationName, modelName, canChat, canCompare, organisationHref, gatewayMetadata, showUnreleased, isDecisionsModel }: {
@@ -139,6 +143,7 @@ export default function ModelDetailShell({
 	const t = useTranslations("Catalogue.models");
 	const tx = useTranslations();
 	const locale = useLocale();
+	const { data: shell } = useSuspenseQuery(shellDataQuery(locale));
 	const isFreeRouter = isFreeRouterModelId(modelId);
 	// One hook call for every shell query so they load in parallel. Free
 	// Router and prefetched props skip the matching fetch.
@@ -204,12 +209,21 @@ export default function ModelDetailShell({
 	const isDecisionsModel = !isFreeRouter && (gatewayMetadata?.activeProviders.length
 		? capabilities.includes("decisions.make") : matchesDecisionsModel(modelId, modelOverview));
 	const supportsText = capabilities.includes("text.generate") || !isDecisionsModel;
+	const byokOnly = !isFreeRouter && isByokOnlyGateway(gatewayMetadata);
 	if (tab && !scopedVisibleTabKeys.includes(tab)) {
 		redirect(`/models/${modelId}`);
 	}
 
+	const options = tryOptions(isFreeRouter
+		? [{ endpoint: "text.generate", model_id: chatModelId ?? modelId }]
+		: gatewayMetadata?.activeProviders ?? [], chatModelId ?? modelId)
+		.filter(({ mode }) => (mode !== "video.generate" || shell.capabilities.video)
+			&& (mode !== "audio.realtime" || shell.capabilities.realtime));
+	const offersTry = canChat && options.length > 0;
+
 	return (
-		<main className="flex flex-col">
+		<ModelTryLayout key={modelId} model={chatModelId ?? modelId} modelName={header.name} enabled={offersTry} options={options}>
+		<div className="flex flex-col">
 			<Suspense fallback={null}>
 				<ModelStickyHeaderContent modelId={modelId} chatModelId={chatModelId} organisationId={header.organisation_id} organisationName={header.organisation.name} modelName={header.name} canChat={canChat} canCompare={canCompare} organisationHref={organisationHref} gatewayMetadata={gatewayMetadata} showUnreleased={showUnreleased} isDecisionsModel={isDecisionsModel} />
 			</Suspense>
@@ -217,8 +231,8 @@ export default function ModelDetailShell({
 			<div className="container mx-auto px-4 py-8">
 				<WorkspacePolicyNotice kind="model" id={modelId} />
 				{statusBanner ?? (
-					<Suspense fallback={<ModelStatusBanner status={header.status} className="mb-6" />}>
-						<ModelNotice modelId={modelId} includeHidden={includeHidden} status={header.status} />
+					<Suspense fallback={<ModelStatusBanner status={header.status} byokOnly={byokOnly} className="mb-6" />}>
+						<ModelNotice modelId={modelId} includeHidden={includeHidden} status={header.status} byokOnly={byokOnly} />
 					</Suspense>
 				)}
 
@@ -272,10 +286,12 @@ export default function ModelDetailShell({
 					</div>
 
 					<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-row sm:flex-wrap xl:mt-0 xl:ml-6 xl:w-auto xl:flex-nowrap xl:items-center">
-						{!isFreeRouter && !header.is_private && !header.hidden ? (
-							<Suspense fallback={null}><ModelEditButton modelId={modelId} tab={tab} /></Suspense>
-						) : null}
-						{canChat ? (
+						<Suspense fallback={null}>
+							<ModelEditButton modelId={modelId} tab={tab} editable={!isFreeRouter && !header.is_private && !header.hidden} />
+						</Suspense>
+						{offersTry ? (
+							<ModelTryButton className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none" />
+						) : canChat ? (
 							<Button asChild variant="outline" size="sm" className="flex-1 justify-center rounded-lg max-sm:h-10 xl:flex-none">
 								<Link href={`${isDecisionsModel && !supportsText ? "/chat/decisions" : "/chat"}?model=${encodeURIComponent(chatModelId ?? modelId)}`}>
 									<MessageSquare className="h-4 w-4" />
@@ -306,42 +322,7 @@ export default function ModelDetailShell({
 					<div className="mt-6 min-h-full">{children}</div>
 				</ModelChartShareProvider>
 			</div>
-		</main>
-	);
-}
-
-export function ModelDetailShellSkeleton({
-	children,
-}: {
-	children: ReactNode;
-}) {
-	return (
-		<main className="flex flex-col">
-			<div className="container mx-auto px-4 py-8">
-				<div className="mb-5 flex w-full flex-col items-center justify-between gap-2 md:flex-row md:items-start md:gap-0">
-					<div className="flex flex-col items-center gap-4 md:flex-row">
-						<div className="flex items-center justify-center">
-							<div className="relative flex h-10 w-10 items-center justify-center rounded-xl border md:h-16 md:w-16">
-								<Skeleton className="h-8 w-8 rounded-lg md:h-12 md:w-12" />
-							</div>
-						</div>
-						<div className="flex flex-col items-center justify-center md:items-start">
-							<div className="flex items-center gap-3">
-								<Skeleton className="mb-1 h-9 w-56" />
-							</div>
-							<Skeleton className="mb-1 h-5 w-40" />
-						</div>
-					</div>
-
-					<div className="mt-2 flex w-full flex-col gap-2 md:mt-0 md:ml-6 md:w-auto">
-						<Skeleton className="h-9 w-full md:w-24" />
-						<Skeleton className="h-9 w-full md:w-24" />
-					</div>
-				</div>
-				<Skeleton className="mb-4 h-12 w-full rounded-md" />
-
-				<div className="mt-6 min-h-full">{children}</div>
-			</div>
-		</main>
+		</div>
+		</ModelTryLayout>
 	);
 }

@@ -255,10 +255,11 @@ describe("handleStreamResponse OpenAI usage finalization", () => {
 		ctx.meta.startedAtMs = Date.now() - 100;
 		ctx.meta.upstreamStartMs = Date.now() - 80;
 		const upstream = makeOpenAIStream();
+		const finishExperimentStream = vi.fn();
 		const response = await handleStreamResponse(
 			ctx,
 			{
-				kind: "stream",
+				kind: "stream", finishExperimentStream,
 				stream: upstream.body,
 				upstream,
 				provider: "openai",
@@ -280,6 +281,8 @@ describe("handleStreamResponse OpenAI usage finalization", () => {
 		const downstream = await response.text();
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
+		expect(finishExperimentStream).toHaveBeenCalledExactlyOnceWith(true, 4, ctx.meta.provider_ttft_ms);
+		expect(ctx.meta.provider_ttft_ms).toBeGreaterThan(0);
 		expect(downstream).toContain('"finish_reason":"stop"');
 		expect(downstream).toContain('"total_tokens":15');
 		const usageFrame = JSON.parse(
@@ -393,10 +396,11 @@ describe("handleStreamResponse OpenAI usage finalization", () => {
 		);
 
 		const upstream = makeFailedOpenAIStream();
+		const finishExperimentStream = vi.fn();
 		const response = await handleStreamResponse(
 			baseCtx(),
 			{
-				kind: "stream",
+				kind: "stream", finishExperimentStream,
 				stream: upstream.body,
 				upstream,
 				provider: "openai",
@@ -409,6 +413,7 @@ describe("handleStreamResponse OpenAI usage finalization", () => {
 		await response.text();
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
+		expect(finishExperimentStream).toHaveBeenCalledExactlyOnceWith(false, 0, null);
 		expect(classifyProviderHealthImpactMock).toHaveBeenCalledWith(expect.objectContaining({ finishReason: "error" }));
 		expect(recordUsageAndChargeOnceMock).not.toHaveBeenCalled();
 		expect(auditSuccessMock).not.toHaveBeenCalled();

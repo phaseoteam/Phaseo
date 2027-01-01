@@ -4,21 +4,19 @@ import PerformanceCards from "@/components/(data)/api-providers/Gateway/Performa
 import { Suspense } from "react";
 import { useParams } from "@tanstack/react-router";
 import type { RouteMetadataInput } from "@/lib/start/metadata";
-import {
-	fetchFrontendAPIProviderHeader,
-	fetchFrontendAPIProviderModels,
-} from "@/lib/fetchers/frontend/fetchPublicCatalog";
+import { fetchFrontendAPIProviderHeader } from "@/lib/fetchers/frontend/fetchPublicCatalog";
 import ProviderModelsClient from "./models/ProviderModelsClient";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { absoluteUrl } from "@/lib/seo";
 import { JsonLdScript } from "@/components/seo/JsonLdScript";
+import { Callout } from "@/components/ui/callout";
 import { notFound } from "@/lib/navigation";
 import { getLocale, getTranslations } from "@/i18n/server";
 import { buildLocalizedPageMetadata } from "@/lib/auth/localized-metadata";
 import type { PublicLocale } from "@/i18n/routing";
 import { fetchServerProviderCatalogPreviews } from "@/lib/fetchers/internal/fetchServerProviderCatalogPreviews";
 import type { AccountQueryScope } from "@/lib/query/queryKeys";
-import { useSuspenseQueries } from "@tanstack/react-query";
+import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslations } from "@/i18n/react";
 import { apiProviderModelsQuery, apiProviderPageDataQuery } from "./page.functions";
 import type { APIProviderHeader } from "@/lib/fetchers/api-providers/types";
@@ -77,10 +75,12 @@ export async function getApiProviderMetadata({ params }: RouteMetadataInput): Pr
 
 export default function ApiProviderPage() {
 	const { apiProvider } = useParams({ from: "/{-$locale}/_dashboard/api-providers/$apiProvider/" });
-	const [{ data: pageData }, { data: models }] = useSuspenseQueries({
-		queries: [apiProviderPageDataQuery(apiProvider), apiProviderModelsQuery(apiProvider)],
-	});
+	const { data: pageData } = useSuspenseQuery(apiProviderPageDataQuery(apiProvider));
 	const { publicHeader, initialProviderPreviews, accountQueryScope } = pageData;
+	// Only previews need the model count to decide whether to show performance.
+	// Public pages can stream the prefetched list in its own boundary below.
+	const previewQueries = publicHeader ? [] : [apiProviderModelsQuery(apiProvider)];
+	const [previewModels] = useSuspenseQueries({ queries: previewQueries });
 	const header: APIProviderHeader | null = publicHeader ?? (initialProviderPreviews[0]
 		? {
 			api_provider_id: apiProvider,
@@ -93,8 +93,8 @@ export default function ApiProviderPage() {
 	if (!header) notFound();
 	const t = useTranslations("Catalogue.providers");
 	const tNav = useTranslations("Common.nav");
-	const isPreviewOnlyProvider = !publicHeader && initialProviderPreviews.length > 0 && models.length === 0;
-	const providerTocItems = isPreviewOnlyProvider
+	const isPreviewOnlyProvider = !publicHeader && initialProviderPreviews.length > 0 && previewModels?.data.length === 0;
+	const providerTocItems = isPreviewOnlyProvider || header.coming_soon
 		? [{ id: "models", label: t("models") }]
 		: [{ id: "performance", label: t("performance") }, { id: "token-usage", label: t("tokenUsage") }, { id: "top-models", label: t("topModels") }, { id: "top-apps", label: t("topApps") }, { id: "models", label: t("models") }];
 
@@ -153,11 +153,10 @@ export default function ApiProviderPage() {
 			)}
 			<APIProviderDetailShell apiProviderId={apiProvider} prefetchedHeader={header} tocItems={providerTocItems}>
 				<div className="flex flex-col gap-10 w-full">
-					{isPreviewOnlyProvider ? (
-						<section className="rounded-xl border border-cyan-200 bg-cyan-50 p-5 text-cyan-950 dark:border-cyan-900/60 dark:bg-cyan-950/20 dark:text-cyan-50">
-							<h2 className="text-xl font-semibold tracking-tight">{t("internalPreview")}</h2>
-							<p className="mt-1 text-sm text-cyan-900/90 dark:text-cyan-100/90">{t("internalPreviewDescription")}</p>
-						</section>
+					{header.coming_soon ? null : isPreviewOnlyProvider ? (
+						<Callout tone="info" title={t("internalPreview")}>
+							{t("internalPreviewDescription")}
+						</Callout>
 					) : (
 						<>
 							<section id="performance" className="scroll-mt-36 space-y-4">
@@ -181,7 +180,6 @@ export default function ApiProviderPage() {
 						<Suspense fallback={<div className="rounded-xl border p-8 text-sm text-muted-foreground">{t("loadingModels")}</div>}>
 							<ProviderModelsWithPreview
 								apiProvider={apiProvider}
-								models={models}
 								initialProviderPreviews={initialProviderPreviews}
 								accountQueryScope={accountQueryScope}
 							/>
@@ -195,15 +193,14 @@ export default function ApiProviderPage() {
 
 function ProviderModelsWithPreview({
 	apiProvider,
-	models,
 	initialProviderPreviews,
 	accountQueryScope,
 }: {
 	apiProvider: string;
-	models: Awaited<ReturnType<typeof fetchFrontendAPIProviderModels>>;
 	initialProviderPreviews: Awaited<ReturnType<typeof fetchServerProviderCatalogPreviews>>;
 	accountQueryScope: AccountQueryScope;
 }) {
+	const { data: models } = useSuspenseQuery(apiProviderModelsQuery(apiProvider));
 	return (
 		<ProviderModelsClient
 			apiProvider={apiProvider}

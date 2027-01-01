@@ -26,7 +26,7 @@ import {
 	MessageSquare,
 	MessageSquareMore,
 	Sun,
-	Sparkles,
+	PanelBottom,
 	Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import TeamSwitcher from "./TeamSwitcher";
 import { SwapTeam } from "@/lib/workspace/actions";
 import { postClientAuthSignOut } from "@/lib/fetchers/internal/postClientAuthSignOut";
-import { useTheme } from "@/components/theme/ThemeProvider";
+import { useThemeChoice } from "@/components/theme/useThemeChoice";
 import { toast } from "sonner";
 import {
 	DropdownMenu,
@@ -45,7 +45,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CurrentUserAvatar } from "@/components/ui/current-user-avatar";
-import { getSupportAvailability } from "@/lib/support/schedule";
+import { SupportDot } from "./SupportDot";
 import { ProductFeedbackDialog } from "@/components/feedback/ProductFeedbackButton";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import { isPublicDataPathname } from "@/lib/publicDataRoutes";
@@ -56,6 +56,7 @@ import type { DisplayPreferences } from "@/lib/displayPreferences";
 import type { InternalAuthHeaderUser } from "@/lib/fetchers/internal/authTypes";
 import { WorkspaceCombobox } from "./WorkspaceCombobox";
 import { AnalyticsIdentitySync } from "@/components/analytics/AnalyticsIdentitySync";
+import { DeviceSeenSync } from "@/components/analytics/DeviceSeenSync";
 import { setActionDockEnabled, useActionDockEnabled } from "@/lib/actionDockPreferences";
 
 const PhaseoActionDock = dynamic(
@@ -93,25 +94,13 @@ export default function HeaderClient({
 	const tTheme = useTranslations("Common.theme");
 	const tDock = useTranslations("Common.ui.actionDockCopy");
 	const isPublicDataPage = isPublicDataPathname(pathname);
-	const { theme, setTheme } = useTheme();
 	const { isHydrated: displayPreferencesHydrated, setPreferences } = useDisplayPreferences();
-	const currentTheme =
-		theme === "light" || theme === "dark" || theme === "system"
-			? theme
-			: "system";
+	const { current: currentTheme, modes: themeModes, choose: chooseTheme } = useThemeChoice();
 	const themeMeta = {
 		light: { label: tTheme("light"), icon: Sun },
 		dark: { label: tTheme("dark"), icon: Moon },
 		system: { label: tTheme("system"), icon: Monitor },
 	} as const;
-	const { isOpen: supportIsOpen } = getSupportAvailability();
-	const supportDotClasses = supportIsOpen
-		? "bg-emerald-500 ring-emerald-400/60"
-		: "bg-amber-500 ring-amber-400/60";
-	const supportDotClass =
-		supportDotClasses
-			.split(" ")
-			.find((value) => value.startsWith("bg-")) ?? "bg-muted-foreground";
 	const [activeWorkspaceId, setActiveTeamId] = useState<string | undefined>(
 		currentTeamId ?? teams[0]?.id,
 	);
@@ -244,7 +233,7 @@ export default function HeaderClient({
 								aria-label={tTheme("mode")}
 								className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-zinc-100 p-0.5 dark:bg-zinc-900"
 							>
-								{(["light", "dark", "system"] as const).map((mode) => {
+								{themeModes.map((mode) => {
 									const Icon = themeMeta[mode].icon;
 									const selected = currentTheme === mode;
 									return (
@@ -254,7 +243,7 @@ export default function HeaderClient({
 											role="radio"
 											aria-checked={selected}
 											aria-label={tTheme("set", { theme: themeMeta[mode].label })}
-											onClick={() => setTheme(mode)}
+											onClick={() => chooseTheme(mode)}
 											className={cn(
 												"relative flex h-8 flex-1 items-center justify-center rounded-md text-zinc-500 transition-colors",
 												"hover:bg-white hover:text-zinc-950 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
@@ -372,7 +361,7 @@ export default function HeaderClient({
 										setIsMobileNavOpen(false);
 									}}
 								>
-									<Sparkles className="h-4 w-4" />
+									<PanelBottom className="h-4 w-4" />
 									<span>{tDock("turnOnDock")}</span>
 								</DropdownMenuItem>
 							) : null}
@@ -420,23 +409,7 @@ export default function HeaderClient({
 										<LifeBuoy className="h-4 w-4" />
 										<span className="flex min-w-0 flex-1 items-center justify-between gap-3">
 													<span>{t("support")}</span>
-											<span
-												className="relative flex h-2.5 w-2.5 shrink-0"
-												aria-hidden="true"
-											>
-												<span
-													className={cn(
-														"absolute inline-flex h-full w-full animate-ping rounded-full opacity-60",
-														supportDotClass,
-													)}
-												/>
-												<span
-													className={cn(
-														"relative inline-flex h-full w-full rounded-full",
-														supportDotClass,
-													)}
-												/>
-											</span>
+											<SupportDot variant="mobile" />
 										</span>
 									</Link>
 								</DropdownMenuItem>
@@ -467,7 +440,7 @@ export default function HeaderClient({
 										aria-label={tTheme("mode")}
 										className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-muted/60 p-0.5"
 									>
-										{(["light", "dark", "system"] as const).map((mode) => {
+										{themeModes.map((mode) => {
 											const Icon = themeMeta[mode].icon;
 											const selected = currentTheme === mode;
 											return (
@@ -477,7 +450,7 @@ export default function HeaderClient({
 													role="radio"
 													aria-checked={selected}
 													aria-label={tTheme("set", { theme: themeMeta[mode].label })}
-													onClick={() => setTheme(mode)}
+													onClick={() => chooseTheme(mode)}
 													className={cn(
 														"relative flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground transition-colors",
 														"hover:bg-background hover:text-foreground",
@@ -521,7 +494,7 @@ export default function HeaderClient({
 									aria-label={tTheme("mode")}
 									className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-muted/60 p-0.5"
 								>
-									{(["light", "dark", "system"] as const).map((mode) => {
+									{themeModes.map((mode) => {
 										const Icon = themeMeta[mode].icon;
 										const selected = currentTheme === mode;
 										return (
@@ -531,7 +504,7 @@ export default function HeaderClient({
 												role="radio"
 												aria-checked={selected}
 											aria-label={tTheme("set", { theme: themeMeta[mode].label })}
-												onClick={() => setTheme(mode)}
+												onClick={() => chooseTheme(mode)}
 												className={cn(
 													"relative flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground transition-colors",
 													"hover:bg-background hover:text-foreground",
@@ -569,6 +542,7 @@ export default function HeaderClient({
 				workspaceId={isLoggedIn ? (activeWorkspaceId ?? null) : null}
 				signedUpAt={isLoggedIn ? (user?.createdAt ?? null) : null}
 			/>
+			<DeviceSeenSync userId={isLoggedIn ? (user?.id ?? null) : null} />
 			{isLoggedIn ? (
 				<>
 					<TeamSwitcher

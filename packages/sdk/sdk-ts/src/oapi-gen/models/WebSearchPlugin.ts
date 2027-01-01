@@ -11,11 +11,13 @@ export interface WebSearchPlugin {
     | "firecrawl"
     | "parallel"
     | "perplexity"
-    | "tinyfish";
+    | "tinyfish"
+    | "deepseek";
   exclude_domains?: string[];
   id: "web";
   include_domains?: string[];
   max_results?: number;
   max_uses?: number;
+  mode?: string;
   search_context_size?: "low" | "medium" | "high";
 }

@@ -392,6 +392,9 @@ final class ModelIds
     /** Model ID: deepseek/deepseek-v4-pro-0813. Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813 */
     public const DEEPSEEK_DEEPSEEK_V4_PRO_0813 = 'deepseek/deepseek-v4-pro-0813';
 
+    /** Model ID: deepseek/deepseek-v4.1-flash-1017. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017 */
+    public const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017 = 'deepseek/deepseek-v4.1-flash-1017';
+
     /** Model ID: deepseek/deepseek-v4.1-flash-beta. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta */
     public const DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA = 'deepseek/deepseek-v4.1-flash-beta';
 
@@ -544,6 +547,9 @@ final class ModelIds
 
     /** Model ID: google/lyria-3-pro-preview. Model page: https://phaseo.app/models/google/lyria-3-pro-preview */
     public const GOOGLE_LYRIA_3_PRO_PREVIEW = 'google/lyria-3-pro-preview';
+
+    /** Model ID: google/lyria-4. Model page: https://phaseo.app/models/google/lyria-4 */
+    public const GOOGLE_LYRIA_4 = 'google/lyria-4';
 
     /** Model ID: google/veo-3.1. Model page: https://phaseo.app/models/google/veo-3.1 */
     public const GOOGLE_VEO_3_1 = 'google/veo-3.1';

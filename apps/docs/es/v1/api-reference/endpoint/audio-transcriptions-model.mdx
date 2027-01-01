@@ -1,0 +1,6 @@
+---
+title: "Obtener un modelo de transcripción"
+openapi: "/es/openapi/v1/openapi.localized.yaml GET /audio/transcriptions/models/{author}/{slug}"
+---
+
+Devuelve un modelo tal como lo sirve `POST /v1/audio/transcriptions`. Pasa un id de modelo de Phaseo o un alias; la respuesta siempre incluye el id de modelo de Phaseo. Un modelo que no está disponible en esta API devuelve `404`.

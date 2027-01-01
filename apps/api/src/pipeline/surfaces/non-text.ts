@@ -19,6 +19,7 @@ import type {
 	IRParseResponse,
 	IRUsage,
 } from "@core/ir";
+import type { ThreeDJob, ThreeDRequest } from "@core/three-d-schema";
 import type { Endpoint } from "@core/types";
 import { handleError } from "@core/error-handler";
 import { saveMusicJobMeta } from "@core/music-jobs";
@@ -39,6 +40,7 @@ type NonTextEndpoint =
 	| "audio.translations"
 	| "ocr"
 	| "parse"
+	| "3d.generate"
 	| "music.generate";
 
 type NonTextIRRequest =
@@ -48,6 +50,7 @@ type NonTextIRRequest =
 	| IRAudioTranslationRequest
 	| IROcrRequest
 	| IRParseRequest
+	| ThreeDRequest
 	| IRMusicGenerateRequest;
 
 type NonTextIRResponse =
@@ -57,6 +60,7 @@ type NonTextIRResponse =
 	| IRAudioTranslationResponse
 	| IROcrResponse
 	| IRParseResponse
+	| ThreeDJob
 	| IRMusicGenerateResponse;
 
 function isNonTextEndpoint(endpoint: Endpoint): endpoint is NonTextEndpoint {
@@ -67,6 +71,7 @@ function isNonTextEndpoint(endpoint: Endpoint): endpoint is NonTextEndpoint {
 		endpoint === "audio.translations" ||
 		endpoint === "ocr" ||
 		endpoint === "parse" ||
+		endpoint === "3d.generate" ||
 		endpoint === "music.generate";
 }
 
@@ -188,6 +193,7 @@ function decodeUsage(usage: IRUsage | undefined, endpoint: NonTextEndpoint): Rec
 		"input_audio_minutes",
 		"output_audio_minutes",
 		"audio_minutes",
+		"input_image",
 		"output_image",
 		"output_audio_count",
 		"output_audio_seconds",
@@ -284,6 +290,7 @@ export function decodeNonTextRequest(endpoint: NonTextEndpoint, body: any): NonT
 				diarize: body?.diarize,
 				enableDiarization: body?.enable_diarization,
 				outputContent: body?.output_content,
+				transcriptMode: body?.transcript_mode,
 				sessionId: body?.session_id,
 				contextBias: Array.isArray(body?.context_bias) ? body.context_bias : undefined,
 				include: Array.isArray(body?.include) ? body.include : undefined,
@@ -331,12 +338,15 @@ export function decodeNonTextRequest(endpoint: NonTextEndpoint, body: any): NonT
 				outputFormat: body?.output_format,
 				rawRequest: body,
 			};
+		case "3d.generate":
+			return { ...body };
 		case "music.generate":
 			return {
 				model: body?.model,
 				prompt: body?.prompt,
 				duration: body?.duration,
 				format: body?.format,
+				inputAudio: body?.input_audio,
 				vendor: {
 					suno: body?.suno,
 					elevenlabs: body?.elevenlabs,
@@ -455,6 +465,8 @@ export function encodeNonTextResponse(
 			};
 		}
 
+		case "3d.generate":
+			return { ...ir };
 		case "music.generate": {
 			const music = ir as IRMusicGenerateResponse;
 			return {
@@ -466,6 +478,7 @@ export function encodeNonTextResponse(
 				nativeResponseId: music.nativeId ?? null,
 				...(music.audioUrl ? { audio_url: music.audioUrl } : {}),
 				...(music.audioBase64 ? { audio_base64: music.audioBase64 } : {}),
+				...(music.audioMimeType ? { audio_mime_type: music.audioMimeType } : {}),
 				...(music.result != null ? { result: music.result } : {}),
 				...(usage ? { usage } : {}),
 			};
@@ -512,6 +525,7 @@ async function persistMusicResponse(
 		status: response.status ?? "completed",
 		nativeResponseId: response.nativeId ?? null,
 		audioBase64: response.audioBase64 ?? null,
+		audioMimeType: response.audioMimeType ?? null,
 		output,
 		result: result ?? null,
 		rawResponse: rawResponse ?? null,

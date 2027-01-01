@@ -35,7 +35,10 @@ function parseArgv(argv: string[]): CLIOptions {
                 break;
             case "--runs":
             case "-r":
-                opts.runs = Number(next() ?? opts.runs);
+                opts.runs = Number(next());
+                if (!Number.isSafeInteger(opts.runs) || opts.runs <= 0) {
+                    throw new Error("--runs must be a positive safe integer");
+                }
                 break;
             case "--plan":
                 opts.plan = (next() ?? opts.plan).trim();
@@ -77,7 +80,6 @@ function parseArgv(argv: string[]): CLIOptions {
     }
 
     if (Number.isNaN(opts.limit) || opts.limit <= 0) opts.limit = DEFAULT_OPTIONS.limit;
-    if (Number.isNaN(opts.runs) || opts.runs <= 0) opts.runs = DEFAULT_OPTIONS.runs;
     if (Number.isNaN(opts.min) || opts.min < 0) opts.min = DEFAULT_OPTIONS.min;
     if (Number.isNaN(opts.max) || opts.max < opts.min) opts.max = Math.max(DEFAULT_OPTIONS.max, opts.min + 1);
     if (Number.isNaN(opts.seed)) opts.seed = DEFAULT_OPTIONS.seed;
@@ -98,7 +100,7 @@ function printHelpAndExit(): never {
             "  -m, --model <model[,model...]>    Restrict to specific model id(s)",
             "  -e, --endpoint <endpoint>         Restrict to a specific endpoint",
             "  -l, --limit <number>              Limit number of model/provider combos (default 5)",
-            "  -r, --runs <number>               Random usage runs per combo (default 1)",
+            "  -r, --runs <integer>              Positive run count per combo",
             "      --plan <pricingPlan>          Pricing plan to simulate (default \"all\" for every plan)",
             "      --min <number>                Minimum random meter quantity (default 10)",
             "      --max <number>                Maximum random meter quantity (default 5000)",

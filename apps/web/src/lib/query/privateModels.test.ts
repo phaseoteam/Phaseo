@@ -9,7 +9,7 @@ vi.mock("@/lib/web-api/client", () => ({
 describe("fetchAuthenticatedPrivateModels", () => {
 	it("pins the active workspace to server-side account catalogue requests", async () => {
 		const fetchAccountWebApiMock = vi.mocked(fetchAccountWebApi);
-		fetchAccountWebApiMock.mockResolvedValue({
+		fetchAccountWebApiMock.mockResolvedValueOnce({ signedIn: true, isAdmin: true }).mockResolvedValue({
 			private_catalogue: true,
 			models: [],
 		});
@@ -20,6 +20,7 @@ describe("fetchAuthenticatedPrivateModels", () => {
 		});
 
 		expect(fetchAccountWebApiMock.mock.calls.map(([path]) => path)).toEqual([
+			"/api/account/auth/status",
 			"/api/account/private-models/catalog?shape=page&workspaceId=workspace-1",
 			"/api/account/private-models/catalog?shape=page&workspaceId=workspace-1&scope=admin",
 		]);

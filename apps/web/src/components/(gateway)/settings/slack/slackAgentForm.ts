@@ -4,6 +4,7 @@
 // apps/web-api/src/routes/account/slack-agent-settings.ts, so a bad value gets a
 // clear message here instead of the API's 400.
 
+import { formatUsd } from "@phaseo/app-kit/format";
 import { PLAN_TIERS, NANOS_PER_USD, slackAgentPlanNanos } from "@/lib/slack-agent/pricing";
 
 export type SlackAccessMode = "everyone" | "linked";
@@ -137,11 +138,6 @@ const CHANNEL_PATTERN = /^[CG][A-Z0-9]{2,31}$/;
 const SLACK_APP_ID_PATTERN = /^A[A-Z0-9]{2,31}$/;
 const SLACK_CLIENT_ID_PATTERN = /^[0-9]{1,30}\.[0-9]{1,30}$/;
 const SLACK_APP_SECRET_PATTERN = /^[A-Za-z0-9]{16,128}$/;
-
-/** US-format dollars, always with cents: $12.50. */
-export function formatUsd(value: number): string {
-	return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-}
 
 /** Whether a model id is Auto, compared as the gateway does. */
 export function isAutoModel(model: string): boolean {

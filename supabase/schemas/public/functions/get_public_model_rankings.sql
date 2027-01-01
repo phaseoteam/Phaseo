@@ -46,8 +46,7 @@ CREATE OR REPLACE FUNCTION public.get_public_model_rankings (
   ),
   all_periods as (
     select usage.usage_date, usage.model_slug, route.provider_slug as provider,
-      usage.requests, usage.successful_requests, usage.latency_sum_ms, usage.latency_count,
-      usage.throughput_sum, usage.throughput_count,
+      usage.requests, usage.successful_requests,
       coalesce(meter.total_tokens,0) as total_tokens,
       coalesce(meter.input_tokens,0) as input_tokens,
       coalesce(meter.output_tokens,0) as output_tokens
@@ -62,9 +61,7 @@ CREATE OR REPLACE FUNCTION public.get_public_model_rankings (
     select row.model_slug, coalesce(row.provider,'unknown') as provider,
       sum(row.requests)::bigint as requests, sum(row.successful_requests)::bigint as successes,
       sum(row.total_tokens)::bigint as total_tokens, sum(row.input_tokens)::bigint as input_tokens,
-      sum(row.output_tokens)::bigint as output_tokens, sum(row.latency_sum_ms)::numeric as latency_sum,
-      sum(row.latency_count)::bigint as latency_count, sum(row.throughput_sum)::numeric as throughput_sum,
-      sum(row.throughput_count)::bigint as throughput_count
+      sum(row.output_tokens)::bigint as output_tokens
     from all_periods row cross join bounds where row.usage_date >= bounds.since_date
     group by row.model_slug, coalesce(row.provider,'unknown')
   ),
@@ -85,8 +82,8 @@ CREATE OR REPLACE FUNCTION public.get_public_model_rankings (
   )
   select current.model_slug, current.provider, current.requests, current.total_tokens,
     current.input_tokens, current.output_tokens, 0::numeric,
-    round(current.latency_sum / nullif(current.latency_count,0), 0),
-    round(current.throughput_sum / nullif(current.throughput_count,0), 2),
+    -- Daily sums cannot establish medians. Preserve the nullable RPC fields.
+    null::numeric as median_latency_ms, null::numeric as median_throughput,
     round(current.successes::numeric / nullif(current.requests,0), 4),
     current.position, previous.position,
     case when previous.position is null then 'new' when current.position < previous.position then 'up' when current.position > previous.position then 'down' else 'same' end

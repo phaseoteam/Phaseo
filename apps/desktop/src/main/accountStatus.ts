@@ -23,7 +23,8 @@ const planNames: Record<"codex" | "claude", Record<string, string>> = {
 };
 export const planName = (harness: "codex" | "claude", plan: string | undefined) => plan ? planNames[harness][plan.toLowerCase()] ?? plan : undefined;
 
-export async function nativeAccountStatus(harness: "codex" | "claude", cwd: string, account?: Account, signal: AbortSignal = AbortSignal.timeout(30000)): Promise<AccountStatus> {
+/** Sign-in, plan and identity; with `readLimits` (the person allowed usage access) also the plan's limit windows, else it says access is needed. */
+export async function nativeAccountStatus(harness: "codex" | "claude", cwd: string, account?: Account, signal: AbortSignal = AbortSignal.timeout(30000), readLimits = true): Promise<AccountStatus> {
 	const codex = harness === "codex";
 	const environment = nativeAccountEnvironment(account);
 	const child = await spawnNative(harness, codex ? ["app-server", "--stdio"] : ["auth", "status"], cwd, codex ? "@openai/codex/bin/codex.js" : undefined, environment);
@@ -43,7 +44,8 @@ export async function nativeAccountStatus(harness: "codex" | "claude", cwd: stri
 			const status = object(result); if (typeof status.loggedIn !== "boolean") throw new Error("Claude returned an invalid account status.");
 			const claudeStatus: AccountStatus = { checkedAt: new Date().toISOString(), authenticated: status.loggedIn, method: label(status.authMethod), identity: label(status.email), plan: planName("claude", label(status.subscriptionType)) };
 			// Subscription logins report their limit windows; API keys and cloud providers say they have none.
-			if (status.loggedIn) {
+			if (status.loggedIn && !readLimits) claudeStatus.needsUsageAccess = true;
+			else if (status.loggedIn) {
 				try { const usage = await claudeUsage(cwd, signal, account); Object.assign(claudeStatus, usage, { plan: claudeStatus.plan ?? planName("claude", usage.plan) }); }
 				catch { claudeStatus.usageError = "Claude Code did not provide usage limits."; }
 			}
@@ -55,7 +57,8 @@ export async function nativeAccountStatus(harness: "codex" | "claude", cwd: stri
 		if (!Object.hasOwn(result, "account")) throw new Error("Codex returned an invalid account status.");
 		const identity = object(result.account); const status: AccountStatus = { checkedAt: new Date().toISOString(), authenticated: result.account === null ? result.requiresOpenaiAuth === false ? null : false : true, method: label(identity.type), identity: label(identity.email), plan: planName("codex", label(identity.planType)) };
 		if (result.account !== null && !["apiKey", "chatgpt", "amazonBedrock"].includes(String(identity.type))) throw new Error("Codex returned an invalid account identity.");
-		if (identity.type === "chatgpt") {
+		if (identity.type === "chatgpt" && !readLimits) status.needsUsageAccess = true;
+		else if (identity.type === "chatgpt") {
 			try { Object.assign(status, codexUsage(await rpc.request("account/rateLimits/read", { excludeResetCreditDetails: true, supportsLunaReserve: false }))); }
 			catch { status.usageError = "Codex did not provide usage limits."; }
 		}

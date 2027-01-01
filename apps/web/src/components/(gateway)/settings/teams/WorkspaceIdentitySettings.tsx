@@ -13,6 +13,7 @@ import type { TeamSsoSettingsRow } from "@/lib/auth/teamSsoSettings";
 import WorkspaceSamlSettingsCard from "./WorkspaceSamlSettingsCard";
 import WorkspaceScimSettingsCard from "./WorkspaceScimSettingsCard";
 import EnterprisePlanQuestionnaire from "./EnterprisePlanQuestionnaire";
+import { fetchWithStepUp } from "@/lib/client/stepUpPrompt";
 
 type Props = {
 	workspaceId: string;
@@ -55,7 +56,7 @@ export default function WorkspaceIdentitySettings({ workspaceId, initialSettings
 	async function openPortal() {
 		setWorking(true);
 		try {
-			const result = await responseJson<{ url: string }>(await fetch("/api/stripe/billing-portal", {
+			const result = await responseJson<{ url: string }>(await fetchWithStepUp("/api/stripe/billing-portal", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ workspaceId, returnUrl: window.location.href }),

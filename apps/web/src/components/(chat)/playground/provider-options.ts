@@ -1,3 +1,4 @@
+import { FAKE_PROVIDER_ID } from "@/lib/chat/providerLock";
 import {
 	formatProviderOfferDisplayName,
 	inferProviderFamilyIdFromSiblings,
@@ -12,6 +13,8 @@ export type ChatProviderOption = {
 	name: string;
 	logoId: string;
 };
+
+export { FAKE_PROVIDER_ID };
 
 const REGIONAL_PROVIDER_SUFFIXES = [
 	["-eu", "EU"],
@@ -72,6 +75,7 @@ function resolveProviderOfferScope(
 
 export function buildChatProviderOptions(
 	models: GatewaySupportedModel[],
+	canSimulate = false,
 ): ChatProviderOption[] {
 	const knownProviderIds = new Set(models.map((model) => model.providerId));
 	const providerNameById = new Map<string, string>();
@@ -86,7 +90,7 @@ export function buildChatProviderOptions(
 
 	const map = new Map<string, ChatProviderOption>();
 	for (const model of models) {
-		if (map.has(model.providerId)) continue;
+		if (model.providerId.trim().toLowerCase() === FAKE_PROVIDER_ID || map.has(model.providerId)) continue;
 		const fallbackRegionalLabel = getFallbackRegionalLabel(model.providerId);
 		const explicitProviderFamilyId = model.providerFamilyId?.trim() || null;
 		const providerFamilyId =
@@ -119,5 +123,8 @@ export function buildChatProviderOptions(
 		});
 	}
 
+	if (canSimulate) {
+		map.set(FAKE_PROVIDER_ID, { id: FAKE_PROVIDER_ID, name: "Fake Provider", logoId: "phaseo" });
+	}
 	return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
 }

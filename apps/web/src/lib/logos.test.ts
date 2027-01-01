@@ -119,11 +119,12 @@ describe("logos", () => {
 		});
 	});
 
-	test("resolves the Modal logo by catalogue id", () => {
-		expect(resolveLogo("modal")).toMatchObject({
-			id: "modal",
-			label: "Modal",
-			src: "/logos/modal.svg",
+	test.each(["Modal", "Verda"])("resolves the %s logo by catalogue id", (label) => {
+		const id = label.toLowerCase();
+		expect(resolveLogo(id)).toMatchObject({
+			id,
+			label,
+			src: `/logos/${id}.svg`,
 			variant: "color",
 		});
 	});

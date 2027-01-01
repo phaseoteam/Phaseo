@@ -15,7 +15,7 @@ import type {
 	UsageRow,
 	UpcomingPricingChange,
 } from "./pricingHelpers";
-import { fmtUSD } from "./pricingHelpers";
+import { formatUsdExact, formatUsdFixed } from "@phaseo/app-kit/format";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 
 type PricingComparisonAccent = "batch" | "flex" | "free" | "priority" | "ultrafast" | null;
@@ -61,7 +61,7 @@ function renderComparisonPrices(
 	if (basePrice == null) {
 		return (
 			<span className={currentClass}>
-				{formatUsdAligned(currentPrice, decimals)}
+				{formatUsdFixed(currentPrice, decimals)}
 			</span>
 		);
 	}
@@ -69,10 +69,10 @@ function renderComparisonPrices(
 	return (
 		<>
 			<span className="text-xs font-medium text-muted-foreground line-through tabular-nums">
-				{formatUsdAligned(basePrice, decimals)}
+				{formatUsdFixed(basePrice, decimals)}
 			</span>
 			<span className={currentClass}>
-				{formatUsdAligned(currentPrice, decimals)}
+				{formatUsdFixed(currentPrice, decimals)}
 			</span>
 		</>
 	);
@@ -182,14 +182,9 @@ function formatPercentDelta(nextPrice: number, currentPrice?: number | null): st
 }
 
 function countUsdDecimals(value: number): number {
-	const formatted = fmtUSD(value);
+	const formatted = formatUsdExact(value) ?? "";
 	const dotIndex = formatted.indexOf(".");
 	return dotIndex === -1 ? 0 : formatted.length - dotIndex - 1;
-}
-
-function formatUsdAligned(value: number, decimals: number): string {
-	if (!Number.isFinite(value)) return fmtUSD(value);
-	return `$${value.toFixed(decimals)}`;
 }
 
 function formatTierConditionLabel(label: string): {
@@ -859,7 +854,7 @@ export function InputsSection({
 									comparisonAccent,
 								)}
 								<span className="text-xs text-muted-foreground">{l(label)}</span>
-								{hasSingleUnit ? null : <span className="text-xs text-muted-foreground/80">({item.unit})</span>}
+								{hasSingleUnit ? null : <span className="text-xs text-muted-foreground">({item.unit})</span>}
 							</div>
 						</div>
 					);
@@ -1024,7 +1019,7 @@ export function UpcomingPricingSection({
 					<h4 className="text-xs font-semibold text-foreground">{title ?? t("upcoming")}</h4>
 				</div>
 				<span className="text-xs text-muted-foreground">
-					{sharedTitle ? `${l(sharedTitle)} · ${t("scheduled")}` : t("scheduled")}
+					{sharedTitle ? l(sharedTitle) : t("scheduled")}
 				</span>
 			</div>
 			<div className={`grid gap-2 ${gridClass}`}>
@@ -1061,17 +1056,17 @@ export function UpcomingPricingSection({
 									) : row.trend === "flat" ? (
 										<Minus className="h-3.5 w-3.5" />
 									) : null}
-									{fmtUSD(row.price)}
+									{formatUsdExact(row.price) ?? "—"}
 									{deltaPct ? (
 										<span className="text-[10px] font-medium text-muted-foreground">{deltaPct}</span>
 									) : null}
 								</span>
 								<span className="truncate text-xs text-muted-foreground">{l(label)}</span>
 							</div>
-							<div className="text-xs text-muted-foreground/90">
+							<div className="text-xs text-muted-foreground">
 								<span>{effectiveDate ?? "--"}</span>
 								{row.currentPrice != null ? (
-									<span className="text-muted-foreground/80"> · {t("was")} {fmtUSD(row.currentPrice)}</span>
+									<span className="text-muted-foreground">, {t("was")} {formatUsdExact(row.currentPrice) ?? "—"}</span>
 								) : null}
 							</div>
 						</div>
@@ -1098,8 +1093,17 @@ export function MeterRateRows({
 	const t = useTranslations("Catalogue.modelDetail.sections");
 	const tMeters = useTranslations("Catalogue.modelDetail.pricing.meters");
 	if (!rows.length) return null;
+	// A session billed at separate active and standby rates names both by session state.
+	const isStandby = (row: ProviderSections["otherRules"][number]) => row.meter.trim() === "standby_audio_minutes";
+	const hasStandby = rows.some(isStandby);
+	// Rule order comes from the catalogue query, so put the standby rate right after the active one.
+	const activeIndex = rows.findLastIndex((row) => row.meter.trim() === "audio_minutes");
+	const ordered = hasStandby && activeIndex >= 0
+		? [...rows.slice(0, activeIndex + 1).filter((row) => !isStandby(row)), ...rows.filter(isStandby),
+			...rows.slice(activeIndex + 1).filter((row) => !isStandby(row))]
+		: rows;
 	const formatMeterName = (meter: string) => {
-		const key = meter.trim();
+		const key = hasStandby && meter.trim() === "audio_minutes" ? "active_audio_minutes" : meter.trim();
 		if (tMeters.has(key as never)) return tMeters(key as never);
 		return key;
 	};
@@ -1117,7 +1121,7 @@ export function MeterRateRows({
 
 	return (
 		<div className="space-y-2">
-			{rows.map((row, index) => {
+			{ordered.map((row, index) => {
 				const conditions = formatConditions(row.conditions);
 				return (
 					<div

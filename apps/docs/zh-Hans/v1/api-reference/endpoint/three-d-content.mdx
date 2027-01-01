@@ -1,0 +1,14 @@
+---
+title: "获取带签名的 GLB 下载链接"
+sidebarTitle: "获取带签名的 GLB 下载链接"
+description: "链接短期有效。下载时请勿发送 Phaseo 密钥。"
+openapi: "/zh-Hans/openapi/v1/openapi.localized.yaml GET /3d/{job_id}/content"
+---
+
+409 → 资产尚未就绪. 410 → 资产已过期.
+
+```bash
+url=$(curl -fsS "https://api.phaseo.app/v1/3d/$JOB_ID/content" \
+  -H "Authorization: Bearer $PHASEO_API_KEY" | jq -er '.url')
+curl -f "$url" -o asset.glb
+```

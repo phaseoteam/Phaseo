@@ -1,5 +1,6 @@
 import { usageAmounts } from "../../shared/usageAmounts";
 import type { AgentActivity, Message } from "../../shared/workspace";
+import { isContextCleared } from "../../shared/contextClear";
 
 /** A turn's tokens, and its cost in nanodollars when the steps were priced. */
 export function turnUsage(activities: AgentActivity[]) {
@@ -29,9 +30,10 @@ export function contextShare(activities: AgentActivity[]) {
 	return usage && Math.min(1, usage.used / usage.window);
 }
 
-/** The usage reports of the chat's latest turn that has any, for the composer's context meter. */
+/** The usage reports of the chat's latest turn that has any, for the composer's context meter. None from before the latest /clear: that session is gone. */
 export function latestTurnUsage(messages: readonly Message[], activities: readonly AgentActivity[]) {
 	for (const message of [...messages].reverse()) {
+		if (isContextCleared(message)) break;
 		if (message.role !== "user") continue;
 		const reports = activities.filter(activity => activity.type === "usage" && activity.id.startsWith(`${message.id}:`));
 		if (reports.length) return reports;

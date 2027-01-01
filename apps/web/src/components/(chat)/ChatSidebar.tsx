@@ -91,10 +91,6 @@ type ThreadDateGroup = {
 	threads: ChatThread[];
 };
 
-function getThreadDate(thread: ChatThread) {
-	return getChatThreadActivityDate(thread);
-}
-
 function getThreadDateKey(date: Date | null) {
 	if (!date) return "unknown";
 	return [
@@ -112,7 +108,7 @@ function buildThreadDateGroups(
 
 	const appendThreads = (threads: ChatThread[], labelOverride?: string) => {
 		for (const thread of threads) {
-			const date = getThreadDate(thread);
+			const date = getChatThreadActivityDate(thread);
 			const key = getThreadDateKey(date);
 			const existing = groups.get(key);
 			if (existing) {
@@ -265,7 +261,7 @@ export function ChatSidebar({
 				<DropdownMenu>
 					<DropdownMenuTrigger render={<SidebarMenuAction
 							showOnHover
-							aria-label={`Open actions for ${thread.title}`} />}>
+							aria-label={tAuditCopy("SettingsUI.chatGaps.openChatActions", { title: thread.title })} />}>
 
 							<MoreHorizontal className="h-4 w-4" />
 
@@ -414,7 +410,7 @@ export function ChatSidebar({
 											);
 										})}
 										{canShowMoreTags ? (
-											<div className="flex justify-center pt-0.5">
+											<li className="flex justify-center pt-0.5">
 												<Button
 													type="button"
 													variant="ghost"
@@ -426,7 +422,7 @@ export function ChatSidebar({
 												>
 									{tCalendar("showMore")}
 												</Button>
-											</div>
+											</li>
 										) : null}
 									</SidebarMenu>
 								</CollapsibleContent>
@@ -488,15 +484,20 @@ export function ChatSidebar({
 							</div>
 						) : null}
 						<SidebarGroupContent className="overflow-hidden">
-							<SidebarMenu>
+							<div
+								data-sidebar="menu-groups"
+								className="flex w-full min-w-0 flex-col gap-0.5"
+							>
 								{groupedThreads.pinned.length > 0 && (
 									<div className="pb-1">
 										<p className="px-3 pb-1.5 pt-2 text-xs font-semibold text-muted-foreground">
 							{tSearch("pinned")}
 										</p>
-										{groupedThreads.pinned.map((thread) =>
-											renderThreadItem(thread, true),
-										)}
+										<SidebarMenu className="gap-0">
+											{groupedThreads.pinned.map((thread) =>
+												renderThreadItem(thread, true),
+											)}
+										</SidebarMenu>
 									</div>
 								)}
 								{dateThreadGroups.map((group) => (
@@ -504,9 +505,11 @@ export function ChatSidebar({
 										<ThreadDateHeading>
 											{group.label}
 										</ThreadDateHeading>
-										{group.threads.map((thread) =>
-											renderThreadItem(thread),
-										)}
+										<SidebarMenu className="gap-0">
+											{group.threads.map((thread) =>
+												renderThreadItem(thread),
+											)}
+										</SidebarMenu>
 									</div>
 								))}
 								{threads.length === 0 && (
@@ -514,7 +517,7 @@ export function ChatSidebar({
 										{activeTagId ? tAuditCopy("Common.ui.auditCopy.noChatsWithTag") : tAuditCopy("SettingsUI.chatGaps.noChats")}
 									</p>
 								)}
-							</SidebarMenu>
+							</div>
 						</SidebarGroupContent>
 					</SidebarGroup>
 				</ScrollArea>

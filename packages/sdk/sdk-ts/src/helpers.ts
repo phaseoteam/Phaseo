@@ -243,9 +243,12 @@ export function checkParameterSupport(
     return { name, value, status, supportedBy, acceptedBy, unsupportedBy, constraints, issues };
   });
 
-  const matchingRoutes = routes
-    .filter(route => parameters.every(parameter => parameter.acceptedBy.some(candidate => candidate.id === routeReference(route).id)))
-    .map(routeReference);
+  let matchingRoutes = routes.map(routeReference);
+  for (const parameter of parameters) {
+    if (!matchingRoutes.length) break;
+    const acceptedIds = new Set(parameter.acceptedBy.map(candidate => candidate.id));
+    matchingRoutes = matchingRoutes.filter(route => acceptedIds.has(route.id));
+  }
   const issues: string[] = [];
   if (routes.length === 0) issues.push("No active routable model endpoints matched the filters");
   else if (matchingRoutes.length === 0 && parameters.length > 0) issues.push("No active route supports all requested parameter values together");
@@ -281,12 +284,16 @@ export async function* batchResults(stream: ReadableStream<Uint8Array>, maxLineB
       let start = 0;
       let newline: number;
       while ((newline = chunk.indexOf("\n", start)) >= 0) {
-        append(chunk.slice(start, newline));
-        const line = parts.join("");
-        if (line.trim()) yield parseBatchLine(line);
-        parts = [];
-        pendingBytes = 0;
+        let line = chunk.slice(start, newline);
+        // UTF-8 uses at most three bytes per UTF-16 code unit, including surrogate pairs.
+        if (parts.length || line.length * 3 > maxLineBytes) {
+          append(line);
+          line = parts.join("");
+          parts = [];
+          pendingBytes = 0;
+        }
         start = newline + 1;
+        if (line.trim()) yield parseBatchLine(line);
       }
       append(chunk.slice(start));
       if (done) { const line = parts.join(""); if (line.trim()) yield parseBatchLine(line); break; }
@@ -313,7 +320,16 @@ export async function downloadTo(stream: ReadableStream<Uint8Array>, destination
 /** Strings are content, never implicitly interpreted as filesystem paths. */
 export function toFile(input: Blob | BufferSource | string, name = "upload", type = "application/octet-stream"): File {
   if (input instanceof File) return input;
-  const content = ArrayBuffer.isView(input) ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength).slice() : input;
+  let content: BlobPart;
+  if (ArrayBuffer.isView(input)) {
+    const { buffer, byteOffset, byteLength } = input;
+    // File snapshots ordinary views itself. Shared and resizable storage needs a fixed copy.
+    content = buffer instanceof ArrayBuffer && !("resizable" in buffer && buffer.resizable)
+      ? new Uint8Array(buffer, byteOffset, byteLength)
+      : new Uint8Array(buffer, byteOffset, byteLength).slice();
+  } else {
+    content = input;
+  }
   return new File([content], name, { type: input instanceof Blob && input.type ? input.type : type });
 }
 

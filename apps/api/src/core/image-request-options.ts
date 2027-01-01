@@ -192,6 +192,19 @@ export function inferImagePricingVariant(usage: ImagePricingUsage): { quality: s
 	return IMAGE_OUTPUT_VARIANTS.get(Math.round(outputImageTokens));
 }
 
+// DashScope bills Qwen Image 3.5 by pixel area. Pin auto and omitted sizes
+// to a known tier so the submitted request and its price agree.
+export function qwenImage35Size(size?: string) {
+	const value = size?.trim().toLowerCase() ?? "auto";
+	const pixels = value === "auto" || value === "1k" ? "1024x1024" : value === "2k" ? "2048x2048" : value.replaceAll("*", "x");
+	const dims = parsePixelDimensions(pixels);
+	if (!dims) return;
+	const { width, height } = dims;
+	const area = width * height;
+	if (area < 512 ** 2 || area > 2048 ** 2 || width > height * 8 || height > width * 8) return;
+	return { pixels, resolution: area <= 2_250_000 ? "1k" : "2k" };
+}
+
 export function buildImagePricingRequestOptions(
 	input: ImageOptionInput,
 	usage?: ImagePricingUsage,
@@ -221,6 +234,7 @@ export function buildImagePricingRequestOptions(
 	// on the Images API and as `image_config.image_size` on chat requests. Hosts that size
 	// by width and height (Together) bill the tier those dimensions fall in.
 	const providerImageSize =
+		(/^(?:qwen\/)?qwen-image-3(?:\.|-)5(?:-edit)?$/i.test(model ?? "") ? qwenImage35Size(rawSize)?.resolution : undefined) ??
 		(isGeminiImageModel(model) ? geminiImageSizeFromDimensions(input) : undefined) ??
 		normalizeProviderImageSize(quality) ??
 		readGeminiImageSize(input) ??

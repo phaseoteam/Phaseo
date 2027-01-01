@@ -1,13 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { quoteRealtimeRecovery, refreshRealtimeBillingReviews, syncRealtimeBillingReviewSummaries } from "./realtime-billing-review";
-import { ingestLiveUsage, LIVE_PRICE_CARD, LIVE_SEARCH_PRICE_CARD, type LiveUsage } from "./live-sessions";
+import { ingestLiveUsage, LIVE_SEARCH_PRICE_CARD, type LiveUsage } from "./live-sessions";
+import { LIVE_VOICE_CARD } from "./__fixtures__/live-price-cards";
 const mocks = vi.hoisted(() => ({ db: null as any }));
 vi.mock("@/runtime/env", () => ({ getSupabaseAdmin: () => mocks.db }));
-const metadata = { live: { backendModel: "openai/gpt-5.6-luna", voiceCard: LIVE_PRICE_CARD,
+const metadata = { live: { backendModel: "openai/gpt-5.6-luna", voiceCard: LIVE_VOICE_CARD,
 	settings: { web_search: true }, searchCard: LIVE_SEARCH_PRICE_CARD,
-	backendCard: { ...LIVE_PRICE_CARD, endpoint: "text.generate", rules: [
+	backendCard: { ...LIVE_VOICE_CARD, endpoint: "text.generate", rules: [
 		["input_text_tokens", "1"], ["output_text_tokens", "2"], ["cached_read_text_tokens", "0.1"], ["cached_write_text_tokens", "1"],
-	].map(([meter, price]) => ({ ...LIVE_PRICE_CARD.rules[0], meter, unit_size: 1e6, price_per_unit: price })) } } };
+	].map(([meter, price]) => ({ ...LIVE_VOICE_CARD.rules[0], meter, unit_size: 1e6, price_per_unit: price })) } } };
 const quote = (usage: LiveUsage) => quoteRealtimeRecovery("openai/gpt-live-1", usage, metadata);
 const completed = () => ingestLiveUsage({ live_started: true, live_seconds: 9 }, { type: "response.event", delegation_id: "del_1",
 	event: { type: "response.completed", response: { id: "resp_1", model: "gpt-5.6-luna", service_tier: "default",
@@ -37,6 +38,19 @@ it("includes completed search calls, excluding unknown pending tool cost", () =>
 	];
 	expect(quote(usage)).toMatchObject({ costNanos: 17595000, complete: false });
 	expect(quote(usage).billableUsage.native_web_search_requests).toBe(1);
+});
+it("drops a stored standby meter when the session's card bills paused time as active", () => {
+	// Usage stored by an earlier normalization still carries 11 s of standby.
+	const stored = { live_started: true, live_final: true, live_seconds: 22, live_active_seconds: 11, live_paused_seconds: 11,
+		audio_seconds: 11, audio_minutes: 11 / 60, standby_audio_minutes: 11 / 60 } as LiveUsage;
+	const activeOnly = { ...metadata, live: { ...metadata.live, voiceCard: { ...LIVE_VOICE_CARD,
+		rules: LIVE_VOICE_CARD.rules.filter((rule) => rule.meter === "audio_minutes") } } };
+	const recovery = quoteRealtimeRecovery("openai/gpt-live-1", stored, activeOnly);
+	expect(recovery.lines).toEqual([expect.objectContaining({ dimension: "audio_minutes", quantity: 22 / 60 })]);
+	expect(recovery.billableUsage).toMatchObject({ audio_seconds: 22, live_active_seconds: 11, live_paused_seconds: 11 });
+	expect(recovery.billableUsage).not.toHaveProperty("standby_audio_minutes");
+	// A standby-priced card puts the right value back.
+	expect(quote(stored).billableUsage).toMatchObject({ audio_seconds: 11, standby_audio_minutes: 11 / 60 });
 });
 it("fails closed on conflicts, duplicates and invalid counters", () => {
 	expect(() => quote({ live_started: true, live_billing_error: "conflict" })).toThrow("conflicting_evidence");
@@ -115,4 +129,26 @@ it("settles a review whose evidence is complete, and leaves the rest to an admin
 	expect((await run({ complete: false })).map(([name]) => name)).toEqual(["gateway_realtime_review_evidence"]);
 	// The usage changed after it was quoted: the stale quote is not charged.
 	expect((await run({ complete: true }, false)).map(([name]) => name)).toEqual(["gateway_realtime_review_evidence"]);
+});
+
+it("keeps a WebRTC review with a sideband gap open: confirmed usage is a lower bound, never auto-settled", async () => {
+	// Final voice usage, nothing pending, but the sideband was away 7 s: a delegated response may be missing.
+	const usage: LiveUsage = { ...completed(), live_final: true, live_seconds: 22, live_pending_responses: [], live_tool_calls: [],
+		live_sideband_gap_ms: 7_000 };
+	const lowerBound = quote(usage);
+	expect(lowerBound.complete).toBe(false);
+	expect(lowerBound.costNanos).toBe(quote({ ...usage, live_sideband_gap_ms: undefined }).costNanos);
+	expect(lowerBound.costNanos).toBeGreaterThan(0);
+	expect(quote({ ...usage, live_sideband_gap_ms: 0 }).complete).toBe(true);
+	const rpc = vi.fn(async () => ({ data: true, error: null }));
+	const query: any = { then: (resolve: any) => resolve({ data: [{ session_id: "rt_gap" }], error: null }),
+		single: async () => ({ data: { session_id: "rt_gap", workspace_id: "workspace", model_id: "openai/gpt-live-1",
+			status: "billing_unresolved", usage, metadata }, error: null }) };
+	for (const method of ["select", "eq", "lte", "order", "limit"]) query[method] = () => query;
+	mocks.db = { from: () => query, rpc };
+	expect(await refreshRealtimeBillingReviews()).toBe(1);
+	// Evidence is stored as an incomplete lower bound (for capture_confirmed by an admin); nothing settles.
+	expect(rpc.mock.calls.map((call: unknown[]) => call[0])).toEqual(["gateway_realtime_review_evidence"]);
+	expect(rpc.mock.calls[0]).toMatchObject(["gateway_realtime_review_evidence", { p_session_id: "rt_gap",
+		p_cost_nanos: lowerBound.costNanos, p_complete: false, p_error: null }]);
 });

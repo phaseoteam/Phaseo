@@ -35,7 +35,7 @@ export default function KeyModels() {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="rounded-full border border-border bg-white/80 px-4 py-2 text-center text-sm font-medium text-muted-foreground shadow-sm dark:bg-black/70">
+			<div className="rounded-md border border-border bg-white/80 px-4 py-2 text-center text-sm font-medium text-muted-foreground shadow-sm dark:bg-black/70">
 {tCopy("copy002")}
 </div>
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

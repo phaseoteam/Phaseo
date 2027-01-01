@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { sanitizeForAxiom, sanitizeJsonStringForAxiom, stringifyForAxiom } from "../privacy";
 
 describe("observability privacy sanitization", () => {
+	it("redacts inline media in Responses video tool results", () => {
+		const sanitized = sanitizeForAxiom({ input: [{ type: "video_read_call_output", output: {
+			frames: [{ image_url: "data:image/jpeg;base64,PRIVATEIMAGE" }],
+			audio: { audio_url: "data:audio/wav;base64,PRIVATEAUDIO" },
+		} }] }) as any;
+		expect(JSON.stringify(sanitized)).not.toContain("PRIVATEIMAGE");
+		expect(JSON.stringify(sanitized)).not.toContain("PRIVATEAUDIO");
+		expect(sanitized.input[0].output.frames[0].image_url).toContain("[redacted");
+	});
 	it("redacts arbitrary Decisions state and Respan definitions without changing the upstream payload", () => {
 		const payload = { model: "respan/decision", state: { customer: { name: "CANARY-CUSTOMER" } },
 			behaviors: [{ definition: "CANARY-INSTRUCTION", name: "predicate" }], usage: { input_tokens: 12 } };

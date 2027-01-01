@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeOpenAIResponsesRequest } from "../decode";
+import { ResponsesSchema } from "@core/schemas";
+import { irToOpenAIResponses } from "@executors/_shared/text-generate/openai-compat/transform";
 
 function decode(input: any[]) {
 	return decodeOpenAIResponsesRequest({ model: "openai/gpt-5.5", input } as any);
@@ -10,6 +12,64 @@ function userContent(input: any[]) {
 }
 
 describe("Responses media input decoding", () => {
+	it("preserves persistent deadline and clock history for stateless replay", () => {
+		const items = [{ type: "reasoning_deadline", id: "rd_1", deadline: "2026-12-12T00:00:00Z", reason: "activated" }, { type: "current_time_reminder", id: "ctr_1", current_time: "2026-12-11T00:00:00Z" }, { type: "configuration_update", reasoning: { experimental: { persistent: { deadline: "24h" } } } }];
+		const request = ResponsesSchema.parse({ model: "openai/gpt-6.3-astra", input: items, tools: [{ type: "clock" }], reasoning: { experimental: { persistent: { deadline: "24h" } } } });
+		const ir = decodeOpenAIResponsesRequest(request);
+		expect(ir.reasoning?.persistentDeadline).toBe("24h");
+		expect(ir.messages.map((message) => message.role !== "tool" && message.content[0])).toEqual(items.map((item) => ({ type: "responses_item", item })));
+	});
+
+	it("rejects incompatible persistent reasoning settings", () => {
+		const base = { model: "openai/gpt-6.3-astra", input: "hi", reasoning: { experimental: { persistent: { deadline: "24h" } } } };
+		expect(ResponsesSchema.safeParse(base).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning: { ...base.reasoning, effort: "high" } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning: { ...base.reasoning, enabled: false } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning: { ...base.reasoning, max_tokens: 0 } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], reasoning_effort: "low" }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], thinking: { type: "disabled" } }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ ...base, tools: [{ type: "clock" }], truncation: "auto" }).success).toBe(false);
+	});
+	it("retains OpenAI audio and video reference fields", () => {
+		const audio = { type: "input_audio", audio_url: "data:audio/pcm;base64,AQID", format: { type: "audio/pcm", sample_rate: 16000 } };
+		const video = { type: "input_video_reference", execution: "server", file_id: "file-video" };
+		expect(userContent([{ role: "user", content: [audio, video] }])).toEqual([
+			{ type: "responses_media", modality: "audio", block: audio },
+			{ type: "responses_media", modality: "video", block: video },
+		]);
+	});
+
+	it("keeps inline audio portable while preserving OpenAI-specific fields", () => {
+		const audio = { type: "input_audio", audio_url: "data:audio/wav;base64,AQID", prompt_cache_breakpoint: { mode: "explicit" } };
+		const ir = decodeOpenAIResponsesRequest({ model: "openai/gpt-6.3-astra", input: [{ role: "user", content: [audio] }] } as any);
+		expect(ir.messages[0].content[0].type).toBe("audio");
+		expect(irToOpenAIResponses(ir, "gpt-6.3-astra", "openai").input[0].content).toEqual([audio]);
+	});
+
+	it("round trips a client video read and its media output", () => {
+		const items = [
+			{ role: "user", content: [{ type: "input_video_reference", execution: "client", video_id: "clip" }, { type: "input_text", text: "Summarize." }] },
+			{ type: "video_read_call", id: "vrc_1", call_id: "call_1", execution: "client", video_id: "clip", start_seconds: 1, end_seconds: 3 },
+			{ type: "video_read_call_output", call_id: "call_1", execution: "client", status: "completed", output: { frames: [{ timestamp_seconds: 1, image_url: "data:image/jpeg;base64,AQ==" }], audio: { start_seconds: 1, audio_url: "data:audio/wav;base64,AQ==" } } },
+		];
+		const input = ResponsesSchema.parse({ model: "openai/gpt-6.3-astra", input: items, tools: [{ type: "video_read", execution: "client" }] });
+		const upstream = irToOpenAIResponses(decodeOpenAIResponsesRequest(input), "gpt-6.3-astra", "openai");
+		expect(upstream.input[0].content).toEqual(items[0].content);
+		expect(upstream.input.slice(1)).toEqual(items.slice(1));
+		expect(upstream.tools).toEqual([{ type: "video_read", execution: "client" }]);
+	});
+
+	it("validates native media sources before provider execution", () => {
+		const parse = (part: any) => ResponsesSchema.safeParse({ model: "openai/gpt-6.3-astra", input: [{ role: "user", content: [part] }], ...(part.type === "input_video_reference" ? { tools: [{ type: "video_read", execution: part.execution }] } : {}) });
+		expect(parse({ type: "input_audio", audio_url: "data:audio/wav;base64,AQID" }).success).toBe(true);
+		expect(parse({ type: "input_audio", file_id: "file-audio" }).success).toBe(true);
+		expect(parse({ type: "input_audio", file_id: "file-audio", audio_url: "data:audio/wav;base64,AQID" }).success).toBe(false);
+		expect(parse({ type: "input_audio", audio_url: "https://example.com/audio.wav" }).success).toBe(false);
+		expect(parse({ type: "input_video_reference", execution: "server", file_id: "file-video" }).success).toBe(true);
+		expect(parse({ type: "input_video_reference", execution: "client", video_id: "clip" }).success).toBe(true);
+		expect(parse({ type: "input_video_reference", execution: "server", video_id: "clip" }).success).toBe(false);
+		expect(ResponsesSchema.safeParse({ model: "openai/gpt-6.3-astra", input: [{ role: "user", content: [{ type: "input_video_reference", execution: "server", file_id: "file-video" }] }] }).success).toBe(false);
+	});
 	it("keeps input_image detail, which sits on the part next to a string image_url", () => {
 		expect(userContent([{
 			role: "user",

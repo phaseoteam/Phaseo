@@ -3,6 +3,8 @@
 // How: Convert gateway model ids to Gemini slugs and provide fallback candidates.
 
 const EXPLICIT_MODEL_ALIASES: Record<string, string> = {
+	"google/lyria-4": "lyria-4",
+	"lyria-4": "lyria-4",
 	// Canonicalize all Nano Banana v2.5 aliases to stable non-preview slug.
 	"google/gemini-2-5-flash-image-preview": "gemini-2.5-flash-image",
 	"gemini-2-5-flash-image-preview": "gemini-2.5-flash-image",

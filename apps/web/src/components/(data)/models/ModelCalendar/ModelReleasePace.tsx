@@ -200,7 +200,7 @@ export default function ModelReleasePace({
 					<Tooltip delayDuration={400}>
 						<TooltipTrigger asChild>
 							<div
-								className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+								className={`flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-semibold ${
 									diff >= 0
 										? "border-emerald-400 bg-emerald-50 text-emerald-700"
 										: "border-rose-400 bg-rose-50 text-rose-700"

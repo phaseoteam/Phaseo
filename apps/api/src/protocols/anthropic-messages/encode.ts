@@ -28,6 +28,8 @@ export type AnthropicMessagesResponse = {
 	content: AnthropicResponseContent[];
 	model: string;
 	stop_reason: AnthropicStopReason | null;
+	input_transformations?: Record<string, unknown>[];
+	stop_details?: Record<string, unknown>;
 	stop_sequence: string | null;
 	usage: {
 		cache_creation: any | null;
@@ -135,7 +137,7 @@ export function encodeAnthropicMessagesResponse(ir: IRChatResponse): AnthropicMe
 		}
 	}
 
-	if (content.length === 0 && !hasToolCalls && reasoningCount === 0) {
+	if (mainChoice.finishDetail !== "schema_enforcement_failed" && content.length === 0 && !hasToolCalls && reasoningCount === 0) {
 		content.push({ type: "text", text: "", citations: null });
 	}
 
@@ -153,6 +155,8 @@ export function encodeAnthropicMessagesResponse(ir: IRChatResponse): AnthropicMe
 		content,
 		model: ir.model,
 		stop_reason: stopReason,
+		...(ir.anthropicInputTransformations ? { input_transformations: ir.anthropicInputTransformations } : {}),
+		...(ir.anthropicStopDetails ? { stop_details: ir.anthropicStopDetails } : {}),
 		stop_sequence: mainChoice.stopSequence ?? null,
 		usage: encodeUsage(ir.usage, ir.serviceTier),
 		...contextManagementEntry(ir),

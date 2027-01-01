@@ -40,6 +40,11 @@ begin
     raise exception using errcode = '42501', message = 'Join request not found or not authorized';
   end if;
 
+  -- Adding someone is a members change: "Confirm it's you" first when settings ask for it.
+  if public.step_up_required(v_user_id, v_req.workspace_id, 'members') and not public.step_up_session_confirmed() then
+    raise exception using errcode = '42501', message = 'step_up_required';
+  end if;
+
   if v_req.status <> 'pending'::public.join_request_status then
     raise exception using errcode = '23514', message = 'Request already decided';
   end if;

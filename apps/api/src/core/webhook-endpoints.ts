@@ -39,6 +39,8 @@ export const WEBHOOK_ENDPOINT_EVENT_VALUES = [
 	"job.created", "job.status_changed", "job.progress", "job.completed", "job.failed", "job.cancelled", "job.expired",
 	"video.created", "video.status_changed", "video.progress", "video.completed", "video.failed", "video.cancelled", "video.expired",
 	"batch.created", "batch.status_changed", "batch.progress", "batch.completed", "batch.failed", "batch.cancelled", "batch.expired",
+	// Background responses (POST /v1/responses with background: true) have no created, progress or expired event.
+	"response.status_changed", "response.completed", "response.failed", "response.cancelled",
 ] as const;
 
 const WEBHOOK_ENDPOINT_EVENT_SET = new Set<string>(WEBHOOK_ENDPOINT_EVENT_VALUES);

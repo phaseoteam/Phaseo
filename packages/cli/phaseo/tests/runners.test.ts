@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { renderInstallInvocation, runnerInstallInvocationFor } from "../src/integrations/installer.js";
 import {
 	buildMinimaxProviderArgs,
@@ -13,6 +15,18 @@ import {
 	renderOmpModels,
 	runnerChildInvocation,
 } from "../src/integrations/runners.js";
+
+test("direct and explicit runner commands preserve arguments after --", () => {
+	const cli = fileURLToPath(new URL("../src/index.ts", import.meta.url));
+	for (const command of [["kilo"], ["run", "kilo"]]) {
+		const output = execFileSync(process.execPath, [
+			"--import", "tsx", cli, ...command, "--dry-run", "--skip-install", "--json", "--", "--example", "two words",
+		], { encoding: "utf8" });
+		const plan = JSON.parse(output);
+		assert.equal(plan.runner, "kilo");
+		assert.deepEqual(plan.args.slice(-2), ["--example", "two words"]);
+	}
+});
 
 const paths = {
 	root: "C:\\Temp\\phaseo-runner",

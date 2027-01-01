@@ -3,7 +3,9 @@ import { useTranslations } from "@/i18n/react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DisplayDateTime } from "@/components/display/DisplayValue";
 import { cn } from "@/lib/utils";
@@ -67,15 +69,21 @@ export function KeyIncidents({ incidents }: { incidents: KeyIncident[] }) {
 				<div className="grid gap-4 sm:grid-cols-2">
 					<div className="space-y-2">
 						<label htmlFor="incident-location" className="text-sm font-medium">{t("keyIncidents.platform")}</label>
-						<select id="incident-location" value={locationId} onChange={(event) => setLocationId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
-							{KEY_STORAGE_CATEGORIES.map((category) => (
-								<optgroup key={category} label={t(`keyStorage.categories.${category}` as never)}>
-									{KEY_STORAGE_LOCATIONS.filter((location) => location.category === category).map((location) => (
-										<option key={location.id} value={location.id}>{nameOf(location.id)} ({location.id})</option>
-									))}
-								</optgroup>
-							))}
-						</select>
+						<Select value={locationId} onValueChange={(value) => setLocationId(value)}>
+							<SelectTrigger id="incident-location" className="h-10 w-full" aria-label={t("keyIncidents.platform")}>
+								<SelectValue>{nameOf(locationId)} ({locationId})</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{KEY_STORAGE_CATEGORIES.map((category) => (
+									<SelectGroup key={category}>
+										<SelectLabel>{t(`keyStorage.categories.${category}` as never)}</SelectLabel>
+										{KEY_STORAGE_LOCATIONS.filter((location) => location.category === category).map((location) => (
+											<SelectItem key={location.id} value={location.id}>{nameOf(location.id)} ({location.id})</SelectItem>
+										))}
+									</SelectGroup>
+								))}
+							</SelectContent>
+						</Select>
 					</div>
 					<div className="space-y-2">
 						<label htmlFor="incident-cutoff" className="text-sm font-medium">{t("keyIncidents.cutoff")}</label>
@@ -122,14 +130,16 @@ export function KeyIncidents({ incidents }: { incidents: KeyIncident[] }) {
 				</div>
 
 				{current && current.keys > 0 ? (
-					<div className="space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-4">
-						<p className="text-sm">{t("keyIncidents.warning", { name: nameOf(locationId) })}</p>
-						<label htmlFor="incident-confirm" className="text-sm font-medium">{t("keyIncidents.confirm", { id: locationId })}</label>
-						<Input id="incident-confirm" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="off" placeholder={locationId} />
-						<Button type="button" variant="destructive" className="rounded-md" disabled={!canApply} onClick={apply}>
-							{action === "revoke" ? t("keyIncidents.applyRevoke", { keys: current.keys }) : t("keyIncidents.applyPause", { keys: current.keys })}
-						</Button>
-					</div>
+					<Callout tone="critical" role="status">
+						<div className="space-y-3">
+							<div>{t("keyIncidents.warning", { name: nameOf(locationId) })}</div>
+							<label htmlFor="incident-confirm" className="block font-medium">{t("keyIncidents.confirm", { id: locationId })}</label>
+							<Input id="incident-confirm" className="bg-background" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="off" placeholder={locationId} />
+							<Button type="button" variant="destructive" className="rounded-md" disabled={!canApply} onClick={apply}>
+								{action === "revoke" ? t("keyIncidents.applyRevoke", { keys: current.keys }) : t("keyIncidents.applyPause", { keys: current.keys })}
+							</Button>
+						</div>
+					</Callout>
 				) : null}
 			</section>
 

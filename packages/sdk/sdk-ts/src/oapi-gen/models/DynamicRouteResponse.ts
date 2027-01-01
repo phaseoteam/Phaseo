@@ -9,6 +9,7 @@ export interface DynamicRouteResponse {
         providerIgnore?: string[];
         providerOnly?: string[];
         providerOrder?: string[];
+        requireTrustedExecution?: boolean;
         routingMode?: "balanced" | "price" | "latency" | "throughput";
       };
       edges?: {
@@ -44,6 +45,7 @@ export interface DynamicRouteResponse {
           providerIgnore?: string[];
           providerOnly?: string[];
           providerOrder?: string[];
+          requireTrustedExecution?: boolean;
           routingMode?: "balanced" | "price" | "latency" | "throughput";
         };
         condition: {

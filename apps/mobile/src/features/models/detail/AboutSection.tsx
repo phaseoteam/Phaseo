@@ -1,3 +1,4 @@
+import { formatUsdExact } from "@phaseo/app-kit/format";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { Archive, ArrowLeft, ArrowRight, Ban, ChevronRight, ExternalLink, FileAudio, FileImage, Megaphone, Rocket, ShieldCheck, type LucideIcon } from "lucide-react-native";
@@ -7,9 +8,9 @@ import { Button, Icon, Text } from "@/components/ui";
 import type { ModelDetail, ModelSubscription } from "@/lib/api/models";
 import { cn } from "@/lib/cn";
 import { WEB_ORIGIN } from "@/lib/config";
-import { MONEY_LOCALE } from "@/lib/format";
+import { formatCalendarDate, MONEY_LOCALE } from "@/lib/format";
 import { useAppearance } from "@/providers/AppearanceProvider";
-import { detailValue, formatKeyDate, formatLongCount, genericLinks, licenceLabel, licenceUrl, linkLabel, modalityTags, parseTypes, relativeDateLabel, type Lineage } from "./about";
+import { detailValue, formatLongCount, genericLinks, licenceLabel, licenceUrl, linkLabel, modalityTags, parseTypes, relativeDateLabel, type Lineage } from "./about";
 import { ModalityTag, SubHeading } from "./parts";
 
 const KEY_DATES: { key: "announcement_date" | "release_date" | "deprecation_date" | "retirement_date"; label: string; icon: LucideIcon; light: string; dark: string }[] = [
@@ -58,7 +59,7 @@ export function AboutSection({ model, related }: { model: ModelDetail; related: 
               </View>
               {value ? (
                 <View className="mt-2 flex-row flex-wrap items-baseline gap-x-1.5">
-                  <Text variant="label" style={{ color: accent }}>{formatKeyDate(value)}</Text>
+                  <Text variant="label" style={{ color: accent }}>{formatCalendarDate(value)}</Text>
                   {relative ? <><Text variant="caption" className="opacity-50">·</Text><Text variant="caption">{relative}</Text></> : null}
                 </View>
               ) : (
@@ -174,6 +175,7 @@ export function VerificationBlock({ outputTypes }: { outputTypes: string[] }) {
 }
 
 const money = (amount: number, currency: string) => {
+  if (currency.toUpperCase() === "USD") return formatUsdExact(amount) ?? "—";
   try { return new Intl.NumberFormat(MONEY_LOCALE, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount); } catch { return `${amount} ${currency}`; }
 };
 

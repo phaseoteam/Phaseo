@@ -3,6 +3,10 @@
  */
 export interface ResponsesRequest {
   background?: boolean;
+  background_options?: {
+    completion_window?: "soonest" | "2h" | "8h";
+    continuation_id?: string;
+  };
   cache_control?: {
     scope?: string;
     ttl?: string;
@@ -35,22 +39,51 @@ export interface ResponsesRequest {
   input:
     | string
     | {
+        audio_url?: string;
+        call_id?: string;
+        compression?: number;
         content?: string | {}[] | {};
+        current_time?: string;
+        deadline?: string;
         encrypted_content?: string;
+        end_seconds?: number;
+        execution?: "server" | "client";
+        file_id?: string;
         format?:
           | "anthropic-claude-v1"
           | "openai-responses-v1"
           | "azure-openai-responses-v1"
           | "xai-responses-v1"
-          | "google-gemini-v1";
+          | "google-gemini-v1"
+          | "subquadratic-v1"
+          | {
+              sample_rate?: number;
+              type?: "audio/pcm";
+            };
+        frames?: {
+          [key: string]: unknown;
+        };
         id?: string;
+        modalities?: string[];
+        output?:
+          | string
+          | {
+              [key: string]: unknown;
+            }
+          | {
+              [key: string]: unknown;
+            }[];
+        reason?: string;
         role?: "user" | "assistant" | "system" | "developer";
         signature?: string;
+        start_seconds?: number;
+        status?: string;
         summary?: {
           text: string;
           type: "summary_text";
         }[];
         type?: string;
+        video_id?: string;
       }[]
     | {};
   instructions?: string;
@@ -73,12 +106,14 @@ export interface ResponsesRequest {
           | "firecrawl"
           | "parallel"
           | "perplexity"
-          | "tinyfish";
+          | "tinyfish"
+          | "deepseek";
         exclude_domains?: string[];
         id: "web";
         include_domains?: string[];
         max_results?: number;
         max_uses?: number;
+        mode?: string;
         search_context_size?: "low" | "medium" | "high";
       }
     | {
@@ -86,7 +121,13 @@ export interface ResponsesRequest {
         blocked_domains?: string[];
         enabled?: boolean;
         engine?:
-          "auto" | "native" | "direct" | "exa" | "firecrawl" | "parallel";
+          | "auto"
+          | "native"
+          | "direct"
+          | "exa"
+          | "firecrawl"
+          | "parallel"
+          | "deepseek";
         id: "web-fetch";
         max_content_tokens?: number;
         max_uses?: number;
@@ -139,6 +180,7 @@ export interface ResponsesRequest {
         };
     quantizations?: string[] | null;
     require_parameters?: boolean | null;
+    require_trusted_execution?: boolean | null;
     require_zero_data_retention?: boolean | null;
     required_data_region?: string | null;
     required_execution_region?: string | null;
@@ -147,6 +189,7 @@ export interface ResponsesRequest {
       | {
           [key: string]: unknown;
         };
+    tee?: boolean | null;
     zdr?: boolean | null;
   };
   provider_options?: {
@@ -180,6 +223,9 @@ export interface ResponsesRequest {
       };
       prompt_cache_retention?: string;
     };
+    scaledown?: {
+      rate?: "auto" | number;
+    };
     xai?: {
       conversation_id?: string;
     };
@@ -196,6 +242,11 @@ export interface ResponsesRequest {
       | "max"
       | null;
     enabled?: boolean;
+    experimental?: {
+      persistent: {
+        deadline: "24h";
+      };
+    };
     max_tokens?: number;
     mode?: "standard" | "pro";
     summary?: "auto" | "concise" | "detailed";
@@ -263,11 +314,13 @@ export interface ResponsesRequest {
           | "firecrawl"
           | "parallel"
           | "perplexity"
-          | "tinyfish";
+          | "tinyfish"
+          | "deepseek";
         include_highlights?: boolean;
         include_text?: boolean;
         language?: string;
         max_results?: number;
+        mode?: string;
         page?: number;
         parameters?: {
           engine?:
@@ -277,11 +330,13 @@ export interface ResponsesRequest {
             | "firecrawl"
             | "parallel"
             | "perplexity"
-            | "tinyfish";
+            | "tinyfish"
+            | "deepseek";
           include_highlights?: boolean;
           include_text?: boolean;
           language?: string;
           max_results?: number;
+          mode?: string;
           page?: number;
         };
         type: "phaseo:web_search" | "gateway:web_search";
@@ -328,9 +383,20 @@ export interface ResponsesRequest {
         };
         [key: string]: unknown;
       }
+    | {
+        execution: "server" | "client";
+        type: "video_read";
+      }
+    | {
+        type: "clock";
+      }
   )[];
   top_p?: number;
   truncation?: "auto" | "disabled";
   usage?: boolean;
   user?: string;
+  webhook?: {
+    endpoint_id: string;
+    events?: string[];
+  };
 }

@@ -92,7 +92,7 @@ const ChatRow = memo(function ChatRow({ chat, selected, labels, onOpen, onMenu }
         <Text variant="caption">{formatRelativeDay(chat.updatedAt)}</Text>
       </View>
       <View className="mt-1 flex-row items-center gap-2">
-        {chat.models.length ? <ModelLogoStack models={chat.models} size={14} /> : null}
+        {chat.models.length ? <ModelLogoStack labels={labels} models={chat.models} size={14} /> : null}
         <Text variant="caption" numberOfLines={1} className="flex-1">{chat.preview || (models.length > 1 ? `${models.length} models` : models[0] ?? "")}</Text>
       </View>
     </Pressable>

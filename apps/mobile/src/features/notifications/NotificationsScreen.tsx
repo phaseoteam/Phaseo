@@ -6,12 +6,12 @@ import { AppState, Platform, RefreshControl, ScrollView, View } from "react-nati
 import { Button, EmptyState, ErrorState, Header, LoadingState, measureAnchor, ReadableWidth, Row, Screen, Section, showActions, Switch, Text, toast, toastError, type ViewRef } from "@/components/ui";
 import { useLayout } from "@/hooks/useLayout";
 import { ApiError } from "@/lib/api/http";
-import { createRule, sendTestNotification, updateNotificationSettings, updateRule, type NotificationRule, type NotificationSettings, type SettingsPatch } from "@/lib/api/notifications";
+import { createRule, sendTestNotification, unregisterDevice, updateNotificationSettings, updateRule, type NotificationRule, type NotificationSettings, type SettingsPatch } from "@/lib/api/notifications";
 import { useAuth } from "@/providers/AuthProvider";
 import { useWorkspace } from "@/providers/WorkspaceProvider";
 import { shownCategories, type Category } from "./channels";
 import { DailyCapStepper, QuietHoursChoice } from "./controls";
-import { blockedChannels, openChannelSettings, registerForPush, registerThisPhone } from "./device";
+import { blockedChannels, forgetRegistration, openChannelSettings, registerForPush, registerThisPhone } from "./device";
 import { describeRule, RULE_TEMPLATES } from "./rules";
 import { adminWorkspaces, STARTER_RULE } from "./setup";
 import { draftRuleStore, takeSetupOffer, useNotificationSettings, useRuleNames } from "./state";
@@ -45,22 +45,29 @@ export function NotificationsScreen() {
   const blocked = useBlockedChannels(android && Boolean(settings.data?.categories));
 
   const enable = useMutation({
+    ...SETTINGS_WRITE,
     mutationFn: async (on: boolean) => {
-      if (on) {
-        const device = await registerForPush();
-        // Servers that return categories take channel scheme 2; older ones get the old registration.
-        await registerThisPhone(session!.user.id, device, Boolean(settings.data?.categories));
-        // A first switch-on with no rules would send nothing; start with setup's every new model.
-        if (!settings.data?.rules.length) await createRule(STARTER_RULE);
+      const id = settings.installationId!;
+      if (!on) {
+        // Account preferences are shared by stable, nightly and other devices.
+        await unregisterDevice(id);
+        await forgetRegistration();
+        return null;
       }
-      return updateNotificationSettings(settings.installationId!, { enabled: on });
+      const device = await registerForPush();
+      // Servers that return categories take channel scheme 2; older ones get the old registration.
+      await registerThisPhone(session!.user.id, device, Boolean(settings.data?.categories));
+      // A first switch-on with no rules would send nothing; start with setup's every new model.
+      if (!settings.data?.rules.length) await createRule(STARTER_RULE);
+      return updateNotificationSettings(id, { enabled: true });
     },
     onSuccess: async (next, on) => {
-      settings.set(next);
+      if (next) settings.set(next);
+      else settings.patch((current) => ({ ...current, deviceRegistered: false }));
       // The first switch-on for this account on this phone carries on into setup.
       if (on && session && (await takeSetupOffer(session.user.id))) router.push("/notification-setup");
     },
-    onError: (error) => toastError("Couldn't turn on notifications", error),
+    onError: (error) => toastError("Couldn't change notifications", error),
   });
   const applyLatest = (next: NotificationSettings) => {
     // This write is still counted; anything more is queued behind it and will answer with newer settings.
@@ -131,10 +138,10 @@ export function NotificationsScreen() {
       <ScrollView contentContainerClassName="pb-16" refreshControl={<RefreshControl refreshing={settings.isRefetching} onRefresh={() => void settings.refetch()} />}>
         <ReadableWidth>
           <Row
-            title="Notifications on this phone"
-            subtitle={on ? "On. Only updates that match your rules are sent." : data.enabled ? "On for your account, but this phone isn't registered." : "Off"}
+            title="Notifications in this app"
+            subtitle={on ? "On. Only updates that match your rules are sent." : "Off for this installation. Rules are shared across your account."}
             chevron={false}
-            trailing={<Switch value={on} disabled={enable.isPending} accessibilityLabel="Notifications on this phone" onValueChange={(value) => enable.mutate(value)} />}
+            trailing={<Switch value={on} disabled={enable.isPending} accessibilityLabel="Notifications in this app" onValueChange={(value) => enable.mutate(value)} />}
             last
           />
           {/* Up here rather than below the settings, so checking that notifications arrive is one tap after switching them on. */}

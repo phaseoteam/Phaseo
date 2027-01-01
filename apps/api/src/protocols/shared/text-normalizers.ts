@@ -245,9 +245,7 @@ function allowedToolEntryName(entry: any): string | undefined {
 	return undefined;
 }
 
-function allowedToolEntryMatches(entry: any, tool: IRTool): boolean {
-	const name = allowedToolEntryName(entry);
-	if (name) return tool.name === name;
+function hostedToolEntryMatches(entry: any, tool: IRTool): boolean {
 	// A hosted tool (web_search_preview, file_search, mcp, ...) is named by its
 	// type; an MCP entry also picks its server by label.
 	if (!entry || typeof entry !== "object" || typeof entry.type !== "string") return false;
@@ -277,11 +275,23 @@ export function resolveAllowedTools(choice: unknown, tools: IRTool[] | undefined
 	if (!Array.isArray(entries) || entries.length === 0) return undefined;
 	const names = new Set<string>();
 	const unmatched: string[] = [];
+	let definedNames: Set<string> | undefined;
 	for (const entry of entries) {
-		const matches = (tools ?? []).filter((tool) => allowedToolEntryMatches(entry, tool));
-		if (matches.length === 0) {
-			unmatched.push(allowedToolEntryName(entry) ?? (typeof entry?.type === "string" ? entry.type : "unnamed tool"));
+		const name = allowedToolEntryName(entry);
+		if (name) {
+			// Short lists can stop at the first match without building an index.
+			if (entries.length > 4 && !definedNames) {
+				definedNames = new Set(tools?.map((tool) => tool.name));
+			}
+			if (definedNames ? definedNames.has(name) : tools?.some((tool) => tool.name === name)) {
+				names.add(name);
+			} else {
+				unmatched.push(name);
+			}
+			continue;
 		}
+		const matches = (tools ?? []).filter((tool) => hostedToolEntryMatches(entry, tool));
+		if (matches.length === 0) unmatched.push(typeof entry?.type === "string" ? entry.type : "unnamed tool");
 		for (const tool of matches) names.add(tool.name);
 	}
 	return { names: Array.from(names), unmatched };

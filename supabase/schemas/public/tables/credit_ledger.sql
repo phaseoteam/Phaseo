@@ -19,6 +19,7 @@ CREATE TABLE "public"."credit_ledger" (
   "before_reserved_nanos"     bigint,
   "after_reserved_nanos"      bigint,
   "wallet_debited"            boolean,
+  "is_test"                   boolean                  NOT NULL DEFAULT false,
   CONSTRAINT "credit_ledger_pkey" PRIMARY KEY (id),
   CONSTRAINT "credit_ledger_workspace_id_fkey" FOREIGN KEY (workspace_id) REFERENCES private.usage_workspace_identity(workspace_id) ON DELETE RESTRICT
 );
@@ -35,6 +36,8 @@ CREATE INDEX credit_ledger_request_charge_movements_idx ON public.credit_ledger 
   WHERE ((ref_type = 'gateway_request_charge'::text) AND (source_ref_type = 'gateway_request'::text) AND (status = 'applied'::text));
 
 CREATE INDEX credit_ledger_source_ref_idx ON public.credit_ledger USING btree (source_ref_type, source_ref_id);
+
+CREATE INDEX credit_ledger_workspace_created_idx ON public.credit_ledger USING btree (workspace_id, created_at);
 
 CREATE INDEX credit_ledger_workspace_id_idx ON public.credit_ledger USING btree (workspace_id)
   WHERE (workspace_id IS NOT NULL);

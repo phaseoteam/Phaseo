@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { useThemeChoice } from "@/components/theme/useThemeChoice";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -15,9 +16,9 @@ import { Kbd } from "@/components/ui/kbd";
 import { KeyboardShortcut } from "@/components/ui/keyboard-shortcut";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Logo } from "@/components/Logo";
-import { EpochLogo } from "@/components/EpochLogo";
-import { isEpochSearchResult, benchmarkSearchAliases, isExactBenchmarkAlias } from "./Search.benchmarks";
-import { ArtificialAnalysisLogo } from "@/components/ArtificialAnalysisLogo";
+import { benchmarkRowPublisher, benchmarkSearchAliases, isExactBenchmarkAlias, PUBLISHER_ROW_PREFIX, rankBenchmarks, withPublisherRows } from "./Search.benchmarks";
+import { PublisherLogo } from "@/components/(data)/benchmark/PublisherLogo";
+import { publisherLogo } from "@/lib/benchmarks/publisherLogos";
 import { DisplayNumber } from "@/components/display/DisplayValue";
 import { cn } from "@/lib/utils";
 import {
@@ -33,7 +34,7 @@ import {
 	Pin,
 	PinOff,
 	Search as SearchIcon,
-	Sparkles,
+	MessageSquareText,
 	Trophy,
 } from "lucide-react";
 import { DEFAULT_SEARCH_CAPABILITIES, getGlobalNavigationItems, isSearchDestinationEnabled, type SearchCapabilities } from "@/components/header/Search/Search.navigation";
@@ -82,6 +83,7 @@ import { useSearchShortcutLabel } from "./SearchShortcut";
 import { getLocalizedDocsHref } from "@/lib/docs";
 import { fetchAdminStagedModels } from "@/lib/query/stagedModels";
 import { mergeAdminSearchModels } from "./Search.adminModels";
+import { writeClipboardText } from "@/lib/clipboard";
 
 interface Props {
 	isAdmin?: boolean;
@@ -269,12 +271,14 @@ function expandSearchData(value: SearchData | CompactSearchData): SearchData {
 			href,
 			logoId,
 		})),
-		benchmarks: value.b.map(([id, title, subtitle, href]) => ({
+		benchmarks: withPublisherRows(value.b.map(([id, title, subtitle, href, publisher, models]) => ({
 			id,
 			title,
 			subtitle,
 			href,
-		})),
+			publisher: publisher ?? null,
+			models: models ?? undefined,
+		})), value.bp ?? []),
 		apiProviders: value.p.map(([id, title, subtitle, href, logoId]) => ({
 			id,
 			title,
@@ -510,9 +514,9 @@ function SearchBrowseRow({
 				) : null}
 				{onTogglePin ? <span aria-hidden="true" className="size-6 shrink-0" /> : null}
 				{item.external ? (
-					<ExternalLink className="size-3.5 shrink-0 text-muted-foreground/70" />
+					<ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
 				) : (
-					<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/70" />
+					<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
 				)}
 			</button>
 			{onTogglePin ? (
@@ -589,7 +593,7 @@ function SearchBrowseIcon({
 	if (effectiveType === "action" || effectiveType === "context") {
 		return (
 			<div className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
-				{effectiveType === "context" ? <Sparkles className="size-3" /> : <Bolt className="size-3" />}
+				{effectiveType === "context" ? <MessageSquareText className="size-3" /> : <Bolt className="size-3" />}
 			</div>
 		);
 	}
@@ -627,9 +631,11 @@ function SearchBrowseIcon({
 	}
 
 	if (effectiveType === "benchmark") {
-		if (isEpochSearchResult(item.href ?? "")) return <EpochLogo size={20} />;
-		if (/\/benchmarks\/(?:artificial-analysis|aa-[^/?#]+)(?:[/?#]|$)/.test(item.href ?? "")) {
-			return <ArtificialAnalysisLogo size={20} />;
+		// Every benchmark row draws its publisher's logo the same way: a publisher's own row always (its initial
+		// without a logo), a board when its publisher has a logo.
+		const publisher = benchmarkRowPublisher(item);
+		if (publisher && (item.id.startsWith(PUBLISHER_ROW_PREFIX) || publisherLogo(publisher))) {
+			return <span className="flex size-5 shrink-0 items-center justify-center"><PublisherLogo publisher={publisher} size="sm" /></span>;
 		}
 		return (
 			<div className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
@@ -722,7 +728,9 @@ export default function Search({
 	const router = useRouter();
 	const shortcutLabel = useSearchShortcutLabel();
 	const pathname = usePathname() ?? "/";
-	const { resolvedTheme, setTheme } = useTheme();
+	const { resolvedTheme } = useTheme();
+	// Through the pickers' own setter, so a base mode also turns a special theme off.
+	const { choose: chooseTheme } = useThemeChoice();
 	const navigationItems = useMemo(() => getGlobalNavigationItems(capabilities), [capabilities]);
 	const navigationSearchIndex = useMemo(() => createSearchIndex(navigationItems), [navigationItems]);
 	// Actions can open gated pages too, such as creating a classifier.
@@ -899,27 +907,29 @@ export default function Search({
 		if (item.action) {
 				switch (item.action) {
 				case "copy-current-url":
-					void navigator.clipboard.writeText(window.location.href);
+					void writeClipboardText(window.location.href);
 					break;
 				case "copy-text":
-					if (item.actionValue && navigator.clipboard?.writeText) {
+					if (item.actionValue) {
 						const label = item.title.replace(/^Copy\s+/u, "");
-						void navigator.clipboard.writeText(item.actionValue)
-							.then(() => toast.success(`${label} copied`, { position: "bottom-right" }))
-							.catch(() => toast.error(`Unable to copy ${label.toLowerCase()}`, { position: "bottom-right" }));
+						void writeClipboardText(item.actionValue).then((ok) =>
+							ok
+								? toast.success(`${label} copied`, { position: "bottom-right" })
+								: toast.error(`Unable to copy ${label.toLowerCase()}`, { position: "bottom-right" }),
+						);
 					}
 					break;
 				case "theme-dark":
-					setTheme("dark");
+					chooseTheme("dark");
 					break;
 				case "theme-light":
-					setTheme("light");
+					chooseTheme("light");
 					break;
 				case "theme-system":
-					setTheme("system");
+					chooseTheme("system");
 					break;
 				case "theme-toggle":
-					setTheme(resolvedTheme === "dark" ? "light" : "dark");
+					chooseTheme(resolvedTheme === "dark" ? "light" : "dark");
 					break;
 			}
 			setOpen(false);
@@ -964,7 +974,7 @@ export default function Search({
 			writeRecentItems(addRecentItem(currentItems, item)),
 		);
 		router.push(item.href);
-	}, [locale, queryClient, resolvedTheme, router, scope, setTheme, t]);
+	}, [chooseTheme, locale, queryClient, resolvedTheme, router, scope, t]);
 
 	const handleTogglePin = useCallback((item: SearchableItem) => {
 		setPinnedItems((currentItems) => {
@@ -1052,9 +1062,11 @@ export default function Search({
 			subscriptionPlans: createSearchIndex(searchData.subscriptionPlans),
 			apiProviders: createSearchIndex(searchData.apiProviders),
 			organisations: createSearchIndex(searchData.organisations),
-			benchmarks: createSearchIndex(searchData.benchmarks),
+			// The index payload has no words to translate, so publisher rows get their label here.
+			// Equally good matches keep index order, so ranking the list puts established benchmarks first.
+			benchmarks: createSearchIndex(rankBenchmarks(searchData.benchmarks).map((item) => (item.id.startsWith(PUBLISHER_ROW_PREFIX) ? { ...item, subtitle: t("benchmarkPublisher"), keywords: [t("benchmarkPublisher")] } : item))),
 		};
-	}, [searchData]);
+	}, [searchData, t]);
 	const contextSearchIndex = useMemo(() => createSearchIndex(contextItems), [contextItems]);
 	const workspaceSearchIndex = useMemo(
 		() => createSearchIndex(workspaceItems),
@@ -1424,14 +1436,14 @@ export default function Search({
 				className={cn(
 					"relative flex h-9 w-full min-w-0 items-center justify-start rounded-lg border border-border bg-background pl-8 pr-2 text-left text-sm text-muted-foreground shadow-none transition-[border-color,color,background-color] hover:bg-accent hover:text-accent-foreground max-[25rem]:justify-center max-[25rem]:px-0 lg:pl-9 lg:pr-14",
 				)}
-				aria-label={t("openPalette")}
+				aria-keyshortcuts="Control+K Meta+K"
 			>
 				<SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground max-[25rem]:left-1/2 max-[25rem]:-translate-x-1/2 lg:left-3" />
-				<span className="min-w-0 flex-1 truncate font-medium max-[25rem]:hidden">
+				<span className="min-w-0 flex-1 truncate font-medium max-[25rem]:sr-only">
 					<span className="xl:hidden">{t("search")}</span>
 					<span className="hidden whitespace-nowrap xl:inline">{t("searchPhaseo")}</span>
 				</span>
-				<span className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:inline-flex">
+				<span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground lg:inline-flex">
 					{shortcutLabel}
 				</span>
 			</button>
@@ -1442,6 +1454,7 @@ export default function Search({
 			>
 				<DialogContent
 					showCloseButton={false}
+					initialFocus={searchInputRef}
 					className="top-1/2 flex w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)]! -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-3xl! border-border bg-popover p-2 text-popover-foreground sm:top-1/2 sm:w-[34rem] sm:max-w-[34rem]!"
 				>
 					<DialogTitle className="sr-only">{t("dialogTitle")}</DialogTitle>
@@ -1457,7 +1470,6 @@ export default function Search({
 								onKeyDown={handleSearchKeyDown}
 								placeholder={t("placeholder")}
 								aria-label={t("ariaLabel")}
-								autoFocus
 								className="text-sm"
 							/>
 							<InputGroupAddon align="inline-end">

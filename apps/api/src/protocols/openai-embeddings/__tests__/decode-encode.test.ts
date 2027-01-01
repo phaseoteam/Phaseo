@@ -131,6 +131,19 @@ describe("openai embeddings protocol adapters", () => {
 		expect(encoded.input?.[0]?.image_url?.url).toBe("data:image/webp;base64,AAEC");
 	});
 
+	it.each([
+		[{ embedding_tokens: 12 }, 12, 12],
+		[{ prompt_tokens: 12 }, 12, 12],
+		[{ input_tokens: 7, embedding_tokens: 12 }, 7, 7],
+		[{ input_text_tokens: 8 }, 8, 8],
+		[{ text_tokens: "9" }, 9, 9],
+		[{ embedding_tokens: 12, total_tokens: 17 }, 12, 17],
+		[{ embedding_tokens: 12, total_tokens: 0 }, 12, 0],
+	] as const)("round-trips usage %j", (usage, prompt, total) => {
+		const ir = decodeOpenAIEmbeddingsResponse({ model: "demo", data: [], usage });
+		expect(encodeOpenAIEmbeddingsResponse(ir).usage).toEqual({ prompt_tokens: prompt, total_tokens: total });
+	});
+
 	it("preserves multimodal usage details through decode+encode", () => {
 		const ir = decodeOpenAIEmbeddingsResponse({
 			object: "list",

@@ -178,7 +178,6 @@ describe("Agent SDK runtime loop", () => {
 	});
 
 	it("continues a paused run with human input and clears the pause", async () => {
-		const events: string[] = [];
 		const continuedEvents: Array<{ status: string; previousStatus?: string }> = [];
 		const client = {
 			generate: vi
@@ -218,9 +217,6 @@ describe("Agent SDK runtime loop", () => {
 			input: "Prepare a draft",
 			client,
 			context: { reviewer: "ops" },
-			onEvent: (event) => {
-				events.push(event.type);
-			},
 		});
 
 		const continued = await agent.continueRun({
@@ -229,7 +225,6 @@ describe("Agent SDK runtime loop", () => {
 			context: { reviewer: "ops" },
 			humanInput: "Approved. Return the final answer.",
 			onEvent: (event) => {
-				events.push(event.type);
 				if (event.type === "run.resumed") {
 					continuedEvents.push({
 						status: event.status,
@@ -782,7 +777,6 @@ describe("Agent SDK runtime loop", () => {
 
 	it("uses preset and run-level overrides on the initial run path", async () => {
 		const requestedModels: string[] = [];
-		const requestedConcurrency: Array<number | undefined> = [];
 		const client = {
 			generate: vi
 				.fn()
@@ -857,11 +851,6 @@ describe("Agent SDK runtime loop", () => {
 			model: "phaseo/premium",
 			toolExecution: {
 				toolConcurrency: 2,
-			},
-			onEvent(event) {
-				if (event.type === "tool.started") {
-					requestedConcurrency.push(maxConcurrentTools);
-				}
 			},
 		});
 

@@ -9,16 +9,16 @@ import type { Env } from "@/runtime/types";
 import { v1Router } from "@/routes/v1";
 import { lazyRouter } from "@/routes/lazy";
 import { runWithRequestScope, type GatewayBindings } from "@/runtime/env";
-import { sendAxiomWideEvent } from "@/observability/axiom";
 import { requestIdFor } from "@/runtime/request-id";
 import { withErrorObject } from "@/core/error-object";
 import { enforceRegionalSurface } from "@/regional-surface";
 import { markRequestReceived } from "@pipeline/telemetry/request-receipt";
 import { emitLogs, safeError, telemetryConfig, traceContext } from "../../../packages/shared/observability/index.mjs";
-export { RealtimeRelayDurableObject } from "@core/realtime-relay-durable-object";
+export { RealtimeRelayDurableObject } from "@core/gateway-realtime-relay";
 export { ProviderRateLimitDurableObject } from "@core/provider-rate-limit-durable-object";
 export { CustomerRateLimitDurableObject } from "@core/customer-rate-limit-durable-object";
 export { SpendLimitDurableObject } from "@core/spend-limit-durable-object";
+export { ProviderExperimentDurableObject } from "@core/provider-experiment-durable-object";
 export { RoutingHealthDurableObject } from "@core/routing-health-durable-object";
 
 const app = new Hono<Env>();
@@ -63,7 +63,7 @@ app.onError((error, c) => {
 		}]).catch(() => {}));
 	} catch { /* Preserve the original failure response if monitoring is unavailable. */ }
 	const url = new URL(c.req.url);
-	const event = sendAxiomWideEvent({
+	const event = import("@/observability/axiom").then(({ sendAxiomWideEvent }) => sendAxiomWideEvent({
 		event_type: "api.unhandled_error",
 		event_emitted_at: new Date().toISOString(),
 		success: false,
@@ -84,7 +84,7 @@ app.onError((error, c) => {
 		cf_ray: c.req.header("cf-ray") ?? null,
 		cf_colo: c.req.raw.cf?.colo ?? null,
 		cf_country: c.req.raw.cf?.country ?? null,
-	}, c.env);
+	}, c.env));
 	c.executionCtx?.waitUntil?.(event);
 
 	console.error("api_unhandled_error", {

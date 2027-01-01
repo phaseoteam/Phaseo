@@ -2,6 +2,8 @@ import {
 	OPENAI_COMPAT_CONFIG,
 	type OpenAICompatConfig,
 } from "@providers/openai-compatible/config";
+import { EXTERNAL_BYOK_CHAT_CONFIGS } from "@providers/openai-compatible/external-byok";
+import { documentationProviders } from "./first-party-models";
 
 export type ProviderAuthStyle =
 	| "bearer"
@@ -11,7 +13,6 @@ export type ProviderAuthStyle =
 	| "clarifai_key"
 	| "elevenlabs"
 	| "api_key_authorization"
-	| "x_api_key"
 	| "optional_bearer"
 	| "none";
 
@@ -46,6 +47,7 @@ const PROVIDER_ID_ALIASES_TO_SKIP = new Set<string>([
 	"openrouter",
 	"qwen",
 	"relace",
+	"tensorx", // Alias of tensorix with the same endpoint and credential.
 	"voyageai",
 	"x-ai",
 	"xai",
@@ -113,8 +115,32 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 		providerName: "Doubleword",
 		apiKeyEnv: ["DOUBLEWORD_API_KEY"],
 	},
+	// io.net lists models without a key, so a missing key no longer skips it.
+	"io-net": { providerName: "IO.net", authStyle: "optional_bearer" },
 	ionrouter: { providerName: "IonRouter" },
-	"liquid-ai": { providerName: "Liquid AI", disabled: true },
+	"ant-digital": { providerName: "Ant Digital" },
+	dekallm: { providerName: "DekaLLM" },
+	// Public list; a key is sent when one is set.
+	inceptron: { providerName: "Inceptron", authStyle: "optional_bearer" },
+	kt: { providerName: "KT Token Factory" },
+	// Token-scoped: /v1/models lists only the Model APIs the proxy token can call.
+	modal: { providerName: "Modal" },
+	// Public list, resold third-party models included; a key is sent when one is set.
+	nearai: { providerName: "NEAR AI", authStyle: "optional_bearer" },
+	// Public list with per-token prices.
+	"pareto-inference": { providerName: "Pareto Inference", authStyle: "optional_bearer" },
+	"pearl-research": { providerName: "Pearl Research" },
+	// Public list; gateway-served rows are filtered out in shouldIncludeDiscoveredModel.
+	"prime-intellect": { providerName: "Prime Intellect", authStyle: "optional_bearer" },
+	river: { providerName: "River" },
+	// Key-scoped: /v1/models lists the model ids the key can use (Savant and Snap).
+	subquadratic: { providerName: "Subquadratic" },
+	tenstorrent: {
+		providerName: "Tenstorrent",
+		// /v1/models needs a key; this public feed lists the same models with prices.
+		modelsEndpoint: "https://console.tenstorrent.com/v1/openrouter/models",
+		authStyle: "none",
+	},
 	moonshotai: { providerName: "Moonshot AI", apiKeyEnv: ["MOONSHOT_AI_API_KEY"] },
 	mara: { providerName: "MARA" },
 	"moonshotai-turbo": { providerName: "Moonshot AI Turbo", apiKeyEnv: ["MOONSHOT_AI_API_KEY"] },
@@ -148,12 +174,15 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	openai: { providerName: "OpenAI", apiKeyEnv: ["OPENAI_API_KEY"] },
 	"openai-eu": { providerName: "OpenAI EU", apiKeyEnv: ["OPENAI_API_KEY"] },
 	"perceptron": { providerName: "Perceptron" },
+	hyperbolic: { modelsEndpoint: "https://api.hyperbolic.ai/inference/v1/models" },
 	perplexity: { providerName: "Perplexity" },
 	poolside: { providerName: "Poolside" },
-	reka: { providerName: "Reka", authStyle: "x_api_key" },
+	// https://docs.reka.ai/chat/api-reference/list-models.md
+	reka: { providerName: "Reka", authStyle: "bearer" },
 	sambanova: { providerName: "SambaNova" },
 	"sail-research": { providerName: "Sail Research", authStyle: "bearer" },
-	stepfun: { providerName: "StepFun" },
+	// International catalogue, matching the standalone discovery script.
+	stepfun: { providerName: "StepFun", baseUrl: "https://api.stepfun.ai" },
 	// StreamLake exposes endpoint-bound models and its public list API requires an undocumented Action parameter.
 	streamlake: { providerName: "StreamLake", disabled: true },
 	switchpoint: { providerName: "Switchpoint" },
@@ -170,7 +199,8 @@ const PROVIDER_OVERRIDES: Record<string, ProviderOverride> = {
 	wafer: { providerName: "Wafer" },
 	venice: { providerName: "Venice" },
 	"venice-e2ee": { providerName: "Venice E2EE" },
-	voyage: { providerName: "Voyage", disabled: true },
+	nvidia: { authStyle: "optional_bearer" },
+	morpheus: { authStyle: "optional_bearer" },
 	"weights-and-biases": {
 		providerName: "Weights & Biases",
 		modelsEndpoint: "https://trace.wandb.ai/inference/modelsdev/models",
@@ -217,6 +247,21 @@ function buildProviderFromOpenAICompatConfig(config: OpenAICompatConfig): Provid
 }
 
 const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
+	...documentationProviders,
+	{
+		// Lists the TTS models of the OpenAI-shaped speech route; public. Sync STT models are not listed.
+		providerId: "assemblyai",
+		providerName: "AssemblyAI",
+		modelsEndpoint: "https://tts.us.assemblyai.com/v1/openai/models",
+		authStyle: "none",
+	},
+	{
+		providerId: "speechify",
+		providerName: "Speechify",
+		modelsEndpoint: "https://api.speechify.ai/v1/audio/models",
+		apiKeyEnv: ["SPEECHIFY_API_KEY"],
+		authStyle: "bearer",
+	},
 	{
 		providerId: "digitalocean",
 		providerName: "DigitalOcean",
@@ -244,6 +289,15 @@ const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
 		authStyle: "optional_bearer",
 	},
 	{
+		// Liquid's OpenAI-compatible /v1/models answers 404; its hosted d1 decision models
+		// are listed here as {"models":[{"name":"d1.2-ultra", ...}]}.
+		providerId: "liquid-ai",
+		providerName: "Liquid AI",
+		modelsEndpoint: "https://api.liquid.ai/decisions/v1/models",
+		apiKeyEnv: ["LIQUID_AI_API_KEY"],
+		authStyle: "bearer",
+	},
+	{
 		providerId: "fastino",
 		providerName: "Fastino",
 		// api.pioneer.ai answers 410 host_retired and names this host as its replacement.
@@ -267,14 +321,14 @@ const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
 		providerId: "anthropic",
 		providerName: "Anthropic",
 		modelsEndpoint: "https://api.anthropic.com/v1/models",
-		apiKeyEnv: ["ANTHROPIC_API_KEY"],
+		apiKeyEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_TEAM_API_KEY"],
 		authStyle: "anthropic",
 	},
 	{
 		providerId: "anthropic-us",
 		providerName: "Anthropic US",
 		modelsEndpoint: "https://api.anthropic.com/v1/models",
-		apiKeyEnv: ["ANTHROPIC_API_KEY"],
+		apiKeyEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_TEAM_API_KEY"],
 		authStyle: "anthropic",
 	},
 	{
@@ -319,6 +373,8 @@ const NATIVE_DISCOVERY_PROVIDERS: ProviderConfig[] = [
 const openAICompatProviders = new Map<string, ProviderConfig>();
 for (const config of Object.values(OPENAI_COMPAT_CONFIG)) {
 	if (PROVIDER_ID_ALIASES_TO_SKIP.has(config.providerId)) continue;
+	// External catalogue sync owns these feeds. Keep any explicit native discovery entry.
+	if (Object.hasOwn(EXTERNAL_BYOK_CHAT_CONFIGS, config.providerId)) continue;
 	const provider = buildProviderFromOpenAICompatConfig(config);
 	if (!provider) continue;
 	openAICompatProviders.set(provider.providerId, provider);

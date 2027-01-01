@@ -11,6 +11,7 @@ import {
 	resolveOpenAICompatConfig,
 } from "@providers/openai-compatible/config";
 import { loadByokKey } from "@providers/byok";
+import { META_API_KEY_ENVS } from "@providers/meta/config";
 import {
 	decodeGoogleAiStudioOperationId,
 	decodeGoogleVertexOperationId,
@@ -220,10 +221,18 @@ async function resolveProviderPollingKey(args: {
 	job: VideoJobRecord;
 	providerId: string;
 	defaultEnvKey: string;
+	additionalEnvKeys?: readonly string[];
 }): Promise<string | null> {
-	const { job, providerId, defaultEnvKey } = args;
+	const { job, providerId, defaultEnvKey, additionalEnvKeys = [] } = args;
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
-	let key = bindings[defaultEnvKey] ?? null;
+	let key: string | null = null;
+	for (const envKey of [defaultEnvKey, ...additionalEnvKeys]) {
+		const candidate = bindings[envKey];
+		if (typeof candidate === "string" && candidate.trim().length > 0) {
+			key = candidate;
+			break;
+		}
+	}
 	if (job.meta?.keySource === "byok" && job.meta.byokKeyId) {
 		const byok = await loadByokKey({
 			workspaceId: job.workspaceId,
@@ -263,6 +272,7 @@ async function fetchOpenAiVideoStatus(
 		job,
 		providerId,
 		defaultEnvKey: config.apiKeyEnv ?? "OPENAI_API_KEY",
+		additionalEnvKeys: providerId === "meta" ? META_API_KEY_ENVS.filter((envKey) => envKey !== config.apiKeyEnv) : [],
 	});
 	if (!key) return null;
 	const nativeId =
@@ -1082,6 +1092,13 @@ async function fetchBflVideoStatus(job: VideoJobRecord): Promise<VideoProviderSt
 	const nativeStatus = String(json?.status ?? "").toLowerCase();
 	const status = nativeStatus === "ready" ? "completed" : ["error", "request moderated", "content moderated"].includes(nativeStatus) ? "failed" : "in_progress";
 	const downloadUrl = toNonEmptyString(json?.result?.sample);
+	if (job.meta?.bflMode === "upscale" && status === "completed") {
+		const credits = toPositiveNumber(json?.cost);
+		if (!credits || !downloadUrl) return null;
+		return { status, providerId: "black-forest-labs", model: job.model ?? undefined,
+			seconds: toPositiveNumber(json?.result?.duration),
+			metaPatch: { downloadUrl, bflCredits: credits }, raw: json };
+	}
 	return { status, providerId: "black-forest-labs", model: job.model ?? undefined,
 		seconds: toPositiveNumber(json?.result?.duration) ?? toPositiveNumber(job.meta?.seconds),
 		requestOptions: bflVideoPricingOptions(job.meta?.resolution ?? "hd", job.meta?.bflMode ?? "t2v", job.meta?.bflDraft ?? false),

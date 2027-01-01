@@ -10,6 +10,7 @@ import {
 	buildAutoRouterClassifierRequestBody,
 	loadManagedAutoRouterCandidates,
 	providersMeetingResidency,
+	autoRouterZdrAllowsSafetyRetention,
 	routeOffersZeroDataRetention,
 	unmetResidencyKeys,
 	workspaceAutoRouterConfigFromRow,
@@ -120,6 +121,52 @@ describe("auto router and zero data retention", () => {
 		}
 	});
 
+	it("keeps a ZDR model on the shortlist when twelve safety-only models would fill it", async () => {
+		// Thirteen equally priced models: twelve served only by a confirmed safety-retention provider, the last by a ZDR provider.
+		const models = Array.from({ length: 13 }, (_, index) => ({ model: `model/s${String(index).padStart(2, "0")}`, provider: index < 12 ? "safety-co" : "zdr-co" }));
+		const ids = models.map(({ model, provider }) => `${provider}:${model}`);
+		mockCatalogue({
+			v2_model_provider_routes: models.map(({ model, provider }, index) => ({ provider_model_id: ids[index], model_slug: model, provider_slug: provider, routing_enabled: true, status: "active", effective_from: null, effective_to: null })),
+			v2_route_capabilities: ids.map((id) => ({ provider_model_id: id, capability_id: "text.generate", status: "active" })),
+			v2_effective_route_capabilities: ids.map((id) => ({ provider_model_id: id, capability_id: "text.generate", params: {}, status: "active" })),
+			v2_providers: [
+				{ provider_slug: "safety-co", zero_data_retention: false, data_policy_tier: "safety", data_policy_confidence: "confirmed", data_policy_variant: "standard", default_execution_regions: null, default_data_regions: null },
+				{ provider_slug: "zdr-co", zero_data_retention: true, data_policy_tier: "private", data_policy_confidence: "confirmed", data_policy_variant: "standard", default_execution_regions: null, default_data_regions: null },
+			],
+			v2_pricing_skus: ids.map((id) => ({ sku_id: `sku:${id}`, provider_model_id: id, service_tier_slug: "standard", status: "active", effective_from: null, effective_to: null })),
+			v2_pricing_sku_meters: ids.flatMap((id) => [
+				{ sku_id: `sku:${id}`, meter_key: "input_text_tokens", unit_quantity: 1_000_000, price_nanos: 100_000_000 },
+				{ sku_id: `sku:${id}`, meter_key: "output_text_tokens", unit_quantity: 1_000_000, price_nanos: 400_000_000 },
+			]),
+			v2_benchmark_results: [],
+		});
+		const body = { model: "phaseo/auto", input: "hello" };
+		const residency = { requireZeroDataRetention: true };
+		const zdrPolicy = { privacyZdrOnly: true, privacyZdrAllowSafetyRetention: true, privacyEnableSafetyRetention: false };
+		// Safety retention off: the exception doesn't apply, so only the ZDR model qualifies.
+		const strict = await loadManagedAutoRouterCandidates(unrestricted, body, undefined, { endpoint: "responses", residency, zdrAllowsSafetyRetention: autoRouterZdrAllowsSafetyRetention(body, zdrPolicy) });
+		expect(strict.models).toEqual(["model/s12"]);
+		// Safety retention and the ZDR allowance on: confirmed safety models count too.
+		const lenient = await loadManagedAutoRouterCandidates(unrestricted, body, undefined, { endpoint: "responses", residency, zdrAllowsSafetyRetention: autoRouterZdrAllowsSafetyRetention(body, { ...zdrPolicy, privacyEnableSafetyRetention: true }) });
+		expect(lenient.totalEligible).toBe(13);
+	});
+
+	it("shortlists only models with a trusted execution route when that is the only requirement", async () => {
+		mockCatalogue({
+			...TABLES,
+			v2_providers: [
+				{ provider_slug: "zdr-co", zero_data_retention: true, trusted_execution: true, data_policy_variant: "standard", default_execution_regions: ["eu"], default_data_regions: ["eu"] },
+				{ provider_slug: "plain-co", zero_data_retention: false, trusted_execution: false, data_policy_variant: "standard", default_execution_regions: null, default_data_regions: null },
+			],
+		});
+		const body = { model: "phaseo/auto", input: "hello", provider: { require_trusted_execution: true } };
+		const tee = await loadManagedAutoRouterCandidates(unrestricted, body, undefined, { endpoint: "responses", residency: { requireTrustedExecution: true } });
+		expect(tee.models).toEqual(["model/kept"]);
+		expect(tee.totalEligible).toBe(1);
+		expect(tee.droppedForResidency).toBe(2);
+		expect(tee.unmetByDropped).toEqual(["trusted_execution"]);
+	});
+
 	it("reads a route's zero data retention the way the gateway context does", () => {
 		const zdrProvider = { provider_slug: "zdr-co", zero_data_retention: true, data_policy_variant: "standard" as const, execution_regions: null, data_regions: null };
 		const plainProvider = { provider_slug: "plain-co", zero_data_retention: false, data_policy_variant: "standard" as const, execution_regions: null, data_regions: null };
@@ -154,6 +201,18 @@ describe("auto router and zero data retention", () => {
 				data_policies: [policy("text.generate", { zeroDataRetention: true }, unread)],
 			}, plainProvider, "responses", "model/a")).toBe(false);
 		}
+		// The workspace's ZDR exception lets confirmed safety retention count, and nothing else.
+		const safetyProvider = { ...plainProvider, provider_slug: "safety-co", data_policy_tier: "safety", data_policy_confidence: "confirmed" };
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, safetyProvider, "responses", "model/a")).toBe(false);
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, safetyProvider, "responses", "model/a", undefined, true)).toBe(true);
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, { ...safetyProvider, data_policy_confidence: "maybe" }, "responses", "model/a", undefined, true)).toBe(false);
+		expect(routeOffersZeroDataRetention({ data_policies: [] }, { ...plainProvider, data_policy_tier: "logs", data_policy_confidence: "confirmed" }, "responses", "model/a", undefined, true)).toBe(false);
+		// The exception applies only to workspace ZDR, with the allowance on and safety retention itself allowed.
+		const zdrPolicy = { privacyZdrOnly: true, privacyZdrAllowSafetyRetention: true, privacyEnableSafetyRetention: true };
+		expect(autoRouterZdrAllowsSafetyRetention({}, zdrPolicy)).toBe(true);
+		expect(autoRouterZdrAllowsSafetyRetention({}, { ...zdrPolicy, privacyEnableSafetyRetention: false })).toBe(false);
+		expect(autoRouterZdrAllowsSafetyRetention({}, { ...zdrPolicy, privacyZdrAllowSafetyRetention: false })).toBe(false);
+		expect(autoRouterZdrAllowsSafetyRetention({ provider: { require_zero_data_retention: true } }, zdrPolicy)).toBe(false);
 		// Only text.generate and the request's own surface are read, as the context loads them.
 		expect(routeOffersZeroDataRetention({
 			data_policies: [policy("text.generate", null), policy("chat.completions", { zeroDataRetention: true })],

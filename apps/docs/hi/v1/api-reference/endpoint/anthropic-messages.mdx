@@ -30,11 +30,13 @@ curl https://api.phaseo.app/v1/messages \
   }'
 ```
 
-सिस्टम संदेश एक string या text blocks लेता है। यह किसी user टर्न के ठीक बाद आना चाहिए (या ऐसे assistant टर्न के बाद जो server tool result पर खत्म होता हो), और या तो आखिरी संदेश होना चाहिए या उसके बाद assistant टर्न आना चाहिए। दूसरी जगहों पर `400` लौटता है। `clear_at`, `output_config`, और `tool_addition` या `tool_removal` blocks समर्थित नहीं हैं।
+सिस्टम संदेश एक string या text blocks लेता है। यह किसी user टर्न के ठीक बाद आना चाहिए (या ऐसे assistant टर्न के बाद जो server tool result पर खत्म होता हो), और या तो आखिरी संदेश होना चाहिए या उसके बाद assistant टर्न आना चाहिए। दूसरी जगहों पर `400` मिलता है।
+
+Claude Opus 5.6 और Sonnet 5.6 के सीधे अनुरोधों में पिछले संदेशों, टूल और हस्ताक्षरित थिंकिंग ब्लॉक को न बदलें। बाद के सिस्टम संदेशों में `tool_addition` और `tool_removal` का उपयोग करें। स्ट्रीम में प्रगति देखने के लिए `thinking.display` को `"titles"` पर सेट करें। अगर `stop_reason` का मान `schema_enforcement_failed` है तो आउटपुट को छोड़ दें।
 
 | मॉडल | इसे सिस्टम संदेश कैसे मिलता है |
 | --- | --- |
-| Claude Fable 5 और 5.1, Mythos 5 और 5.1, Opus 4.8, Opus 5 और 5.5, Sonnet 5.5, Haiku 5.5 | अपनी जगह पर |
+| Claude Fable 5 और 5.1, Mythos 5 और 5.1, Opus 4.8, Opus 5 और 5.5, Sonnet 5.5, Opus 5.6, Sonnet 5.6, Haiku 5.5 | अपनी जगह पर |
 | अन्य Claude मॉडल, जिनमें Sonnet 5 शामिल है, और Microsoft Foundry पर हर Claude मॉडल | शीर्ष-स्तर के सिस्टम प्रॉम्प्ट में मिला दिया जाता है |
 | अन्य प्रदाताओं के मॉडल | सिस्टम संदेश के रूप में, ठीक वैसे ही जैसे Chat Completions को भेजा गया हो |
 

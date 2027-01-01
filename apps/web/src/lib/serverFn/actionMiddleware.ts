@@ -3,6 +3,15 @@
 import { isNotFound, isRedirect } from "@tanstack/react-router";
 import { createMiddleware } from "@tanstack/react-start";
 import { refreshServerData } from "@/lib/start/refresh";
+import { requestStepUp } from "@/lib/client/stepUpPrompt";
+import {
+	parseStepUpErrorMessage,
+	parseStepUpRequired,
+	StepUpCancelledError,
+	StepUpConfirmedError,
+	stepUpErrorMessage,
+	type StepUpRequired,
+} from "@/lib/stepUp/stepUpActions";
 
 type RouterLike = {
 	navigate(options: unknown): Promise<unknown>;
@@ -13,20 +22,51 @@ function getRouter(): RouterLike | undefined {
 	return (globalThis as { __phaseoRouter?: RouterLike }).__phaseoRouter;
 }
 
+/** Thrown by a server function when "Confirm it's you" is needed before the action. */
+export class StepUpRequiredError extends Error {
+	constructor(readonly required: StepUpRequired) {
+		super(stepUpErrorMessage(required));
+		this.name = "StepUpRequiredError";
+	}
+}
+
+function stepUpRefusal(error: unknown): StepUpRequired | null {
+	if (error instanceof StepUpRequiredError) return error.required;
+	// A WebApiError from the account API carries the refusal (lib/web-api/client sets stepUp).
+	const fromApi = (error as { stepUp?: unknown } | null)?.stepUp;
+	return fromApi ? parseStepUpRequired({ error: "step_up_required", ...(fromApi as object) }) : null;
+}
+
 /**
  * Logs unexpected errors on the server and sends the browser a generic
  * message, so upstream error text never reaches the client. `redirect()` and
  * `notFound()` pass through. Actions that need to show a reason return it.
+ *
+ * "Confirm it's you": when the account API (or the function) refuses an action until the person
+ * confirms, the browser shows the dialog, then the call rejects with StepUpConfirmedError, which
+ * runWithStepUp (lib/client/stepUpPrompt) answers by making the call again.
  */
-export const serverAction = createMiddleware({ type: "function" }).server(async ({ next, serverFnMeta }) => {
-	try {
-		return await next();
-	} catch (error) {
-		if (isRedirect(error) || isNotFound(error)) throw error;
-		console.error(`[server-action] ${serverFnMeta?.name ?? "unknown"} failed`, error);
-		throw new Error("Server action failed");
-	}
-});
+export const serverAction = createMiddleware({ type: "function" })
+	.client(async ({ next }) => {
+		try {
+			return await next();
+		} catch (error) {
+			const required = parseStepUpErrorMessage((error as { message?: unknown } | null)?.message);
+			if (!required) throw error;
+			throw (await requestStepUp(required)) ? new StepUpConfirmedError() : new StepUpCancelledError();
+		}
+	})
+	.server(async ({ next, serverFnMeta }) => {
+		try {
+			return await next();
+		} catch (error) {
+			if (isRedirect(error) || isNotFound(error)) throw error;
+			const stepUp = stepUpRefusal(error);
+			if (stepUp) throw new Error(stepUpErrorMessage(stepUp));
+			console.error(`[server-action] ${serverFnMeta?.name ?? "unknown"} failed`, error);
+			throw new Error("Server action failed");
+		}
+	});
 
 /**
  * A server action that changes data: once it succeeds, route loaders and

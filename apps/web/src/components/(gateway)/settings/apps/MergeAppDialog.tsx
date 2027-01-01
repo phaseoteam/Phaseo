@@ -2,6 +2,7 @@ import { useInvalidatePrivateSettings } from "../PrivateSettingsQuery";
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import { Label } from "@/components/ui/label";
 import {
 	Dialog,
@@ -137,9 +138,9 @@ export default function MergeAppDialog({
 							</SelectContent>
 						</Select>
 					</div>
-					<div className="rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+					<Callout tone="warning">
 						{(t as unknown as (key: string, values?: Record<string, string>) => string)("strings.phraseThisWillMoveAllHistoricalRequestsToTheSelectedAppAndDeleteAppName", { appName: app.title })}
-					</div>
+					</Callout>
 					<DialogFooter>
 						<Button type="button" variant="ghost" onClick={() => setOpen(false)}>
 							{t("strings.Cancel" as never)}

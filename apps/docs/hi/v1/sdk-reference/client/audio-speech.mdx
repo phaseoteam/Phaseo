@@ -47,7 +47,7 @@ fmt.Printf("%T\n", audio) // फ़ाइल में लिखने से �
 ```
 
 ```csharp C#
-var audio = await client.CreateSpeech(new Dictionary<string, object>
+byte[] audio = await client.CreateSpeech(new Dictionary<string, object>
 {
     ["model"] = "openai/gpt-4o-mini-tts",
     ["input"] = "Hello world",
@@ -75,16 +75,12 @@ audio = client.generate_speech(
 ```
 
 ```java Java
-String body = """
-{
-  "model": "openai/gpt-4o-mini-tts",
-  "input": "Hello world",
-  "voice": "alloy",
-  "format": "mp3"
-}
-""";
-
-byte[] audio = client.rawClient().requestBytes("POST", "/audio/speech", null, null, body);
+byte[] audio = client.createSpeech(java.util.Map.of(
+    "model", "openai/gpt-4o-mini-tts",
+    "input", "Hello world",
+    "voice", "alloy",
+    "format", "mp3"
+));
 java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 ```
 
@@ -97,10 +93,10 @@ java.nio.file.Files.write(java.nio.file.Path.of("hello.mp3"), audio);
 | TypeScript | `client.generateSpeech(request)` | एक `Blob` |
 | Python | `client.generate_speech(request)` या `client.audio.speech.create(request)` | `bytes` |
 | Go | `client.CreateSpeech(ctx, req)` | `interface{}`; फ़ाइल में लिखने से पहले असली टाइप जाँचें |
-| C# | `client.CreateSpeech(request)` | `object?`; फ़ाइल में लिखने से पहले असली टाइप जाँचें |
-| PHP | `$client->createSpeech($request)` | ऑडियो; फ़ाइल में लिखने से पहले वैल्यू का टाइप जाँचें |
+| C# | `await client.CreateSpeech(request)` | `byte[]` |
+| PHP | `$client->createSpeech($request)` | बाइनरी स्ट्रिंग |
 | Ruby | `client.generate_speech(...)`, उपनाम `create_speech` | ऑडियो; फ़ाइल में लिखने से पहले वैल्यू की क्लास जाँचें |
-| Java | कोई speech मेथड नहीं। `client.rawClient().requestBytes("POST", "/audio/speech", ...)` JSON बॉडी पोस्ट करता है | `byte[]` |
+| Java | `client.createSpeech(request)` | `byte[]` |
 
 Rust में कोई speech मेथड नहीं है, और उसका `post()` हेल्पर प्रतिक्रियाओं को JSON के रूप में पार्स करता है, इसलिए वह ऑडियो नहीं लौटा सकता।
 

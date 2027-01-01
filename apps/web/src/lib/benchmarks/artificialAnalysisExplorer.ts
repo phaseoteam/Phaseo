@@ -12,6 +12,11 @@ export type ExplorerPoint = Pick<PublicBenchmarkRankingEntry, "model_id" | "mode
 	cost?: number;
 };
 
+export function availableExplorerMetrics(points: ExplorerPoint[]) {
+	return (["intelligence", "coding", "agentic", "cost"] as const)
+		.filter((key) => points.some((point) => point[key] !== undefined));
+}
+
 /** Join only the same source, methodology, configuration and fetch; never pair best scores from different runs. */
 export function buildArtificialAnalysisExplorer(rankings: PublicBenchmarkRanking[]): ExplorerPoint[] {
 	const points = new Map<string, ExplorerPoint>();

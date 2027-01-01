@@ -18,7 +18,7 @@ import {
 	Moon,
 	Monitor,
 	MessageSquareMore,
-	Sparkles,
+	PanelBottom,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,9 +32,9 @@ import { SwapTeam } from "@/lib/workspace/actions";
 import { confirmWorkspaceSwitch } from "@/lib/workspace/switchGuard";
 import { CurrentUserAvatar } from "../ui/current-user-avatar";
 import { cn } from "@/lib/utils";
-import { getLondonInfo, getSupportAvailability } from "@/lib/support/schedule";
+import { SupportDot } from "./SupportDot";
 import { toast } from "sonner";
-import { useTheme } from "@/components/theme/ThemeProvider";
+import { useThemeChoice } from "@/components/theme/useThemeChoice";
 import { ProductFeedbackDialog } from "@/components/feedback/ProductFeedbackButton";
 import { isPublicDataPathname } from "@/lib/publicDataRoutes";
 import { clearAccountQueryScope } from "@/lib/query/invalidation";
@@ -65,7 +65,6 @@ export default function TeamSwitcher({
 	const queryClient = useQueryClient();
 	const pathname = usePathname();
 	const isPublicDataPage = isPublicDataPathname(pathname);
-	const { theme, setTheme } = useTheme();
 
 	const getInitialTeamId = (initial?: string) => {
 		if (initial) return initial;
@@ -80,33 +79,12 @@ export default function TeamSwitcher({
 	const canUseActionDock = providerMode || userRole?.toLocaleLowerCase() === "admin";
 	const actionDockEnabled = useActionDockEnabled(user?.id);
 
-	const currentTheme =
-		theme === "light" || theme === "dark" || theme === "system"
-			? theme
-			: "system";
+	const { current: currentTheme, modes: themeModes, choose: chooseTheme } = useThemeChoice();
 	const themeMeta = {
 		light: { icon: Sun },
 		dark: { icon: Moon },
 		system: { icon: Monitor },
 	} as const;
-	const { isOpen: supportIsOpen, minutesUntilNextWindow } =
-		getSupportAvailability();
-	const supportDotClasses = supportIsOpen
-		? "bg-emerald-500 ring-emerald-400/60"
-		: "bg-amber-500 ring-amber-400/60";
-
-	useEffect(() => {
-		const { isoLike, day, minutes } = getLondonInfo();
-		console.log(
-			"[workspace-switcher] London",
-			isoLike,
-			`day=${day}`,
-			`minuteOfDay=${minutes}`,
-			`open=${supportIsOpen}`,
-			`wait=${minutesUntilNextWindow ?? "n/a"}`
-		);
-	}, [supportIsOpen, minutesUntilNextWindow]);
-
 	useEffect(() => {
 		setIsProfileMenuOpen(false);
 	}, [pathname]);
@@ -208,7 +186,7 @@ export default function TeamSwitcher({
 							aria-label={tUi("theme.mode")}
 								className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-muted/60 p-0.5"
 							>
-								{(["light", "dark", "system"] as const).map((mode) => {
+								{themeModes.map((mode) => {
 									const Icon = themeMeta[mode].icon;
 									const selected = currentTheme === mode;
 									return (
@@ -218,7 +196,7 @@ export default function TeamSwitcher({
 											role="radio"
 											aria-checked={selected}
 											aria-label={tUi("theme.setMode", { theme: tUi(`theme.${mode}`) })}
-											onClick={() => setTheme(mode)}
+											onClick={() => chooseTheme(mode)}
 											className={cn(
 												"relative flex h-7 flex-1 items-center justify-center rounded-md text-muted-foreground transition-colors",
 												"hover:bg-background hover:text-foreground",
@@ -259,6 +237,11 @@ export default function TeamSwitcher({
 							<span>{tNav("settings")}</span>
 						</Link>
 					</DropdownMenuItem>
+					{user?.id && userRole?.toLowerCase() === "admin" && (
+						<DropdownMenuItem asChild className="cursor-pointer rounded-lg">
+							<Link href="/settings/provider/hub?demo=fake"><PanelBottom className="size-4" />Fake Provider</Link>
+						</DropdownMenuItem>
+					)}
 					{user?.id && canUseActionDock && !actionDockEnabled ? (
 						<DropdownMenuItem
 							className="cursor-pointer rounded-lg"
@@ -267,7 +250,7 @@ export default function TeamSwitcher({
 								setIsProfileMenuOpen(false);
 							}}
 						>
-							<Sparkles className="h-4 w-4" />
+							<PanelBottom className="h-4 w-4" />
 							<span>{tUi("actionDockCopy.turnOnDock")}</span>
 						</DropdownMenuItem>
 					) : null}
@@ -328,32 +311,7 @@ export default function TeamSwitcher({
 								<LifeBuoy className="h-4 w-4" />
 								<span>{tNav("support")}</span>
 							</div>
-							<span
-								className="relative flex h-2.5 w-2.5"
-								aria-hidden="true"
-							>
-								{supportIsOpen && (
-									<span
-										className={`absolute inline-flex h-full w-full animate-ping rounded-full ${
-											supportDotClasses
-												.split(" ")
-												.find((c) =>
-													c.startsWith("ring-")
-												)
-												?.replace("ring-", "bg-")
-												.replace("/60", "") || ""
-										} opacity-75`}
-									></span>
-								)}
-								<span
-									className={`relative inline-flex h-full w-full rounded-full ${
-										supportDotClasses
-											.split(" ")
-											.find((c) => c.startsWith("bg-")) ||
-										""
-									}`}
-								></span>
-							</span>
+							<SupportDot variant="desktop" />
 						</Link>
 					</DropdownMenuItem>
 					{!isPublicDataPage ? (

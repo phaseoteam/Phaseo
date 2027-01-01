@@ -2,7 +2,7 @@ import { createAgent, defineTool } from "@phaseo/agent-sdk";
 import type { AgentEvent, AgentMessage, AgentModelClient, AgentPendingToolCall, AgentRunResult, AgentTool, AgentToolCall } from "@phaseo/agent-sdk";
 import type { AgentCallbacks } from "./agentAdapter";
 import type { ModelFacts, Task } from "../shared/workspace";
-import type { WorkspaceStore } from "./workspaceStore";
+import { recentTurns, type WorkspaceStore } from "./workspaceStore";
 import { publishPhaseoPlan } from "./phaseoPlanTools";
 import { span } from "./diagnostics/tracer";
 
@@ -18,11 +18,12 @@ const fallbackContextTokens = 128_000;
 // draft_issue exists only in triage chats, where drafting the issue is the job, so it is never behind load_tools.
 export const coreThreadToolIds = ["list_agents", "delegate_task", "wait_thread", "list_threads", "read_thread", "draft_issue"];
 export const phaseoToolsets: Record<string, { description: string; match: (id: string) => boolean }> = {
-	threads: { description: "manage chats: search, send, steer, fork, hand off, rename, queue, change their model or settings, merge, interrupt, organise, answer their questions, move this chat to a worktree, launch separate chats, list, add and clone projects, list models", match: id => /^(handoff|rename|steer|read|edit|fork|send|merge|interrupt|organize)_thread(_queue|_context)?$|^launch_threads?$|^list_(projects|models)$|^(add|clone)_project$|^edit_thread_queue$|^read_thread_queue$|^read_pending_questions$|^answer_question$|^move_to_worktree$|^configure_thread$|^search_threads$/.test(id) },
+	threads: { description: "manage chats: search, send, steer, fork, hand off, rename, queue, change their model or settings, merge, interrupt, organise, group, answer their questions, move this chat to a worktree, launch separate chats, list, add and clone projects, list models", match: id => /^(handoff|rename|steer|read|edit|fork|send|merge|interrupt|organize|group)_thread(_queue|_context)?$|^launch_threads?$|^list_(projects|models)$|^(add|clone)_project$|^edit_thread_queue$|^read_thread_queue$|^read_pending_questions$|^answer_question$|^move_to_worktree$|^configure_thread$|^search_threads$/.test(id) },
 	pull_requests: { description: "link, watch and review pull requests", match: id => /pull_request/.test(id) },
 	issues: { description: "link, read and watch GitHub issues", match: id => /(^|_)issues?(_|$)/.test(id) },
 	scheduling: { description: "create and manage scheduled tasks", match: id => /scheduled_task|^schedule_task$/.test(id) },
 	browser: { description: "open, read and use web pages in this chat's browser", match: id => id.startsWith("browser_") },
+	your_browser: { description: "open, read and use pages in the person's own signed-in browser (tabs this chat opened or the person lent), and hand steps like sign-in back to them", match: id => id.startsWith("user_browser_") },
 	html: { description: "show an HTML page (a chart, diagram or mockup) inline in this chat", match: id => id.startsWith("html_") },
 	instructions: { description: "read or change the user's instructions for every chat", match: id => id.endsWith("_global_instructions") },
 };
@@ -37,8 +38,13 @@ export type PhaseoTurn = {
 	client: AgentModelClient;
 	tools: AgentTool[];
 	instructions: (loaded: string[]) => Promise<string>;
-	/** The conversation rebuilt from the transcript, for a fresh run. Its last message is the new input. */
-	transcript: AgentMessage[];
+	/**
+	 * The conversation rebuilt from the transcript, for a fresh run. Its last message is the new input. A function is
+	 * called only for a fresh run, so a continued run never reads a long chat's history.
+	 */
+	transcript: AgentMessage[] | (() => AgentMessage[]);
+	/** The new input alone (the transcript's last message), for a continued run; read from the transcript when absent. */
+	followUp?: () => AgentMessage[];
 	previous: AgentRunResult<unknown, string> | null;
 	context: Record<string, unknown>;
 	/** Context this turn sets over whatever the run saved, such as a newly selected skill. */
@@ -63,7 +69,9 @@ export function activityText(value: unknown) { return clip(typeof value === "str
 
 /** Whether a finished run still describes this chat: the transcript can change underneath it, through edits or another harness. */
 export function runMatchesTranscript(previous: AgentRunResult<unknown, string>, task: Task) {
-	const answer = [...task.messages].reverse().find(message => message.role === "assistant");
+	// The answer is in the turn before the new message, so the last two turns hold it. A chat whose last answer is older
+	// than that starts a fresh run, which is always right.
+	const answer = [...recentTurns(task, 2).messages].reverse().find(message => message.role === "assistant");
 	const last = [...previous.run.messages].reverse().find(message => message.role === "assistant" && typeof message.content === "string" && message.content.trim());
 	return Boolean(answer && last && answer.text.trim() === String(last.content).trim());
 }
@@ -219,13 +227,14 @@ export async function runPhaseoTurn(turn: PhaseoTurn): Promise<AgentRunResult<un
 	};
 	const options = { client: turn.client, signal, onEvent, takeMessages: () => turn.steering.splice(0), state: { load: async (id: string) => store.loadAgentRun(id) as AgentRunResult<unknown, string> | null, save: async (result: AgentRunResult<unknown, string>) => save(result) } };
 
-	const followUp = turn.transcript.slice(-1);
+	const transcript = () => typeof turn.transcript === "function" ? turn.transcript() : turn.transcript;
+	const followUp = continuing ? turn.followUp?.() ?? transcript().slice(-1) : [];
 	let pendingFollowUp: AgentMessage[] | undefined = continuing ? followUp : undefined;
 	let result = continuing?.run.pause?.pendingToolCalls?.length
 		? continuing
 		: continuing
 		? await agent.continueStream({ ...options, context: context(), run: continuing, humanMessages: followUp })
-		: await agent.stream({ ...options, context: turn.context, input: turn.input, messages: turn.transcript });
+		: await agent.stream({ ...options, context: turn.context, input: turn.input, messages: transcript() });
 	if (continuing && result !== continuing) pendingFollowUp = undefined;
 	// A steering message that arrives as the model gives its last answer starts one more round instead of being lost.
 	while (result.run.status === "waiting_for_human" || result.run.pause?.pendingToolCalls?.length || (result.run.status === "completed" && turn.steering.length)) {

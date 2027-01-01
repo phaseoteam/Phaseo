@@ -3,6 +3,7 @@
 // Why: Keeps post-execution side-effects consistent.
 // How: Parses SSE frames and accumulates usage.
 
+import { isClaude56 } from "@core/claudeModelCapabilities";
 import type { PipelineContext } from "../before/types";
 import type { PriceCard } from "../pricing";
 import {
@@ -158,6 +159,9 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
         if (downstreamClosed) return;
         downstreamClosed = true;
         ctx.meta.downstreamDisconnected = true;
+        if (typeof ctx.meta.startedAtMs === "number") {
+            ctx.meta.disconnectedMs = Math.max(0, Date.now() - ctx.meta.startedAtMs);
+        }
         if (!onDrainCheckpoint || finalUsageSettled) return;
         for (const delayMs of DRAIN_CHECKPOINT_DELAYS_MS) {
             drainCheckpointTimers.push(setTimeout(() => {
@@ -229,12 +233,20 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
         ctx.protocol === "openai.chat.completions" || ctx.protocol === "openai.responses" || ctx.protocol === "anthropic.messages"
             ? ctx.protocol
             : null;
+    // Successful writes include downstream backpressure, not client receipt.
+    const noteWrite = () => {
+        if (typeof ctx.meta.startedAtMs !== "number") return;
+        const elapsed = Math.max(0, Date.now() - ctx.meta.startedAtMs);
+        ctx.meta.firstStreamWriteMs ??= elapsed;
+        ctx.meta.lastStreamWriteMs = elapsed;
+    };
     const writeJson = async (obj: unknown, eventName?: string | null) => {
         if (downstreamClosed) return;
         const prefix = eventName ? `event: ${eventName}\n` : "";
         const line = `${prefix}data: ${JSON.stringify(obj)}\n\n`;
         try {
             await writer.write(enc.encode(line));
+            noteWrite();
         } catch {
             noteDownstreamClosed();
             return;
@@ -303,7 +315,8 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
         // Messages message_stop. A transport error after it is teardown; before it, a failure.
         let protocolCompleted = false;
         let messageStopSeen = false;
-        const openChoices = new Set<number>();
+        let sawChatSnapshot = false;
+        const observedChoices = new Set<number>();
         const finishedChoices = new Set<number>();
         let lastSeenUsage: any = null;
         // After a Chat Completions terminal, usage settles at the stream's end: its
@@ -370,11 +383,28 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
             await writeJson(frameOut, outbound.eventName ?? null);
         };
 
+        // Claude can defer all summary text until thinking ends. Keep the
+        // connection alive without inventing output events or metered tokens.
+        const keepAlive = isClaude56(ctx.model);
+        const readChunk = async () => {
+            if (!keepAlive || downstreamClosed) return reader.read();
+            const timer = setInterval(() => {
+                if (!downstreamClosed && (writer.desiredSize ?? 0) > 0) {
+                    void writer.write(enc.encode(": keep-alive\n\n")).catch(noteDownstreamClosed);
+                }
+            }, 15000);
+            try {
+                return await reader.read();
+            } finally {
+                clearInterval(timer);
+            }
+        };
+
         // A body that errors (connection reset) ends the stream like an early EOF.
         let readError: unknown = null;
         try {
             while (true) {
-                const { value, done } = await reader.read();
+                const { value, done } = await readChunk();
                 if (done) break;
                 const chunkReceivedAt = performance.now();
 
@@ -400,6 +430,7 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
                         if (!downstreamClosed) {
                             try {
                                 await writer.write(enc.encode(frame.raw + "\n\n"));
+                                noteWrite();
                             } catch {
                                 noteDownstreamClosed();
                             }
@@ -440,18 +471,24 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
                         }
                     }
 
-                    for (const event of events) {
-                        if ((event.type === "delta_text" || event.type === "delta_tool" || event.type === "delta_content_part") &&
-                            typeof event.choiceIndex === "number") openChoices.add(event.choiceIndex);
-                        if (event.type === "stop" && typeof event.choiceIndex === "number") {
-                            openChoices.add(event.choiceIndex);
-                            finishedChoices.add(event.choiceIndex);
-                        }
-                    }
                     const frameProtocol = detectedProtocol ?? ctx.protocol;
-                    if (frameProtocol === "openai.chat.completions") {
-                        const allChoicesFinished = finishedChoices.size > 0 &&
-                            [...openChoices].every((index) => finishedChoices.has(index));
+                    const isChat = frameProtocol === "openai.chat.completions";
+                    let allChoicesFinished = false;
+                    if (isChat) {
+                        sawChatSnapshot ||= json?.object === "chat.completion" || json?.response?.object === "chat.completion";
+                        // Role-only and empty deltas also open a choice.
+                        for (const choice of Array.isArray(json?.choices) ? json.choices : []) {
+                            const index = typeof choice?.index === "number" ? choice.index : 0;
+                            observedChoices.add(index);
+                            if (choice?.finish_reason != null) finishedChoices.add(index);
+                        }
+                        allChoicesFinished = finishedChoices.size > 0 && finishedChoices.size === observedChoices.size;
+                        // A later chunk may introduce another choice after an earlier stop.
+                        if (sawTerminalSnapshot && !sawChatSnapshot && !allChoicesFinished) {
+                            sawTerminalSnapshot = false;
+                            settleUsageAtStreamEnd = false;
+                            protocolCompleted = false;
+                        }
                         if (json?.object === "chat.completion" || (allChoicesFinished && (json?.usage || events.some((event) => event.type === "usage")))) {
                             protocolCompleted = true;
                         }
@@ -484,7 +521,7 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
                             ?.payload ?? null;
                     const terminalByEvents = events.some(
                         (event) =>
-                            event.type === "stop" ||
+                            (event.type === "stop" && (!isChat || allChoicesFinished)) ||
                             (event.type === "snapshot" && event.isFinal),
                     );
                     // A usage event settles with the stream's accumulated usage, not only its own:
@@ -682,6 +719,7 @@ export async function passthroughWithPricing(opts: PassthroughWithPricingOpts): 
             if (chatTerminal && completed && !downstreamClosed) {
                 try {
                     await writer.write(enc.encode("data: [DONE]\n\n"));
+                    noteWrite();
                 } catch {
                     downstreamClosed = true;
                 }

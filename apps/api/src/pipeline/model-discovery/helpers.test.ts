@@ -1,3 +1,4 @@
+import { MODEL_DISCOVERY_PROVIDERS } from "./providers";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
 	assertSafeDiscoverySnapshot,
@@ -179,6 +180,24 @@ describe("createSharedProviderModelsFetcher", () => {
 });
 
 describe("fetchProviderModels", () => {
+	it("keeps Inworld discovery on public documentation without forwarding chat credentials", async () => {
+		const providers = MODEL_DISCOVERY_PROVIDERS.filter((entry) => entry.providerId === "inworld");
+		expect(providers).toHaveLength(1);
+		expect(providers[0].authStyle).toBe("none");
+		const mock = installFetchMock([
+			{ match: (url) => url === "https://docs.inworld.ai/tts/tts-models.md", response: new Response("\x60inworld-tts-2\x60") },
+			{ match: (url) => url === "https://docs.inworld.ai/stt/overview.md", response: new Response("\x60inworld/inworld-stt-1\x60") },
+		]);
+		try {
+			const models = await fetchProviderModels(providers[0], "Basic encoded");
+			expect(models.map((model) => model.id)).toContain("inworld-tts-2");
+			expect(mock.calls).toHaveLength(2);
+			for (const call of mock.calls) expect(call.headers.Authorization).toBeUndefined();
+		} finally {
+			mock.restore();
+		}
+	});
+
 	it("fetches MiniMax's OpenAI-compatible model list with bearer auth", async () => {
 		const fetchMock = installFetchMock([{
 			match: (url) => url === "https://api.minimax.io/v1/models",
@@ -218,21 +237,21 @@ describe("fetchProviderModels", () => {
 		}
 	});
 
-	it("uses Reka's X-Api-Key header for model discovery", async () => {
+	it("uses Reka's bearer token for model discovery", async () => {
 		const fetchMock = installFetchMock([{
 			match: (url) => url === "https://api.reka.ai/v1/models",
-			response: jsonResponse([{ id: "reka-flash" }, { id: "reka-edge-2603" }]),
+			response: jsonResponse({ data: [{ id: "reka-flash" }, { id: "reka-edge-2603" }] }),
 		}]);
 		try {
 			const models = await fetchProviderModels({
 				providerId: "reka",
 				providerName: "Reka",
 				modelsEndpoint: "https://api.reka.ai/v1/models",
-				authStyle: "x_api_key",
+				authStyle: "bearer",
 			}, "test-reka-key");
 			expect(models.map((model) => model.id)).toEqual(["reka-edge-2603", "reka-flash"]);
-			expect(fetchMock.calls[0]?.headers["X-Api-Key"]).toBe("test-reka-key");
-			expect(fetchMock.calls[0]?.headers.Authorization).toBeUndefined();
+			expect(fetchMock.calls[0]?.headers["X-Api-Key"]).toBeUndefined();
+			expect(fetchMock.calls[0]?.headers.Authorization).toBe("Bearer test-reka-key");
 		} finally {
 			fetchMock.restore();
 		}
@@ -458,6 +477,15 @@ describe("extractDiscoveredModels", () => {
 		] } });
 	});
 
+	it("reads Liquid AI's decision models by name", () => {
+		const models = extractListedModels("liquid-ai", { models: [
+			{ name: "d1.2-ultra", description: "", release_date: "2026-11-11", input_modalities: ["text", "image", "audio"] },
+			{ name: "d1-ultra", description: "", release_date: "2026-10-14", input_modalities: ["text", "image"] },
+		] });
+
+		expect(models.map((model) => model.id)).toEqual(["d1-ultra", "d1.2-ultra"]);
+	});
+
 	it("extracts model pricing from top-level array responses", () => {
 		const models = extractDiscoveredModels("together", [
 			{
@@ -471,6 +499,19 @@ describe("extractDiscoveredModels", () => {
 			id: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
 			pricingDetails: { pricing: { input: 0.88, output: 0.88 } },
 		});
+	});
+
+	it("keeps only Prime Intellect's self-hosted models, not resold gateway ones", () => {
+		const models = extractDiscoveredModels("prime-intellect", {
+			object: "list",
+			data: [
+				{ id: "anthropic/claude-fable-5", serving: "gateway" },
+				{ id: "thinkingmachines/inkling-2-mini", serving: "hosted" },
+				{ id: "qwen/qwen3.8-27b" },
+			],
+		});
+
+		expect(models.map((model) => model.id).sort()).toEqual(["qwen/qwen3.8-27b", "thinkingmachines/inkling-2-mini"]);
 	});
 
 	it("keeps AtlasCloud text models now that its /models omits categories", () => {
@@ -495,6 +536,29 @@ describe("extractDiscoveredModels", () => {
 		});
 
 		expect(models.map((model) => model.id)).toEqual(["llm-model"]);
+	});
+
+	it("reads AtlasCloud modalities from an OpenRouter-style architecture block", () => {
+		const models = extractDiscoveredModels("atlascloud", {
+			data: [
+				{ id: "text-model", architecture: { output_modalities: ["text"] } },
+				{ id: "vision-model", architecture: { modality: "text+image->text" } },
+				{ id: "image-model", architecture: { modality: "text->image" } },
+			],
+		});
+
+		expect(models.map((model) => model.id)).toEqual(["text-model", "vision-model"]);
+	});
+
+	it("keeps AtlasCloud entries that carry no category or modality, as its keyed list is chat-only", () => {
+		const models = extractDiscoveredModels("atlascloud", {
+			data: [
+				{ id: "deepseek-ai/deepseek-v4.1-flash", pricing: { prompt: "0.0000003", completion: "0.0000012" } },
+				{ id: "qwen/qwen4-max", categories: [], context_length: 262144 },
+			],
+		});
+
+		expect(models.map((model) => model.id)).toEqual(["deepseek-ai/deepseek-v4.1-flash", "qwen/qwen4-max"]);
 	});
 });
 
@@ -575,6 +639,17 @@ describe("buildPrivateModelDiscoveryMessage", () => {
 		expect(collapsed).toHaveLength(1);
 		expect(collapsed[0]).toMatchObject({ providerName: "Nebius Token Factory", added: ["model-a", "model-b"] });
 		expect(getDiscordProviderFamilyId("nebius-token-factory-us-central-1")).toBe("nebius-token-factory");
+	});
+
+	it.each([
+		["mistral", "mistral-eu", "Mistral"],
+		["minimax", "minimax-lightning", "MiniMax"],
+	])("posts one line for %s and %s, which list identical models", (primary, twin, name) => {
+		const collapsed = collapseDiscordProviderChanges([
+			{ providerId: primary, providerName: primary, previousCount: 1, currentCount: 2, added: ["model-a"], removed: [] },
+			{ providerId: twin, providerName: twin, previousCount: 1, currentCount: 2, added: ["model-a"], removed: [] },
+		]);
+		expect(collapsed).toEqual([expect.objectContaining({ providerId: primary, providerName: name, added: ["model-a"] })]);
 	});
 
 	it("preserves pricing update counts while deduplicating visible samples", () => {
@@ -1022,9 +1097,9 @@ describe("assertSafeDiscoverySnapshot", () => {
 
 describe("resolveDiscoveryApiKey", () => {
 	it("prefers the provider's configured binding", () => {
-		setupRuntimeFromEnv({ MISTRAL_API_KEY: "primary", MISTRAL_AI_API_KEY: "alias" } as any);
+		setupRuntimeFromEnv({ MISTRAL_NON_ZDR_API_KEY: "primary", MISTRAL_AI_API_KEY: "alias" } as any);
 
-		expect(resolveDiscoveryApiKey({ providerId: "mistral", apiKeyEnv: ["MISTRAL_API_KEY"] })).toBe("primary");
+		expect(resolveDiscoveryApiKey({ providerId: "mistral", apiKeyEnv: ["MISTRAL_NON_ZDR_API_KEY"] })).toBe("primary");
 	});
 
 	it("falls back to the gateway's binding aliases so routable providers stay watched", () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import recording from "./__fixtures__/realtime/google-live-goaway-resume.json";
+import translateRecording from "./__fixtures__/realtime/google-live-translate-stream.json";
 import { GOOGLE_INPUT_IDLE_WARNING_MS, RealtimeRelayDurableObject, googleUsageSnapshot } from "./realtime-relay-durable-object";
 import { buildGoogleBidiGenerateContentSetup, GOOGLE_REALTIME_MAX_DURATION_SECONDS } from "./realtime-sessions";
 
@@ -352,5 +353,75 @@ describe("Google input idle", () => {
 		await close(object, first, recording.idle_connection_close);
 		expect(object.openGoogleSocket).not.toHaveBeenCalled();
 		expect(sentOfType(object, "session.ended")).toEqual([expect.objectContaining({ reason: "provider_closed", provider_close_code: 1008 })]);
+	});
+});
+
+describe("Google Live Translate streaming (recorded 2026-12-02)", () => {
+	const events = translateRecording.events.map((event) => ({ event }));
+	const translateRelay = () => {
+		const harness = relay();
+		harness.object.session.model_id = "google/gemini-4-live-translate";
+		harness.object.session.provider_model_id = "gemini-4-live-translate";
+		harness.object.session.metadata = { translation: { target_language_code: "es" } };
+		return harness;
+	};
+
+	it("bills each per-second usageMetadata as it arrives, with no turnComplete", async () => {
+		const { object, first } = translateRelay();
+		await play(object, events, first);
+		expect(object.usage).toMatchObject({ input_audio_tokens: 150, output_audio_tokens: 150 });
+		expect(object.providerState.googleTurnActive).toBeFalsy();
+		expect(object.responseInFlight).toBe(false);
+	});
+
+	it("ends on session.end without waiting for a turn, billing exactly what Google reported", async () => {
+		const { object, first } = translateRelay();
+		await play(object, events, first);
+		await object.handleClientMessage(JSON.stringify({ type: "session.end" }));
+		expect(mocks.settleRealtimeSession).toHaveBeenCalledOnce();
+		expect(mocks.settleRealtimeSession.mock.calls[0][0]).toMatchObject({
+			usage: expect.objectContaining({ input_audio_tokens: 150, output_audio_tokens: 150 }),
+			estimated: false,
+		});
+	});
+
+	it("counts delivered translation as a successful response", async () => {
+		const { object, first } = translateRelay();
+		await play(object, events, first);
+		expect(object.providerCompletedResponseSeen).toBe(true);
+		await object.handleClientMessage(JSON.stringify({ type: "session.end" }));
+		expect(mocks.settleRealtimeSession.mock.calls[0][0]).toMatchObject({ status: "completed" });
+	});
+
+	it("finishes a session.end waiting on usage as soon as the next translation usage arrives", async () => {
+		const { object, first } = translateRelay();
+		await play(object, events, first);
+		object.providerSetupComplete = true;
+		await clientAudio(object, speech(500));
+		await object.handleClientMessage(JSON.stringify({ type: "session.end" }));
+		expect(mocks.settleRealtimeSession).not.toHaveBeenCalled();
+		await object.handleUpstreamMessage(JSON.stringify({
+			serverContent: {},
+			usageMetadata: { promptTokenCount: 25, responseTokenCount: 25, promptTokensDetails: [{ modality: "AUDIO", tokenCount: 25 }], responseTokensDetails: [{ modality: "AUDIO", tokenCount: 25 }] },
+		}), first);
+		expect(mocks.settleRealtimeSession).toHaveBeenCalledOnce();
+		expect(mocks.settleRealtimeSession.mock.calls[0][0]).toMatchObject({
+			status: "completed",
+			usage: expect.objectContaining({ input_audio_tokens: 175, output_audio_tokens: 175 }),
+			estimated: false,
+		});
+	});
+
+	it("sends translationConfig on resumed connections too", () => {
+		const { object } = translateRelay();
+		const metadata = object.session.metadata;
+		expect(buildGoogleBidiGenerateContentSetup({
+			model: object.session.provider_model_id,
+			translation: { targetLanguageCode: metadata.translation.target_language_code },
+			resumptionHandle: "handle-1",
+		})).toMatchObject({
+			generationConfig: { translationConfig: { targetLanguageCode: "es" } },
+			sessionResumption: { handle: "handle-1" },
+		});
 	});
 });

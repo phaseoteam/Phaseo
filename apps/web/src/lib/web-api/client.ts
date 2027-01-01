@@ -1,6 +1,9 @@
+import { fetchWebApi } from "@/lib/web-api/service";
 import { sdkExportStore, sdkRequestFromChat } from "@/lib/chat/sdkExport";
 import { isPublicLocale } from "@/i18n/locales";
 import { anySignal, timeoutSignal } from "@/lib/abortSignals";
+import { takeStreamPrefetch } from "./streamPrefetch";
+import { parseStepUpRequired, type StepUpRequired } from "@/lib/stepUp/stepUpActions";
 
 const DEFAULT_WEB_API_ORIGIN = "https://phaseo.app";
 const PUBLIC_WEB_API_TIMEOUT_MS = 15_000;
@@ -11,6 +14,8 @@ export class WebApiError extends Error {
 	readonly issues?: Array<{ path: string; message: string }>;
 	/** The response's machine-readable `error`, kept even when `detail` is its message. */
 	readonly code?: string;
+	/** Set when the account API asked for "Confirm it's you" first. */
+	stepUp?: StepUpRequired;
 
 	constructor(path: string, status: number, detail?: string, issues?: Array<{ path: string; message: string }>, code?: string) {
 		super(detail || `Cloudflare web API request failed (${status}): ${path}`);
@@ -58,14 +63,50 @@ async function readJsonPayload<T>(
  * the web API Worker's Cloudflare cache. Server renders add a short layer on
  * top (renderCache below) so a page doesn't wait on that round trip each time.
  */
+/** Settles with `promise`, or rejects with the signal's reason once it aborts. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+	if (signal.aborted) return Promise.reject(signal.reason);
+	return new Promise<T>((resolve, reject) => {
+		const onAbort = () => reject(signal.reason);
+		signal.addEventListener("abort", onAbort, { once: true });
+		promise.then(
+			(value) => {
+				signal.removeEventListener("abort", onAbort);
+				resolve(value);
+			},
+			(error: unknown) => {
+				signal.removeEventListener("abort", onAbort);
+				reject(error);
+			},
+		);
+	});
+}
+
 async function fetchPublicWebApiUncached<T>(
 	path: `/api/_web/${string}`,
 	options: { signal?: AbortSignal; credentials?: RequestCredentials } = {},
 ): Promise<T> {
+	// The page's HTML may already have started this request (streamPrefetch).
+	// It gets the same deadline and cancellation as a request made here; when
+	// it fails or runs out of time, the request is made again below.
+	if ((options.credentials ?? "omit") === "omit") {
+		const prefetched = takeStreamPrefetch<T>(path);
+		if (prefetched) {
+			const prefetchDeadline = timeoutSignal(PUBLIC_WEB_API_TIMEOUT_MS);
+			try {
+				return await untilAborted(
+					prefetched,
+					options.signal ? anySignal([options.signal, prefetchDeadline]) : prefetchDeadline,
+				);
+			} catch (error) {
+				if (options.signal?.aborted) throw error;
+			}
+		}
+	}
 	// Bound both fetching and reading the body so a slow upstream lets the page
 	// reach its fallback instead of hanging.
 	const deadline = timeoutSignal(PUBLIC_WEB_API_TIMEOUT_MS);
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		headers: { Accept: "application/json" },
 		signal: options.signal
 			? anySignal([options.signal, deadline])
@@ -174,7 +215,7 @@ export async function fetchAccountWebApi<T>(
 	accessToken?: string | null,
 	init: RequestInit = {},
 ): Promise<T> {
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: {
 			Accept: "application/json",
@@ -186,7 +227,7 @@ export async function fetchAccountWebApi<T>(
 	});
 	const payload = await readJsonPayload<T>(response, path);
 	if (!response.ok) {
-		throw new WebApiError(
+		const error = new WebApiError(
 			path,
 			response.status,
 			typeof payload?.message === "string"
@@ -197,6 +238,8 @@ export async function fetchAccountWebApi<T>(
 			Array.isArray(payload?.issues) ? payload.issues.slice(0, 10) : undefined,
 			typeof payload?.error === "string" ? payload.error : undefined,
 		);
+		error.stepUp = parseStepUpRequired(payload) ?? undefined;
+		throw error;
 	}
 	return payload as T;
 }
@@ -206,7 +249,7 @@ export async function fetchInternalWebApi<T>(
 	accessToken: string | null,
 	init: RequestInit = {},
 ): Promise<T> {
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
 		cache: "no-store",
@@ -221,7 +264,7 @@ export async function fetchInternalWebApiResponse(
 	accessToken: string | null,
 	init: RequestInit = {},
 ): Promise<Response> {
-	return fetch(`${getWebApiOrigin()}${path}`, {
+	return fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
 		cache: "no-store",
@@ -234,7 +277,7 @@ export async function fetchChatWebApi(path: `/api/chat/${string}`, init: Request
 	if (sdkRequest) sdkExportStore.set(sdkRequest);
 	const { getBrowserAccessToken } = await import("@/lib/fetchers/internal/accountAuthClient");
 	const accessToken = await getBrowserAccessToken();
-	const response = await fetch(`${getWebApiOrigin()}${path}`, {
+	const response = await fetchWebApi(`${getWebApiOrigin()}${path}`, {
 		...init,
 		headers: { ...init.headers, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
 		cache: "no-store",

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { Check, Loader2, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
-import { useTheme } from "@/components/theme/ThemeProvider";
+import { useThemeChoice } from "@/components/theme/useThemeChoice";
 import { toast } from "sonner";
 import {
 	PALETTE_SWATCHES,
@@ -139,7 +139,7 @@ function PreferenceRow({
 				{children}
 				{preview ? (
 					<div className="flex items-baseline justify-between gap-4 px-1 text-xs">
-						<span className="font-medium text-muted-foreground/70">{t("preferencesCopy.preview")}</span>
+						<span className="font-medium text-muted-foreground">{t("preferencesCopy.preview")}</span>
 						<span className="truncate text-right font-medium tabular-nums text-foreground/80">{preview}</span>
 					</div>
 				) : null}
@@ -243,8 +243,7 @@ function PalettePicker<T extends string>({
 
 function AppearanceModePicker() {
 	const t = useTranslations("SettingsUI");
-	const { theme, setTheme } = useTheme();
-	const selected = APPEARANCE_MODES.find((mode) => mode.value === theme)?.value ?? "system";
+	const { current: selected, choose } = useThemeChoice();
 
 	return (
 		<div role="radiogroup" aria-label={t("preferencesCopy.appearanceMode")} className="grid grid-cols-3 gap-2">
@@ -257,7 +256,7 @@ function AppearanceModePicker() {
 						type="button"
 						role="radio"
 						aria-checked={active}
-						onClick={() => setTheme(mode.value)}
+						onClick={() => choose(mode.value)}
 						className={`flex h-10 items-center justify-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary/70 bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-muted-foreground/50 hover:text-foreground"}`}
 					>
 						<Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -354,7 +353,7 @@ function ThemePresetPicker({
 					<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
 						{t("preferencesCopy.presetHelp")}</p>
 				</div>
-				<span className="rounded-full border border-border/70 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+				<span className="rounded-md border border-border/70 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground">
 					{activePreset ? activePreset.nameKey === "phaseo" ? "Phaseo" : t(`preferencesCopy.${activePreset.nameKey}`) : t("preferencesCopy.custom")}
 				</span>
 			</div>

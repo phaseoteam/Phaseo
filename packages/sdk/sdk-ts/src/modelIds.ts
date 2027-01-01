@@ -255,6 +255,8 @@ export const ModelIds = {
   DEEPSEEK_DEEPSEEK_V4_PRO: "deepseek/deepseek-v4-pro",
   /** Model ID: `deepseek/deepseek-v4-pro-0813`. Model page: https://phaseo.app/models/deepseek/deepseek-v4-pro-0813 */
   DEEPSEEK_DEEPSEEK_V4_PRO_0813: "deepseek/deepseek-v4-pro-0813",
+  /** Model ID: `deepseek/deepseek-v4.1-flash-1017`. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-1017 */
+  DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017: "deepseek/deepseek-v4.1-flash-1017",
   /** Model ID: `deepseek/deepseek-v4.1-flash-beta`. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-beta */
   DEEPSEEK_DEEPSEEK_V4_1_FLASH_BETA: "deepseek/deepseek-v4.1-flash-beta",
   /** Model ID: `deepseek/deepseek-v4.1-flash-preview`. Model page: https://phaseo.app/models/deepseek/deepseek-v4.1-flash-preview */
@@ -357,6 +359,8 @@ export const ModelIds = {
   GOOGLE_LYRIA_3_CLIP_PREVIEW: "google/lyria-3-clip-preview",
   /** Model ID: `google/lyria-3-pro-preview`. Model page: https://phaseo.app/models/google/lyria-3-pro-preview */
   GOOGLE_LYRIA_3_PRO_PREVIEW: "google/lyria-3-pro-preview",
+  /** Model ID: `google/lyria-4`. Model page: https://phaseo.app/models/google/lyria-4 */
+  GOOGLE_LYRIA_4: "google/lyria-4",
   /** Model ID: `google/veo-3.1`. Model page: https://phaseo.app/models/google/veo-3.1 */
   GOOGLE_VEO_3_1: "google/veo-3.1",
   /** Model ID: `google/veo-3.1-fast`. Model page: https://phaseo.app/models/google/veo-3.1-fast */

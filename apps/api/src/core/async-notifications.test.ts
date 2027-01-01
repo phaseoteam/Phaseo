@@ -185,9 +185,10 @@ describe("parseAsyncWebhookConfig", () => {
 });
 
 describe("resolveAsyncNotificationKind", () => {
-	it("only exposes video and batch as supported async notification kinds", () => {
+	it("only exposes video, batch and response as supported async notification kinds", () => {
 		expect(resolveAsyncNotificationKind("video")).toBe("video");
 		expect(resolveAsyncNotificationKind("batch")).toBe("batch");
+		expect(resolveAsyncNotificationKind("Response")).toBe("response");
 		expect(resolveAsyncNotificationKind("music")).toBeNull();
 		expect(resolveAsyncNotificationKind("")).toBeNull();
 	});
@@ -1431,5 +1432,137 @@ describe("buildAsyncNotificationData", () => {
 				estimation_total_rows: 50_001,
 			},
 		});
+	});
+});
+
+describe("background response notifications", () => {
+	beforeEach(() => {
+		configureRuntime({
+			SUPABASE_URL: "https://example.supabase.co",
+			SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+			GATEWAY_CACHE: {} as KVNamespace,
+			NODE_ENV: "test",
+			GATEWAY_PUBLIC_BASE_URL: "https://api.phaseo.app",
+		} as any);
+	});
+
+	afterEach(() => {
+		clearRuntime();
+	});
+
+	function responseRecord(overrides: Partial<AsyncOperationRecord> = {}): AsyncOperationRecord {
+		return {
+			workspaceId: "ws_1",
+			kind: "response",
+			internalId: "req_resp_1",
+			requestId: "req_resp_1",
+			sessionId: null,
+			appId: null,
+			provider: "openai",
+			nativeId: "resp_native_1",
+			model: "openai/gpt-6.2-sol",
+			status: "completed",
+			meta: {
+				completionWindow: "8h",
+				keySource: "gateway",
+				reservationId: "response_hold:req_resp_1",
+				reservedNanos: 50_000_000,
+				reservationStatus: "held",
+				costNanos: 12_500_000,
+				charged: true,
+				billingReason: "captured",
+				pricingPlan: "background_8h",
+				finalizedAt: "2026-11-19T09:00:00.000Z",
+				webhook: { endpointId: "we_1", events: ["response.completed"] },
+			},
+			billedAt: "2026-11-19T09:00:01.000Z",
+			nextReconcileAt: null,
+			reconcileAttempts: 0,
+			reconcileLockedAt: null,
+			reconcileLockedBy: null,
+			lastReconcileError: null,
+			createdAt: "2026-11-19T08:00:00.000Z",
+			updatedAt: "2026-11-19T09:00:01.000Z",
+			...overrides,
+		};
+	}
+
+	it("accepts the response events and generic job events, and rejects the rest", () => {
+		expect(parseAsyncWebhookConfig("response", {
+			endpoint_id: "we_1",
+			events: ["response.completed", "response.failed", "response.canceled", "response.status_changed", "job.completed"],
+		})).toEqual({
+			endpointId: "we_1",
+			secret: null,
+			events: ["response.completed", "response.failed", "response.cancelled", "response.status_changed", "job.completed"],
+		});
+		// Omitted events: the endpoint's subscribed events apply at delivery time.
+		expect(parseAsyncWebhookConfig("response", { endpoint_id: "we_1" })).toEqual({ endpointId: "we_1", secret: null, events: [] });
+		for (const event of ["response.created", "response.progress", "response.expired", "video.completed", "batch.failed"]) {
+			expect(parseAsyncWebhookConfig("response", { endpoint_id: "we_1", events: [event] })).toBeNull();
+		}
+		// Response events are not valid for other kinds.
+		expect(parseAsyncWebhookConfig("video", { endpoint_id: "we_1", events: ["response.completed"] })).toBeNull();
+	});
+
+	it("treats an incomplete response as finished", () => {
+		expect(toAsyncLifecycleStatus("incomplete")).toBe("completed");
+		expect(toAsyncLifecycleStatus("queued")).toBe("pending");
+		expect(toAsyncLifecycleStatus("in_progress")).toBe("running");
+	});
+
+	it("builds a finished response payload with the gateway ID, URLs and settled billing", async () => {
+		const data = await buildAsyncNotificationData({ record: responseRecord() });
+		expect(data).toMatchObject({
+			id: "req_resp_1",
+			object: "response",
+			kind: "response",
+			status: "completed",
+			lifecycle_status: "completed",
+			progress: 100,
+			native_id: "resp_native_1",
+			provider: "openai",
+			model: "openai/gpt-6.2-sol",
+			completion_window: "8h",
+			polling_url: "https://api.phaseo.app/v1/responses/req_resp_1",
+			websocket_url: "wss://api.phaseo.app/v1/async/response/req_resp_1/ws",
+			cancel_url: null,
+			webhook: { endpoint_id: "we_1", url: null, events: ["response.completed"], has_secret: true },
+			finalized_at: "2026-11-19T09:00:00.000Z",
+			billing: {
+				currency: "usd",
+				settled_user_cost: "0.01",
+				state: "settled",
+				billable: true,
+				total_nanos: 12_500_000,
+				reserved_nanos: 50_000_000,
+				pricing_plan: "background_8h",
+				charged: true,
+				billed_at: "2026-11-19T09:00:01.000Z",
+			},
+		});
+	});
+
+	it("builds a queued response payload with a cancel URL and an estimated hold", async () => {
+		const data = await buildAsyncNotificationData({
+			record: responseRecord({
+				status: "queued",
+				billedAt: null,
+				meta: { reservedNanos: 50_000_000, reservationStatus: "held", completionWindow: null },
+			}),
+		});
+		expect(data).toMatchObject({
+			status: "queued",
+			lifecycle_status: "pending",
+			progress: 0,
+			cancel_url: "https://api.phaseo.app/v1/responses/req_resp_1/cancel",
+			billing: { state: "estimated", estimated_user_cost: "0.05", settled_user_cost: null, total_nanos: null },
+		});
+		expect(data).not.toHaveProperty("webhook");
+	});
+
+	it("keeps an incomplete response's status in the payload", async () => {
+		const data = await buildAsyncNotificationData({ record: responseRecord({ status: "incomplete" }) });
+		expect(data).toMatchObject({ status: "incomplete", lifecycle_status: "completed", cancel_url: null });
 	});
 });

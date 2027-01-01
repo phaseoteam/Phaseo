@@ -2,12 +2,26 @@ import { describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Task } from "../shared/workspace";
+import { finalResponse, type Task } from "../shared/workspace";
 import type { AgentAdapter, AgentCallbacks } from "./agentAdapter";
 import { WorkspaceRuntime } from "./workspaceRuntime";
 import { WorkspaceStore } from "./workspaceStore";
 import { AgentInputRejectedError } from "./agentAdapter";
 import { SecretVault } from "./secretVault";
+
+/** A fake agent whose turn runs until `finish`; `started` resolves with the turn's callbacks once it begins. */
+function heldAgent(steer?: AgentAdapter["steer"]) {
+	let release: (() => void) | undefined, begin!: (callbacks: AgentCallbacks) => void;
+	const started = new Promise<AgentCallbacks>(resolve => { begin = resolve; });
+	const adapter: AgentAdapter = { run: async (_task, _cwd, _text, callbacks) => { begin(callbacks); await new Promise<void>(resolve => { release = resolve; }); }, cancel: async () => { release?.(); }, ...(steer ? { steer } : {}) };
+	return { adapter, started, finish: () => release?.() };
+}
+/** Resolves when the runtime reports the chat at `status`, as a turn's end does. */
+function reaches(runtime: WorkspaceRuntime, id: string, status: Task["status"]) {
+	return new Promise<void>(resolve => { const previous = runtime.onChange; runtime.onChange = overview => { previous(overview); if (overview.tasks.some(task => task.id === id && task.status === status)) resolve(); }; });
+}
+/** The chat's messages in timeline order, as role:text. */
+const transcript = (task: Task) => task.messages.filter(item => item.timelineOrder !== undefined).sort((a, b) => a.timelineOrder! - b.timelineOrder!).map(item => `${item.role}:${item.text}`);
 
 describe("workspace orchestration", () => {
 	it("persists first-observed text and activity order despite batching and updates", async () => {
@@ -99,8 +113,8 @@ describe("workspace orchestration", () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-sign-in-queue-"));
 		const run = vi.fn(async () => {}); const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => {} }));
 		try {
-			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "grok", kind: "native", configured: true, configDirectory: directory });
-			const state = await runtime.command({ type: "create-task", harness: "grok", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
+			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "claude", kind: "native", configured: true, configDirectory: directory });
+			const state = await runtime.command({ type: "create-task", harness: "claude", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
 			const release = runtime.beginAccountSignIn("owned"); expect(() => runtime.beginAccountSignIn("owned")).toThrow("already in progress");
 			await expect(runtime.command({ type: "update-account", id: "owned", archived: true })).rejects.toThrow("Finish or cancel");
 			await expect(runtime.command({ type: "update-account", id: "owned", name: "Changed during login" })).rejects.toThrow("Finish or cancel");
@@ -119,28 +133,40 @@ describe("workspace orchestration", () => {
 		const run = vi.fn(async () => { await new Promise<void>(resolve => { finish = resolve; }); });
 		const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => { finish?.(); } }));
 		try {
-			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "grok", kind: "native", configured: true, configDirectory: directory });
-			const state = await runtime.command({ type: "create-task", harness: "grok", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
+			runtime.store.saveAccount({ id: "owned", name: "Owned", harness: "claude", kind: "native", configured: true, configDirectory: directory });
+			const state = await runtime.command({ type: "create-task", harness: "claude", accountId: "owned", model: "default", mode: "plan" }); const id = state.tasks[0].id;
 			await runtime.command({ type: "send", id, text: "Start" }); await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
 			expect(() => runtime.assertAccountIdle("owned")).toThrow("Stop this account");
 			expect(() => runtime.assertAccountIdle("unrelated")).not.toThrow();
 			await runtime.command({ type: "cancel", id }); await vi.waitFor(() => expect(() => runtime.assertAccountIdle("owned")).not.toThrow());
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
-	it("prevents managed MCP changes during Grok execution and releases the guard after cancellation", async () => {
-		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-grok-mcp-"));
+	it("prevents managed MCP changes during a native execution and releases the guard after cancellation", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-native-mcp-"));
 		let finish: (() => void) | undefined;
 		const run = vi.fn(async () => { await new Promise<void>(resolve => { finish = resolve; }); });
 		const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => { finish?.(); } }));
 		const connection = { id: "fixture", name: "Fixture", transport: "http" as const, url: "https://example.invalid/mcp", enabled: false };
 		try {
-			const state = await runtime.command({ type: "create-task", harness: "grok", model: "default", mode: "plan" }); const id = state.tasks[0].id;
+			const state = await runtime.command({ type: "create-task", harness: "claude", model: "default", mode: "plan" }); const id = state.tasks[0].id;
 			await runtime.command({ type: "send", id, text: "Start" }); await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
 			await expect(runtime.mcp({ type: "save", connection })).rejects.toThrow("Stop affected tasks");
 			expect(runtime.store.get().mcpConnections).toHaveLength(0);
 			await runtime.command({ type: "cancel", id });
 			await vi.waitFor(() => runtime.mcp({ type: "save", connection }));
 			expect(runtime.store.get().mcpConnections).toEqual([connection]);
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+	it("refuses Edit from here on a retired Grok CLI chat before restoring files or dropping turns", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-grok-rewind-"));
+		const run = vi.fn(async () => {}); const runtime = new WorkspaceRuntime(directory, () => ({ run, cancel: async () => {} }));
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "codex", model: "default", mode: "code" }); const id = state.tasks[0].id;
+			const old = runtime.store.getTask(id); Object.assign(old, { harness: "grok", messages: [{ id: "m1", role: "user", text: "First", createdAt: "2026-11-01T00:00:00Z" }, { id: "m2", role: "assistant", text: "Reply", createdAt: "2026-11-01T00:01:00Z" }] }); runtime.store.saveTask(old);
+			const snapshot = vi.spyOn(runtime as unknown as { turnSnapshot: () => unknown }, "turnSnapshot");
+			for (const resend of [false, true]) await expect(runtime.command({ type: "rewind", id, messageId: "m1", restoreFiles: true, resend })).rejects.toThrow("Grok CLI is no longer supported");
+			expect(snapshot).not.toHaveBeenCalled(); expect(run).not.toHaveBeenCalled();
+			expect(runtime.store.getTask(id).messages.map(message => message.text)).toEqual(["First", "Reply"]);
 		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 	it("retains discovered native models across workspace restart", async () => {
@@ -181,6 +207,81 @@ describe("workspace orchestration", () => {
 			const restored = new WorkspaceStore(path.join(directory, "workspace.sqlite"));
 			try { expect(restored.getTask(id).steering?.[0].status).toBe("unconfirmed"); } finally { restored.close(); }
 		} finally { rmSync(directory, { recursive: true, force: true }); }
+	});
+	it("places a steer among the running turn's steps where it was sent", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-steer-order-"));
+		const agent = heldAgent(async () => {});
+		const runtime = new WorkspaceRuntime(directory, () => agent.adapter);
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "codex", model: "default", mode: "code" }); const id = state.tasks[0].id;
+			await runtime.command({ type: "send", id, text: "Start" }); const callbacks = await agent.started;
+			callbacks.onActivity?.({ id: "think", type: "reasoning", title: "Reasoning", text: "Before" });
+			callbacks.onActivity?.({ id: "read", type: "tool", title: "read_file", text: "{}", status: "completed" });
+			await runtime.command({ type: "steer", id, text: "Also check the tests" });
+			callbacks.onActivity?.({ id: "test", type: "tool", title: "run_command", text: "{}", status: "completed" });
+			callbacks.onDelta("answer", "Done");
+			const completed = reaches(runtime, id, "completed"); agent.finish(); await completed;
+			const task = runtime.store.getTask(id);
+			const timeline = [...task.messages, ...task.activities ?? []].filter(item => item.timelineOrder !== undefined).sort((a, b) => a.timelineOrder! - b.timelineOrder!);
+			expect(timeline.map(item => "text" in item && "role" in item ? `${item.role}:${item.text}` : item.title)).toEqual(["user:Start", "Reasoning", "read_file", "user:Also check the tests", "run_command", "assistant:Done"]);
+			expect(new Set(timeline.map(item => item.timelineOrder)).size).toBe(timeline.length);
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+	// Pi streams every delta as "assistant" and Codex can reuse an item id, so the same id keeps streaming across a steer.
+	it.each([["accepted", true], ["refused", false]] as const)("splits same-item text at a steer only when it is %s", async (_label, accepted) => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-steer-split-"));
+		const agent = heldAgent(async () => { if (!accepted) throw new AgentInputRejectedError("The agent cannot take steering now."); });
+		const runtime = new WorkspaceRuntime(directory, () => agent.adapter);
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "pi", model: "default", mode: "code" }); const id = state.tasks[0].id;
+			await runtime.command({ type: "send", id, text: "Start" }); const callbacks = await agent.started;
+			callbacks.onDelta("assistant", "Before. ");
+			await runtime.command({ type: "steer", id, text: "Also check the tests" }).catch(() => undefined);
+			callbacks.onDelta("assistant", "After.");
+			const completed = reaches(runtime, id, "completed"); agent.finish(); await completed;
+			const task = runtime.store.getTask(id);
+			expect(transcript(task)).toEqual(accepted ? ["user:Start", "assistant:Before. ", "user:Also check the tests", "assistant:After."] : ["user:Start", "assistant:Before. After."]);
+			// The text after an accepted steer is the turn's latest entry, so the live segment (the steer's) shows it as it streams.
+			if (accepted) expect(task.messages.findLast(item => item.role === "user")?.delivery).toBe("steer");
+			// The two entries are still one answer to whatever reads the final response.
+			expect(finalResponse(task.messages)).toBe("Before. After.");
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+	it("splits at a steer sent inside a code block only once the block closes", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-steer-fence-"));
+		const agent = heldAgent(async () => {});
+		const runtime = new WorkspaceRuntime(directory, () => agent.adapter);
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "pi", model: "default", mode: "code" }); const id = state.tasks[0].id;
+			await runtime.command({ type: "send", id, text: "Start" }); const callbacks = await agent.started;
+			callbacks.onDelta("assistant", "Use this:\n```ts\nconst a = 1;\n");
+			await runtime.command({ type: "steer", id, text: "Also check the tests" });
+			callbacks.onDelta("assistant", "const b = 2;\n``");
+			callbacks.onDelta("assistant", "`\nThen run the tests.");
+			const completed = reaches(runtime, id, "completed"); agent.finish(); await completed;
+			const task = runtime.store.getTask(id);
+			expect(transcript(task)).toEqual(["user:Start", "assistant:Use this:\n```ts\nconst a = 1;\nconst b = 2;\n```\n", "user:Also check the tests", "assistant:Then run the tests."]);
+			expect(finalResponse(task.messages)).toBe("Use this:\n```ts\nconst a = 1;\nconst b = 2;\n```\nThen run the tests.");
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
+	});
+	it("gives a question answered by message during a running turn its own place before the steer", async () => {
+		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-steer-question-"));
+		const agent = heldAgent(async () => {});
+		const runtime = new WorkspaceRuntime(directory, () => agent.adapter);
+		try {
+			const state = await runtime.command({ type: "create-task", harness: "codex", model: "default", mode: "code" }); const id = state.tasks[0].id;
+			await runtime.command({ type: "send", id, text: "Start" }); const callbacks = await agent.started;
+			expect(await callbacks.onQuestion!([{ id: "0", header: "Question", question: "Which colour?", options: [{ label: "Blue" }] }], { responseMode: "message" })).toEqual({});
+			// Text the turn has placed but not yet saved holds the next position.
+			callbacks.onDelta("answer", "Waiting for the colour.");
+			const request = runtime.store.getTask(id).questions![0];
+			await runtime.command({ type: "answer", id, requestId: request.id, answers: { "0": ["Blue"] } });
+			const completed = reaches(runtime, id, "completed"); agent.finish(); await completed;
+			const task = runtime.store.getTask(id);
+			const timeline = [...task.messages, ...task.activities ?? []].sort((a, b) => a.timelineOrder! - b.timelineOrder!);
+			expect(timeline.map(item => "role" in item ? `${item.role}:${item.text}` : item.title)).toEqual(["user:Start", "assistant:Waiting for the colour.", "Question answered", "user:Which colour?\nBlue"]);
+			expect(new Set(timeline.map(item => item.timelineOrder)).size).toBe(timeline.length);
+		} finally { await runtime.close(); rmSync(directory, { recursive: true, force: true }); }
 	});
 	it("persists steering before delivery and retains rejected and uncertain instructions without replay", async () => {
 		const directory = mkdtempSync(path.join(tmpdir(), "phaseo-steering-"));

@@ -1,4 +1,4 @@
-import { formatCalendarDate, formatRelativeUnit } from "@/lib/format";
+import { formatRelativeUnit } from "@/lib/format";
 import { ALargeSmall, BadgeAlert, Braces, Captions, Headphones, ImageIcon, Music4, Scale, Speech, Video, type LucideIcon } from "lucide-react-native";
 import type { ModelDetail, ModelTimelineEvent } from "@/lib/api/models";
 
@@ -125,12 +125,36 @@ export function licenceUrl(model: Pick<ModelDetail, "license_url" | "model_links
   return model?.model_links?.find((link) => isLicenceLink(link) && link.url.trim())?.url.trim() ?? null;
 }
 
-/** Links other than the licence (which the About grid already shows). */
-export const genericLinks = <T extends { kind?: string | null; platform?: string | null }>(links: T[] | null | undefined) => (links ?? []).filter((link) => !isLicenceLink(link));
+/** Same URL key as the web model page: only the scheme and host are case-insensitive. */
+const linkUrlKey = (url: string | null | undefined) => {
+  const trimmed = url?.trim() ?? "";
+  if (!trimmed) return "";
+  try {
+    return new URL(trimmed).href;
+  } catch {
+    return trimmed;
+  }
+};
+
+/**
+ * Links other than the licence (which the About grid already shows), in their saved order, with
+ * each URL shown once even when it was saved under several kinds.
+ */
+export const genericLinks = <T extends { kind?: string | null; platform?: string | null; url?: string | null }>(links: T[] | null | undefined) => {
+  const seen = new Set<string>();
+  return (links ?? []).filter((link) => {
+    if (isLicenceLink(link)) return false;
+    const key = linkUrlKey(link.url);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 const LINK_LABELS: Record<string, string> = {
-  api_reference: "API reference", paper: "Paper", repository: "Repository", github: "Repository", weights: "Weights", huggingface: "Weights",
-  documentation: "Documentation", docs: "Documentation", website: "Website", playground: "Playground", model_card: "Model card", announcement: "Announcement", blog: "Announcement",
+  api_reference: "API reference", paper: "Paper", repository: "Repository", weights: "Weights", documentation: "Documentation",
+  website: "Website", playground: "Playground", model_card: "Model card", announcement: "Announcement", pricing: "Pricing",
+  benchmark: "Benchmark", provider: "Provider", deprecation: "Deprecation notice",
 };
 
 export function linkLabel(link: { title?: string | null; kind?: string | null; platform?: string | null }) {
@@ -180,9 +204,4 @@ export function relativeDateLabel(value: string, now = new Date()) {
   const abs = Math.abs(days);
   const [amount, unit] = abs < 14 ? [abs, "day" as const] : abs < 28 ? [Math.round(abs / 7), "week" as const] : abs < 730 ? [Math.round(abs / 30.4375), "month" as const] : [Math.round(abs / 365.25), "year" as const];
   return formatRelativeUnit(Math.sign(days) * amount, unit);
-}
-
-/** The calendar date in UTC ("7 Oct 2026"), in the app's date style. */
-export function formatKeyDate(value: string) {
-  return formatCalendarDate(value);
 }

@@ -30,11 +30,13 @@ curl https://api.phaseo.app/v1/messages \
   }'
 ```
 
-Un message système accepte une chaîne ou des blocs de texte. Il doit suivre directement un tour utilisateur (ou un tour assistant qui se termine par un résultat d’outil serveur) et être le dernier message ou être suivi d’un tour assistant. Toute autre position renvoie un `400`. `clear_at`, `output_config` et les blocs `tool_addition` ou `tool_removal` ne sont pas pris en charge.
+Un message système accepte une chaîne ou des blocs de texte. Il doit suivre directement un tour utilisateur (ou un tour assistant qui se termine par un résultat d’outil serveur) et être le dernier message ou être suivi d’un tour assistant. Toute autre position renvoie un `400`.
+
+Sur les routes directes de Claude Opus 5.6 et Sonnet 5.6, conservez les tours précédents, les outils et les blocs de raisonnement signés. Utilisez `tool_addition` et `tool_removal` dans les messages système suivants. Pour suivre la progression en streaming, réglez `thinking.display` sur `"titles"`. Ignorez la sortie si `stop_reason` vaut `schema_enforcement_failed`.
 
 | Modèle | Comment il reçoit le message système |
 | --- | --- |
-| Claude Fable 5 et 5.1, Mythos 5 et 5.1, Opus 4.8, Opus 5 et 5.5, Sonnet 5.5, Haiku 5.5 | À sa place dans la conversation |
+| Claude Fable 5 et 5.1, Mythos 5 et 5.1, Opus 4.8, Opus 5 et 5.5, Sonnet 5.5, Opus 5.6, Sonnet 5.6, Haiku 5.5 | À sa place dans la conversation |
 | Les autres modèles Claude, dont Sonnet 5, et tous les modèles Claude sur Microsoft Foundry | Fusionné dans le prompt système de niveau supérieur |
 | Les modèles des autres fournisseurs | Comme message système, de la même façon qu’un message envoyé à Chat Completions |
 

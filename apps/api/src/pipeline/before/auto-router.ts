@@ -293,6 +293,11 @@ type AutoRouterCatalogue = {
 	providers: Array<{
 		provider_slug: string;
 		zero_data_retention: boolean;
+		/** Optional so catalogues cached before these columns were read still parse. */
+		data_policy_tier?: string;
+		data_policy_confidence?: string;
+		/** Optional so catalogues cached before the column existed still parse. */
+		trusted_execution?: boolean;
 		data_policy_variant: "standard" | "zdr";
 		execution_regions: string[] | null;
 		data_regions: string[] | null;
@@ -337,7 +342,7 @@ async function fetchAutoRouterCatalogue(): Promise<AutoRouterCatalogue> {
 				.in("provider_model_id", ids)
 				.in("capability_id", [...AUTO_ROUTER_TEXT_CAPABILITIES]))),
 		Promise.all(chunks(providerSlugs).map((slugs) =>
-			client.from("v2_providers").select("provider_slug,zero_data_retention,data_policy_variant,default_execution_regions,default_data_regions").in("provider_slug", slugs))),
+			client.from("v2_providers").select("provider_slug,zero_data_retention,data_policy_tier,data_policy_confidence,trusted_execution,data_policy_variant,default_execution_regions,default_data_regions").in("provider_slug", slugs))),
 	]);
 	for (const result of [...policyResults, ...providerResults]) if (result.error) throw new Error(result.error.message || "Failed to load auto-router data policies");
 	const dataPoliciesByRoute = new Map<string, AutoRouterRouteDataPolicy[]>();
@@ -378,6 +383,9 @@ async function fetchAutoRouterCatalogue(): Promise<AutoRouterCatalogue> {
 		providers: providerResults.flatMap((result) => result.data ?? []).map((row) => ({
 			provider_slug: String(row.provider_slug ?? ""),
 			zero_data_retention: row.zero_data_retention === true,
+			data_policy_tier: typeof row.data_policy_tier === "string" ? row.data_policy_tier : "unknown",
+			data_policy_confidence: typeof row.data_policy_confidence === "string" ? row.data_policy_confidence : "unknown",
+			trusted_execution: row.trusted_execution === true,
 			data_policy_variant: row.data_policy_variant === "zdr" ? "zdr" as const : "standard" as const,
 			execution_regions: catalogueRegions(row.default_execution_regions),
 			data_regions: catalogueRegions(row.default_data_regions),
@@ -665,21 +673,22 @@ export type AutoRouterCandidateUniverse = {
 export const AUTO_ROUTER_RESIDENCY_REJECTION = "no_residency_compliant_providers";
 
 /** A residency requirement, by its `unmet_requirements` key. */
-export type AutoRouterResidencyKey = "execution_region" | "data_region" | "zero_data_retention";
+export type AutoRouterResidencyKey = "execution_region" | "data_region" | "zero_data_retention" | "trusted_execution";
 
-function residencyMetadata(provider: Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention">): ProviderResidencyMetadata {
+function residencyMetadata(provider: Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution">): ProviderResidencyMetadata {
 	return {
 		residencyMode: provider.residencyMode ?? null,
 		executionRegions: provider.executionRegions ?? null,
 		dataRegions: provider.dataRegions ?? null,
 		zeroDataRetention: provider.zeroDataRetention ?? null,
+		trustedExecution: provider.trustedExecution ?? null,
 		residencyNotes: null,
 		residencySourceUrl: null,
 	};
 }
 
 /** The providers that meet the residency requirements, checked as the routing gate checks them. */
-export function providersMeetingResidency<T extends Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention">>(
+export function providersMeetingResidency<T extends Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution">>(
 	providers: T[],
 	requirement: ResidencyRequirement,
 ): T[] {
@@ -692,7 +701,7 @@ export function providersMeetingResidency<T extends Pick<ProviderCandidate, "res
  * them together.
  */
 export function unmetResidencyKeys(
-	providers: Array<Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention">>,
+	providers: Array<Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution">>,
 	requirement: ResidencyRequirement,
 ): AutoRouterResidencyKey[] {
 	const metadata = providers.map(residencyMetadata);
@@ -700,6 +709,7 @@ export function unmetResidencyKeys(
 		...(requirement.requiredExecutionRegion ? [["execution_region", { requiredExecutionRegion: requirement.requiredExecutionRegion }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
 		...(requirement.requiredDataRegion ? [["data_region", { requiredDataRegion: requirement.requiredDataRegion }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
 		...(requirement.requireZeroDataRetention ? [["zero_data_retention", { requireZeroDataRetention: true }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
+		...(requirement.requireTrustedExecution ? [["trusted_execution", { requireTrustedExecution: true }] as [AutoRouterResidencyKey, ResidencyRequirement]] : []),
 	];
 	const unmet = requested.filter(([, single]) => !metadata.some((entry) => providerMeetsResidencyRequirement(entry, single).ok)).map(([key]) => key);
 	return unmet.length ? unmet : requested.map(([key]) => key);
@@ -712,6 +722,7 @@ export function autoRouterResidencyRequirement(body: any): ResidencyRequirement 
 		requiredExecutionRegion: hints.requiredExecutionRegion,
 		requiredDataRegion: hints.requiredDataRegion,
 		requireZeroDataRetention: hints.requireZeroDataRetention,
+		requireTrustedExecution: hints.requireTrustedExecution,
 	};
 }
 
@@ -742,15 +753,18 @@ export function autoRouterUnmetResidency(args: {
 		? args.requirement.requiredDataRegion
 		: null;
 	const zeroDataRetention = keys.has("zero_data_retention") && args.requirement.requireZeroDataRetention === true;
+	const trustedExecution = keys.has("trusted_execution") && args.requirement.requireTrustedExecution === true;
 	const unmet = {
 		...(executionRegion ? { execution_region: executionRegion } : {}),
 		...(dataRegion ? { data_region: dataRegion } : {}),
 		...(zeroDataRetention ? { zero_data_retention: true } : {}),
+		...(trustedExecution ? { trusted_execution: true } : {}),
 	};
 	const parts = [
 		executionRegion ? `processes requests in the ${executionRegion.toUpperCase()} region` : null,
 		dataRegion ? `stores data in the ${dataRegion.toUpperCase()} region` : null,
 		zeroDataRetention ? "offers zero data retention" : null,
+		trustedExecution ? "runs requests in a trusted execution environment" : null,
 	].filter((part): part is string => part !== null);
 	if (!parts.length) return null;
 	return {
@@ -764,6 +778,18 @@ export function autoRouterUnmetResidency(args: {
 /** Whether the request, or the workspace or key's privacy policy, needs zero data retention. */
 export function autoRouterNeedsZeroDataRetention(body: any, workspacePolicy: { privacyZdrOnly?: boolean | null } | null | undefined): boolean {
 	return getEffectiveRoutingHints(body).requireZeroDataRetention === true || workspacePolicy?.privacyZdrOnly === true;
+}
+
+/**
+ * Whether a confirmed safety-retention route counts as meeting zero data retention for the shortlist:
+ * only when ZDR comes from the workspace, which allows safety retention under ZDR, and not from the
+ * request itself (a request asking for ZDR gets ZDR routes only).
+ */
+export function autoRouterZdrAllowsSafetyRetention(body: any, workspacePolicy: { privacyZdrOnly?: boolean | null; privacyZdrAllowSafetyRetention?: boolean | null; privacyEnableSafetyRetention?: boolean | null } | null | undefined): boolean {
+	return getEffectiveRoutingHints(body).requireZeroDataRetention !== true
+		&& workspacePolicy?.privacyZdrOnly === true
+		&& workspacePolicy.privacyZdrAllowSafetyRetention === true
+		&& workspacePolicy.privacyEnableSafetyRetention !== false;
 }
 
 /**
@@ -794,13 +820,15 @@ function routeResidency(
 	provider: AutoRouterCatalogue["providers"][number] | undefined,
 	endpoint: Endpoint,
 	now: number,
-): Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention"> {
+	zdrAllowsSafetyRetention = false,
+): Pick<ProviderCandidate, "residencyMode" | "executionRegions" | "dataRegions" | "zeroDataRetention" | "trustedExecution"> {
 	const defaults = getProviderResidencyMetadata({ providerId: route.provider_slug });
 	return {
 		residencyMode: null,
 		executionRegions: provider?.execution_regions ?? defaults.executionRegions,
 		dataRegions: provider?.data_regions ?? defaults.dataRegions,
-		zeroDataRetention: routeOffersZeroDataRetention(route, provider, endpoint, route.model_slug, now),
+		zeroDataRetention: routeOffersZeroDataRetention(route, provider, endpoint, route.model_slug, now, zdrAllowsSafetyRetention),
+		trustedExecution: provider?.trusted_execution === true,
 	};
 }
 
@@ -810,6 +838,7 @@ export function routeOffersZeroDataRetention(
 	endpoint: Endpoint,
 	model: string,
 	now = Date.now(),
+	zdrAllowsSafetyRetention = false,
 ): boolean {
 	// Only capabilities the context would read: routable, and in effect now.
 	const usable = route.data_policies.filter((policy) =>
@@ -818,14 +847,19 @@ export function routeOffersZeroDataRetention(
 		.map((capability) => usable.find((policy) => policy.capability_id === capability))
 		.filter((policy): policy is AutoRouterRouteDataPolicy => policy !== undefined);
 	const chosen = policies.find((policy) => policy.has_params) ?? policies[0];
-	return resolveEffectiveDataPolicy({
-		endpoint,
+	const effective = resolveEffectiveDataPolicy({
+		endpoint, model,
 		provider: {
 			zeroDataRetention: provider?.zero_data_retention === true,
+			dataPolicyTier: (provider?.data_policy_tier ?? "unknown") as any,
+			dataPolicyConfidence: (provider?.data_policy_confidence ?? "unknown") as any,
 			dataPolicyVariant: provider?.data_policy_variant ?? "standard",
 			capabilityParams: chosen?.data_policy ? { data_policy: chosen.data_policy } : {},
 		},
-	}).zdrEligibility === "eligible";
+	});
+	if (effective.zdrEligibility === "eligible") return true;
+	// The workspace's ZDR exception: confirmed safety retention counts, as applyWorkspacePolicy allows it.
+	return zdrAllowsSafetyRetention && effective.tier === "safety" && effective.confidence === "confirmed";
 }
 
 function shortlistManagedCandidates(
@@ -877,7 +911,7 @@ export async function loadManagedAutoRouterCandidates(
 	config: AutoRouterWorkspaceConfig,
 	body: any,
 	classification = deterministicAutoRouterClassification(body),
-	requirements: { endpoint: Endpoint; residency: ResidencyRequirement; providerAllowed?: (providerId: string) => boolean } | null = null,
+	requirements: { endpoint: Endpoint; residency: ResidencyRequirement; providerAllowed?: (providerId: string) => boolean; zdrAllowsSafetyRetention?: boolean } | null = null,
 ): Promise<AutoRouterCandidateUniverse> {
 	const catalogue = await readAutoRouterCatalogue();
 	const now = Date.now();
@@ -923,11 +957,11 @@ export async function loadManagedAutoRouterCandidates(
 	let droppedForResidency = 0;
 	const unmetByDropped = new Set<AutoRouterResidencyKey>();
 	const residency = requirements?.residency;
-	if (requirements && residency && (residency.requireZeroDataRetention || residency.requiredExecutionRegion || residency.requiredDataRegion)) {
+	if (requirements && residency && (residency.requireZeroDataRetention || residency.requireTrustedExecution || residency.requiredExecutionRegion || residency.requiredDataRegion)) {
 		// Only routes that meet the request's residency requirements count, for prices and coverage too.
 		const providersBySlug = new Map(catalogue.providers.map((provider) => [provider.provider_slug, provider]));
 		const metadataOf = (route: AutoRouterCatalogue["routes"][number]) =>
-			routeResidency(route, providersBySlug.get(route.provider_slug), requirements.endpoint, now);
+			routeResidency(route, providersBySlug.get(route.provider_slug), requirements.endpoint, now, requirements.zdrAllowsSafetyRetention === true);
 		const before = candidates;
 		candidates = candidatesFrom(activeRoutes.filter((route) => providersMeetingResidency([metadataOf(route)], residency).length > 0));
 		const kept = new Set(candidates.map((candidate) => candidate.model));

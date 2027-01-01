@@ -324,6 +324,23 @@ describe("handleModels", () => {
         expect(payload.models.map((model: any) => model.id)).toEqual(["openai/cheap-code"]);
     });
 
+    it("breaks context ties by id before paginating an unfiltered listing", async () => {
+        fetchCatalogueMock.mockResolvedValue(["z", "a", "b"].map((name) => buildCatalogueModel({
+            model_id: `openai/${name}`,
+            base_model_id: `openai/${name}`,
+            name,
+            details: { context_length: 128_000 },
+        })));
+
+        const response = await handleModels(new Request(
+            "https://api.example.com/?sort_by=context_length&sort_order=desc&offset=1&limit=1",
+        ));
+        const payload = await response.json() as any;
+        expect(response.status).toBe(200);
+        expect(payload.total).toBe(3);
+        expect(payload.models.map((model: any) => model.id)).toEqual(["openai/b"]);
+    });
+
     it("rejects invalid model discovery filters before loading the catalogue", async () => {
         for (const query of ["sort_by=unknown", "maximum_input_price_per_million=%20"]) {
             const response = await handleModels(new Request(`https://api.example.com/?${query}`));
@@ -1039,6 +1056,52 @@ describe("handleModels", () => {
             }),
             expect.objectContaining({ endpoint: "audio.speech", collection: "audio" }),
         ]));
+    });
+
+    it("shows which endpoint routes run in a trusted execution environment", async () => {
+        const route = (id: string, extra: Record<string, unknown> = {}) => ({
+            api_provider_id: id,
+            api_provider_name: id,
+            provider_model_slug: `${id}-model`,
+            is_active_gateway: true,
+            availability_status: "active",
+            availability_reason: "active",
+            provider_status: "active",
+            provider_routing_status: "active",
+            model_routing_status: "active",
+            capability_status: "active",
+            effective_from: null,
+            effective_to: null,
+            endpoints: ["chat.completions"],
+            input_modalities: ["text"],
+            output_modalities: ["text"],
+            params: [],
+            params_detail: {},
+            ...extra,
+        });
+        const enclave = route("venice-e2ee", { trusted_execution: true });
+        // Catalogues cached before the flag existed lack it.
+        const plain = route("venice");
+        fetchCatalogueMock.mockResolvedValue([buildCatalogueModel({
+            model_id: "venice/e2ee-model",
+            endpoints: ["chat.completions"],
+            providers: [enclave, plain],
+            provider_endpoint_capabilities: {
+                "venice-e2ee": { "chat.completions": enclave },
+                venice: { "chat.completions": plain },
+            },
+        })]);
+
+        const response = await handleModelEndpoints(
+            new Request("https://api.example.com/v1/models/venice/e2ee-model/endpoints"),
+        );
+
+        expect(response.status).toBe(200);
+        const payload = await response.json() as { endpoints: Array<{ provider: { id: string }; trusted_execution: unknown }> };
+        expect(Object.fromEntries(payload.endpoints.map((entry) => [entry.provider.id, entry.trusted_execution]))).toEqual({
+            "venice-e2ee": true,
+            venice: false,
+        });
     });
 
     it("includes non-routable endpoint states only when availability=all", async () => {

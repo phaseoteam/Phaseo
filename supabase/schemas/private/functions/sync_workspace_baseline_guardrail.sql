@@ -20,12 +20,14 @@ begin
       workspace_id,
       privacy_enable_paid_may_train, privacy_enable_free_may_train, privacy_enable_free_may_publish_prompts,
       privacy_enable_input_output_logging, privacy_zdr_only,
+      privacy_enable_safety_retention, privacy_zdr_allow_safety_retention,
       provider_restriction_mode, provider_restriction_provider_ids, provider_restriction_enforce_allowed,
       model_restriction_mode, model_restriction_model_ids)
     values (
       new.workspace_id,
       new.privacy_enable_paid_may_train, new.privacy_enable_free_may_train, new.privacy_enable_free_may_publish_prompts,
       new.privacy_enable_input_output_logging, new.privacy_zdr_only,
+      new.privacy_enable_safety_retention, new.privacy_zdr_allow_safety_retention,
       new.provider_restriction_mode, new.provider_restriction_provider_ids, new.provider_restriction_enforce_allowed,
       new.model_restriction_mode, new.allowed_api_model_ids)
     on conflict (workspace_id) do update set
@@ -34,6 +36,8 @@ begin
       privacy_enable_free_may_publish_prompts = excluded.privacy_enable_free_may_publish_prompts,
       privacy_enable_input_output_logging = excluded.privacy_enable_input_output_logging,
       privacy_zdr_only = excluded.privacy_zdr_only,
+      privacy_enable_safety_retention = excluded.privacy_enable_safety_retention,
+      privacy_zdr_allow_safety_retention = excluded.privacy_zdr_allow_safety_retention,
       provider_restriction_mode = excluded.provider_restriction_mode,
       provider_restriction_provider_ids = excluded.provider_restriction_provider_ids,
       provider_restriction_enforce_allowed = excluded.provider_restriction_enforce_allowed,
@@ -43,11 +47,13 @@ begin
     where (
       s.privacy_enable_paid_may_train, s.privacy_enable_free_may_train, s.privacy_enable_free_may_publish_prompts,
       s.privacy_enable_input_output_logging, s.privacy_zdr_only,
+      s.privacy_enable_safety_retention, s.privacy_zdr_allow_safety_retention,
       s.provider_restriction_mode, s.provider_restriction_provider_ids, s.provider_restriction_enforce_allowed,
       s.model_restriction_mode, s.model_restriction_model_ids
     ) is distinct from (
       excluded.privacy_enable_paid_may_train, excluded.privacy_enable_free_may_train, excluded.privacy_enable_free_may_publish_prompts,
       excluded.privacy_enable_input_output_logging, excluded.privacy_zdr_only,
+      excluded.privacy_enable_safety_retention, excluded.privacy_zdr_allow_safety_retention,
       excluded.provider_restriction_mode, excluded.provider_restriction_provider_ids, excluded.provider_restriction_enforce_allowed,
       excluded.model_restriction_mode, excluded.model_restriction_model_ids
     );
@@ -61,6 +67,8 @@ begin
     privacy_enable_free_may_publish_prompts = new.privacy_enable_free_may_publish_prompts,
     privacy_enable_input_output_logging = new.privacy_enable_input_output_logging,
     privacy_zdr_only = new.privacy_zdr_only,
+    privacy_enable_safety_retention = new.privacy_enable_safety_retention,
+    privacy_zdr_allow_safety_retention = new.privacy_zdr_allow_safety_retention,
     provider_restriction_mode = new.provider_restriction_mode,
     provider_restriction_provider_ids = new.provider_restriction_provider_ids,
     provider_restriction_enforce_allowed = new.provider_restriction_enforce_allowed,
@@ -72,11 +80,13 @@ begin
     and (
       g.privacy_enable_paid_may_train, g.privacy_enable_free_may_train, g.privacy_enable_free_may_publish_prompts,
       g.privacy_enable_input_output_logging, g.privacy_zdr_only,
+      g.privacy_enable_safety_retention, g.privacy_zdr_allow_safety_retention,
       g.provider_restriction_mode, g.provider_restriction_provider_ids, g.provider_restriction_enforce_allowed,
       g.model_restriction_mode, g.allowed_api_model_ids
     ) is distinct from (
       new.privacy_enable_paid_may_train, new.privacy_enable_free_may_train, new.privacy_enable_free_may_publish_prompts,
       new.privacy_enable_input_output_logging, new.privacy_zdr_only,
+      new.privacy_enable_safety_retention, new.privacy_zdr_allow_safety_retention,
       new.provider_restriction_mode, new.provider_restriction_provider_ids, new.provider_restriction_enforce_allowed,
       new.model_restriction_mode, new.model_restriction_model_ids
     );
@@ -86,6 +96,7 @@ begin
       new.privacy_enable_paid_may_train and new.privacy_enable_free_may_train
       and new.privacy_enable_free_may_publish_prompts and new.privacy_enable_input_output_logging
       and not new.privacy_zdr_only
+      and new.privacy_enable_safety_retention and not new.privacy_zdr_allow_safety_retention
       and new.provider_restriction_mode = 'none' and not new.provider_restriction_enforce_allowed
       and new.model_restriction_mode = 'none')
     and not exists (

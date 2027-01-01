@@ -221,7 +221,11 @@ function renderClient(): string {
 		"}",
 		"",
 		"func (c *Client) Request(method string, path string, query map[string]string, headers map[string]string, body any) ([]byte, error) {",
-		"\tresponse, err := c.RequestWithOptions(method, path, query, body, &RequestOptions{Context: c.ctx, Headers: headers})",
+		"\treturn c.RequestWithContext(context.Background(), method, path, query, headers, body)",
+		"}",
+		"",
+		"func (c *Client) RequestWithContext(ctx context.Context, method string, path string, query map[string]string, headers map[string]string, body any) ([]byte, error) {",
+		"\tresponse, err := c.RequestWithOptions(method, path, query, body, &RequestOptions{Context: ctx, Headers: headers})",
 		"\tif err != nil {",
 		"\t\treturn nil, err",
 		"\t}",
@@ -289,6 +293,7 @@ function renderClient(): string {
 		"\t}",
 		"\tstarted := time.Now()",
 		"\tfor attempt := 0; ; attempt++ {",
+		"\t\tif err := ctx.Err(); err != nil { return nil, err }",
 		"\t\treq, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(bodyBytes))",
 		"\t\tif err != nil {",
 		"\t\t\treturn nil, err",
@@ -347,6 +352,12 @@ function renderClient(): string {
 		"\t\t}",
 		"\t\treturn response, nil",
 		"\t}",
+		"}",
+		"",
+		"func (r *Response) isJSON() bool {",
+		'\tmediaType, _, _ := strings.Cut(r.Headers.Get("Content-Type"), ";")',
+		"\tmediaType = strings.ToLower(strings.TrimSpace(mediaType))",
+		'\treturn mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")',
 		"}",
 		"",
 		"func DecodeJSON[T any](data []byte, out *T) error {",
@@ -413,7 +424,7 @@ function renderClient(): string {
 
 function renderOperations(operations: IROperation[]): string {
 	const hasPathParams = operations.some(operation => operation.params.some(param => param.in === "path"));
-	const lines: string[] = ["package gen", "", ...(hasPathParams ? ['import "net/url"', 'import "errors"'] : []), ""];
+	const lines: string[] = ["package gen", "", ...(operations.length ? ['import "context"'] : []), ...(hasPathParams ? ['import "net/url"', 'import "errors"'] : []), ""];
 	for (const operation of operations) {
 		lines.push(renderOperation(operation));
 		lines.push("");
@@ -423,6 +434,9 @@ function renderOperations(operations: IROperation[]): string {
 
 function renderOperation(operation: IROperation): string {
 	const successResponse = selectSuccessResponse(operation);
+	// A downloaded file may itself be JSON. Only decode JSON for mixed responses.
+	const rawDownload = successResponse.contentType === "application/octet-stream" &&
+		!operation.responses.some(r => /^2(?:\d\d|XX)$/.test(r.status) && r.kind === "json");
 	const responseSchema = successResponse.schema ?? { kind: "unknown" };
 	const returnType = operation.method === "get" && responseSchema.kind === "union" &&
 		responseSchema.variants.length > 0 && responseSchema.variants.every((variant) => variant.kind === "object")
@@ -431,14 +445,24 @@ function renderOperation(operation: IROperation): string {
 	const pathTemplate = renderPathTemplate(operation.path, pathParams);
 	return [
 		`func ${exportName(operation.operationId)}(client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (${returnType}, error) {`,
+		`\treturn ${exportName(operation.operationId)}WithContext(context.Background(), client, path, query, headers, body)`,
+		"}",
+		"",
+		`func ${exportName(operation.operationId)}WithContext(ctx context.Context, client *Client, path map[string]string, query map[string]string, headers map[string]string, body any) (${returnType}, error) {`,
 		...pathParams.map(param => `\tif path[${JSON.stringify(param.name)}] == "." || path[${JSON.stringify(param.name)}] == ".." { var zero ${returnType}; return zero, errors.New("Dot segments are not valid path parameters") }`),
 		`\tresolvedPath := ${pathTemplate}`,
-		`\tdata, err := client.Request("${operation.method.toUpperCase()}", resolvedPath, query, headers, body)`,
+		successResponse.kind === "binary" && !rawDownload
+			? `\tresponse, err := client.RequestWithOptions("${operation.method.toUpperCase()}", resolvedPath, query, body, &RequestOptions{Context: ctx, Headers: headers})`
+			: `\tdata, err := client.RequestWithContext(ctx, "${operation.method.toUpperCase()}", resolvedPath, query, headers, body)`,
 		"\tif err != nil {",
 		`\t\tvar zero ${returnType}`,
 		"\t\treturn zero, err",
 		"\t}",
-		...(successResponse.kind === "text"
+		...(successResponse.kind === "binary" && !rawDownload ? [
+			"\tdata := response.Body",
+			"\tif !response.isJSON() { return data, nil }",
+		] : []),
+		...(rawDownload ? ["\treturn data, nil"] : successResponse.kind === "text"
 			? ["\treturn string(data), nil"]
 			: [
 				`\tvar out ${returnType}`,
@@ -472,16 +496,6 @@ function renderPathTemplate(path: string, params: IROperation["params"]): string
 		return JSON.stringify(segment);
 	});
 	return parts.join(" + ");
-}
-
-function selectSuccessSchema(operation: IROperation): IRSchema {
-	for (const response of operation.responses) {
-		const status = Number(response.status);
-		if (!Number.isNaN(status) && status >= 200 && status < 300) {
-			return response.schema ?? { kind: "unknown" };
-		}
-	}
-	return { kind: "unknown" };
 }
 
 function renderFieldType(schema: IRSchema, required: boolean): string {

@@ -17,6 +17,17 @@ function provider(overrides: Partial<GatewayProviderSnapshot> = {}): GatewayProv
 }
 
 describe("resolveEffectiveDataPolicy", () => {
+    it("requires current account evidence for Opus 5.6 even on ZDR providers", () => {
+        const policy = (model: string, data_policy = {}) => resolveEffectiveDataPolicy({
+            endpoint: "messages", model, provider: provider({ capabilityParams: { data_policy } }),
+        });
+        const confirmed = { zeroDataRetention: true, confidence: "confirmed", catalogManaged: true };
+        expect(policy("anthropic/claude-opus-5.6")).toMatchObject({ retentionDays: 30, zdrEligibility: "ineligible" });
+        expect(policy("claude-opus-5-6", { ...confirmed, validUntil: "2000-01-01" }).zdrEligibility).toBe("ineligible");
+        expect(policy("claude-opus-5-6", { ...confirmed, validUntil: "2099-01-01" }).zdrEligibility).toBe("eligible");
+        expect(policy("anthropic/claude-opus-5.6", { tier: "trains", retentionDays: 90 })).toMatchObject({ tier: "trains", retentionDays: 90 });
+        expect(policy("anthropic/claude-sonnet-5.6").zdrEligibility).toBe("eligible");
+    });
     it("denies expired or malformed catalog snapshots even when the provider default is Yes", () => {
         for (const validUntil of ["2000-01-01T00:00:00Z", "invalid", null]) {
             const result = resolveEffectiveDataPolicy({ endpoint: "text.generate", provider: provider({

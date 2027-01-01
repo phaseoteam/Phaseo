@@ -13,7 +13,6 @@ import {
 	isFlaggedDiff,
 } from "./pricing-simulator-formatting";
 import { formatUsdFromNanosExact } from "../src/pipeline/pricing/money";
-import { ANSI } from "./pricing-simulator-constants";
 
 const App: React.FC<{ options: CLIOptions }> = ({ options }) => {
 	const [state, setState] = useState<AppState>({

@@ -21,6 +21,7 @@ import { jsonToPythonLiteral } from "@/components/(data)/model/quickstart/quicks
 import type { GatewayMarketingMetrics } from "@/lib/fetchers/gateway/getMarketingMetrics";
 import { BASE_URL } from "@/components/(data)/model/quickstart/config";
 import type { ShikiLang } from "@/components/(data)/model/quickstart/shiki";
+import { writeClipboardText } from "@/lib/clipboard";
 
 const LANGUAGE_OPTIONS = [
 	"curl",
@@ -585,15 +586,12 @@ export function QuickstartSection({ metrics }: QuickstartSectionProps) {
 
 	const handleCopyCode = useCallback(() => {
 		const snippet = codeSnippets[selectedLanguage];
-		if (
-			!snippet ||
-			typeof navigator === "undefined" ||
-			!navigator.clipboard
-		) {
+		if (!snippet) {
 			return;
 		}
 
-		navigator.clipboard.writeText(snippet).then(() => {
+		void writeClipboardText(snippet).then((ok) => {
+			if (!ok) return;
 			setCopied(true);
 			if (copyTimeoutRef.current) {
 				window.clearTimeout(copyTimeoutRef.current);
@@ -732,7 +730,7 @@ export function QuickstartSection({ metrics }: QuickstartSectionProps) {
 											{LANGUAGE_LABELS[selectedLanguage]}
 										</span>
 										{LANGUAGE_BADGES[selectedLanguage] ? (
-											<span className="rounded-full border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
+											<span className="rounded-[4px] border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
 												{
 													LANGUAGE_BADGES[
 														selectedLanguage
@@ -759,7 +757,7 @@ export function QuickstartSection({ metrics }: QuickstartSectionProps) {
 													{LANGUAGE_LABELS[option]}
 												</span>
 												{LANGUAGE_BADGES[option] ? (
-													<span className="rounded-full border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
+													<span className="rounded-[4px] border px-2 py-0.5 text-[0.6rem] uppercase text-slate-500 dark:text-slate-300">
 														{
 															LANGUAGE_BADGES[
 																option

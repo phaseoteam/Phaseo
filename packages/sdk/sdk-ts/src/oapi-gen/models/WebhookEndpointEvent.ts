@@ -19,4 +19,8 @@ export type WebhookEndpointEvent =
   | "batch.completed"
   | "batch.failed"
   | "batch.cancelled"
-  | "batch.expired";
+  | "batch.expired"
+  | "response.status_changed"
+  | "response.completed"
+  | "response.failed"
+  | "response.cancelled";

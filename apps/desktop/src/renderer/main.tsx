@@ -4,6 +4,7 @@ import { privateException } from "@phaseo/app-kit/app-analytics";
 import { App } from "./App";
 import { DesktopFlags } from "./lib/DesktopFlags";
 import { mirrorModelPreferences } from "./lib/modelPreferences";
+import { popoutThreadId } from "./lib/threadWindows";
 import "./index.css";
 import developmentIcon from "../../assets/icon-development.svg";
 import productionIcon from "../../assets/icon-production.svg";
@@ -37,6 +38,9 @@ try {
 	document.documentElement.classList.toggle("dark", resolved === "dark");
 	document.documentElement.dataset.theme = resolved;
 } catch { /* WorkspaceProvider applies it once it mounts. */ }
+
+// A popped-out thread's window is narrower than the app window's minimum.
+if (popoutThreadId) document.body.style.minWidth = "0";
 
 // The performance suite times startup from this mark (scripts/perf).
 performance.mark("phaseo:render-start");

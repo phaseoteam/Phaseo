@@ -5,6 +5,7 @@ import RankingsChartShareButton, { type RankingsChartShare } from "@/components/
 import type { ChartShareRenderSize, ChartShareSeriesSelection } from "@/components/share/ChartShareButton";
 import { useLocale, useTranslations } from "@/i18n/react";
 import { formatCompactAxisTick, formatRoundedCount } from "@/lib/formatRoundedCount";
+import { formatPercentPoints } from "@/lib/format/percent";
 import { useDisplayFormatters } from "@/components/providers/DisplayPreferencesProvider";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import type { MarketShareTimeseriesData } from "@/lib/fetchers/rankings/getRankingsData";
@@ -33,15 +34,6 @@ type MarketShareStackedBarProps = {
 
 type SeriesStyle = Record<string, { label: string; color: string; stroke: string }>;
 const TOP_SERIES = 10;
-
-function formatPercent(value: number, locale: string, lessThanOneLabel: string) {
-	if (!Number.isFinite(value)) return "--";
-	if (value > 0 && value < 1) return lessThanOneLabel;
-	return new Intl.NumberFormat(locale, {
-		style: "percent",
-		maximumFractionDigits: 0,
-	}).format(value / 100);
-}
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -253,7 +245,7 @@ export function MarketShareStackedBar(props: MarketShareStackedBarProps) {
 				<YAxis
 					tickFormatter={(value) =>
 						normalizeToPercent
-							? formatPercent(Number(value), locale, t("lessThanOnePercent"))
+							? formatPercentPoints(Number(value), locale, { maximumFractionDigits: 0, invalidLabel: "--", belowOneLabel: t("lessThanOnePercent") })
 							: metric === "tokens" ? formatCompactAxisTick(Number(value), locale) : formatNumber(Number(value), locale)
 					}
 					width={60}
@@ -321,7 +313,7 @@ export function MarketShareStackedBar(props: MarketShareStackedBarProps) {
 												</span>
 												<span className="whitespace-nowrap pl-3 font-medium tabular-nums">
 													{normalizeToPercent
-									? `${formatPercent(val, locale, t("lessThanOnePercent"))} · ${formatNumber(rawValue, locale)}`
+									? `${formatPercentPoints(val, locale, { maximumFractionDigits: 0, invalidLabel: "--", belowOneLabel: t("lessThanOnePercent") })} · ${formatNumber(rawValue, locale)}`
 									: formatNumber(val, locale)}
 												</span>
 											</div>

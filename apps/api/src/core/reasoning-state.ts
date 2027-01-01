@@ -19,7 +19,8 @@ export type ReasoningFormat =
 	| "azure-openai-responses-v1"
 	| "xai-responses-v1"
 	| "google-gemini-v1"
-	| "mistral-v1";
+	| "mistral-v1"
+	| "subquadratic-v1";
 
 export const ANTHROPIC_REASONING_FORMAT: ReasoningFormat = "anthropic-claude-v1";
 export const OPENAI_REASONING_FORMAT: ReasoningFormat = "openai-responses-v1";
@@ -28,6 +29,13 @@ export const XAI_REASONING_FORMAT: ReasoningFormat = "xai-responses-v1";
 export const GOOGLE_REASONING_FORMAT: ReasoningFormat = "google-gemini-v1";
 /** Mistral ThinkChunk `signature` (https://docs.mistral.ai/capabilities/reasoning). */
 export const MISTRAL_REASONING_FORMAT: ReasoningFormat = "mistral-v1";
+/**
+ * SubQ Savant's opaque reasoning token (an `rt1.0.…` string in `message.reasoning`).
+ * SubQ documents no way to send reasoning back on a later turn
+ * (https://docs.subq.ai/endpoints/chat-completions-api/), so the gateway never
+ * replays it upstream; clients still receive it sealed, as encrypted reasoning.
+ */
+export const SUBQUADRATIC_REASONING_FORMAT: ReasoningFormat = "subquadratic-v1";
 
 const KNOWN_FORMATS = new Set<string>([
 	ANTHROPIC_REASONING_FORMAT,
@@ -36,6 +44,7 @@ const KNOWN_FORMATS = new Set<string>([
 	XAI_REASONING_FORMAT,
 	GOOGLE_REASONING_FORMAT,
 	MISTRAL_REASONING_FORMAT,
+	SUBQUADRATIC_REASONING_FORMAT,
 ]);
 
 export function isReasoningFormat(value: unknown): value is ReasoningFormat {
@@ -47,7 +56,7 @@ export function isReasoningFormat(value: unknown): value is ReasoningFormat {
  * - `signature`: an Anthropic thinking signature, a Gemini thought signature or a
  *   Mistral ThinkChunk signature;
  * - `redacted`: the `data` of an Anthropic `redacted_thinking` block;
- * - `encrypted`: OpenAI, Azure or xAI `encrypted_content`;
+ * - `encrypted`: OpenAI, Azure or xAI `encrypted_content`, or SubQ's opaque reasoning token;
  * - `effort`: the gateway's own record of the effort a Claude turn ran at (see
  *   sealEffortRecord). It is never sent to a provider.
  */
@@ -75,6 +84,8 @@ export type ReasoningState = {
 	 * reply's text into one string, so this is where the block goes back.
 	 */
 	textOffset?: number;
+	/** A Gemini signature that belongs on the text part before it (see IR `signsText`). */
+	signsText?: boolean;
 	/** True when the value arrived without a gateway seal. */
 	unsealed?: boolean;
 };
@@ -116,6 +127,7 @@ export function sealReasoningState(state: Omit<ReasoningState, "unsealed">): str
 	if (state.callId) header.c = state.callId;
 	if (state.afterCallId) header.a = state.afterCallId;
 	if (state.textOffset) header.o = String(state.textOffset);
+	if (state.signsText) header.t = "1";
 	return `${SEAL_PREFIX}${toBase64Url(JSON.stringify(header))}.${state.value}`;
 }
 
@@ -154,6 +166,7 @@ export function openReasoningState(
 			...(typeof header.c === "string" && header.c ? { callId: header.c } : {}),
 			...(typeof header.a === "string" && header.a ? { afterCallId: header.a } : {}),
 			...(typeof header.o === "string" && /^[1-9]\d*$/.test(header.o) ? { textOffset: Number(header.o) } : {}),
+			...(header.t === "1" ? { signsText: true } : {}),
 		};
 	}
 	if (!fallback?.format) return null;
@@ -194,6 +207,7 @@ export function reasoningFormatForRoute(
 		case "amazon-bedrock":
 			return claude ? ANTHROPIC_REASONING_FORMAT : null;
 		case "google-vertex":
+		case "google-vertex-us":
 		case "google-vertex-eu":
 			if (claude) return ANTHROPIC_REASONING_FORMAT;
 			return isGeminiModelId(model) ? GOOGLE_REASONING_FORMAT : null;
@@ -209,7 +223,10 @@ export function reasoningFormatForRoute(
 			return GOOGLE_REASONING_FORMAT;
 		case "mistral":
 		case "mistral-eu":
+		case "mistral-zdr":
 			return MISTRAL_REASONING_FORMAT;
+		case "subquadratic":
+			return SUBQUADRATIC_REASONING_FORMAT;
 		default:
 			return null;
 	}
@@ -231,13 +248,13 @@ export function reasoningModelKey(model: string | null | undefined): string {
 // Thinking blocks from these Claude models are tied to the account that
 // produced them, so they only go back to the same gateway provider.
 // https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption
-const ACCOUNT_BOUND_CLAUDE = /^claude-(?:sonnet|haiku)-5-5(?:$|-)/;
+const ACCOUNT_BOUND_CLAUDE = /^claude-(?:(?:sonnet|haiku)-5-5|(?:opus|sonnet)-5-6)(?:$|-)/;
 
 function anthropicAccount(providerId: string | null | undefined): string {
 	const id = normalizeProviderId(String(providerId ?? ""));
 	if (id === "anthropic-us") return "anthropic";
 	if (id === "anthropic-aws-us") return "anthropic-aws";
-	if (id === "google-vertex-eu") return "google-vertex";
+	if (id === "google-vertex-eu" || id === "google-vertex-us") return "google-vertex";
 	return id;
 }
 

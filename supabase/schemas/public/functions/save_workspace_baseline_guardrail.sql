@@ -27,6 +27,7 @@ begin
   where key not in (
     'privacy_enable_paid_may_train', 'privacy_enable_free_may_train', 'privacy_enable_free_may_publish_prompts',
     'privacy_enable_input_output_logging', 'privacy_zdr_only',
+    'privacy_enable_safety_retention', 'privacy_zdr_allow_safety_retention',
     'provider_restriction_mode', 'provider_restriction_provider_ids', 'provider_restriction_enforce_allowed',
     'model_restriction_mode', 'allowed_api_model_ids')
   limit 1;
@@ -43,6 +44,8 @@ begin
     privacy_enable_free_may_publish_prompts = coalesce((p_settings ->> 'privacy_enable_free_may_publish_prompts')::boolean, g.privacy_enable_free_may_publish_prompts),
     privacy_enable_input_output_logging = coalesce((p_settings ->> 'privacy_enable_input_output_logging')::boolean, g.privacy_enable_input_output_logging),
     privacy_zdr_only = coalesce((p_settings ->> 'privacy_zdr_only')::boolean, g.privacy_zdr_only),
+    privacy_enable_safety_retention = coalesce((p_settings ->> 'privacy_enable_safety_retention')::boolean, g.privacy_enable_safety_retention),
+    privacy_zdr_allow_safety_retention = coalesce((p_settings ->> 'privacy_zdr_allow_safety_retention')::boolean, g.privacy_zdr_allow_safety_retention),
     provider_restriction_mode = coalesce(p_settings ->> 'provider_restriction_mode', g.provider_restriction_mode),
     provider_restriction_provider_ids = case
       when jsonb_typeof(p_settings -> 'provider_restriction_provider_ids') = 'array'

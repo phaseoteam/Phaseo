@@ -1,4 +1,356 @@
 export const logoManifest = {
+	alchemy: { color: "/logos/alchemy.png" },
+	electronhub: { color: "/logos/electronhub.png" },
+	"adaption": {
+		color: "/logos/adaption.png",
+	},
+	"ai-router": {
+		color: "/logos/ai-router.png",
+	},
+	"airy": {
+		light: "/logos/airy-alt.png",
+		dark: "/logos/airy.png",
+	},
+	"aki-io": {
+		color: "/logos/aki-io.png",
+	},
+	"amd": {
+		light: "/logos/amd.png",
+		dark: "/logos/amd-alt.png",
+	},
+	"anyscale": {
+		light: "/logos/anyscale.png",
+		dark: "/logos/anyscale-alt.png",
+	},
+	"async": {
+		color: "/logos/async.png",
+	},
+	"atomic-chat": {
+		color: "/logos/atomic-chat.png",
+	},
+	"auriko": {
+		light: "/logos/auriko.png",
+		dark: "/logos/auriko-alt.png",
+	},
+	"bailing": {
+		light: "/logos/bailing.png",
+		dark: "/logos/bailing-alt.png",
+	},
+	"bitdeer": {
+		color: "/logos/bitdeer.png",
+	},
+	"bland": {
+		color: "/logos/bland.png",
+	},
+	"blueclaw": {
+		light: "/logos/blueclaw.png",
+		dark: "/logos/blueclaw-alt.png",
+	},
+	"boson": {
+		color: "/logos/boson.png",
+	},
+	"breeze-blue": {
+		color: "/logos/breeze-blue.png",
+	},
+	"cartesia": {
+		color: "/logos/cartesia.png",
+	},
+	"celeris": {
+		light: "/logos/celeris.png",
+		dark: "/logos/celeris-alt.png",
+	},
+	"claudinio": {
+		light: "/logos/claudinio.png",
+		dark: "/logos/claudinio-alt.png",
+	},
+	"confidential-ai": {
+		color: "/logos/confidential-ai.png",
+	},
+	"coreweave": {
+		light: "/logos/coreweave.png",
+		dark: "/logos/coreweave-alt.png",
+	},
+	"cortecs": {
+		color: "/logos/cortecs.png",
+	},
+	"daoxe": {
+		light: "/logos/daoxe.png",
+		dark: "/logos/daoxe-alt.png",
+	},
+	"darkbloom": {
+		light: "/logos/darkbloom.png",
+		dark: "/logos/darkbloom-alt.png",
+	},
+	"deepgram": {
+		color: "/logos/deepgram.png",
+	},
+	"dinference": {
+		color: "/logos/dinference.png",
+	},
+	"drun": {
+		light: "/logos/drun.png",
+		dark: "/logos/drun-alt.png",
+	},
+	"ebcloud": {
+		light: "/logos/ebcloud.png",
+		dark: "/logos/ebcloud-alt.png",
+	},
+	"edenai": {
+		light: "/logos/edenai.png",
+		dark: "/logos/edenai-alt.png",
+	},
+	"freemodel": {
+		light: "/logos/freemodel.png",
+		dark: "/logos/freemodel-alt.png",
+	},
+	"frogbot": {
+		color: "/logos/frogbot.png",
+	},
+	"gradium": {
+		color: "/logos/gradium.png",
+	},
+	"greenpt": {
+		light: "/logos/greenpt.png",
+		dark: "/logos/greenpt-alt.png",
+	},
+	"hetzner": {
+		color: "/logos/hetzner.png",
+	},
+	"heygen": {
+		color: "/logos/heygen.png",
+	},
+	"hithink": {
+		light: "/logos/hithink.png",
+		dark: "/logos/hithink-alt.png",
+	},
+	"huawei-maas": {
+		light: "/logos/huawei-maas.png",
+		dark: "/logos/huawei-maas-alt.png",
+	},
+	"humain": {
+		light: "/logos/humain.png",
+		dark: "/logos/humain-alt.png",
+	},
+	"humeai": {
+		color: "/logos/humeai.png",
+	},
+	"iflowcn": {
+		light: "/logos/iflowcn-alt.png",
+		dark: "/logos/iflowcn.png",
+	},
+	"ifm": {
+		color: "/logos/ifm.png",
+	},
+	"inco": {
+		color: "/logos/inco.png",
+	},
+	"inference-coop": {
+		color: "/logos/inference-coop.png",
+	},
+	"inferx": {
+		light: "/logos/inferx.png",
+		dark: "/logos/inferx-alt.png",
+	},
+	"infomaniak": {
+		color: "/logos/infomaniak.png",
+	},
+	"inworld": {
+		color: "/logos/inworld.png",
+	},
+	"juice": {
+		color: "/logos/juice.png",
+	},
+	"kenari": {
+		color: "/logos/kenari.png",
+	},
+	"krafton": {
+		light: "/logos/krafton.png",
+		dark: "/logos/krafton-alt.png",
+	},
+	"kuae-cloud-coding-plan": {
+		light: "/logos/kuae-cloud-coding-plan.png",
+		dark: "/logos/kuae-cloud-coding-plan-alt.png",
+	},
+	"kugelaudio": {
+		color: "/logos/kugelaudio.png",
+	},
+	"langchain": {
+		color: "/logos/langchain.png",
+	},
+	"lingx": {
+		color: "/logos/lingx.png",
+	},
+	"lithos-ai": {
+		color: "/logos/lithos-ai.png",
+	},
+	"llmtr": {
+		color: "/logos/llmtr.png",
+	},
+	"lucidquery": {
+		color: "/logos/lucidquery.png",
+	},
+	"lynkr": {
+		light: "/logos/lynkr.png",
+		dark: "/logos/lynkr-alt.png",
+	},
+	"machgen": {
+		light: "/logos/machgen.png",
+		dark: "/logos/machgen-alt.png",
+	},
+	"magicpath": {
+		light: "/logos/magicpath.png",
+		dark: "/logos/magicpath-alt.png",
+	},
+	"maya-research": {
+		color: "/logos/maya-research.png",
+	},
+	"moark": {
+		light: "/logos/moark.png",
+		dark: "/logos/moark-alt.png",
+	},
+	"model-oracle-ai": {
+		light: "/logos/model-oracle-ai.png",
+		dark: "/logos/model-oracle-ai-alt.png",
+	},
+	"mosi": {
+		color: "/logos/mosi.png",
+	},
+	"multiverse-computing": {
+		color: "/logos/multiverse-computing.png",
+	},
+	"murfai": {
+		color: "/logos/murfai.png",
+	},
+	"nlpearl": {
+		color: "/logos/nlpearl.png",
+	},
+	"nscale": {
+		color: "/logos/nscale.png",
+	},
+	"nunchux": {
+		light: "/logos/nunchux.png",
+		dark: "/logos/nunchux-alt.png",
+	},
+	"oci": {
+		color: "/logos/oci.png",
+	},
+	"openbmb": {
+		color: "/logos/openbmb.png",
+	},
+	"opper": {
+		light: "/logos/opper.png",
+		dark: "/logos/opper-alt.png",
+	},
+	"ornn": {
+		light: "/logos/ornn.png",
+		dark: "/logos/ornn-alt.png",
+	},
+	"pareto-alpha": {
+		color: "/logos/pareto-alpha.png",
+	},
+	"perceptron": {
+		color: "/logos/perceptron.png",
+	},
+	"privatemode-ai": {
+		light: "/logos/privatemode-ai.png",
+		dark: "/logos/privatemode-ai-alt.png",
+	},
+	"prodia": {
+		light: "/logos/prodia.png",
+		dark: "/logos/prodia-alt.png",
+	},
+	"pruna": {
+		color: "/logos/pruna.png",
+	},
+	"qihang-ai": {
+		light: "/logos/qihang-ai.png",
+		dark: "/logos/qihang-ai-alt.png",
+	},
+	"regolo-ai": {
+		color: "/logos/regolo-ai.png",
+	},
+	"replicate": {
+		color: "/logos/replicate.png",
+	},
+	"rime": {
+		color: "/logos/rime.png",
+	},
+	"routing-run": {
+		color: "/logos/routing-run.png",
+	},
+	"runware": {
+		color: "/logos/runware.png",
+	},
+	"salad-cloud": {
+		color: "/logos/salad-cloud.png",
+	},
+	"sensenova": {
+		color: "/logos/sensenova.png",
+	},
+	"silma": {
+		color: "/logos/silma.png",
+	},
+	"smallestai": {
+		light: "/logos/smallestai.png",
+		dark: "/logos/smallestai-alt.png",
+	},
+	"soniox": {
+		color: "/logos/soniox.png",
+	},
+	"subconscious": {
+		color: "/logos/subconscious.png",
+	},
+	"systalyze": {
+		color: "/logos/systalyze.png",
+	},
+	"telnyx": {
+		color: "/logos/telnyx.png",
+	},
+	"the-grid-ai": {
+		light: "/logos/the-grid-ai.png",
+		dark: "/logos/the-grid-ai-alt.png",
+	},
+	"tokenlab": {
+		light: "/logos/tokenlab.png",
+		dark: "/logos/tokenlab-alt.png",
+	},
+	"trustedrouter": {
+		color: "/logos/trustedrouter.png",
+	},
+	"umans-ai": {
+		light: "/logos/umans-ai.png",
+		dark: "/logos/umans-ai-alt.png",
+	},
+	"unorouter": {
+		light: "/logos/unorouter.png",
+		dark: "/logos/unorouter-alt.png",
+	},
+	"vidu": {
+		color: "/logos/vidu.png",
+	},
+	"vivgrid": {
+		light: "/logos/vivgrid.png",
+		dark: "/logos/vivgrid-alt.png",
+	},
+	"vuilabs": {
+		color: "/logos/vuilabs.png",
+	},
+	"wavespeed": {
+		color: "/logos/wavespeed.png",
+	},
+	"xpersona": {
+		color: "/logos/xpersona.png",
+	},
+	"zeldoc": {
+		color: "/logos/zeldoc.png",
+	},
+	"zyphra": {
+		light: "/logos/zyphra-alt.png",
+		dark: "/logos/zyphra.png",
+	},
+	"switchpoint": {
+		color: "/logos/switchpoint.svg",
+	},
 	nace: {
 		light: "/logos/nace_light.svg",
 		dark: "/logos/nace_dark.svg",
@@ -75,6 +427,18 @@ export const logoManifest = {
 		light: "/logos/zed_light.svg",
 		dark: "/logos/zed_dark.svg",
 	},
+	abacus: {
+		light: "/logos/abacus_light.svg",
+		dark: "/logos/abacus_dark.svg",
+	},
+	"agnes-ai": {
+		light: "/logos/agnes-ai_light.svg",
+		dark: "/logos/agnes-ai_dark.svg",
+	},
+	aimlapi: {
+		light: "/logos/aimlapi_light.svg",
+		dark: "/logos/aimlapi_dark.svg",
+	},
 	aionlabs: {
 		color: "/logos/aionlabs.svg",
 	},
@@ -100,6 +464,16 @@ export const logoManifest = {
 	"amazon-bedrock": {
 		color: "/logos/amazon-bedrock.svg",
 	},
+	ambient: {
+		light: "/logos/ambient_light.svg",
+		dark: "/logos/ambient_dark.svg",
+	},
+	"ant-digital": {
+		color: "/logos/ant-digital.svg",
+	},
+	avian: {
+		color: "/logos/avian.svg",
+	},
 	aws: {
 		light: "/logos/aws_light.svg",
 		dark: "/logos/aws_dark.svg",
@@ -114,6 +488,10 @@ export const logoManifest = {
 	},
 	"arcee-ai": {
 		color: "/logos/arcee-ai.svg",
+	},
+	assemblyai: {
+		light: "/logos/assemblyai_light.svg",
+		dark: "/logos/assemblyai_dark.svg",
 	},
 	akashml: {
 		color: "/logos/akashml.svg",
@@ -134,6 +512,10 @@ export const logoManifest = {
 	baselabs: {
 		// Lossless vector of the official grid icon: https://labs.baseten.co/favicon.ico.
 		color: "/logos/baselabs.svg",
+	},
+	berget: {
+		light: "/logos/berget_light.svg",
+		dark: "/logos/berget_dark.svg",
 	},
 	"black-forest-labs": {
 		light: "/logos/black-forest-labs_light.svg",
@@ -179,6 +561,10 @@ export const logoManifest = {
 		light: "/logos/cline_light.svg",
 		dark: "/logos/cline_dark.svg",
 	},
+	"cloudferro-sherlock": {
+		light: "/logos/cloudferro-sherlock_light.svg",
+		dark: "/logos/cloudferro-sherlock_dark.svg",
+	},
 	cloudflare: {
 		color: "/logos/cloudflare.svg",
 	},
@@ -187,6 +573,9 @@ export const logoManifest = {
 	},
 	codex: {
 		color: "/logos/codex.svg",
+	},
+	crossmodel: {
+		color: "/logos/crossmodel.svg",
 	},
 	crusoe: {
 		light: "/logos/crusoe_light.svg",
@@ -209,8 +598,14 @@ export const logoManifest = {
 		light: "/logos/cursor_light.svg",
 		dark: "/logos/cursor_dark.svg",
 	},
+	decart: {
+		color: "/logos/decart.svg",
+	},
 	deepinfra: {
 		color: "/logos/deepinfra.svg",
+	},
+	dekallm: {
+		color: "/logos/dekallm.svg",
 	},
 	doubleword: {
 		light: "/logos/doubleword_light.svg",
@@ -237,6 +632,74 @@ export const logoManifest = {
 	},
 	essentialai: {
 		color: "/logos/essential-ai.svg",
+	},
+	evroc: {
+		color: "/logos/evroc.svg",
+	},
+	fal: {
+		light: "/logos/fal_light.svg",
+		dark: "/logos/fal_dark.svg",
+	},
+	fastrouter: {
+		color: "/logos/fastrouter.svg",
+	},
+	"fish-audio": {
+		light: "/logos/fish-audio_light.svg",
+		dark: "/logos/fish-audio_dark.svg",
+	},
+	"hpc-ai": {
+		color: "/logos/hpc-ai.svg",
+	},
+	jiekou: {
+		light: "/logos/jiekou_light.svg",
+		dark: "/logos/jiekou_dark.svg",
+	},
+	lilac: {
+		color: "/logos/lilac.svg",
+	},
+	mara: {
+		light: "/logos/mara_light.svg",
+		dark: "/logos/mara_dark.svg",
+	},
+	"merge-gateway": {
+		light: "/logos/merge-gateway_light.svg",
+		dark: "/logos/merge-gateway_dark.svg",
+	},
+	mixlayer: {
+		color: "/logos/mixlayer.svg",
+	},
+	morpheus: {
+		color: "/logos/morpheus.svg",
+	},
+	"nano-gpt": {
+		color: "/logos/nano-gpt.svg",
+	},
+	neuralwatt: {
+		color: "/logos/neuralwatt.svg",
+	},
+	ofox: {
+		light: "/logos/ofox_light.svg",
+		dark: "/logos/ofox_dark.svg",
+	},
+	openinference: {
+		light: "/logos/openinference_light.svg",
+		dark: "/logos/openinference_dark.svg",
+	},
+	orcarouter: {
+		light: "/logos/orcarouter_light.svg",
+		dark: "/logos/orcarouter_dark.svg",
+	},
+	recraft: {
+		light: "/logos/recraft_light.svg",
+		dark: "/logos/recraft_dark.svg",
+	},
+	runway: {
+		light: "/logos/runway_light.svg",
+		dark: "/logos/runway_dark.svg",
+	},
+	stackit: {
+		light: "/logos/stackit_light.svg",
+		dark: "/logos/stackit_dark.svg",
 	},
 	stealth: {
 		light: "/logos/stealth_light.svg",
@@ -312,6 +775,10 @@ export const logoManifest = {
 	inclusionai: {
 		color: "/logos/inclusionai.svg",
 	},
+	"inferact-vllm": {
+		light: "/logos/inferact-vllm_light.svg",
+		dark: "/logos/inferact-vllm_dark.svg",
+	},
 	inflection: {
 		light: "/logos/inflection_light.svg",
 		dark: "/logos/inflection_dark.svg",
@@ -324,9 +791,21 @@ export const logoManifest = {
 		light: "/logos/ionrouter_light.svg",
 		dark: "/logos/ionrouter_dark.svg",
 	},
+	ionstream: {
+		light: "/logos/ionstream_light.svg",
+		dark: "/logos/ionstream_dark.svg",
+	},
 	kilo: {
 		light: "/logos/kilo_light.svg",
 		dark: "/logos/kilo_dark.svg",
+	},
+	krea: {
+		light: "/logos/krea_light.svg",
+		dark: "/logos/krea_dark.svg",
+	},
+	kt: {
+		light: "/logos/kt_light.svg",
+		dark: "/logos/kt_dark.svg",
 	},
 	kwaipilot: {
 		light: "/logos/kwaipilot_light.svg",
@@ -353,12 +832,20 @@ export const logoManifest = {
 		light: "/logos/ltx_light.svg",
 		dark: "/logos/ltx_dark.svg",
 	},
+	makora: {
+		light: "/logos/makora_light.svg",
+		dark: "/logos/makora_dark.svg",
+	},
 	lightricks: {
 		light: "/logos/ltx_light.svg",
 		dark: "/logos/ltx_dark.svg",
 	},
 	mancer: {
 		color: "/logos/mancer.svg",
+	},
+	meganova: {
+		light: "/logos/meganova_light.svg",
+		dark: "/logos/meganova_dark.svg",
 	},
 	meituan: {
 		light: "/logos/meituan_light.svg",
@@ -399,6 +886,10 @@ export const logoManifest = {
 	modal: {
 		color: "/logos/modal.svg",
 	},
+	modelrun: {
+		light: "/logos/modelrun_light.svg",
+		dark: "/logos/modelrun_dark.svg",
+	},
 	moonshotai: {
 		light: "/logos/moonshotai_light.svg",
 		dark: "/logos/moonshotai_dark.svg",
@@ -415,6 +906,9 @@ export const logoManifest = {
 	},
 	"naver-hyperclova": {
 		color: "/logos/naver-hyperclova.svg",
+	},
+	nearai: {
+		color: "/logos/nearai.svg",
 	},
 	"nex-agi": {
 		light: "/logos/nex-agi_light.svg",
@@ -491,6 +985,17 @@ export const logoManifest = {
 		light: "/logos/parasail_light.svg",
 		dark: "/logos/parasail_dark.svg",
 	},
+	"pareto-inference": {
+		color: "/logos/pareto-inference.svg",
+	},
+	"particle-ai": {
+		light: "/logos/particle-ai_light.svg",
+		dark: "/logos/particle-ai_dark.svg",
+	},
+	"pearl-research": {
+		light: "/logos/pearl-research_light.svg",
+		dark: "/logos/pearl-research_dark.svg",
+	},
 	phala: {
 		color: "/logos/phala.svg",
 	},
@@ -523,11 +1028,24 @@ export const logoManifest = {
 		light: "/logos/reflection_light.svg",
 		dark: "/logos/reflection_dark.svg",
 	},
+	reka: {
+		light: "/logos/reka_light.svg",
+		dark: "/logos/reka_dark.svg",
+	},
 	requesty: {
 		color: "/logos/requesty.svg",
 	},
 	"qiniu-ai": {
 		color: "/logos/qiniu.svg",
+	},
+	quiver: {
+		light: "/logos/quiver_light.svg",
+		dark: "/logos/quiver_dark.svg",
+	},
+	recursive: {
+		// Official mark from recursive.com (header SVG; light favicon is #111111, dark is #F9F4F1).
+		light: "/logos/recursive_light.svg",
+		dark: "/logos/recursive_dark.svg",
 	},
 	relace: {
 		light: "/logos/relace_light.svg",
@@ -536,6 +1054,10 @@ export const logoManifest = {
 	respan: {
 		light: "/logos/respan_light.svg",
 		dark: "/logos/respan_dark.svg",
+	},
+	river: {
+		light: "/logos/river_light.svg",
+		dark: "/logos/river_dark.svg",
 	},
 	"sail-research": {
 		light: "/logos/sail-research_light.svg",
@@ -560,6 +1082,10 @@ export const logoManifest = {
 	scaleway: {
 		color: "/logos/scaleway.svg",
 	},
+	scaledown: {
+		// Official star mark from ScaleDown's site: https://scaledown.ai/brand/scaledown_star_blue.svg.
+		color: "/logos/scaledown.svg",
+	},
 	sambanova: {
 		color: "/logos/sambanova.svg",
 	},
@@ -576,6 +1102,10 @@ export const logoManifest = {
 	streamlake: {
 		color: "/logos/streamlake.svg",
 	},
+	subquadratic: {
+		// Official mark from https://subq.ai/site/brand/subquadratic-lockup-color.svg, cropped to the squares.
+		color: "/logos/subquadratic.svg",
+	},
 	submodel: {
 		color: "/logos/submodel.svg",
 	},
@@ -589,6 +1119,9 @@ export const logoManifest = {
 	synthetic: {
 		color: "/logos/synthetic.svg",
 	},
+	tensorix: {
+		color: "/logos/tensorix.svg",
+	},
 	typesafe: {
 		light: "/logos/typesafe_light.svg",
 		dark: "/logos/typesafe_dark.svg",
@@ -598,6 +1131,9 @@ export const logoManifest = {
 	},
 	"tencent-cloud": {
 		color: "/logos/tencent-cloud.svg",
+	},
+	tenstorrent: {
+		color: "/logos/tenstorrent.svg",
 	},
 	together: {
 		color: "/logos/together.svg",
@@ -644,6 +1180,9 @@ export const logoManifest = {
 		light: "/logos/vercel_light.svg",
 		dark: "/logos/vercel_dark.svg",
 	},
+	verda: {
+		color: "/logos/verda.svg",
+	},
 	voyage: {
 		color: "/logos/voyage.svg",
 	},
@@ -663,6 +1202,10 @@ export const logoManifest = {
 		light: "/logos/coreweave_light.svg",
 		dark: "/logos/coreweave_dark.svg",
 	},
+	cosine: {
+		light: "/logos/cosine_light.svg",
+		dark: "/logos/cosine_dark.svg",
+	},
 	"wandb-weave": {
 		color: "/logos/weights-and-biases.svg",
 	},
@@ -681,6 +1224,10 @@ export const logoManifest = {
 	"spacex-ai": {
 		light: "/logos/spacexai_light.svg",
 		dark: "/logos/spacexai_dark.svg",
+	},
+	speechify: {
+		light: "/logos/speechify_light.svg",
+		dark: "/logos/speechify_dark.svg",
 	},
 	xiaomi: {
 		color: "/logos/xiaomi.svg",

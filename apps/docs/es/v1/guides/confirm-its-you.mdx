@@ -1,0 +1,54 @@
+---
+icon: "shield-check"
+title: "Confirma que eres tú"
+description: "Pide un código antes de compras, cambios de claves y otras acciones sensibles."
+---
+
+Elige qué acciones piden antes un código en **Ajustes → Cuenta → MFA**, en **Confirma que eres tú**. Cuando una está activada, Phaseo pide un código de 6 dígitos antes de hacerla y continúa en cuanto lo introduces. Si otra persona entra en tu sesión, no puede hacer estos cambios sin el código.
+
+| Ajuste | Qué pide un código | Predeterminado |
+| --- | --- | --- |
+| Comprar créditos | Las compras que parecen inusuales para tu cuenta, o todas las compras | Compras inusuales (siempre activado) |
+| Claves de API | Crear, rotar o volver a activar una clave de API; cambiar sus límites, su lista de IP permitidas o sus ubicaciones de almacenamiento; crear o ampliar una clave de gestión; aprobar una solicitud de clave de la CLI | Desactivado |
+| Claves de proveedor | Añadir o cambiar una clave de proveedor (BYOK) | Desactivado |
+| Métodos de pago | Añadir o quitar una tarjeta, elegir la tarjeta predeterminada, abrir el portal de facturación de Stripe | Desactivado |
+| Eliminaciones | Eliminar una clave de API, una clave de gestión, una clave de proveedor o un espacio de trabajo | Desactivado |
+| Miembros del espacio de trabajo | Invitar a alguien, aprobar una solicitud para unirse, cambiar un rol, quitar a otra persona | Desactivado |
+
+Cambiar el nombre de una clave o pausarla nunca pide un código: ambas cosas solo la hacen más segura. Salir tú de un espacio de trabajo tampoco lo pide.
+
+## Cómo confirmas
+
+- **Con una app de autenticación** configurada, introduce un código de la app. A las cuentas que tienen una no se les envían códigos por correo.
+- **Una app de autenticación añadida en las últimas 24 horas** todavía no puede confirmar: hasta que tenga un día, Phaseo envía el código por correo. Phaseo también te avisa por correo cada vez que se añade una app de autenticación, para que puedas quitar una que no añadiste tú.
+- **Sin app de autenticación**, Phaseo envía un código por correo. Caduca a los 10 minutos y admite 5 intentos.
+- **Una confirmación dura 10 minutos** en esa sesión del navegador, así que varios cambios seguidos piden el código una sola vez.
+
+## Exígelo a todo el espacio de trabajo
+
+El propietario del espacio de trabajo puede elegir acciones para todos los miembros en la misma sección. Los miembros ven esas acciones activadas y bloqueadas, con **Obligatorio en tu espacio de trabajo**. Solo el propietario puede cambiar lo que eligió el espacio de trabajo.
+
+## Desactiva una protección
+
+Desactivar una protección también pide un código, para que alguien que ya esté en tu sesión no pueda desactivarla primero. Si Phaseo no puede leer tus ajustes, pide un código en lugar de saltarse uno que elegiste.
+
+## Recarga automática
+
+La recarga automática cobra tu tarjeta sin que nadie esté ahí para confirmarlo, así que no es opcional:
+
+- Activarla, o cambiar su importe, su umbral o su tarjeta, requiere el inicio de sesión en dos pasos y un código de tu app de autenticación (un código por correo mientras la app tenga menos de un día).
+- Desactivarla nunca pide un código.
+- `PATCH /v1/notifications/settings` solo puede desactivarla. Activarla desde la API devuelve `403` con `confirmation_required`.
+
+## Compras que parecen inusuales
+
+Cada compra de créditos desde el panel se compara con el historial de tu propia cuenta: el importe frente a compras anteriores, cuántas compras van hoy, una tarjeta, clave o miembro añadidos hace poco, cambios recientes en el inicio de sesión, desde dónde llega la solicitud, el navegador, un periodo largo sin actividad y señales de automatización. Una compra que parece inusual pide un código, y una muy inusual pide un código solo para esa compra.
+
+En dos casos la compra se detiene:
+
+- **En pausa para revisión.** Una compra muy inusual justo después de un cambio de correo o de un restablecimiento de contraseña, en una cuenta sin app de autenticación, queda en pausa. Un código por correo demuestra poco si otra persona tiene el buzón. Escribe a support@phaseo.app para completarla.
+- **Comprobación no disponible.** Si la comprobación no puede hacerse, la compra no se cobra. Vuelve a intentarlo en un momento.
+
+## Lo que un código no cubre
+
+Las claves de gestión y las apps que usan Iniciar sesión con Phaseo actúan sin código, porque la clave o el token ya es la credencial. Guarda las [claves de gestión](../developers/management-api-keys.mdx) en un gestor de secretos y revisa los cambios en el [registro de auditoría del espacio de trabajo](./workspace-audit-log.mdx).

@@ -1316,20 +1316,8 @@ const fetchModelMetadataCached = cache(async (
 
 	const providerModelSelect =
 		"provider_api_model_id:provider_model_id, api_model_id:model_slug, model_id:model_slug, internal_model_id:model_slug, provider_model_slug";
-	const [
-		providerModelsByApiId,
-		providerModelsByCanonicalId,
-		providerModelsByInternalId,
-		providerModelsBySlug,
-	] = await Promise.all([
-		supabase
-			.from("v2_model_provider_routes")
-			.select(providerModelSelect)
-			.in("model_slug", apiLookupIds),
-		supabase
-			.from("v2_model_provider_routes")
-			.select(providerModelSelect)
-			.in("model_slug", apiLookupIds),
+	// api_model_id, model_id and internal_model_id are all model_slug in V2, so one query covers them.
+	const [providerModelsByModelSlug, providerModelsBySlug] = await Promise.all([
 		supabase
 			.from("v2_model_provider_routes")
 			.select(providerModelSelect)
@@ -1339,22 +1327,10 @@ const fetchModelMetadataCached = cache(async (
 			.select(providerModelSelect)
 			.in("provider_model_slug", apiLookupIds),
 	]);
-	if (providerModelsByApiId.error) {
+	if (providerModelsByModelSlug.error) {
 		console.error(
-			"Usage metadata debug: failed loading provider models by api_model_id",
-			providerModelsByApiId.error,
-		);
-	}
-	if (providerModelsByCanonicalId.error) {
-		console.error(
-			"Usage metadata debug: failed loading provider models by model_id",
-			providerModelsByCanonicalId.error,
-		);
-	}
-	if (providerModelsByInternalId.error) {
-		console.error(
-			"Usage metadata debug: failed loading provider models by internal_model_id",
-			providerModelsByInternalId.error,
+			"Usage metadata debug: failed loading provider models by model_slug",
+			providerModelsByModelSlug.error,
 		);
 	}
 	if (providerModelsBySlug.error) {
@@ -1366,9 +1342,7 @@ const fetchModelMetadataCached = cache(async (
 
 	const providerModelsMap = new Map<string, any>();
 	for (const row of [
-		...(providerModelsByApiId.data ?? []),
-		...(providerModelsByCanonicalId.data ?? []),
-		...(providerModelsByInternalId.data ?? []),
+		...(providerModelsByModelSlug.data ?? []),
 		...(providerModelsBySlug.data ?? []),
 	]) {
 		const id =

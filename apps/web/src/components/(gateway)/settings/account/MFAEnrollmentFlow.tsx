@@ -9,6 +9,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Callout } from '@/components/ui/callout'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import {
@@ -21,24 +22,31 @@ import {
     verifyMFAEnrollmentAction,
 } from '@/features/settings/account/actions'
 import { toast } from 'sonner'
-import { useTranslations } from '@/i18n/react'
+import OAuthButtons from '@/components/(gateway)/auth/OAuthButtons'
+import { isPublicLocale } from '@/i18n/routing'
+import { useLocale, useTranslations } from '@/i18n/react'
 import { localizedSettingsError } from '@/i18n/error-messages'
 import { Loader2, QrCode, Key, CheckCircle2, Copy } from 'lucide-react'
 import Image from '@/components/image'
+import { writeClipboardText } from '@/lib/clipboard'
 
 type EnrollmentStep = 'authenticate' | 'qr-code' | 'verify' | 'success'
 
 interface MFAEnrollmentFlowProps {
+    hasPassword: boolean
     open: boolean
     onOpenChange: (open: boolean) => void
     onSuccess?: () => void
 }
 
 export function MFAEnrollmentFlow({
+    hasPassword,
     open,
     onOpenChange,
     onSuccess,
 }: MFAEnrollmentFlowProps) {
+    const locale = useLocale()
+    const [reauthProvider, setReauthProvider] = React.useState<string>()
     const t = useTranslations('SettingsUI')
     const s = (key: string) => t(settingsStringKey(key) as never)
     const [step, setStep] = React.useState<EnrollmentStep>('authenticate')
@@ -61,6 +69,7 @@ export function MFAEnrollmentFlow({
 			setVerificationCode('')
 			setSecretCopied(false)
 			setCurrentPassword('')
+            setReauthProvider(undefined)
 		}, 300)
 		return () => window.clearTimeout(timeout)
     }, [open])
@@ -68,7 +77,11 @@ export function MFAEnrollmentFlow({
     const startEnrollment = React.useCallback(async () => {
         setLoading(true)
         try {
-            const result = await enrollMFAAction({ data: currentPassword || undefined })
+            const result = await enrollMFAAction({ data: hasPassword ? currentPassword : undefined })
+            if ('reauthProvider' in result) {
+                setReauthProvider(result.reauthProvider)
+                return
+            }
             setQrCode(result.qrCode)
             setSecret(result.secret)
             setFactorId(result.factorId)
@@ -78,12 +91,12 @@ export function MFAEnrollmentFlow({
         } finally {
             setLoading(false)
         }
-    }, [currentPassword])
+    }, [currentPassword, hasPassword, t])
 
     const copySecret = async () => {
         if (!secret) return
         try {
-            await navigator.clipboard.writeText(secret)
+            if (!(await writeClipboardText(secret))) throw new Error('Clipboard write failed')
             setSecretCopied(true)
             toast.success(s('Secret copied to clipboard'))
             setTimeout(() => setSecretCopied(false), 2000)
@@ -100,9 +113,15 @@ export function MFAEnrollmentFlow({
 
         setLoading(true)
         try {
-            await verifyMFAEnrollmentAction(
-                { data: { factorId, code: verificationCode, currentPassword: currentPassword || undefined } }
+            const result = await verifyMFAEnrollmentAction(
+                { data: { factorId, code: verificationCode, currentPassword: hasPassword ? currentPassword : undefined } }
             )
+            if ('reauthProvider' in result) {
+                setReauthProvider(result.reauthProvider)
+                setStep('authenticate')
+                setVerificationCode('')
+                return
+            }
             setStep('success')
         } catch (error: unknown) {
             toast.error(localizedSettingsError(error, t, 'Invalid code. Please try again.'))
@@ -124,23 +143,30 @@ export function MFAEnrollmentFlow({
 					<>
 						<DialogHeader>
 							<DialogTitle>{s('Confirm your identity')}</DialogTitle>
-							<DialogDescription>
-								{s("phraseEnterYourCurrentPasswordOrContinueAfterARecentProviderSignIn")}
-							</DialogDescription>
-						</DialogHeader>
-						<div className="space-y-4">
-							<div className="space-y-2">
-								<Label htmlFor="mfa-current-password">{s('Current password')}</Label>
-								<Input id="mfa-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
-							</div>
-							<div className="flex justify-end gap-2">
-								<Button variant="outline" onClick={() => onOpenChange(false)}>{s('Cancel')}</Button>
-								<Button onClick={() => void startEnrollment()} disabled={loading}>
-									{loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-									{s('Continue')}
-								</Button>
-							</div>
-						</div>
+                        <DialogDescription>
+                            {hasPassword ? s("Enter your current password") : reauthProvider
+                                ? s("phraseYourLastSignInIsTooOldForThisSecurityChangeSignInAgainThenReturnHereToContinue")
+                                : s("phraseContinueUsingYourRecentSocialSSOOrPasskeySignIn")}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {hasPassword && (
+                        <div className="space-y-2">
+                            <Label htmlFor="mfa-current-password">{s("Current password")}</Label>
+                            <Input id="mfa-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+                        </div>
+                    )}
+                    {(reauthProvider === "google" || reauthProvider === "github" || reauthProvider === "gitlab") && (
+                        <OAuthButtons onlyProvider={reauthProvider} locale={isPublicLocale(locale) ? locale : undefined} returnUrl="/settings/account/mfa" />
+                    )}
+                    <div className="flex justify-end gap-2">
+                        <Button variant="outline" onClick={() => onOpenChange(false)}>{s("Cancel")}</Button>
+                        {!reauthProvider && (
+                            <Button onClick={() => void startEnrollment()} disabled={loading || (hasPassword && !currentPassword)}>
+                                {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                {s("Continue")}
+                            </Button>
+                        )}
+                    </div>
 					</>
 				)}
                 {/* QR Code Step */}
@@ -298,11 +324,9 @@ export function MFAEnrollmentFlow({
                         </DialogHeader>
 
                         <div className="space-y-4 py-4">
-                            <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900/50 dark:bg-green-900/10">
-                                <p className="text-sm text-green-900 dark:text-green-200">
+                            <Callout tone="success" role="status">
 									{s("phraseYouAposLlNeedYourAuthenticatorAppToSignInFromNowOnKeepASecureBackupOfTheAuthenticatorConfigurationBeforeChangingDevices")}
-                                </p>
-                            </div>
+                            </Callout>
 
                             <div className="flex justify-end">
                                 <Button onClick={handleComplete}>

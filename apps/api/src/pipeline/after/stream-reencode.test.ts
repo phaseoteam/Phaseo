@@ -79,6 +79,14 @@ const responsesSource: Source[] = [
 ];
 
 describe("createStreamReencoder", () => {
+	it("preserves a persistent reasoning deadline in a Responses terminal event", () => {
+		const out = reencode("openai.responses", [
+			{ event: "response.created", data: { type: "response.created", response: { id: "r", status: "in_progress" } } },
+			{ event: "response.incomplete", data: { type: "response.incomplete", response: { id: "r", status: "incomplete", incomplete_details: { reason: "reasoning_deadline_exceeded" }, output: [], usage: { input_tokens: 1, output_tokens: 1 } } } },
+		]);
+		expect(out.at(-1)?.eventName).toBe("response.incomplete");
+		expect(out.at(-1)?.frame.response.incomplete_details).toEqual({ reason: "reasoning_deadline_exceeded" });
+	});
 	it("gives Messages clients blocks, one message_delta with usage, and message_stop last", () => {
 		const out = reencode("anthropic.messages", responsesSource);
 		expect(out.map((frame) => frame.frame.type)).toEqual([

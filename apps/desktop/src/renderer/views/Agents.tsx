@@ -2,7 +2,7 @@ import { formatTime } from "@phaseo/app-kit/format";
 import { ArgumentFields } from "../components/ArgumentFields";
 import { useEffect, useRef, useState } from "react";
 import type { AgentStatus, HarnessInstallation } from "../../shared/workspace";
-import { emptyOverview, type WorkspaceOverview } from "../../shared/workspaceOverview";
+import { useSettingsOverview } from "../settings/useSettingsOverview";
 import { providerHealthMs } from "../lib/providerHealth";
 import { useWorkspacePreferences } from "../lib/workspacePreferences";
 import { usePreferences } from "../settings/GeneralSettings";
@@ -13,14 +13,14 @@ import { cn } from "../lib/utils";
 import { HarnessLogo } from "../components/HarnessLogo";
 import { SettingsButton, SettingsField, SettingsNote, SettingsPageLayout, SettingsRow, SettingsSection, settingsInput } from "../settings/SettingsLayout";
 
-const harnessNames: Partial<Record<HarnessInstallation["harness"], string>> = { codex: "Codex", claude: "Claude Code", opencode: "OpenCode", pi: "Pi", cursor: "Cursor", grok: "Grok" };
+const harnessNames: Partial<Record<HarnessInstallation["harness"], string>> = { codex: "Codex", claude: "Claude Code", opencode: "OpenCode", pi: "Pi", cursor: "Grok Build", antigravity: "Antigravity" };
 
 export function Agents() {
 	const api = window.phaseoDesktop?.workspace;
-	const [workspace, setWorkspace] = useState<WorkspaceOverview>(emptyOverview);
 	const [installed, setInstalled] = useState<HarnessInstallation[]>([]);
 	const [name, setName] = useState(""); const [executable, setExecutable] = useState(""); const [argumentsValue, setArgumentsValue] = useState<string[]>([]);
 	const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+	const { overview: workspace, setOverview: setWorkspace } = useSettingsOverview(setError);
 	const [editing, setEditing] = useState<string>(); const [showArchived, setShowArchived] = useState(false); const [checking, setChecking] = useState<string>();
 	const [statuses, setStatuses] = useState<Record<string, AgentStatus>>({}); const [refreshing, setRefreshing] = useState(true);
 	const [installationError, setInstallationError] = useState(""); const [installationRequest, setInstallationRequest] = useState(0);
@@ -47,12 +47,6 @@ export function Agents() {
 	}, [api, updating]);
 	const savePending = useRef(false); const form = useRef<HTMLFormElement>(null);
 	useEffect(() => { if (editing) { form.current?.closest(".connection-editor")?.scrollIntoView({ block: "nearest" }); form.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }); } }, [editing]);
-	useEffect(() => {
-		if (!api) return;
-		let active = true;
-		void api.overview().then(value => { if (active) setWorkspace(value); }, reason => { if (active) setError(String(reason)); });
-		const unsubscribe = api.onOverviewChange(setWorkspace); return () => { active = false; unsubscribe(); };
-	}, [api]);
 	useEffect(() => {
 		if (!api) { installationPending.current = false; setRefreshing(false); setInstallationError("Open the desktop application to check native harnesses."); return; }
 		let active = true; installationPending.current = true; setRefreshing(true); setInstallationError("");
@@ -103,7 +97,7 @@ export function Agents() {
 				{updateFeedback && <SettingsNote className="harness-feedback" tone={updateFeedback.error ? "error" : "muted"} role={updateFeedback.error ? "alert" : "status"}>{updateFeedback.text}</SettingsNote>}
 				{installed.length > 0 && <ul className="harness-list flex flex-col divide-y divide-border">{installed.map(value => <li key={value.harness}>
 					<SettingsRow icon={<HarnessLogo harness={value.harness} />}
-						title={<span className="flex items-center gap-2"><strong className="font-semibold">{harnessNames[value.harness] ?? value.harness}</strong><span className={cn("rounded-full px-1.5 text-[10.5px] font-semibold", value.installed ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{value.installed ? "Installed" : "Unavailable"}</span></span>}
+						title={<span className="flex items-center gap-2"><strong className="font-semibold">{harnessNames[value.harness] ?? value.harness}</strong><span className={cn("rounded-[4px] px-1.5 text-[10.5px] font-semibold", value.installed ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{value.installed ? "Installed" : "Unavailable"}</span></span>}
 						description={value.version ? `${value.version}${value.maintenance && value.maintenance.method !== "manual" ? ` · ${value.maintenance.method === "npm" ? "npm" : "Native installer"}` : ""}${value.latestVersion ? ` · ${value.latestVersion} available` : ""}` : value.installed ? "Version unknown" : "Not found on this computer"}
 						control={value.maintenance?.canUpdate ? <SettingsButton disabled={refreshing || Boolean(updating)} onClick={() => { if (value.harness === "codex" || value.harness === "claude" || value.harness === "pi") void updateHarness(value.harness); }}>{updating === value.harness ? "Updating…" : "Update"}</SettingsButton>
 							: value.maintenance ? <span className="text-xs text-muted-foreground">Update with your installer</span> : undefined}>

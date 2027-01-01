@@ -68,7 +68,7 @@ export function buildItems(args: { messages: readonly ChatMessage[]; summaries: 
       // Finished chunks of a streaming answer are fixed; the last row reads the live text itself.
       const live = args.live(answer.id);
       const edges = [0, ...(live?.boundaries ?? [])];
-      texts = [...edges.slice(1).map((end, index) => live!.content.slice(edges[index], end).replace(/\s+$/, "")), null];
+      texts = [...edges.slice(1).map((end, index) => live!.content.slice(edges[index], end).trimEnd()), null];
     } else {
       texts = chunksOf(answer);
     }
@@ -92,7 +92,8 @@ function same(a: ConversationItem, b: ConversationItem) {
 /** Keeps the previous object for every row that didn't change, so memoised rows skip rendering. */
 export function reconcileItems(previous: readonly ConversationItem[], next: ConversationItem[]) {
   if (!previous.length) return next;
-  const byKey = new Map(previous.map((item) => [item.key, item]));
+  const byKey = new Map<string, ConversationItem>();
+  for (const item of previous) byKey.set(item.key, item);
   let changed = previous.length !== next.length;
   const items = next.map((item, index) => {
     const before = byKey.get(item.key);

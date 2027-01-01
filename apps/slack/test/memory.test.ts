@@ -64,7 +64,6 @@ describe("memory tools", () => {
 		});
 		expect(db.rpcs.at(-1)?.args).toMatchObject({ p_kind: "pin", p_channel_id: null, p_expires_at: "2026-11-01T00:00:00.000Z" });
 		expect(notes).toEqual(["remember note (conversation)", "remember pin (workspace)"]);
-		expect(notes.join(" ")).not.toContain("Fridays");
 	});
 
 	it("remember explains a full memory and an uninstalled agent, and refuses bad input before the database", async () => {

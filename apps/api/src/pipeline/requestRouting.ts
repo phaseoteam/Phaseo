@@ -443,6 +443,8 @@ export type EffectiveRoutingHints = {
 	requiredExecutionRegion: string | null;
 	requiredDataRegion: string | null;
 	requireZeroDataRetention: boolean | null;
+	/** Only providers that run requests in a hardware-attested trusted execution environment. */
+	requireTrustedExecution: boolean | null;
 	dataCollection: "allow" | "deny" | null;
 	zdr: boolean | null;
 	enforceDistillableText: boolean | null;
@@ -522,6 +524,16 @@ export function getEffectiveRoutingHints(body: any): EffectiveRoutingHints {
 				provider.requiredDataRegion,
 			) ?? null,
 		requireZeroDataRetention,
+		requireTrustedExecution: normalizeBoolean(
+			firstDefined(
+				routing.require_trusted_execution,
+				routing.requireTrustedExecution,
+				routing.tee,
+				provider.require_trusted_execution,
+				provider.requireTrustedExecution,
+				provider.tee,
+			),
+		),
 		dataCollection:
 			firstDefined(
 				routing.data_collection,
@@ -570,8 +582,8 @@ export function getEffectiveRoutingHints(body: any): EffectiveRoutingHints {
 /**
  * A request's limits on where its content may go, as `provider` fields for
  * another gateway request that sends the same content (the auto-router's
- * classifier, request classifiers): zero data retention, required regions, and
- * the providers it allows or excludes. Null when it sets none.
+ * classifier, request classifiers): zero data retention, trusted execution,
+ * required regions, and the providers it allows or excludes. Null when it sets none.
  */
 export function requestDataLimits(body: any): PlainObject | null {
 	const hints = getEffectiveRoutingHints(body);
@@ -580,6 +592,7 @@ export function requestDataLimits(body: any): PlainObject | null {
 	const ignore = providerList(hints.merged.ignore);
 	const limits: PlainObject = {
 		...(hints.requireZeroDataRetention === true ? { require_zero_data_retention: true } : {}),
+		...(hints.requireTrustedExecution === true ? { require_trusted_execution: true } : {}),
 		...(hints.requiredExecutionRegion ? { required_execution_region: hints.requiredExecutionRegion } : {}),
 		...(hints.requiredDataRegion ? { required_data_region: hints.requiredDataRegion } : {}),
 		...(only ? { only } : {}),

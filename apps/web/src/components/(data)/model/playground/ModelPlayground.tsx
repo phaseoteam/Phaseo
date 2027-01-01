@@ -1,3 +1,5 @@
+import { httpExamples } from "../httpExamples";
+import { formatUsdCost } from "@phaseo/app-kit/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/link";
 import { useTranslations } from "@/i18n/react";
@@ -15,7 +17,7 @@ import {
 	Music2,
 	RotateCcw,
 	ShieldAlert,
-	Sparkles,
+	Play,
 	TerminalSquare,
 	Trash2,
 } from "lucide-react";
@@ -233,10 +235,7 @@ function extractThroughputTokensPerSecond(
 }
 
 function formatCost(totalCostUsd: string | null): string {
-	if (!totalCostUsd) return "$0.000000";
-	const asNumber = Number.parseFloat(totalCostUsd);
-	if (!Number.isFinite(asNumber)) return "$0.000000";
-	return `$${asNumber.toFixed(6)}`;
+	return formatUsdCost(totalCostUsd ?? 0) ?? "$0";
 }
 
 function parseSseFrame(frame: string): SseFrame {
@@ -908,176 +907,7 @@ response = requests.post(
 
 print(response.json())`,
 		},
-		{
-			id: "rust-reqwest",
-			label: "Rust",
-			category: "HTTP",
-			lang: "rust",
-			installCommand: "cargo add reqwest tokio",
-			code: `#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let payload = r#"
-${payloadJson}
-"#;
-
-    let api_key = std::env::var("PHASEO_API_KEY")?;
-    let client = reqwest::Client::new();
-
-    let response = client
-        .post("${endpointUrl}")
-        .header("Authorization", format!("Bearer {api_key}"))
-        .header("Content-Type", "application/json")
-        .body(payload)
-        .send()
-        .await?
-        .text()
-        .await?;
-
-    println!("{}", response);
-    Ok(())
-}`,
-		},
-		{
-			id: "go-net-http",
-			label: "Go",
-			category: "HTTP",
-			lang: "go",
-			code: `package main
-
-import (
-    "bytes"
-    "fmt"
-    "io"
-    "net/http"
-    "os"
-)
-
-func main() {
-    payload := []byte(\`${payloadJson}\`)
-
-    req, err := http.NewRequest("POST", "${endpointUrl}", bytes.NewBuffer(payload))
-    if err != nil {
-        panic(err)
-    }
-
-    req.Header.Set("Authorization", "Bearer "+os.Getenv("PHASEO_API_KEY"))
-    req.Header.Set("Content-Type", "application/json")
-
-    resp, err := (&http.Client{}).Do(req)
-    if err != nil {
-        panic(err)
-    }
-    defer resp.Body.Close()
-
-    body, _ := io.ReadAll(resp.Body)
-    fmt.Println(string(body))
-}`,
-		},
-		{
-			id: "csharp-http-client",
-			label: "C#",
-			category: "HTTP",
-			lang: "csharp",
-			code: `using System.Net.Http.Headers;
-using System.Text;
-
-var apiKey = Environment.GetEnvironmentVariable("PHASEO_API_KEY");
-
-using var http = new HttpClient();
-using var request = new HttpRequestMessage(HttpMethod.Post, "${endpointUrl}");
-request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-request.Content = new StringContent("""
-${payloadJson}
-""", Encoding.UTF8, "application/json");
-
-var response = await http.SendAsync(request);
-var body = await response.Content.ReadAsStringAsync();
-
-Console.WriteLine(body);`,
-		},
-		{
-			id: "java-http-client",
-			label: "Java",
-			category: "HTTP",
-			lang: "java",
-			code: `import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-
-public class Main {
-    public static void main(String[] args) throws Exception {
-        String apiKey = System.getenv("PHASEO_API_KEY");
-        String payload = """
-${payloadJson}
-""";
-
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create("${endpointUrl}"))
-            .header("Authorization", "Bearer " + apiKey)
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(payload))
-            .build();
-
-        HttpClient client = HttpClient.newHttpClient();
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-
-        System.out.println(response.body());
-    }
-}`,
-		},
-		{
-			id: "php-curl",
-			label: "PHP",
-			category: "HTTP",
-			lang: "php",
-			code: `<?php
-$apiKey = getenv("PHASEO_API_KEY");
-$payload = <<<'JSON'
-${payloadJson}
-JSON;
-
-$ch = curl_init("${endpointUrl}");
-curl_setopt_array($ch, [
-    CURLOPT_POST => true,
-    CURLOPT_HTTPHEADER => [
-        "Authorization: Bearer {$apiKey}",
-        "Content-Type: application/json",
-    ],
-    CURLOPT_POSTFIELDS => $payload,
-    CURLOPT_RETURNTRANSFER => true,
-]);
-
-$response = curl_exec($ch);
-if ($response === false) {
-    throw new RuntimeException(curl_error($ch));
-}
-curl_close($ch);
-
-echo $response . PHP_EOL;`,
-		},
-		{
-			id: "ruby-net-http",
-			label: "Ruby",
-			category: "HTTP",
-			lang: "ruby",
-			code: `require "net/http"
-require "uri"
-
-uri = URI("${endpointUrl}")
-request = Net::HTTP::Post.new(uri)
-request["Authorization"] = "Bearer #{ENV["PHASEO_API_KEY"]}"
-request["Content-Type"] = "application/json"
-request.body = <<~JSON
-${payloadJson}
-JSON
-
-response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == "https") do |http|
-  http.request(request)
-end
-
-puts response.body`,
-		},
+		...httpExamples.map(({ code, ...info }) => ({ ...info, code: code(endpointUrl, payloadJson) })),
 		{
 			id: "openai-node",
 			label: "TypeScript",
@@ -2695,7 +2525,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{audioIsGenerating ? t("actions.generating") : audioGenerateLabel}
 						</Button>
 						{audioError ? (
@@ -2708,6 +2538,8 @@ export default function ModelPlayground({
 					<div className="min-h-[440px] border-black/15 md:border-l md:pl-6 dark:border-white/20">
 						{audioResponseUrl ? (
 							<div className="space-y-4">
+								{/* Model-generated audio has no caption track to offer. This is a known gap, listed in ACCESSIBILITY.md. */}
+								{/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
 								<audio
 									controls
 									src={audioResponseUrl}
@@ -2750,7 +2582,7 @@ export default function ModelPlayground({
 							disabled={!hasImagePrompt || imageIsGenerating || !resolvedImageModelId}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{imageIsGenerating
 								? t("actions.generating")
 								: t("actions.generateImage")}
@@ -2820,7 +2652,7 @@ export default function ModelPlayground({
 							disabled={!hasVideoPrompt || videoIsGenerating || !resolvedVideoModelId}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{videoIsGenerating
 								? t("actions.generating")
 								: t("actions.generateVideo")}
@@ -2832,6 +2664,8 @@ export default function ModelPlayground({
 							<div className="space-y-4">
 								{safeVideoResponseUrls.map((url, index) => (
 									<div key={`${url}-${index}`} className="space-y-2">
+										{/* Model-generated video has no caption track to offer. This is a known gap, listed in ACCESSIBILITY.md. */}
+										{/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
 										<video
 											controls
 											src={url}
@@ -2896,7 +2730,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{embeddingsIsGenerating
 								? t("actions.generating")
 								: t("actions.generateEmbeddings")}
@@ -2970,7 +2804,7 @@ export default function ModelPlayground({
 							}
 							className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 						>
-							<Sparkles className="h-4 w-4" />
+							<Play className="h-4 w-4" />
 							{moderationIsGenerating
 								? t("actions.generating")
 								: t("actions.runModeration")}
@@ -3132,7 +2966,7 @@ export default function ModelPlayground({
 									disabled={!hasPrompt || isGenerating || !resolvedTextModelId}
 									className="h-11 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-500 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
 								>
-									<Sparkles className="h-4 w-4" />
+									<Play className="h-4 w-4" />
 										{isGenerating
 											? t("actions.generating")
 											: t("actions.generate")}

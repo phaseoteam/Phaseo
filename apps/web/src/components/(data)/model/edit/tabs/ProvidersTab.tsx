@@ -2,7 +2,7 @@ import { useLocale, useTranslations } from "@/i18n/react"
 import { isParamEnabled, setParamEnabled, type StoredCapabilityParams } from "@/lib/models/capabilityParamsEdit"
 import { CapabilityParamsField } from "./CapabilityParamsField"
 import { Link } from "@/i18n/navigation"
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Plus, ArrowRight } from "lucide-react"
 import { Logo } from "@/components/Logo"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DatePickerInput } from "@/components/ui/date-picker-input"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { FieldRow } from "./FieldRow"
 import {
   Select,
   SelectContent,
@@ -192,27 +193,7 @@ function defaultCapability(providerRowId: string, providerId: string, apiModelId
   }
 }
 
-function FieldRow({
-  label,
-  description,
-  children,
-}: {
-  label: string
-  description?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] md:items-start">
-      <div className="space-y-0.5">
-        <Label className="text-sm font-medium">{label}</Label>
-        {description ? (
-          <p className="text-xs text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      <div>{children}</div>
-    </div>
-  )
-}
+const PROVIDER_FIELD_ROW_CLASS = "grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)] md:items-start"
 
 export default function ProvidersTab({
   modelId,
@@ -509,14 +490,14 @@ export default function ProvidersTab({
               <Tabs defaultValue="route">
                 <TabsList className="mb-4 w-full"><TabsTrigger value="route">{tControls("route")}</TabsTrigger><TabsTrigger value="capabilities">{tEditor("capabilities")}</TabsTrigger><TabsTrigger value="policy">{tControls("dataPolicy")}</TabsTrigger></TabsList>
                 <TabsContent value="route" className="space-y-5">
-              <FieldRow
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS}
                 label={tControls("publicModel")}
                 description={tControls("chooseModel")}
               >
                 <SearchableSelect label={tControls("publicModel")} value={providerModel.api_model_id} options={selectableModelIds.map((value) => ({ value, label: modelNames[value] || value.split("/").pop() || tEditor("none"), icon: <Logo id={value.split("/")[0]} alt="" width={20} height={20} className="size-5 shrink-0 object-contain" /> }))} onValueChange={(value) => updateProviderModel(providerModel.id, "api_model_id", value)} />
               </FieldRow>
 
-              <FieldRow label={tEditor("providerModelId")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("providerModelId")}>
                 <Input
                   value={providerModel.provider_model_slug ?? ""}
                   onChange={(event) =>
@@ -530,11 +511,11 @@ export default function ProvidersTab({
                 />
               </FieldRow>
 
-              <FieldRow label={tEditor("internalModelId")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("internalModelId")}>
                 <Input value={modelId} readOnly disabled />
               </FieldRow>
 
-              <FieldRow label={tEditor("gatewayActive")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("gatewayActive")}>
                 <label className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
                   <Checkbox
                     checked={providerModel.is_active_gateway}
@@ -550,11 +531,11 @@ export default function ProvidersTab({
                 </label>
               </FieldRow>
 
-              <FieldRow label={tEditor("quantizationScheme")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("quantizationScheme")}>
                 <SearchableSelect label={tEditor("quantizationScheme")} value={providerModel.quantization_scheme || "__unknown__"} options={[{ value: "__unknown__", label: tEditor("notSpecified") }, ...Array.from(new Set([...QUANTIZATION_OPTIONS, ...(providerModel.quantization_scheme ? [providerModel.quantization_scheme] : [])])).map((value) => ({ value, label: value.toUpperCase() }))]} onValueChange={(value) => updateProviderModel(providerModel.id, "quantization_scheme", value === "__unknown__" ? null : value)} />
               </FieldRow>
 
-              <FieldRow label={tEditor("contextOutputLimits")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("contextOutputLimits")}>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <Input
                     type="number"
@@ -583,7 +564,7 @@ export default function ProvidersTab({
                 </div>
               </FieldRow>
 
-              <FieldRow label={tEditor("effectiveWindow")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("effectiveWindow")}>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <DatePickerInput
                     value={formatDateForPicker(providerModel.effective_from)}
@@ -610,7 +591,7 @@ export default function ProvidersTab({
                 </div>
               </FieldRow>
 
-              <FieldRow label={tModel("inputModalities")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tModel("inputModalities")}>
                 <div className="flex flex-wrap gap-2">
                   {MODALITY_OPTIONS.map((modality) => {
                     const enabled = parseTypes(providerModel.input_modalities).includes(modality)
@@ -640,7 +621,7 @@ export default function ProvidersTab({
                 </div>
               </FieldRow>
 
-              <FieldRow label={tModel("outputModalities")}>
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tModel("outputModalities")}>
                 <div className="flex flex-wrap gap-2">
                   {MODALITY_OPTIONS.map((modality) => {
                     const enabled = parseTypes(providerModel.output_modalities).includes(modality)
@@ -672,7 +653,7 @@ export default function ProvidersTab({
 
                 </TabsContent>
                 <TabsContent value="policy" className="space-y-5">
-              <FieldRow
+              <FieldRow className={PROVIDER_FIELD_ROW_CLASS}
                 label={tEditor("promptTrainingOverride")}
                 description={tEditor("promptTrainingOverrideDescription")}
               >
@@ -750,12 +731,12 @@ export default function ProvidersTab({
                         </Button>
                       </div>
 
-                      <FieldRow label={tEditor("capability")}>
+                      <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tEditor("capability")}>
                         <SearchableSelect label={tEditor("capability")} disabled={isCapabilityEnded(capability.effective_to)} value={capability.capability_id} options={capabilityOptions.map((value) => ({ value, label: value, disabled: usedByOther.has(value.trim().toLowerCase()) }))} onValueChange={(value) => updateCapability(capability.id, (row) => ({ ...row, capability_id: value }))} />
                       </FieldRow>
 
-                      <FieldRow label={tControls("supportDates")}><div className="grid gap-2 sm:grid-cols-2"><DatePickerInput value={formatDateForPicker(capability.effective_from)} onChange={(value) => updateCapability(capability.id, (row) => ({ ...row, effective_from: value || null }))} placeholder={tEditor("effectiveFrom")} /><DatePickerInput value={formatDateForPicker(capability.effective_to)} onChange={(value) => updateCapability(capability.id, (row) => ({ ...row, effective_to: value || null }))} placeholder={tEditor("ends")} /></div></FieldRow>
-                      <FieldRow label={tModel("status")}>
+                      <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tControls("supportDates")}><div className="grid gap-2 sm:grid-cols-2"><DatePickerInput value={formatDateForPicker(capability.effective_from)} onChange={(value) => updateCapability(capability.id, (row) => ({ ...row, effective_from: value || null }))} placeholder={tEditor("effectiveFrom")} /><DatePickerInput value={formatDateForPicker(capability.effective_to)} onChange={(value) => updateCapability(capability.id, (row) => ({ ...row, effective_to: value || null }))} placeholder={tEditor("ends")} /></div></FieldRow>
+                      <FieldRow className={PROVIDER_FIELD_ROW_CLASS} label={tModel("status")}>
                         <Select
                           value={capability.status}
                           onValueChange={(value) =>
@@ -780,7 +761,7 @@ export default function ProvidersTab({
                         </Select>
                       </FieldRow>
 
-                      <FieldRow
+                      <FieldRow className={PROVIDER_FIELD_ROW_CLASS}
                         label={tEditor("supportedParams")}
                         description={tEditor("supportedParamsDescription")}
                       >
@@ -811,7 +792,7 @@ export default function ProvidersTab({
                         </div>
                       </FieldRow>
 
-                      <FieldRow
+                      <FieldRow className={PROVIDER_FIELD_ROW_CLASS}
                         label={tEditor("parameterSpecs")}
                         description={tEditor("parameterSpecsDescription")}
                       >

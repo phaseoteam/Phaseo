@@ -12,6 +12,7 @@ import { loadProviderPricing, calculatePricing } from "./pricing";
 import { enrichSuccessPayload, extractFinishReason, formatClientPayload } from "./payload";
 import { handleStreamResponse, handlePassthroughFallback } from "./stream";
 import { handleSpeechStreamResponse } from "./speech-stream";
+import { backgroundResponseStatus, handleBackgroundResponseSubmit } from "./background-response";
 import { alertUnexpectedZeroCostMedia } from "./media-zero-cost";
 import { handleSuccessAudit, handleFailureAudit } from "./audit";
 import { makeHeaders, createResponse } from "./http";
@@ -203,13 +204,11 @@ function dispatchNonStreamSuccessSideEffects(args: {
     dispatchBackground((async () => {
         try {
             try {
-                const responseCache = getResponseCache();
                 const cacheState = ctx.responseCache;
+                const responseCache = cacheState?.enabled && cacheState.status === "miss" ? getResponseCache() : null;
                 if (
                     responseCache &&
-                    cacheState?.enabled &&
-                    cacheState.status === "miss" &&
-                    cacheState.key &&
+                    cacheState?.key &&
                     cacheState.fingerprint &&
                     typeof cacheState.ttlSeconds === "number" &&
                     cacheState.ttlSeconds > 0
@@ -249,7 +248,7 @@ function dispatchNonStreamSuccessSideEffects(args: {
             }
 
             try {
-                await maybeWriteStickyRoutingFromUsage({
+                if (cacheAwareRoutingEnabled !== false) await maybeWriteStickyRoutingFromUsage({
                     workspaceId: ctx.workspaceId,
                     endpoint: ctx.endpoint,
                     model: getBaseModel(ctx.model),
@@ -418,6 +417,18 @@ export async function finalizeRequest(args: {
     const statusGuard = await guardUpstreamStatus(ctx, result, args.timingHeader);
     if (!statusGuard.ok) return (statusGuard as { ok: false; response: Response }).response;
 
+    // A 3D submission has a hold. Only terminal reconciliation captures it.
+    if (ctx.endpoint === "3d.generate" && result.normalized) {
+        ctx.meta.completedAtMs = Date.now();
+        await recordManagedProviderTokensOnce({
+            ctx, providerId: result.provider, keySource: result.keySource,
+            usage: {}, reservation: result.providerRateLimitReservation,
+        }).catch(() => console.warn("3d_provider_tokens_failed", { requestId: ctx.requestId }));
+        await handleSuccessAudit(ctx, result, false, { job_status: "queued" }, 0, 0, "USD", null,
+            202, result.bill.upstream_id, result.normalized);
+        return createResponse(result.normalized, 202, makeHeaders(args.timingHeader));
+    }
+
     // 2) Handle streaming response
     if (ctx.stream) {
         ctx.gatewayTimingTrace?.mark("stream_pricing_start");
@@ -437,7 +448,14 @@ export async function finalizeRequest(args: {
         return await handleStreamResponse(ctx, result, card, args.timingHeader);
     }
 
-    // 3) Handle non-streaming response
+    // 3) A background Responses submission is a queued handle, not an answer: hold credit,
+    // record it for GET /v1/responses/{id}, and return it unpriced and uncached.
+    const asyncStatus = backgroundResponseStatus(ctx, result);
+    if (asyncStatus) {
+        return await handleBackgroundResponseSubmit(ctx, result, asyncStatus, args.timingHeader);
+    }
+
+    // 3b) Handle non-streaming response
     if (result.normalized && !ctx.stream) {
         return await handleNonStreamResponse(ctx, result, args.timingHeader);
     }
@@ -744,7 +762,11 @@ async function handleNonStreamResponse(
         headers.set("X-Phaseo-Response-Cache", "miss");
     }
     const responseStatus = result.upstream.status;
-    return ctx.timer.span("after_create_response", () => createResponse(responseBody, responseStatus, headers));
+    const response = await ctx.timer.span("after_create_response", () => createResponse(responseBody, responseStatus, headers));
+    if (typeof ctx.meta.startedAtMs === "number") {
+        ctx.meta.responseEncodedMs = Math.max(0, Date.now() - ctx.meta.startedAtMs);
+    }
+    return response;
     } catch (error) {
         await handleFailureAudit(ctx, result, 500, "gateway", "nonstream_finalization_failed",
             "Accounting finalization failed.", {

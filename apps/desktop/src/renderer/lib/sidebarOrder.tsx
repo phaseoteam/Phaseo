@@ -5,6 +5,11 @@ import { isMac } from "./shortcuts";
 let order: string[] = [];
 export function publishSidebarOrder(ids: string[]) { order = ids; }
 export const sidebarOrder = () => order;
+/** The chat below `id` in the sidebar, or undefined after the last one (or when the sidebar doesn't show it): a new chat. */
+export function nextInSidebar(ids: readonly string[], id: string) {
+	const index = ids.indexOf(id);
+	return index < 0 ? undefined : ids[index + 1];
+}
 
 /** Jump numbers show on the first nine rows once Ctrl (⌘ on macOS) has been held alone for 200 ms. */
 export function useJumpHints() {

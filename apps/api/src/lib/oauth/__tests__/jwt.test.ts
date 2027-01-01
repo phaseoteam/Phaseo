@@ -1,17 +1,50 @@
 /**
  * JWT Validation Unit Tests
  *
- * Tests for JWT decoding, validation, and signature verification
+ * Tests for JWT decoding, validation, and public key import
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   decodeJWT,
   isJWT,
   validateClaims,
+  validateOAuthToken,
   importPublicKey,
   type JWTClaims,
 } from '../jwt';
+import { importSigningKey, signJws, toPublicJwk } from '../jws';
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function encodeJson(value: unknown): string {
+  return base64Url(new TextEncoder().encode(JSON.stringify(value)));
+}
+
+async function makeEcToken(alg: 'ES256' | 'ES384', kid: string, headerAlg: string = alg) {
+  const curve = alg === 'ES256' ? 'P-256' : 'P-384';
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: curve }, true, ['sign', 'verify']) as CryptoKeyPair;
+  const privateJwk = { ...(await crypto.subtle.exportKey('jwk', pair.privateKey)), kid, alg } as JsonWebKey;
+  const publicJwk = toPublicJwk(privateJwk, alg);
+  const privateKey = await importSigningKey(privateJwk, alg);
+  const issuer = 'https://proj.supabase.co/auth/v1';
+  const now = Math.floor(Date.now() / 1000);
+  const signingInput = `${encodeJson({ alg: headerAlg, typ: 'JWT', kid })}.${encodeJson({
+    iss: issuer,
+    aud: 'authenticated',
+    exp: now + 3600,
+    iat: now,
+    user_id: 'user_1',
+    workspace_id: 'ws_1',
+    client_id: 'client_1',
+  })}`;
+  const signature = await signJws(signingInput, privateKey, alg);
+  return { token: `${signingInput}.${base64Url(signature)}`, publicJwk, issuer };
+}
 
 describe('JWT Utilities', () => {
   describe('isJWT', () => {
@@ -65,6 +98,13 @@ describe('JWT Utilities', () => {
 
       const decoded = decodeJWT(jwt);
       expect(decoded).not.toBeNull();
+    });
+
+    it('decodes UTF-8 JSON segments', () => {
+      const jwt = `${encodeJson({ alg: 'RS256', kid: 'clé-1' })}.${encodeJson({ sub: 'user-é' })}.sig`;
+      const decoded = decodeJWT(jwt);
+      expect(decoded?.header.kid).toBe('clé-1');
+      expect(decoded?.payload.sub).toBe('user-é');
     });
   });
 
@@ -203,16 +243,46 @@ describe('JWT Utilities', () => {
       await expect(importPublicKey(invalidJWK)).rejects.toThrow();
     });
   });
-});
 
-describe('JWT Signature Verification', () => {
-  // Note: Full signature verification tests require real keys
-  // These are integration-level tests
+  describe('validateOAuthToken algorithm handling', () => {
+    it.each(['ES256', 'ES384'] as const)('verifies a %s token from a JWKS', async (alg) => {
+      const { token, publicJwk, issuer } = await makeEcToken(alg, 'ec-1');
+      const result = await validateOAuthToken(token, [publicJwk], issuer, 'authenticated');
+      expect(result.valid).toBe(true);
+      expect(result.claims?.user_id).toBe('user_1');
+    });
 
-  it('should verify valid signature (integration)', async () => {
-    // This test requires a real JWT and JWKS
-    // Skip in unit tests, run in integration tests
-    expect(true).toBe(true);
+    it('rejects a token whose header algorithm does not match the JWK', async () => {
+      const { token, publicJwk, issuer } = await makeEcToken('ES256', 'ec-1');
+      const mismatchedJwk = { ...publicJwk, alg: 'ES384' };
+      const result = await validateOAuthToken(token, [mismatchedJwk], issuer, 'authenticated');
+      expect(result.valid).toBe(false);
+      expect(result.error).toBe('JWT algorithm does not match signing key');
+    });
+
+    it('rejects an unsupported token algorithm', async () => {
+      const token = `${encodeJson({ alg: 'HS256', kid: 'key1' })}.${encodeJson({ sub: 'user_1' })}.sig`;
+      const result = await validateOAuthToken(token, [], 'https://proj.supabase.co/auth/v1');
+      expect(result.valid).toBe(false);
+      expect(result.error).toBe('Unsupported JWT algorithm');
+    });
+
+    it('rejects a critical header it does not understand', async () => {
+      const token = `${encodeJson({ alg: 'ES256', kid: 'ec-1', crit: ['exp'] })}.${encodeJson({ sub: 'user_1' })}.sig`;
+      const result = await validateOAuthToken(token, [], 'https://proj.supabase.co/auth/v1');
+      expect(result.valid).toBe(false);
+      expect(result.error).toBe('Unsupported JWT critical header');
+    });
+
+    it.each([
+      ['malformed', 'verify' as unknown as string[]],
+      ['wrong-operation', ['sign']],
+    ])('rejects a verification key with %s key_ops', async (_label, keyOps) => {
+      const { token, publicJwk, issuer } = await makeEcToken('ES256', 'ec-1');
+      const result = await validateOAuthToken(token, [{ ...publicJwk, key_ops: keyOps }], issuer, 'authenticated');
+      expect(result.valid).toBe(false);
+      expect(result.error).toBe('Failed to import public key');
+    });
   });
 });
 

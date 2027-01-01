@@ -1,7 +1,7 @@
 import Link from "@/components/link";
 import { CatalogIssueButton } from "@/components/(data)/CatalogIssueButton";
 import { Button } from "@/components/ui/button";
-import { Pencil } from "lucide-react";
+import { FlaskConical, Pencil } from "lucide-react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { catalogueInternalAuthStatusQuery } from "@/components/(data)/catalogueViewer.functions";
 import { useTranslations } from "@/i18n/react";
@@ -9,6 +9,7 @@ import { useTranslations } from "@/i18n/react";
 interface ModelEditButtonProps {
 	modelId: string;
 	tab?: string;
+	editable?: boolean;
 }
 
 function mapPageTabToEditorTab(tab: string | undefined): string | null {
@@ -39,12 +40,13 @@ function mapPageTabToEditorTab(tab: string | undefined): string | null {
 export default function ModelEditButton({
 	modelId,
 	tab,
+	editable = true,
 }: ModelEditButtonProps) {
 	const { data: authStatus } = useSuspenseQuery(catalogueInternalAuthStatusQuery());
 	const tEditor = useTranslations("Common.ui.modelEditor");
 
 	if (!authStatus.isAdmin) {
-		return <CatalogIssueButton entity="Model" id={modelId} />;
+		return editable ? <CatalogIssueButton entity="Model" id={modelId} /> : null;
 	}
 
 	const editorTab = mapPageTabToEditorTab(tab);
@@ -52,7 +54,18 @@ export default function ModelEditButton({
 		? `/internal/data/models/edit/${modelId}?tab=${encodeURIComponent(editorTab)}`
 		: `/internal/data/models/edit/${modelId}`;
 
-	return (
+	const simulate = (
+		<Button variant="outline" size="sm" asChild>
+			<Link href={"/settings/provider/hub?" + new URLSearchParams({ demo: "fake", model: modelId })}>
+				<FlaskConical className="size-4" />
+				Fake Provider
+			</Link>
+		</Button>
+	);
+	if (!editable) return simulate;
+
+	return <>
+		{simulate}
 		<Button
 			variant="ghost"
 			size="icon-sm"
@@ -63,5 +76,5 @@ export default function ModelEditButton({
 				<Pencil className="h-2.5 w-2.5" />
 			</Link>
 		</Button>
-	);
+	</>;
 }

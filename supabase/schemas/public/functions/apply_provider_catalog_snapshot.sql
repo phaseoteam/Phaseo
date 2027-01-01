@@ -25,6 +25,7 @@ declare
   changes_count integer := 0;
   request_status text;
   request_reason text;
+  routing_signals_value jsonb;
 begin
   select case when p.metadata ? 'self_serve'
     then p.metadata -> 'self_serve' ->> 'provider_review_status' = 'approved'
@@ -113,6 +114,10 @@ begin
 
   for model in select value from jsonb_array_elements(p_models)
   loop
+    -- Routing-rank hints from the sync worker go only to the route candidate.
+    -- Strip them so stored model snapshots and model requests are unchanged.
+    routing_signals_value := case when jsonb_typeof(model -> 'routingSignals') = 'object' then model -> 'routingSignals' else '{}'::jsonb end;
+    model := model - 'routingSignals';
     model_slug_value := model ->> 'id';
 
     insert into public.provider_catalog_sync_models (
@@ -288,7 +293,7 @@ begin
       insert into public.provider_catalog_route_candidates (
         run_id, provider_slug, submitted_model_slug, canonical_model_slug, provider_model_slug,
         availability, input_modalities, output_modalities, context_length, max_output_tokens,
-        available_from, deprecated_at, shutdown_at, capabilities, pricing, service_tiers
+        available_from, deprecated_at, shutdown_at, capabilities, pricing, service_tiers, routing_signals
       ) values (
         p_run_id, p_provider_slug, model_slug_value, canonical_slug,
         coalesce(nullif(model ->> 'providerModelSlug', ''), model_slug_value),
@@ -298,7 +303,8 @@ begin
         nullif(model ->> 'contextLength', '')::integer, nullif(model ->> 'maxOutputTokens', '')::integer,
         nullif(model ->> 'availableFrom', '')::timestamptz, nullif(model ->> 'deprecatedAt', '')::timestamptz,
         nullif(model ->> 'shutdownAt', '')::timestamptz,
-        coalesce(model -> 'capabilities', '[]'::jsonb), coalesce(model -> 'pricing', '[]'::jsonb), coalesce(model->'serviceTiers','[]'::jsonb)
+        coalesce(model -> 'capabilities', '[]'::jsonb), coalesce(model -> 'pricing', '[]'::jsonb), coalesce(model->'serviceTiers','[]'::jsonb),
+        routing_signals_value
       ) on conflict (run_id, submitted_model_slug) do nothing;
       perform public.promote_provider_catalog_candidate(p_run_id, model_slug_value);
       update public.provider_catalog_sync_models

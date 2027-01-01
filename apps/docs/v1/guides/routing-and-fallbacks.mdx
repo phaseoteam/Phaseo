@@ -87,7 +87,7 @@ Choose what each model returns to see when Phaseo moves on:
 - Entries can be model IDs, [provider-qualified IDs](./provider-qualified-models) or presets such as `@support`.
 - Each attempt is validated as its own request (endpoint, parameters, workspace models, guardrails, presets, pricing, BYOK). A fallback that can't serve the request is skipped and logged; it never replaces the error you'd otherwise get. An attempt identical to one already made is skipped too.
 
-**Logs and billing.** Each attempt is a separate request with its own usage record, billed as if fallbacks didn't exist. The response `model` field names the model that answered, and its routing trace lists the primary request ID, the fallback order and each earlier attempt.
+**Logs and billing.** Each attempt is a separate request with its own usage record, billed as if fallbacks didn't exist. An attempt that fails costs nothing, so you pay only for the attempt that answers, at the price of the model and provider that served it. The response `model` field names the model that answered, and its routing trace lists the primary request ID, the fallback order and each earlier attempt.
 
 **Streaming, video and music.** A stream falls back only before its first byte; after that, errors arrive in the stream. Video and music fall back only while the job is being submitted.
 
@@ -128,6 +128,14 @@ This turns off cross-provider fallback for the request. Suffixes stay part of th
 | [Regional routing](./regional-routing) | Request or workspace | Keeps execution or data in a region. |
 | Dynamic routes | **Settings -> Routing** | Per-key rules: see below. |
 | BYOK fallback | **Settings -> BYOK** | Whether a failed BYOK request may retry on Phaseo credits. |
+
+### Require trusted execution
+
+Set `provider.require_trusted_execution` to `true` to run a request only on provider routes that execute inside a hardware-attested trusted execution environment (TEE), such as Venice's end-to-end encrypted routes. `tee: true` is accepted as a short form.
+
+Each route listed by `GET /v1/models/{author}/{slug}/endpoints` has a `trusted_execution` field that shows whether it qualifies. If none of a model's routes do, the request fails with `403 trusted_execution_unavailable` before any provider is called, with reason `no_trusted_execution_provider` and `unmet_requirements.trusted_execution: true`. Responses to these requests are never stored in the response cache.
+
+To require it for every request on an API key, set `requireTrustedExecution: true` on an action of a dynamic route attached to that key, with the `/v1/routing/dynamic-routes` API. A request can't turn it off.
 
 ### Attach routing rules to API keys
 

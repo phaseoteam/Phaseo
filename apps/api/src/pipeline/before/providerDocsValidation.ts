@@ -4,7 +4,7 @@
 
 import type { Endpoint } from "@core/types";
 import type { ProviderCandidate } from "./types";
-import { isClaudeOpus55, claudeModelWithoutForcedToolChoice } from "@core/claudeModelCapabilities";
+import { isClaude56, isClaudeOpus55, claudeModelWithoutForcedToolChoice } from "@core/claudeModelCapabilities";
 import { claudeRequestIssues } from "@core/claudeRequestValidation";
 import { decodeProtocol } from "@protocols/index";
 import { dropVerbatimResponsesItems } from "@pipeline/execute/responsesItems";
@@ -24,7 +24,15 @@ export function validateProviderDocsCompliance(args: {
 	providers: ProviderCandidate[];
 	requestedParams: string[];
 }): ValidationResult {
-	if ((isClaudeOpus55(args.model) || claudeModelWithoutForcedToolChoice(args.model)) && ["messages", "responses", "chat.completions"].includes(args.endpoint)) {
+	if (args.endpoint === "messages" && args.body?.mcp_servers != null && !isClaude56(args.model)) {
+		return { ok: false, response: err("validation_error", {
+			description: "MCP servers require a direct Claude Opus 5.6 or Sonnet 5.6 route.",
+			request_id: args.requestId, workspace_id: args.workspaceId,
+		}) };
+	}
+	const hasClaudeControls = args.endpoint === "messages" &&
+		(args.body?.output_config?.task_budget != null || args.body?.thinking?.block_binding != null);
+	if ((hasClaudeControls || isClaudeOpus55(args.model) || claudeModelWithoutForcedToolChoice(args.model)) && ["messages", "responses", "chat.completions"].includes(args.endpoint)) {
 		const protocol = args.endpoint === "messages" ? "anthropic.messages" : args.endpoint === "responses" ? "openai.responses" : "openai.chat.completions";
 		const ir = decodeProtocol(protocol, args.body);
 		const failures = args.providers.map(provider => ({
@@ -61,8 +69,11 @@ export function validateProviderDocsCompliance(args: {
 // Providers whose models always reason and have no way to turn it off. A request
 // that disables reasoning skips them rather than being run with reasoning anyway.
 // lg: K-EXAONE forces enable_thinking on (https://docs.exaone.ai/en/docs/k-exaone-2.5).
+// The SubQ executor also rejects these requests, for callers that reach it directly.
 const ALWAYS_REASONING_PROVIDERS: Record<string, string> = {
 	lg: "K-EXAONE always reasons and cannot turn reasoning off; choose reasoning effort low, high or max instead.",
+	// subquadratic: Savant returns 400 for reasoning_effort none (https://docs.subq.ai/endpoints/chat-completions-api/).
+	subquadratic: "SubQ Savant always reasons and cannot turn reasoning off; choose reasoning effort low, high or max instead.",
 };
 
 function excludeAlwaysReasoningProviders(args: {

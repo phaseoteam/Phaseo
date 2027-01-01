@@ -8,9 +8,11 @@ import type { Env } from "@/runtime/types";
 import { makeEndpointHandler } from "@pipeline/index";
 import { RerankSchema } from "@core/schemas";
 import { withRuntime } from "../../utils";
+import { lazyEndpointModels } from "./endpoint-models";
 
 const rerankHandler = makeEndpointHandler({ endpoint: "rerank", schema: RerankSchema });
 
 export const rerankRoutes = new Hono<Env>();
 
 rerankRoutes.post("/", withRuntime(rerankHandler));
+rerankRoutes.get("/models", withRuntime(lazyEndpointModels("rerank")));

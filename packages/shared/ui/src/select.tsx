@@ -21,8 +21,7 @@ function Select<Value = string>({
   return (
     <SelectPrimitive.Root
       {...props}
-      onValueChange={(value, eventDetails) => {
-        void eventDetails
+      onValueChange={(value) => {
         if (value == null) return
         onValueChange?.(value as Value)
       }}

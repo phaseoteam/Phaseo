@@ -5,7 +5,11 @@ import type { Env } from "@/env";
 const mocks = vi.hoisted(() => {
     const key = { id: "key-1", workspace_id: "workspace-1", name: "Production", status: "active" };
     const update = vi.fn(() => ({ eq: () => ({ eq: async () => ({ error: null }) }) }));
-    const client = { from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: key, error: null }) }) }), update })) };
+    const client = {
+        from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: key, error: null }) }) }), update })),
+        // This person's settings don't ask for "Confirm it's you" before key changes.
+        rpc: vi.fn(async (name: string) => ({ data: name === "step_up_required" ? false : null, error: null })),
+    };
     return { key, client, update, role: "admin", audit: vi.fn() };
 });
 

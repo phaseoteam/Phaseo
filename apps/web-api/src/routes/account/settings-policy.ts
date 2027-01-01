@@ -5,6 +5,7 @@ import { requireUser } from "@/auth/requireUser";
 import { getDataClient } from "@/data/supabase";
 import type { Env } from "@/env";
 import { PRIVATE_NO_STORE_HEADERS } from "@/http/cache";
+import { recordSettingsFailure } from "@/observability";
 import { SLACK_AGENT_MANAGED_KEY_NAME } from "@/lib/managed-keys";
 import { requireAccountWorkspace, type AccountWorkspaceContext } from "./context";
 import { purgeWorkerCacheTags } from "@/http/invalidation";
@@ -22,7 +23,7 @@ import {
 } from "./workspace-routing-settings";
 import { successorOverviewFromRows } from "./successor-overview";
 
-const GUARDRAIL_COLUMNS = "id,workspace_id,kind,is_workspace_baseline,enabled,name,description,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids,prompt_injection_enabled,prompt_injection_action,sensitive_info_enabled,sensitive_info_default_action,sensitive_info_rules,rate_requests_per_minute,rate_tokens_per_minute,rate_concurrent_requests,rate_fail_closed,rate_counting,spend_limit_nanos,spend_period,spend_action,spend_counting,created_at,updated_at";
+const GUARDRAIL_COLUMNS = "id,workspace_id,kind,is_workspace_baseline,enabled,name,description,privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_free_may_publish_prompts,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,provider_restriction_mode,provider_restriction_provider_ids,provider_restriction_enforce_allowed,model_restriction_mode,allowed_api_model_ids,prompt_injection_enabled,prompt_injection_action,sensitive_info_enabled,sensitive_info_default_action,sensitive_info_rules,rate_requests_per_minute,rate_tokens_per_minute,rate_concurrent_requests,rate_fail_closed,rate_counting,spend_limit_nanos,spend_period,spend_action,spend_counting,created_at,updated_at";
 
 function accountPolicyFromRow(row: any) {
 	const mode = (value: unknown) => value === "allowlist" || value === "blocklist" ? value : "none";
@@ -32,6 +33,8 @@ function accountPolicyFromRow(row: any) {
 		privacyEnableFreeMayTrain: row?.privacy_enable_free_may_train !== false,
 		privacyEnableInputOutputLogging: row?.privacy_enable_input_output_logging !== false,
 		privacyZdrOnly: row?.privacy_zdr_only === true,
+		privacyEnableSafetyRetention: row?.privacy_enable_safety_retention !== false,
+		privacyZdrAllowSafetyRetention: row?.privacy_zdr_allow_safety_retention === true,
 		providerRestrictionMode: mode(row?.provider_restriction_mode),
 		providerRestrictionProviderIds: ids(row?.provider_restriction_provider_ids),
 		modelRestrictionMode: mode(row?.model_restriction_mode),
@@ -176,22 +179,38 @@ accountSettingsPolicyRouter.get("/chat/effective-policy", async (c) => {
 				.order("guardrail_id").order("source_type").order("source_id").range(from, to)),
 			context.client.from("keys").select("id").eq("workspace_id", workspaceId).eq("created_by", context.user.id).eq("name", "__chat_route_managed_key__").maybeSingle(),
 		]);
-		if (workspaceRow.error || memberRows.error || chatKeyRow.error) throw new Error("settings_unavailable");
+		for (const [operation, error] of [
+			["chat_policy_workspace", workspaceRow.error],
+			["chat_policy_member_guardrails", memberRows.error],
+			["chat_policy_managed_key", chatKeyRow.error],
+		] as const) {
+			if (error) {
+				recordSettingsFailure(c, error, operation);
+				return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+			}
+		}
 		workspaceResult = workspaceRow;
 		const keyRows = chatKeyRow.data?.id
 			? await readAllPages<{ guardrail_id: string | null }>((from, to) => context.client.from("workspace_guardrail_assignments")
 				.select("guardrail_id").eq("workspace_id", workspaceId).eq("target_type", "key").eq("target_id", chatKeyRow.data!.id)
 				.order("guardrail_id").range(from, to))
 			: { data: [], error: null };
-		if (keyRows.error) throw new Error("settings_unavailable");
+		if (keyRows.error) {
+			recordSettingsFailure(c, keyRows.error, "chat_policy_key_guardrails");
+			return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+		}
 		guardrailIds = [...new Set([...memberRows.data, ...keyRows.data].map((row) => String(row.guardrail_id ?? "")).filter(Boolean))];
-	} catch {
+	} catch (error) {
+		recordSettingsFailure(c, error, "chat_policy_lookup");
 		return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
 	}
 	const guardrailRows: unknown[] = [];
 	for (let index = 0; index < guardrailIds.length; index += 200) {
 		const batch = await context.client.from("workspace_guardrails").select("id,name,enabled,provider_restriction_mode,provider_restriction_provider_ids,model_restriction_mode,allowed_api_model_ids").eq("workspace_id", workspaceId).eq("enabled", true).in("id", guardrailIds.slice(index, index + 200));
-		if (batch.error) return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+		if (batch.error) {
+			recordSettingsFailure(c, batch.error, "chat_policy_guardrail_details");
+			return c.json({ error: "settings_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+		}
 		guardrailRows.push(...(batch.data ?? []));
 	}
 	const guardrailsResult = { data: guardrailRows };
@@ -204,6 +223,52 @@ accountSettingsPolicyRouter.get("/chat/effective-policy", async (c) => {
 		guardrails: (guardrailsResult.data ?? []).map((row: any) => ({ id: String(row.id), name: String(row.name ?? "Guardrail"), ...normalize(row, "allowed_api_model_ids") })),
 		workspaceId,
 	}, 200, PRIVATE_NO_STORE_HEADERS);
+});
+
+/** What GET /internal/model-access on the gateway returns (apps/api/src/routes/internal/model-access.ts). */
+type GatewayModelAccess = {
+	ok: true;
+	workspace_id: string;
+	source: "chat_key" | "member";
+	restricted: boolean;
+	hidden_model_count: number;
+	limited_model_count: number;
+	hidden_models: Array<{ id: string; name: string }>;
+	limited_models: Record<string, string[]>;
+};
+
+// Which models the signed-in member may use in the workspace picked in the website's header (the activeWorkspaceId
+// cookie, or an explicit workspaceId the web read from it). The gateway works it out with the rules Chat sends are
+// checked against, so the web hides exactly what would be refused. A workspace the user can't use is refused, never
+// swapped for another one. Read-only: rules are changed on the guardrails and privacy settings pages.
+accountSettingsPolicyRouter.get("/models/access", async (c) => {
+	const context = await requireAccountWorkspace({ request: c.req.raw, env: c.env, workspaceId: c.req.query("workspaceId")?.trim() || null });
+	if (!context) return c.json({ error: "forbidden" }, 403, PRIVATE_NO_STORE_HEADERS);
+	const token = String(c.env.GATEWAY_INTERNAL_TEST_TOKEN ?? "").trim();
+	if (!token) return c.json({ error: "model_access_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	const origin = String(c.env.GATEWAY_API_ORIGIN ?? "https://api.phaseo.app").replace(/\/+$/, "");
+	const query = new URLSearchParams({ workspace_id: context.workspaceId, user_id: context.user.id });
+	try {
+		const response = await fetch(`${origin}/internal/model-access?${query}`, {
+			headers: { authorization: `Bearer ${token}` },
+			signal: AbortSignal.timeout(10_000),
+		});
+		const body = await response.json().catch(() => null) as GatewayModelAccess | null;
+		if (!response.ok || !body?.ok) throw new Error(`gateway_model_access_${response.status}`);
+		return c.json({
+			workspaceId: context.workspaceId,
+			workspaceName: context.workspaceName,
+			source: body.source,
+			restricted: body.restricted === true,
+			hiddenModelCount: Number(body.hidden_model_count) || 0,
+			limitedModelCount: Number(body.limited_model_count) || 0,
+			hiddenModels: Array.isArray(body.hidden_models) ? body.hidden_models : [],
+			limitedModels: body.limited_models && typeof body.limited_models === "object" ? body.limited_models : {},
+		}, 200, PRIVATE_NO_STORE_HEADERS);
+	} catch (error) {
+		console.error("model_access_failed", { workspaceId: context.workspaceId, error: error instanceof Error ? error.message : String(error) });
+		return c.json({ error: "model_access_unavailable" }, 503, PRIVATE_NO_STORE_HEADERS);
+	}
 });
 
 accountSettingsPolicyRouter.get("/routing", async (c) => {
@@ -933,7 +998,7 @@ accountSettingsPolicyRouter.get("/guardrails/editor", async (c) => {
 			mode === "edit" && guardrailId
 				? context.client.from("workspace_guardrails").select(GUARDRAIL_COLUMNS).eq("workspace_id", workspaceId).eq("id", guardrailId).maybeSingle()
 				: Promise.resolve({ data: null, error: null }),
-			context.client.from("workspace_settings").select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_input_output_logging,privacy_zdr_only,provider_restriction_mode,provider_restriction_provider_ids,model_restriction_mode,model_restriction_model_ids").eq("workspace_id", workspaceId).maybeSingle(),
+			context.client.from("workspace_settings").select("privacy_enable_paid_may_train,privacy_enable_free_may_train,privacy_enable_input_output_logging,privacy_zdr_only,privacy_enable_safety_retention,privacy_zdr_allow_safety_retention,provider_restriction_mode,provider_restriction_provider_ids,model_restriction_mode,model_restriction_model_ids").eq("workspace_id", workspaceId).maybeSingle(),
 		]);
 		if (guardrailResult.error) throw guardrailResult.error;
 		if (workspacePolicyResult.error) throw workspacePolicyResult.error;

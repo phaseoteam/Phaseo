@@ -2,6 +2,7 @@ import { describe, test, expect } from "vitest";
 import type { ProviderPricing } from "@/lib/fetchers/models/getModelPricing";
 import {
 	buildProviderSections,
+	formatRequestMeterUnit,
 	buildProviderTablePriceColumns,
 	buildProviderTablePriceSummary,
 	buildProviderTablePriceSummaryForColumn,
@@ -12,6 +13,15 @@ import {
 	getUtcPricingScheduleTimes,
 	withoutRegionSurchargeRules,
 } from "./pricingHelpers";
+
+test("localizes 3D billing units and keeps custom labels", () => {
+	const render = (label: string) => formatRequestMeterUnit(label, key => key, "de-DE");
+	expect(render("Per view")).toBe("/ unitsSingular.view");
+	expect(render("Per generation")).toBe("/ unitsSingular.generation");
+	expect(render("Per 2 views")).toBe("/ 2 units.view");
+	expect(render("Per 2 requests")).toBe("/ 2 units.request");
+	expect(render("Per camera angle")).toBe("/ camera angle");
+});
 
 function makeProviderPricing(): ProviderPricing {
 	return {
@@ -272,10 +282,149 @@ describe("buildProviderSections", () => {
 		expect(buildProviderTablePriceSummary(sections, "input").primary).toMatchObject({
 			label: "video",
 			price: 0.6,
-			formattedPrice: "$0.6",
+			formattedPrice: "$0.60",
 			unitLabel: "Per minute",
 			unitShortLabel: "/min",
 		});
+	});
+
+	test("lists GPT Live's active and standby session rates per minute", () => {
+		const provider = makeProviderPricing();
+		provider.provider_models = [{
+			...provider.provider_models[0],
+			id: "openai:openai/gpt-live-1:audio.realtime",
+			model_id: "openai/gpt-live-1",
+			endpoint: "audio.realtime",
+			input_modalities: "text,audio",
+			output_modalities: "text,audio",
+		}];
+		const rule = { ...provider.pricing_rules[0], model_key: "openai:openai/gpt-live-1:audio.realtime", unit: "minute", unit_size: 1, match: [] };
+		provider.pricing_rules = [
+			{ ...rule, id: "live-active", meter: "audio_minutes", price_per_unit: 0.05 },
+			{ ...rule, id: "live-standby", meter: "standby_audio_minutes", price_per_unit: 0.02 },
+		];
+
+		const sections = buildProviderSections(provider, "standard");
+
+		expect(sections.otherRules.map(({ meter, price, unitLabel }) => ({ meter, price, unitLabel }))).toEqual([
+			{ meter: "audio_minutes", price: 0.05, unitLabel: "Per minute" },
+			{ meter: "standby_audio_minutes", price: 0.02, unitLabel: "Per minute" },
+		]);
+		// The cheaper standby rate never stands in as the model's headline price.
+		expect(buildProviderTablePriceSummary(sections, "input")).toMatchObject({ primary: { price: 0.05, unitLabel: "Per minute" }, secondary: null });
+	});
+
+	test("shows a per-minute session price with no input/output split as a Usage column", () => {
+		const provider = makeProviderPricing();
+		provider.provider_models = [{
+			...provider.provider_models[0],
+			id: "openai:openai/gpt-live-1.1:audio.realtime",
+			model_id: "openai/gpt-live-1.1",
+			endpoint: "audio.realtime",
+			input_modalities: "text,audio",
+			output_modalities: "text,audio",
+		}];
+		// Matches the live payload: modality audio, no direction.
+		const rule = { ...provider.pricing_rules[0], model_key: "openai:openai/gpt-live-1.1:audio.realtime", unit: "minute", unit_size: 1, match: [], modality: "audio", direction: null };
+		provider.pricing_rules = [
+			{ ...rule, id: "live-active", meter: "audio_minutes", price_per_unit: 0.05 },
+			{ ...rule, id: "live-standby", meter: "standby_audio_minutes", price_per_unit: 0.02 },
+		];
+
+		const sections = buildProviderSections(provider, "standard");
+		const columns = buildProviderTablePriceColumns([sections]);
+
+		expect(columns).toEqual([
+			expect.objectContaining({ direction: "input", modality: "audio", label: "Usage", unitLabel: "Per minute", headerUnitLabel: "$/min" }),
+		]);
+		expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!)).toMatchObject({
+			primary: { price: 0.05, unitLabel: "Per minute" },
+			secondary: null,
+		});
+	});
+
+	test("shows a per-request price as a Usage column when the route has no other price", () => {
+		const provider = makeProviderPricing();
+		provider.provider_models = [{
+			...provider.provider_models[0],
+			id: "cohere:cohere/rerank-v3.5:text.rerank",
+			model_id: "cohere/rerank-v3.5",
+			endpoint: "text.rerank",
+		}];
+		provider.pricing_rules = [{
+			...provider.pricing_rules[0],
+			id: "rerank-request",
+			model_key: "cohere:cohere/rerank-v3.5:text.rerank",
+			meter: "requests",
+			unit: "request",
+			unit_size: 1,
+			price_per_unit: 0.002,
+			match: [],
+		}];
+
+		const sections = buildProviderSections(provider, "standard");
+		const columns = buildProviderTablePriceColumns([sections]);
+
+		expect(columns).toEqual([
+			expect.objectContaining({ direction: "input", label: "Usage", headerUnitLabel: "$/request" }),
+		]);
+		expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!)).toMatchObject({
+			primary: { price: 0.002 },
+		});
+	});
+
+	test("labels a request meter with its display unit when it counts something else", () => {
+		const provider = makeProviderPricing();
+		provider.pricing_rules = [{
+			...provider.pricing_rules[0],
+			id: "rerank-search-unit",
+			meter: "requests",
+			unit: "request",
+			unit_size: 1,
+			price_per_unit: 0.002,
+			display_unit: "1 search unit",
+			match: [],
+		}];
+
+		const sections = buildProviderSections(provider, "standard");
+		const columns = buildProviderTablePriceColumns([sections]);
+
+		expect(columns).toEqual([
+			expect.objectContaining({ usage: true, unitLabel: "Per search unit", headerUnitLabel: "$/search unit" }),
+		]);
+	});
+
+	test("keeps the billing quantity for a bulk-priced named request unit", () => {
+		const provider = makeProviderPricing();
+		provider.pricing_rules = [{
+			...provider.pricing_rules[0],
+			id: "rerank-bulk",
+			meter: "requests",
+			unit: "request",
+			unit_size: 1000,
+			price_per_unit: 2,
+			display_unit: "search units",
+			match: [],
+		}];
+
+		const columns = buildProviderTablePriceColumns([buildProviderSections(provider, "standard")]);
+
+		expect(columns).toEqual([
+			expect.objectContaining({ usage: true, unitLabel: "Per 1,000 search units" }),
+		]);
+	});
+
+	test("keeps a per-request fee out of the columns when the route also has token prices", () => {
+		const provider = makeProviderPricing();
+		const base = provider.pricing_rules[0]!;
+		provider.pricing_rules = [
+			{ ...base, id: "tokens-in", meter: "input_text_tokens", unit: "token", unit_size: 1_000_000, price_per_unit: 1, match: [] },
+			{ ...base, id: "fee", meter: "requests", unit: "request", unit_size: 1, price_per_unit: 0.01, match: [] },
+		];
+
+		const columns = buildProviderTablePriceColumns([buildProviderSections(provider, "standard")]);
+
+		expect(columns.map((column) => column.label)).toEqual(["Input"]);
 	});
 
 	test("uses duration pricing as the base summary for audio models", () => {
@@ -594,6 +743,122 @@ describe("buildProviderSections", () => {
 		]);
 	});
 
+	test("skips scheduled prices that repeat the current price", () => {
+		const provider = makeProviderPricing();
+		const search = {
+			...provider.pricing_rules[0]!,
+			id: "web-search-free-window",
+			meter: "native_web_search_requests",
+			unit: "request",
+			unit_size: 1_000,
+			price_per_unit: 2.5,
+			effective_from: "2026-12-08T00:00:00.000Z",
+			effective_to: "2026-12-16T08:00:00.000Z",
+			match: [],
+		};
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2",
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: "2027-01-01T00:00:00.000Z",
+		}, {
+			...search,
+			id: "web-search-v3",
+			price_per_unit: 3,
+			effective_from: "2027-01-01T00:00:00.000Z",
+			effective_to: null,
+		}];
+
+		const sections = buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z"));
+		expect(sections.upcomingChanges).toEqual([
+			expect.objectContaining({
+				price: 3,
+				currentPrice: 2.5,
+				effectiveFrom: "2027-01-01T00:00:00.000Z",
+				trend: "up",
+			}),
+		]);
+
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2-priority",
+			priority: 200,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}, {
+			...search,
+			id: "web-search-v2-fallback",
+			priority: 100,
+			price_per_unit: 4,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		const peak = (price: number) => [{ timezone: "UTC", start_time: "12:00", end_time: "16:00", price_per_unit: price }];
+		provider.pricing_rules = [
+			{ ...search, time_windows: peak(3) },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: peak(4) },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ price: 2.5, currentPrice: 2.5, trend: "flat" })]);
+
+		// An app-only promotion at the new price does not hide a general change.
+		provider.pricing_rules = [
+			{ ...search, price_per_unit: 5 },
+			{ ...search, id: "web-search-app-promo", priority: 200, match: [{ op: "eq", path: "client_id", value: "claude-code" }] },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ price: 2.5, effectiveFrom: "2026-12-16T08:00:00.000Z" })]);
+
+		// Window prices stored as strings still match.
+		provider.pricing_rules = [
+			{ ...search, time_windows: peak(3) },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: [{ ...peak(3)[0]!, price_per_unit: "3" }] },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		// A window that becomes free is a change from a window with no price.
+		provider.pricing_rules = [
+			{ ...search, time_windows: [{ ...peak(3)[0]!, price_per_unit: null }] },
+			{ ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null, time_windows: peak(0) },
+		];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toEqual([expect.objectContaining({ effectiveFrom: "2026-12-16T08:00:00.000Z" })]);
+
+		// A still-active higher-priority rule outranks a later lower-priority one.
+		provider.pricing_rules = [search, {
+			...search,
+			id: "web-search-v2-priority",
+			priority: 200,
+			effective_from: "2026-12-16T08:00:00.000Z",
+			effective_to: null,
+		}, {
+			...search,
+			id: "web-search-v3-fallback",
+			priority: 100,
+			price_per_unit: 3,
+			effective_from: "2027-01-01T00:00:00.000Z",
+			effective_to: null,
+		}];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+
+		provider.pricing_rules = [search, { ...search, id: "web-search-v2", effective_from: "2026-12-16T08:00:00.000Z", effective_to: null }];
+		expect(
+			buildProviderSections(provider, "standard", new Date("2026-12-08T17:00:00.000Z")).upcomingChanges,
+		).toBeUndefined();
+	});
+
 	test("keeps conditional character prices in the detailed rules", () => {
 		const provider = makeProviderPricing();
 		provider.provider_models[0] = { ...provider.provider_models[0]!, endpoint: "audio.speech" };
@@ -633,7 +898,7 @@ describe("buildProviderSections", () => {
 		const columns = buildProviderTablePriceColumns([sections]);
 		expect(columns.map((column) => column.label)).toEqual(["Input", "Text Output", "Image Output"]);
 		expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!)).toMatchObject({
-			primary: { formattedPrice: "$1.5", modality: "multimodal", label: "Text, Image, Video" },
+			primary: { formattedPrice: "$1.50", modality: "multimodal", label: "Text, Image, Video" },
 			secondary: null, extraCount: 0, sortValue: 1.5,
 		});
 	});
@@ -775,8 +1040,8 @@ describe("buildProviderSections", () => {
 		expect(column).toMatchObject({ label: "Output", headerUnitLabel: "$/min" });
 		const summary = buildProviderTablePriceSummaryForColumn(sections, column!);
 		expect(summary).toMatchObject({
-			primary: { formattedPrice: "$3.6" },
-			secondary: { formattedPrice: "$7.2" },
+			primary: { formattedPrice: "$3.60" },
+			secondary: { formattedPrice: "$7.20" },
 		});
 		expect(summary.sortValue).toBeCloseTo(3.6);
 	});
@@ -1493,4 +1758,36 @@ describe("withoutRegionSurchargeRules", () => {
 		];
 		expect(withoutRegionSurchargeRules(rules, now).map((rule) => rule.id)).toEqual(["input-old", "input-next", "input-us"]);
 	});
+});
+
+test("3D columns show generation prices and exclude optional fees from the headline", () => {
+	const provider = makeProviderPricing();
+	provider.pricing_rules = [
+		["text_to_3d", 1.4], ["image_to_3d", 1.3], ["additional_views", 0.4],
+		["custom_face_count", 0.7], ["pbr_materials", 0.7],
+	].map(([meter, price]) => ({
+		...provider.pricing_rules[0], id: String(meter), model_key: "fal:tencent/hy-3d-3.6:3d.generate",
+		meter: String(meter), unit: "generation", display_unit: "1 generation", unit_size: 1,
+		price_per_unit: Number(price), match: [], modality: "3d", direction: "output" as const,
+	}));
+	const sections = buildProviderSections(provider, "standard");
+	expect(sections.requests?.map(tier => tier.price)).toEqual([1.3, 1.4, 0.4, 0.7, 0.7]);
+	const columns = buildProviderTablePriceColumns([sections]);
+	expect(columns).toEqual([expect.objectContaining({ usage: true, headerUnitLabel: "$/generation" })]);
+	expect(buildProviderTablePriceSummaryForColumn(sections, columns[0]!).primary?.price).toBe(1.3);
+});
+
+test.each([
+	["view", null, "Per view"],
+	["generation", null, "Per generation"],
+	["view", "1 camera angle", "Per camera angle"],
+	["generation", "1 request", "Per request"],
+] as const)("labels 3D %s rates with display unit %s", (unit, display_unit, unitLabel) => {
+	const provider = makeProviderPricing();
+	provider.pricing_rules = [{
+		...provider.pricing_rules[0], model_key: "fal:tencent/hy-3d-3.6:3d.generate",
+		meter: "additional_views", unit, display_unit, unit_size: 1,
+		price_per_unit: 0.4, match: [], modality: "3d", direction: "output",
+	}];
+	expect(buildProviderSections(provider, "standard").requests?.[0]).toMatchObject({ price: 0.4, unitLabel });
 });

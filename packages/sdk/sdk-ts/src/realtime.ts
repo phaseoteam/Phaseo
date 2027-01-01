@@ -223,14 +223,21 @@ export class RealtimeSession implements AsyncIterable<RealtimeEvent> {
 
   /** Iterates every event received from now until the socket closes. */
   async *[Symbol.asyncIterator](): AsyncIterator<RealtimeEvent> {
-    const queue: RealtimeEvent[] = [];
+    let queue: RealtimeEvent[] = [];
+    let batch: RealtimeEvent[] = [];
     let wake: (() => void) | null = null;
     let done = this.endedEvent !== null || this.closedError !== null;
     const off = this.on("*", (event) => { queue.push(event); wake?.(); });
     this.finished.then(() => undefined, () => undefined).then(() => { done = true; wake?.(); });
     try {
       while (true) {
-        if (queue.length) { yield queue.shift()!; continue; }
+        if (queue.length) {
+          // New arrivals wait in the other array while pop releases each consumed event.
+          [batch, queue] = [queue, batch];
+          if (batch.length > 1) batch.reverse();
+          while (batch.length) yield batch.pop()!;
+          continue;
+        }
         if (done) return;
         await new Promise<void>((resolve) => { wake = resolve; });
         wake = null;

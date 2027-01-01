@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/tooltip";
 import { FREE_ROUTER_MODEL_ID } from "@/lib/models/freeRouter";
 import { getChatRequestErrorPresentation } from "./chatRequestErrorPresentation";
+import { writeClipboardText } from "@/lib/clipboard";
 
 export type ChatRequestErrorDetails = {
 	status: number | null;
@@ -140,7 +141,7 @@ export function ChatRequestErrorNotice({
 
 	const copyDiagnostics = async () => {
 		try {
-			await navigator.clipboard.writeText(copyPayload);
+			if (!(await writeClipboardText(copyPayload))) throw new Error("Clipboard write failed");
 			toast.success(t("errorNotice.copiedDiagnostics"));
 		} catch {
 			toast.error(t("errorNotice.copyDiagnosticsFailed"));

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { geminiToIR, irToGemini, resolveVertexModelRoute, resolveVertexApiBase } from "../index";
+import { withNormalizedReasoning } from "@executors/google/text-generate/normalize-reasoning";
 import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs } from "@executors/types";
 import { execute } from "../index";
@@ -37,6 +38,19 @@ function buildExecuteArgs(): ExecutorExecuteArgs {
 }
 
 describe("google-vertex route resolution", () => {
+	it("preserves Helium's explicit reasoning token limit when effort is also set", async () => {
+		const normalized = withNormalizedReasoning({
+			model: "google/gemini-4-helium",
+			stream: false,
+			reasoning: { enabled: true, effort: "low", maxTokens: 1024 },
+			messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
+		} as any, null, "gemini-helium");
+		const request = await irToGemini(normalized, "gemini-helium");
+
+		expect(request.generationConfig?.thinkingConfig).toMatchObject({ thinkingBudget: 1024 });
+		expect(request.generationConfig?.thinkingConfig).not.toHaveProperty("thinkingLevel");
+	});
+
 	it.each(["openai.chat.completions", "openai.responses", "anthropic.messages"] as const)("preserves typed tool calls and authoritative usage on %s", async (protocol) => {
 		const functionCalls = [
 			{ id: "vertex-call", name: "lookup", willContinue: true },
@@ -467,6 +481,33 @@ describe("google-vertex Gemini thinking levels", () => {
 		"never sends Carbon a thinkingBudget (%j)",
 		async (reasoning, level) => {
 			const config = await thinkingConfigFor("gemini-4-carbon", { ...reasoning } as any);
+			expect(config.thinkingLevel).toBe(level);
+			expect(config).not.toHaveProperty("thinkingBudget");
+		},
+	);
+
+	// Live Vertex probe 2026-11-12: Hydrogen answered a thinkingBudget with HTTP 400
+	// "Thinking budget is not supported for this model. Use thinking level instead."
+	it.each([[{ effort: "minimal" }, "LOW"], [{ effort: "high" }, "HIGH"], [{ effort: "xhigh" }, "XHIGH"], [{ effort: "max" }, "XHIGH"], [{ enabled: true }, "HIGH"]] as const)(
+		"sends Hydrogen a thinkingLevel and no thinkingBudget for effort or enabled (%j)",
+		async (reasoning, level) => {
+			const config = await thinkingConfigFor("gemini-4-hydrogen", { ...reasoning } as any);
+			expect(config.thinkingLevel).toBe(level);
+			expect(config).not.toHaveProperty("thinkingBudget");
+		},
+	);
+
+	it("forwards a Hydrogen token budget unchanged so Google's explicit error, not a silent level, is the signal", async () => {
+		const config = await thinkingConfigFor("gemini-4-hydrogen", { maxTokens: 1024 } as any);
+		expect(config.thinkingBudget).toBe(1024);
+		expect(config).not.toHaveProperty("thinkingLevel");
+	});
+
+	// Live Vertex probe 2026-11-18: Neon accepts LOW to XHIGH and rejects MINIMAL and any thinkingBudget.
+	it.each([[{ effort: "minimal" }, "LOW"], [{ effort: "low" }, "LOW"], [{ effort: "xhigh" }, "XHIGH"], [{ enabled: true }, "HIGH"]] as const)(
+		"sends Neon a thinkingLevel and no thinkingBudget for effort or enabled (%j)",
+		async (reasoning, level) => {
+			const config = await thinkingConfigFor("gemini-4-neon", { ...reasoning } as any);
 			expect(config.thinkingLevel).toBe(level);
 			expect(config).not.toHaveProperty("thinkingBudget");
 		},

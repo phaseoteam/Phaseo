@@ -7,7 +7,7 @@ icon: "phone"
 サーバーからセッションを作成し、クライアントを WebSocket で Phaseo のリレーに接続して、マイクの音声をプロバイダーのリアルタイムモデルにストリーミングします。リレーはプロバイダーのイベントを変更せずに転送し、通話中に使用量を計測して、独自のイベントを 3 つ追加します。通話中の `session.warning`、通話を切る `session.end`、最終的な請求額を含む `session.ended` です。
 
 <Note>
-リアルタイム音声はベータ版で、ワークスペースごとにアクセスが制限されています。
+リアルタイム音声は[ベータ版](../developers/feature-maturity.mdx)で、ワークスペースごとにアクセスが制限されています。
 </Note>
 
 ```mermaid
@@ -63,9 +63,15 @@ C++ SDK にはリアルタイムクライアントがありません。
 
 Google は約 10 分ごとに接続も入れ替えます。リレーは Google のセッション再開機能で通話を新しい接続に移し、ソケットを開いたまま、切り替えが終わると `{"type": "relay.provider_reconnected", "reconnects": 1}` を送ります。切り替え中（通常 1 秒未満）に送った音声は保持されてから渡されます。再開した接続はそれまでの会話を再処理し、Google は次のターンでそれを入力トークンとして再び課金するため、長い通話では切り替えのたびにターンあたりのコストが少し増えます。これらはすべて `usage` と請求額に含まれます。リレーが `provider_closing` で警告するのは再開できない場合だけで、その場合は Google が接続を閉じた時点で通話が終了します。
 
+### Gemini の思考レベルと音声
+
+`google/gemini-4-live` は既定で最も速く応答します。`thinking_level` を `low`、`medium`、`high` にすると、話し続けながらバックグラウンドで推論します。`minimal` は高速な既定値です。`google/gemini-3.8-live-extended-thinking` は `low`（既定値）、`medium`、`high` を受け付けます。その他のモデルは `thinking_level` を拒否します。思考トークンはテキスト出力として課金されます。
+
+`voice` には Google の 2,000 種類以上のプリセット音声を、名前（`Kore`）または ID（`en-gb-advisor-1`）で指定できます。一覧は Google の `GET /v1beta/voices?type=prebuilt` で取得できます。`voice` を省略すると、Live Translate は話者の声を維持します。他の Google Live モデルでは Phaseo は `Puck` を送信します。
+
 ### GPT Live セッション
 
-GPT Live（`openai/gpt-live-1`）は音声を担当し、推論を Responses のバックエンドモデルに渡します。`POST /v1/live/sessions` で作成します。
+GPT Live（`openai/gpt-live-1`、`openai/gpt-live-1.1`、`openai/gpt-live-1.2`）は音声を担当し、推論を Responses のバックエンドモデルに渡します。Phaseo は音声のみに対応しています。WebRTC オファーにはカメラや画面共有のトラック、無効な動画トランシーバーを含めないでください。`POST /v1/live/sessions` で作成します。
 
 ```bash
 curl https://api.phaseo.app/v1/live/sessions \
@@ -100,6 +106,56 @@ curl https://api.phaseo.app/v1/live/sessions \
 リレーが `function_call_output` を受け付けるのは、バックエンドが行った呼び出しに対してだけで、呼び出しごとに 1 回、最大 64 KB までです。`response.create` は少なくとも 1 つの出力を送った後にだけ受け付けます。それ以外は `{"type": "relay.client_event_rejected", "reason": "..."}` が返され、通話は続きます。Phaseo が関数ツールを自分で実行することはありません。
 
 GPT Live の通話は、音声の秒数（GPT Live 自身の `usage.seconds` に基づき 1 分あたり $0.05）に加え、ツール結果の後の返答を含むすべての応答でのバックエンドモデルのトークンで課金されます。GPT Live は約 30 秒間音声を受信しないセッションを期限切れにし、通話は `provider_idle_timeout` で終了します。無音を含め、マイクの音声をストリーミングし続けてください。
+
+### WebRTC とスタンバイによる GPT Live
+
+ブラウザでは、GPT Live を WebRTC 経由で実行することもできます。ブラウザの音声はリレーを通らずに OpenAI へ直接届くため経由点が 1 つ減り、通話はアクティブ時間より安いスタンバイ状態で待機できます。WebRTC はリクエストに応じてワークスペースごとに有効化されます。有効になるまでは、作成リクエストが `live_webrtc_feature_flag_disabled` で失敗します。
+
+マイクと `oai-events` という名前のデータチャネルを持つピア接続を作成し、その SDP オファーをサーバーに送ります。サーバーは `transport` を指定してセッションを作成し、SDP アンサーをブラウザに返します。
+
+```bash
+curl https://api.phaseo.app/v1/live/sessions \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/gpt-live-1.1",
+    "provider": "openai",
+    "transport": { "type": "webrtc", "sdp": "<SDP offer from the browser>" },
+    "wake_policy": { "type": "speech" },
+    "idle_timeout_s": 30
+  }'
+```
+
+レスポンスには、セッションの `id` と、OpenAI の SDP アンサーである `transport.sdp` が含まれます。`client_secret` やリレーの URL はありません。ブラウザでアンサーを適用します。
+
+```js
+await pc.setRemoteDescription({ type: "answer", sdp: session.transport.sdp });
+```
+
+TypeScript SDK の `connectLiveWebRTC({ createSession })` がブラウザ側の処理を代わりに行います。マイクを追加し、データチャネルを作成し、`createSession` 関数を通じてオファーを送り、アンサーを適用します。
+
+スタンバイには `wake_policy` が必要です。セッションは発話を待ってから推論を開始し、`idle_timeout_s`（5〜60 秒）を指定すると、その時間発話がなければスタンバイに戻ります。そのときデータチャネルは `session.paused` を送ります。スタンバイ中もマイクのトラックは動かしたままにしてください。スタンバイ中の時間は 1 分あたり $0.02、アクティブ時間は 1 分あたり $0.05 で、どちらも OpenAI 自身による通話のアクティブ秒数と一時停止秒数の内訳に基づき秒単位で課金されます。`wake_policy` がない場合、通話全体がアクティブ時間として課金されます。
+
+WebRTC セッションは、1 回ごとに最低 15 秒分が課金されます（アクティブ時間の料金で $0.0125）。この 15 秒は追加料金ではなく通話自体の時間に含まれ、それを超えた時間は上記のとおり秒単位で課金されます。ブラウザーが一度も接続しなかったセッションにも 15 秒分が課金され、セッションは約 30 秒後に自動で終了します。セッションはユーザーが話す準備ができたときに作成し、再接続はなるべく減らしてください。新しいセッションには毎回最低この 15 秒分の料金がかかります。
+
+データチャネルは、文字起こしや `session.paused` などの OpenAI のイベントを運びます。ブラウザはこのチャネルで `session.close`、`session.input_audio.mute`、`session.input_audio.unmute` を送れます。OpenAI はそれ以外のクライアントイベントを拒否するため、ブラウザがセッションのモデル、バックエンド、ツールを変更することはできません。Phaseo 独自のイベントは OpenAI のデータチャネルを使えないため、`GET /v1/live/sessions/{id}` で読み取ります。このエンドポイントは、セッションのステータス、`standby`、`warnings` に入った `session.warning` イベント、そして通話終了後にはリレーと同じ `session.ended` イベントである `ended` を返します。データチャネルが一度も開かなかった通話を終了するには、`POST /v1/live/sessions/{id}/close` を呼び出します。
+
+Phaseo は OpenAI のサーバー側接続で通話を追跡し、キーが失効したとき、ポリシーでブロックされたとき、残高がなくなったとき、または 25 分に達したときに、そこで通話を終了します。
+
+関数ツールは WebRTC でも、同じ `backend_settings.tools` で使えます。バックエンドの `function_call` はデータチャネルに届きますが、ブラウザはそこで応答できません。呼び出しをサーバーに渡し、上記と同じチェックを行ってから、サーバーから結果を送ってください。
+
+```bash
+curl https://api.phaseo.app/v1/live/sessions/$SESSION_ID/function_call_output \
+  -H "Authorization: Bearer $PHASEO_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "call_id": "call_63hZ...", "output": "{\"utc\":\"2026-10-22T09:42:48Z\"}" }'
+```
+
+Phaseo はサーバー側接続で出力を通話に渡し、続けてバックエンドに応答を求めます。バックエンドが一度に複数の呼び出しを行った場合は、最後以外のすべての出力で `"create_response": false` を設定してください。リレーと同じ制限が適用されます。出力を受け付けるのは、バックエンドが行った呼び出しに対してだけで、呼び出しごとに 1 回、最大 64 KB までです。`live_sideband_reattaching` を含む `409` は、Phaseo が通話に再接続中であることを示します。1 秒後に再試行してください。Web 検索はどちらのトランスポートでも使えます。
+
+<Note>
+WebRTC では、エンドユーザーの音声と IP アドレスは Phaseo を経由せず、OpenAI に直接届きます。
+</Note>
 
 ### ElevenLabs Realtime セッション
 

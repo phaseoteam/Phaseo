@@ -1,9 +1,9 @@
+import RequestsSection from "@/components/(gateway)/usage/RequestsSection";
 import { getTranslations } from "@/i18n/server";
-import { Suspense } from "react";
 import { useParams } from "@tanstack/react-router";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
-import SettingsSectionFallback from "@/components/(gateway)/settings/SettingsSectionFallback";
-import { UsageLogsContent } from "../../UsageLogsContent";
+import * as detailDialogs from "@/components/(gateway)/usage/RouteRequestDetailDialog";
+import { UsageLogsRoutePage } from "../../UsageLogsContent";
 
 export async function getRequestLogMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("SettingsUI.settingsPageMetadata");
@@ -12,5 +12,11 @@ export async function getRequestLogMetadata(): Promise<PageMetadata> {
 
 export default function RequestLogPage() {
 	const { requestId } = useParams({ from: "/{-$locale}/_dashboard/settings/usage/logs/requests/$requestId/" });
-	return <Suspense fallback={<SettingsSectionFallback />}><UsageLogsContent selectedRequestId={decodeURIComponent(requestId)} selectedView="logs" /></Suspense>;
+	return (
+		<UsageLogsRoutePage
+			view="logs"
+			Panel={RequestsSection}
+			detail={{ requestId: decodeURIComponent(requestId), dialogs: detailDialogs }}
+		/>
+	);
 }

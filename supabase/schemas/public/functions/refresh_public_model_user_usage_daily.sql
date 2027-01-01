@@ -17,11 +17,13 @@ begin
     (day_bucket, model_id, provider_id, actor_hash, requests, tokens, refreshed_at)
   with normalized as (
     select (fact.occurred_at at time zone 'utc')::date as day_bucket,
+      -- The gateway never writes gateway_requests.api_model_id, pricing_plan or is_free_variant,
+      -- so they are passed as null rather than read through a join on the request log.
       public.public_leaderboard_model_id(
         coalesce(fact.routed_model_slug, fact.requested_model_slug),
         coalesce(fact.routed_model_slug, fact.requested_model_slug, fact.requested_model_input),
-        fact.requested_model_input, fact.routed_model_slug, request.api_model_id,
-        route.provider_slug, request.pricing_plan, request.is_free_variant
+        fact.requested_model_input, fact.routed_model_slug, null,
+        route.provider_slug, null, null
       ) as model_id,
       coalesce(nullif(route.provider_slug, ''), 'unknown') as provider_id,
       coalesce(
@@ -33,8 +35,6 @@ begin
       )) as total_tokens
     from public.reporting_request_facts fact
     left join public.v2_model_provider_routes route on route.provider_model_id = fact.provider_model_id
-    left join public.gateway_requests request
-      on request.id = fact.gateway_request_id and request.created_at = fact.gateway_request_created_at
     left join lateral (
       select jsonb_object_agg(meter_key, quantity) as payload,
         sum(quantity) filter (where meter_key in ('input_tokens','output_tokens')) as total_tokens

@@ -1,7 +1,7 @@
 // Fixed notice bars stacked above the site header. Each bar reports its own
 // measured height; the total feeds `--site-notice-height`, which the header,
 // chat root, settings sidebar and sticky page chrome already offset by.
-export const NOTICE_STACK_SOURCES = ["site", "deprecation"] as const;
+export const NOTICE_STACK_SOURCES = ["site", "review", "deprecation"] as const;
 export type NoticeStackSource = (typeof NOTICE_STACK_SOURCES)[number];
 
 export type NoticeStackVariables = Record<string, string>;
