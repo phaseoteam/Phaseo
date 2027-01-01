@@ -358,6 +358,7 @@ type ChatConversationMessagesProps = {
 	temporaryMode?: boolean;
 	onSelectionAction: (prompt: string) => void;
 	onOpenModelPicker: () => void;
+	hasSelectedModel?: boolean;
 };
 
 export function ChatConversationMessages({
@@ -392,6 +393,7 @@ export function ChatConversationMessages({
 	temporaryMode = false,
 	onSelectionAction,
 	onOpenModelPicker,
+	hasSelectedModel = true,
 }: ChatConversationMessagesProps) {
 	const tMessage = useTranslations("Product.chat.messageContent");
 	const tSettings = useTranslations("SettingsUI");
@@ -605,6 +607,8 @@ export function ChatConversationMessages({
 			return (
 				<ChatMessagesEmptyState
 					onSelectPrompt={onSelectPrompt}
+					onOpenModelPicker={onOpenModelPicker}
+					hasSelectedModel={hasSelectedModel}
 					temporaryMode={temporaryMode}
 				/>
 			);

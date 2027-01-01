@@ -973,6 +973,25 @@
 		"leaderboardDescription": "按过去 4 周的 token 用量排名。"
 	},
 	"chatRooms": {
+		"roomDirectory": {
+			"preview": {
+				"navigationLabel": "聊天房间",
+				"exampleLabel": "示例",
+				"modelHint": "在页眉中选择模型即可开始使用此房间。",
+				"loadingNote": "私人聊天和设置保留在此浏览器中。"
+			},
+			"rooms": {
+				"text": {
+					"heading": "与任意模型聊天"
+				}
+			},
+			"examples": {
+				"speechToText": "上传会议录音并将其转换为文字记录。",
+				"realtime": "开始语音会话，并要求对文档进行语音摘要。",
+				"ocr": "粘贴图片 URL 或上传截图以提取其中的文字。",
+				"rerank": "查询：200 美元以下最好的降噪耳机。"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "模型上下文使用情况",
 			"totalCost": "总费用",

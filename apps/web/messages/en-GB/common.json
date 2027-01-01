@@ -1583,6 +1583,11 @@
 			"gatewayInactive": "Gateway inactive"
 		},
 		"chatRooms": {
+			"groups": {
+				"chat": "Chat",
+				"creation": "Creation",
+				"developerTools": "Developer tools"
+			},
 			"text": "Text",
 			"fusion": "Fusion",
 			"image": "Images",

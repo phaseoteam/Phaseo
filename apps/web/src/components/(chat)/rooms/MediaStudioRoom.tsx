@@ -1936,6 +1936,8 @@ export function MediaStudioRoom({ roomId, models }: MediaStudioRoomProps) {
 				) : null}
 				{entries.length === 0 ? (
 					<RoomEmptyState
+						roomId={roomId}
+						modelHint={!activeModelId && filteredModels.length > 0 ? t("roomDirectory.preview.modelHint") : undefined}
 						description={
 							isImageRoom
 								? t("mediaStudio.imageEmptyDescription")

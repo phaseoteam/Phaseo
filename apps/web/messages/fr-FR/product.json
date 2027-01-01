@@ -973,6 +973,25 @@
 		"leaderboardDescription": "Classé selon l'utilisation de tokens sur les 4 dernières semaines."
 	},
 	"chatRooms": {
+		"roomDirectory": {
+			"preview": {
+				"navigationLabel": "Salles de chat",
+				"exampleLabel": "Exemple",
+				"modelHint": "Sélectionnez un modèle dans l’en-tête pour commencer à utiliser cette salle.",
+				"loadingNote": "Les chats privés et les paramètres restent dans ce navigateur."
+			},
+			"rooms": {
+				"text": {
+					"heading": "Discutez avec n’importe quel modèle"
+				}
+			},
+			"examples": {
+				"speechToText": "Importez un enregistrement de réunion et transformez-le en transcription.",
+				"realtime": "Démarrez une session vocale et demandez un résumé parlé d’un document.",
+				"ocr": "Collez l’URL d’une image ou importez une capture pour en extraire le texte.",
+				"rerank": "Requête : les meilleurs casques à réduction de bruit à moins de 200 $."
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Utilisation du contexte du modèle",
 			"totalCost": "Coût total",

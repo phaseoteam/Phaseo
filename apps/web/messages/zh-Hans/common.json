@@ -1583,6 +1583,11 @@
 			"gatewayInactive": "Gateway 已停用"
 		},
 		"chatRooms": {
+			"groups": {
+				"chat": "聊天",
+				"creation": "创作",
+				"developerTools": "开发者工具"
+			},
 			"text": "文本",
 			"fusion": "融合",
 			"image": "图像",

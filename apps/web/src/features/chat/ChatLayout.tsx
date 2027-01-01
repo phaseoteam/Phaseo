@@ -2,6 +2,7 @@ import { Outlet } from "@tanstack/react-router";
 import type { PageMetadata } from "@/lib/seo/metadataTypes";
 import { getTranslations } from "@/i18n/server";
 import { useLocale } from "@/i18n/react";
+import { usePathname } from "@/i18n/navigation";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ChatViewportLock } from "./ChatViewportLock";
 import { ReplayMaskBody } from "@/components/analytics/ReplayMaskBody";
@@ -9,6 +10,7 @@ import { buildMetadata } from "@/lib/seo";
 import { ChatFeatureFlagsProvider } from "@/components/(chat)/ChatFeatureFlags";
 import { shellDataQuery } from "@/components/header/shellData";
 import { ChatAuthProvider } from "@/components/(chat)/ChatAuthProvider";
+import { ChatRoomPreview } from "@/components/(chat)/ChatRoomPreview";
 
 export async function getChatLayoutMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("Product.chat");
@@ -23,13 +25,25 @@ export async function getChatLayoutMetadata(): Promise<PageMetadata> {
 export default function ChatLayout() {
 	// Shares the header's site-shell query (account + realtime/video flags) instead of fetching them again.
 	const locale = useLocale();
+	const pathname = usePathname() ?? "/chat";
 	const { data: shellData } = useSuspenseQuery(shellDataQuery(locale));
 	const realtimeEnabled = shellData.capabilities.realtime;
 	const videoEnabled = shellData.capabilities.video;
 	const initialAuth = shellData.account;
 
 	return (
-		<ChatAuthProvider initialAuth={initialAuth}>
+		<ChatAuthProvider
+			initialAuth={initialAuth}
+			fallback={({ failed, retry }) => (
+				<ChatRoomPreview
+					pathname={pathname}
+					realtimeEnabled={realtimeEnabled}
+					videoEnabled={videoEnabled}
+					failed={failed}
+					retry={retry}
+				/>
+			)}
+		>
 			<ChatFeatureFlagsProvider
 				realtimeEnabled={realtimeEnabled}
 				videoEnabled={videoEnabled}

@@ -819,7 +819,8 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 				<div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-5">
 					{activeRuns.length === 0 ? (
 						<RoomEmptyState
-							title={t("newMainCopy.decisions")}
+							roomId="decisions"
+							modelHint={!roomModels.length ? t("roomDirectory.preview.modelHint") : undefined}
 							description={t("newMainCopy.decisionDescription", { model: modelSettings.modelDisplayNameById[model] ?? catalogueModelNameById[model] ?? model.split("/").pop() ?? model })}
 							suggestions={[
 								{

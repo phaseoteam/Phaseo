@@ -14,10 +14,13 @@ export type ChatRoomId =
 	| "rerank"
 	| "decisions";
 
+export type ChatRoomGroup = "chat" | "creation" | "developerTools";
+
 export type ChatRoomConfig = {
 	id: ChatRoomId;
 	label: string;
 	route: string;
+	group: ChatRoomGroup;
 	description: string;
 	capabilityHints: string[];
 	beta?: boolean;
@@ -86,6 +89,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "text",
 		label: "Text",
 		route: "/chat",
+		group: "chat",
 		description: "Text workspace with multimodal inputs and responses output.",
 		capabilityHints: TEXT_CAPABILITY_HINTS,
 	},
@@ -93,6 +97,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "image",
 		label: "Images",
 		route: "/chat/image",
+		group: "creation",
 		description: "Prompt-first image generation studio.",
 		capabilityHints: IMAGE_CAPABILITY_HINTS,
 	},
@@ -100,6 +105,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "video",
 		label: "Videos",
 		route: "/chat/video",
+		group: "creation",
 		description: "Prompt-first video generation studio with polling.",
 		capabilityHints: VIDEO_CAPABILITY_HINTS,
 	},
@@ -107,6 +113,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "speech",
 		label: "Text to Speech",
 		route: "/chat/speech",
+		group: "creation",
 		description: "Text-to-speech workspace for generating spoken audio.",
 		capabilityHints: SPEECH_CAPABILITY_HINTS,
 	},
@@ -114,6 +121,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "speech-to-text",
 		label: "Speech to Text",
 		route: "/chat/speech-to-text",
+		group: "creation",
 		description: "Speech transcription workspace.",
 		capabilityHints: SPEECH_TO_TEXT_CAPABILITY_HINTS,
 	},
@@ -121,6 +129,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "music",
 		label: "Music",
 		route: "/chat/music",
+		group: "creation",
 		description: "Music generation workspace.",
 		capabilityHints: MUSIC_CAPABILITY_HINTS,
 	},
@@ -128,6 +137,8 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "realtime",
 		label: "Realtime",
 		route: "/chat/realtime",
+		group: "creation",
+		beta: true,
 		description: "Realtime voice and multimodal conversation workspace.",
 		capabilityHints: REALTIME_CAPABILITY_HINTS,
 	},
@@ -135,6 +146,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "moderation",
 		label: "Moderation",
 		route: "/chat/moderation",
+		group: "developerTools",
 		description: "Moderation analyzer for text and images.",
 		capabilityHints: MODERATION_CAPABILITY_HINTS,
 	},
@@ -142,6 +154,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "embeddings",
 		label: "Embeddings",
 		route: "/chat/embeddings",
+		group: "developerTools",
 		description: "Multimodal embeddings explorer with vector projection.",
 		capabilityHints: EMBEDDINGS_CAPABILITY_HINTS,
 	},
@@ -149,6 +162,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "ocr",
 		label: "OCR",
 		route: "/chat/ocr",
+		group: "developerTools",
 		description: "Extract structured text from documents and images.",
 		capabilityHints: OCR_CAPABILITY_HINTS,
 	},
@@ -156,6 +170,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "rerank",
 		label: "Rerank",
 		route: "/chat/rerank",
+		group: "developerTools",
 		description: "Rank documents by relevance to a query.",
 		capabilityHints: RERANK_CAPABILITY_HINTS,
 	},
@@ -163,6 +178,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "decisions",
 		label: "Decisions",
 		route: "/chat/decisions",
+		group: "developerTools",
 		description: "Generate typed decisions from structured state.",
 		capabilityHints: DECISIONS_CAPABILITY_HINTS,
 		beta: true,
@@ -171,6 +187,7 @@ export const CHAT_ROOMS: ChatRoomConfig[] = [
 		id: "fusion",
 		label: "Fusion",
 		route: "/chat/fusion",
+		group: "chat",
 		description: "Compare multiple model responses and synthesize one answer.",
 		capabilityHints: [],
 		beta: true,
@@ -185,6 +202,7 @@ export const CHAT_ROOM_BY_ID: Record<ChatRoomId, ChatRoomConfig> = {
 		id: "audio",
 		label: "Text to Speech",
 		route: "/chat/speech",
+		group: "creation",
 		description: "Audio model compatibility mapping for focused audio rooms.",
 		capabilityHints: AUDIO_CAPABILITY_HINTS,
 	},

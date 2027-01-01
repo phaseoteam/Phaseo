@@ -14,6 +14,8 @@ import type { CouncilModelDisplay } from "./useCouncilModels";
 import type { CouncilPresetsState } from "./useCouncilPresets";
 
 type CouncilNewRunPanelProps = {
+	heading?: string;
+	description?: string;
 	dayPeriod: "morning" | "afternoon" | "evening";
 	firstName: string | undefined;
 	setPrompt: SetState<string>;
@@ -25,6 +27,8 @@ type CouncilNewRunPanelProps = {
 };
 
 export function CouncilNewRunPanel({
+	heading,
+	description,
 	dayPeriod,
 	firstName,
 	setPrompt,
@@ -69,10 +73,10 @@ export function CouncilNewRunPanel({
 			<div className="w-full space-y-8">
 				<div className="space-y-2 text-center">
 					<h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-						{chatT("greeting", { period: chatT(dayPeriod), name: firstName ? `, ${firstName}` : "" })}
+						{heading ?? chatT("greeting", { period: chatT(dayPeriod), name: firstName ? `, ${firstName}` : "" })}
 					</h1>
 					<p className="text-sm text-muted-foreground">
-						{t("promptDescription")}
+						{description ?? t("promptDescription")}
 					</p>
 </div>
 <div className="grid gap-2 sm:grid-cols-2">

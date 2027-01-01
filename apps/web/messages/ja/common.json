@@ -1583,6 +1583,11 @@
 			"gatewayInactive": "Gateway 無効"
 		},
 		"chatRooms": {
+			"groups": {
+				"chat": "チャット",
+				"creation": "作成",
+				"developerTools": "開発者ツール"
+			},
 			"text": "テキスト",
 			"fusion": "Fusion",
 			"image": "画像",

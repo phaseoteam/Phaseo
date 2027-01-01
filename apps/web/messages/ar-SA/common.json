@@ -1583,6 +1583,11 @@
 			"gatewayInactive": "بوابة Gateway غير نشطة"
 		},
 		"chatRooms": {
+			"groups": {
+				"chat": "الدردشة",
+				"creation": "الإنشاء",
+				"developerTools": "أدوات المطورين"
+			},
 			"text": "نص",
 			"fusion": "دمج",
 			"image": "صور",

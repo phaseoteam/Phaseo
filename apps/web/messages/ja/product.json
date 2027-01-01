@@ -973,6 +973,25 @@
 		"leaderboardDescription": "過去 4 週間のトークン利用量で順位付け。"
 	},
 	"chatRooms": {
+		"roomDirectory": {
+			"preview": {
+				"navigationLabel": "チャットルーム",
+				"exampleLabel": "例",
+				"modelHint": "このルームを使い始めるには、ヘッダーでモデルを選択してください。",
+				"loadingNote": "プライベートなチャットと設定はこのブラウザーに保存されます。"
+			},
+			"rooms": {
+				"text": {
+					"heading": "任意のモデルとチャット"
+				}
+			},
+			"examples": {
+				"speechToText": "会議の録音をアップロードして文字起こしに変換します。",
+				"realtime": "音声セッションを開始し、ドキュメントの音声要約を依頼します。",
+				"ocr": "画像の URL を貼り付けるかスクリーンショットをアップロードしてテキストを抽出します。",
+				"rerank": "クエリ: 200 ドル以下の最高のノイズキャンセリングヘッドホン。"
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "モデルコンテキストの使用状況",
 			"totalCost": "合計コスト",

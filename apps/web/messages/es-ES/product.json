@@ -973,6 +973,25 @@
 		"leaderboardDescription": "Ordenado por uso de tokens durante las últimas 4 semanas."
 	},
 	"chatRooms": {
+		"roomDirectory": {
+			"preview": {
+				"navigationLabel": "Salas de chat",
+				"exampleLabel": "Ejemplo",
+				"modelHint": "Selecciona un modelo en el encabezado para empezar a usar esta sala.",
+				"loadingNote": "Los chats privados y la configuración se quedan en este navegador."
+			},
+			"rooms": {
+				"text": {
+					"heading": "Chatea con cualquier modelo"
+				}
+			},
+			"examples": {
+				"speechToText": "Sube una grabación de reunión y conviértela en una transcripción.",
+				"realtime": "Inicia una sesión de voz y pide un resumen hablado de un documento.",
+				"ocr": "Pega una URL de imagen o sube una captura para extraer su texto.",
+				"rerank": "Consulta: los mejores auriculares con cancelación de ruido por menos de 200 $."
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Uso del contexto del modelo",
 			"totalCost": "Coste total",

@@ -1713,8 +1713,10 @@ aria-label={sidebarState === "expanded" ? t("collapseSidebar") : t("openSidebar"
 				<div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5">
 					{activeEntries.length === 0 ? (
 						<RoomEmptyState
+							roomId={roomId === "audio" ? "speech" : roomId}
 							title={emptyStateTitle}
 							description={emptyStateDescription}
+							modelHint={!modelId && hasEligibleModels ? t("roomDirectory.preview.modelHint") : undefined}
 							suggestions={
 								modelsLoadFailed || !hasEligibleModels
 									? []
