@@ -1033,14 +1033,11 @@ async function uploadProviderBatchInputFile(providerId: string, args: {
 	requestId: string;
 	rows: NormalizedBatchRequest[];
 	credential: BatchProviderCredential;
-}): Promise<{ ok: true; fileId: string; payload: any } | { ok: false; response: Response }> {
+}): Promise<{ ok: true; fileId: string; bytes: number; payload: any } | { ok: false; response: Response }> {
 	const form = new FormData();
 	form.append("purpose", providerId === "together" ? "batch-api" : "batch");
-	form.append(
-		"file",
-		new Blob([toProviderJsonl(providerId, args.rows)], { type: "application/jsonl" }),
-		`aistats-batch-${args.requestId}.jsonl`,
-	);
+	const file = new Blob([toProviderJsonl(providerId, args.rows)], { type: "application/jsonl" });
+	form.append("file", file, `aistats-batch-${args.requestId}.jsonl`);
 	const upstream = await fetchProviderBatchApi(providerId, {
 		endpointPath: providerId === "together" ? "/files/upload" : "/files",
 		method: "POST",
@@ -1062,7 +1059,7 @@ async function uploadProviderBatchInputFile(providerId: string, args: {
 			}, 502),
 		};
 	}
-	return { ok: true, fileId, payload: upstreamJson };
+	return { ok: true, fileId, bytes: file.size, payload: upstreamJson };
 }
 
 function normalizeGeminiModelName(value: unknown): string | null {
@@ -2314,7 +2311,7 @@ async function handleCreate(req: Request) {
 				status: "uploaded",
 				purpose: providerId === "together" ? "batch-api" : "batch",
 				filename: `aistats-batch-${requestId}.jsonl`,
-				bytes: new TextEncoder().encode(toProviderJsonl(providerId, requestRows ?? [])).byteLength,
+				bytes: upload.bytes,
 				keySource: batchCredential.source,
 				byokKeyId: batchCredential.byokKeyId,
 			});
