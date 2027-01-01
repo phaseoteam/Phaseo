@@ -10,6 +10,8 @@ use serde_json::Value;
 use url::{Host, Url};
 
 use crate::auth::ApiKeyProvider;
+use crate::streaming::EventStream;
+use crate::uploads::{encode_multipart, File};
 
 const DEFAULT_BASE_URL: &str = "https://api.phaseo.app/v1";
 
@@ -238,6 +240,106 @@ impl Phaseo {
         self.post("/responses", request)
     }
 
+    /// Opens an SSE stream for `/responses` with `"stream": true` forced on.
+    pub fn stream_responses(&self, request: &Value) -> Result<EventStream, PhaseoError> {
+        let payload = with_stream(request)?;
+        self.open_stream("/responses", &payload)
+    }
+
+    /// Opens an SSE stream for `/chat/completions` with `"stream": true` forced on.
+    pub fn stream_chat(&self, request: &Value) -> Result<EventStream, PhaseoError> {
+        let payload = with_stream(request)?;
+        self.open_stream("/chat/completions", &payload)
+    }
+
+    /// Opens an SSE stream for `/messages` with `"stream": true` forced on.
+    pub fn stream_messages(&self, request: &Value) -> Result<EventStream, PhaseoError> {
+        let payload = with_stream(request)?;
+        self.open_stream("/messages", &payload)
+    }
+
+    pub fn get(&self, path: &str) -> Result<PhaseoResponse, PhaseoError> {
+        self.request("GET", path, None, &RequestOptions::default())
+    }
+
+    pub fn delete(&self, path: &str) -> Result<PhaseoResponse, PhaseoError> {
+        self.request("DELETE", path, None, &RequestOptions::default())
+    }
+
+    pub fn patch(&self, path: &str, request: &Value) -> Result<PhaseoResponse, PhaseoError> {
+        self.request("PATCH", path, Some(request), &RequestOptions::default())
+    }
+
+    pub fn put(&self, path: &str, request: &Value) -> Result<PhaseoResponse, PhaseoError> {
+        self.request("PUT", path, Some(request), &RequestOptions::default())
+    }
+
+    /// Sends a multipart/form-data request with `file` in the "file" part and the
+    /// non-file fields from `fields`.
+    pub fn post_multipart(
+        &self,
+        path: &str,
+        fields: &Value,
+        file: &File,
+    ) -> Result<PhaseoResponse, PhaseoError> {
+        let (content_type, body) = encode_multipart(fields, "file", file)?;
+        let url = format!("{}{}", self.base_url, normalized_path(path));
+        self.request_url_prepared(
+            "POST",
+            &url,
+            Some((content_type, body)),
+            &RequestOptions::default(),
+        )
+    }
+
+    /// Transcribes audio. `request` carries the non-file fields (model, language, ...);
+    /// `file` is sent as the multipart "file" part.
+    pub fn create_transcription(
+        &self,
+        request: &Value,
+        file: &File,
+    ) -> Result<PhaseoResponse, PhaseoError> {
+        self.post_multipart("/audio/transcriptions", request, file)
+    }
+
+    /// Translates audio to English. `request` carries the non-file fields; `file` is
+    /// sent as the multipart "file" part.
+    pub fn create_translation(
+        &self,
+        request: &Value,
+        file: &File,
+    ) -> Result<PhaseoResponse, PhaseoError> {
+        self.post_multipart("/audio/translations", request, file)
+    }
+
+    /// Uploads a batch input file to `/batches/files`.
+    pub fn upload_file(
+        &self,
+        file: &File,
+        purpose: Option<&str>,
+        model: Option<&str>,
+        provider: Option<&str>,
+    ) -> Result<PhaseoResponse, PhaseoError> {
+        let mut fields = serde_json::Map::new();
+        if let Some(purpose) = purpose.filter(|value| !value.trim().is_empty()) {
+            fields.insert("purpose".to_string(), Value::String(purpose.to_string()));
+        }
+        let mut query = url::form_urlencoded::Serializer::new(String::new());
+        if let Some(model) = model.filter(|value| !value.trim().is_empty()) {
+            query.append_pair("model", model);
+        }
+        if let Some(provider) = provider.filter(|value| !value.trim().is_empty()) {
+            query.append_pair("provider", provider);
+        }
+        let query = query.finish();
+        let path = if query.is_empty() {
+            "/batches/files".to_string()
+        } else {
+            format!("/batches/files?{query}")
+        };
+        self.post_multipart(&path, &Value::Object(fields), file)
+    }
+
     /// Returns live, provider-specific endpoint metadata for a model.
     pub fn model_endpoint_capabilities(
         &self,
@@ -352,6 +454,22 @@ impl Phaseo {
         body: Option<&Value>,
         options: &RequestOptions,
     ) -> Result<PhaseoResponse, PhaseoError> {
+        let prepared = body.map(|value| {
+            (
+                "application/json".to_string(),
+                value.to_string().into_bytes(),
+            )
+        });
+        self.request_url_prepared(method, url, prepared, options)
+    }
+
+    fn request_url_prepared(
+        &self,
+        method: &str,
+        url: &str,
+        body: Option<(String, Vec<u8>)>,
+        options: &RequestOptions,
+    ) -> Result<PhaseoResponse, PhaseoError> {
         let method = method.to_uppercase();
         let path = Url::parse(url)
             .map(|parsed| parsed.path().to_string())
@@ -376,8 +494,8 @@ impl Phaseo {
                     concat!("phaseo-rust/", env!("CARGO_PKG_VERSION")),
                 )
                 .timeout(options.timeout.unwrap_or(self.timeout));
-            if body.is_some() {
-                builder = builder.set("Content-Type", "application/json");
+            if let Some((content_type, _)) = &body {
+                builder = builder.set("Content-Type", content_type);
             }
             for (name, value) in self.headers.iter().chain(options.headers.iter()) {
                 builder = builder.set(name, value);
@@ -392,8 +510,8 @@ impl Phaseo {
                     attempt,
                 });
             }
-            let result = match body {
-                Some(value) => builder.send_string(&value.to_string()),
+            let result = match &body {
+                Some((_, bytes)) => builder.send_bytes(bytes),
                 None => builder.call(),
             };
             let status = match &result {
@@ -443,6 +561,61 @@ impl Phaseo {
         }
     }
 
+    fn open_stream(&self, path: &str, request: &Value) -> Result<EventStream, PhaseoError> {
+        let authorization = self.authorization(&RequestOptions::default())?;
+        let url = format!("{}{}", self.base_url, normalized_path(path));
+        let mut builder = self.agent.post(&url);
+        if let Some(authorization) = &authorization {
+            builder = builder.set("Authorization", authorization);
+        }
+        builder = builder
+            .set("X-Phaseo-Client", "phaseo-rust")
+            .set("X-Phaseo-Client-Version", env!("CARGO_PKG_VERSION"))
+            .set(
+                "User-Agent",
+                concat!("phaseo-rust/", env!("CARGO_PKG_VERSION")),
+            )
+            .set("Content-Type", "application/json")
+            .timeout(self.timeout);
+        for (name, value) in &self.headers {
+            builder = builder.set(name, value);
+        }
+        if let Some(hook) = &self.on_request {
+            hook(&RequestEvent {
+                method: "POST".to_string(),
+                path: normalized_path(path),
+                attempt: 0,
+            });
+        }
+        match builder.send_bytes(request.to_string().as_bytes()) {
+            Ok(response) => {
+                let status = response.status();
+                let headers = response_headers(&response);
+                if let Some(hook) = &self.on_response {
+                    hook(&ResponseEvent {
+                        method: "POST".to_string(),
+                        path: normalized_path(path),
+                        attempt: 0,
+                        status,
+                        headers,
+                    });
+                }
+                Ok(EventStream::new(response.into_reader()))
+            }
+            Err(ureq::Error::Status(status, response)) => Err(error_from_status(status, response)),
+            Err(ureq::Error::Transport(error)) => Err(PhaseoError {
+                message: format!("Phaseo transport error: {error}"),
+                status: None,
+                headers: Box::new(HashMap::new()),
+                body: None,
+                code: None,
+                request_id: None,
+                trace_url: None,
+                retry_after: None,
+            }),
+        }
+    }
+
     /// The Authorization value for one attempt. A provider is skipped when the client or
     /// request already sets Authorization; a static key is always set and those headers
     /// override it, as before.
@@ -480,6 +653,46 @@ fn normalized_path(path: &str) -> String {
         path.to_string()
     } else {
         format!("/{path}")
+    }
+}
+
+fn with_stream(request: &Value) -> Result<Value, PhaseoError> {
+    let mut payload = request
+        .as_object()
+        .cloned()
+        .ok_or_else(|| PhaseoError::configuration("streaming request must be a JSON object"))?;
+    payload.insert("stream".to_string(), Value::Bool(true));
+    Ok(Value::Object(payload))
+}
+
+fn error_from_status(status: u16, response: ureq::Response) -> PhaseoError {
+    let headers = response_headers(&response);
+    let request_id = headers.get("x-request-id").cloned();
+    let trace_url = request_trace_url(request_id.as_deref());
+    let raw = response.into_string().unwrap_or_default();
+    let body = parse_json_body(&raw);
+    let message = body
+        .pointer("/error/message")
+        .and_then(Value::as_str)
+        .or_else(|| body.get("message").and_then(Value::as_str))
+        .unwrap_or("Phaseo returned an error")
+        .to_string();
+    PhaseoError {
+        message,
+        status: Some(status),
+        code: body
+            .pointer("/error/code")
+            .and_then(Value::as_str)
+            .or_else(|| body.get("code").and_then(Value::as_str))
+            .or_else(|| body.get("error").and_then(Value::as_str))
+            .map(Into::into),
+        request_id: request_id.map(String::into_boxed_str),
+        trace_url: trace_url.map(String::into_boxed_str),
+        retry_after: headers
+            .get("retry-after")
+            .map(|value| value.clone().into_boxed_str()),
+        headers: Box::new(headers),
+        body: Some(Box::new(body)),
     }
 }
 
@@ -938,6 +1151,92 @@ mod tests {
             listener.accept().map_err(|error| error.kind()).unwrap_err(),
             std::io::ErrorKind::WouldBlock,
             "no request reached the server"
+        );
+    }
+
+    #[test]
+    fn multipart_audio_repeats_non_json_arrays_and_sends_a_named_file() {
+        let (base, captured, server) = serve(vec![ok_response()]);
+        let client = Phaseo::new("test").unwrap().with_base_url(base).unwrap();
+        let file = File::from_bytes(b"RIFF-data", "clip.mp3", None).unwrap();
+        let request = serde_json::json!({
+            "model": "openai/gpt-4o-transcribe",
+            "speaker": ["agent", "customer"],
+            "routing": {"only": ["openai"]},
+            "language": "en",
+            "file": "ignored"
+        });
+        client.create_transcription(&request, &file).unwrap();
+        server.join().unwrap();
+        let request = captured.lock().unwrap()[0].clone();
+        let content_type = headers(&request, "content-type").remove(0);
+        assert!(content_type.starts_with("multipart/form-data; boundary="));
+        assert!(request.starts_with("POST /audio/transcriptions HTTP/1.1"));
+        assert!(request.contains("name=\"speaker\"\r\n\r\nagent\r\n"));
+        assert!(request.contains("name=\"speaker\"\r\n\r\ncustomer\r\n"));
+        assert!(request.contains("name=\"routing\"\r\n\r\n{\"only\":[\"openai\"]}\r\n"));
+        assert!(request.contains("name=\"language\"\r\n\r\nen\r\n"));
+        assert!(!request.contains("name=\"file\"\r\n\r\nignored"));
+        assert!(request.contains(
+            "name=\"file\"; filename=\"clip.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\nRIFF-data\r\n"
+        ));
+    }
+
+    #[test]
+    fn multipart_file_upload_keeps_purpose_and_query_parameters() {
+        let (base, captured, server) = serve(vec![ok_response()]);
+        let client = Phaseo::new("test").unwrap().with_base_url(base).unwrap();
+        let file = File::from_bytes(b"{\"custom_id\":\"1\"}\n", "input.jsonl", None).unwrap();
+        client
+            .upload_file(&file, Some("batch"), Some("openai/gpt-4o"), Some("openai"))
+            .unwrap();
+        server.join().unwrap();
+        let request = captured.lock().unwrap()[0].clone();
+        assert!(request
+            .starts_with("POST /batches/files?model=openai%2Fgpt-4o&provider=openai HTTP/1.1"));
+        assert!(request.contains("name=\"purpose\"\r\n\r\nbatch\r\n"));
+        assert!(request.contains(
+            "name=\"file\"; filename=\"input.jsonl\"\r\nContent-Type: application/jsonl\r\n"
+        ));
+    }
+
+    #[test]
+    fn stream_responses_forces_stream_and_yields_each_sse_payload() {
+        let body = "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"Hi\"}\n\ndata: {\"type\":\"response.completed\"}\n\ndata: [DONE]\n\n";
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let (base, captured, server) = serve(vec![response]);
+        let client = Phaseo::new("test").unwrap().with_base_url(base).unwrap();
+        let events: Vec<Value> = client
+            .stream_responses(&serde_json::json!({"model": "openai/gpt-5.4-nano", "input": "hi"}))
+            .unwrap()
+            .map(|event| event.unwrap())
+            .collect();
+        server.join().unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0]["delta"], "Hi");
+        assert_eq!(events[1]["type"], "response.completed");
+        let request = captured.lock().unwrap()[0].clone();
+        assert!(request.starts_with("POST /responses HTTP/1.1"));
+        assert!(request.contains("\"stream\":true"));
+    }
+
+    #[test]
+    fn file_from_bytes_requires_a_filename_and_guesses_audio_types() {
+        assert!(File::from_bytes(b"x", "   ", None).is_err());
+        assert_eq!(
+            File::from_bytes(b"x", "clip.ogg", None)
+                .unwrap()
+                .content_type,
+            "audio/ogg"
+        );
+        assert_eq!(
+            File::from_bytes(b"x", "clip.bin", Some("audio/custom"))
+                .unwrap()
+                .content_type,
+            "audio/custom"
         );
     }
 }

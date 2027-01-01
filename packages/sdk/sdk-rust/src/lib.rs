@@ -10,8 +10,11 @@ mod parameter_support;
 mod phaseo;
 #[cfg(feature = "realtime")]
 pub mod realtime;
+mod resources;
+pub mod streaming;
 #[cfg(test)]
 mod test_support;
+pub mod uploads;
 pub mod workflows;
 
 pub use auth::ApiKeyProvider;
@@ -20,6 +23,8 @@ pub use phaseo::{
     Phaseo, PhaseoError, PhaseoResponse, RequestEvent, RequestHook, RequestOptions, ResponseEvent,
     ResponseHook, RetryEvent, RetryHook,
 };
+pub use streaming::EventStream;
+pub use uploads::File;
 
 pub mod client {
     pub use crate::gen::client::*;
