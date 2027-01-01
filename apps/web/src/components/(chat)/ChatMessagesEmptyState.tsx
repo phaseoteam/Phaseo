@@ -6,7 +6,6 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "@/i18n/react";
-import { Button } from "@/components/ui/button";
 
 type PromptStarter = {
 	key: string;
@@ -30,13 +29,9 @@ const PROMPT_STARTERS: PromptStarter[] = [
 
 export function ChatMessagesEmptyState({
 	onSelectPrompt,
-	onOpenModelPicker,
-	hasSelectedModel = true,
 	temporaryMode = false,
 }: {
 	onSelectPrompt: (prompt: string) => void;
-	onOpenModelPicker?: () => void;
-	hasSelectedModel?: boolean;
 	temporaryMode?: boolean;
 }) {
 	const t = useTranslations("Product.chat");
@@ -59,17 +54,6 @@ export function ChatMessagesEmptyState({
 						{t("description")}
 					</p>
 				</div>
-
-				{!hasSelectedModel ? (
-					<div className="mx-auto mt-6 flex max-w-md flex-col items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-center">
-						<p className="text-sm text-muted-foreground">{tRooms("roomDirectory.preview.modelHint")}</p>
-						{onOpenModelPicker ? (
-							<Button type="button" variant="outline" size="sm" onClick={onOpenModelPicker}>
-								{t("selectModel")}
-							</Button>
-						) : null}
-					</div>
-				) : null}
 
 				<div className="mt-8 grid gap-2 sm:grid-cols-2">
 					{starters.map((starter) => {

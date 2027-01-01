@@ -998,7 +998,6 @@ export function ChatConversation({
 								temporaryMode={temporaryMode}
 								onSelectionAction={handleSelectionAction}
 								onOpenModelPicker={onOpenModelPicker}
-								hasSelectedModel={hasSelectedModel}
 							/>
 						</MessageScroller.Content>
 					</ScrollArea>
