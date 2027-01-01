@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::env;
 use std::error::Error;
 use std::fmt;
+use std::io::Read;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -20,6 +21,15 @@ pub struct PhaseoResponse {
     pub status: u16,
     pub headers: HashMap<String, String>,
     pub body: Value,
+    pub request_id: Option<String>,
+    pub trace_url: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PhaseoBytesResponse {
+    pub status: u16,
+    pub headers: HashMap<String, String>,
+    pub body: Vec<u8>,
     pub request_id: Option<String>,
     pub trace_url: Option<String>,
 }
@@ -260,6 +270,38 @@ impl Phaseo {
 
     pub fn get(&self, path: &str) -> Result<PhaseoResponse, PhaseoError> {
         self.request("GET", path, None, &RequestOptions::default())
+    }
+
+    /// Sends a GET request and returns the raw response bytes, for audio, video
+    /// and file content endpoints.
+    pub fn get_bytes(&self, path: &str) -> Result<PhaseoBytesResponse, PhaseoError> {
+        self.request_bytes("GET", path, None, &RequestOptions::default())
+    }
+
+    /// Sends a POST request and returns the raw response bytes.
+    pub fn post_bytes(
+        &self,
+        path: &str,
+        request: &Value,
+    ) -> Result<PhaseoBytesResponse, PhaseoError> {
+        self.request_bytes("POST", path, Some(request), &RequestOptions::default())
+    }
+
+    pub fn request_bytes(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+        options: &RequestOptions,
+    ) -> Result<PhaseoBytesResponse, PhaseoError> {
+        let url = format!("{}{}", self.base_url, normalized_path(path));
+        let prepared = body.map(|value| {
+            (
+                "application/json".to_string(),
+                value.to_string().into_bytes(),
+            )
+        });
+        self.request_bytes_url_prepared(method, &url, prepared, options)
     }
 
     pub fn delete(&self, path: &str) -> Result<PhaseoResponse, PhaseoError> {
@@ -561,6 +603,147 @@ impl Phaseo {
         }
     }
 
+    fn request_bytes_url_prepared(
+        &self,
+        method: &str,
+        url: &str,
+        body: Option<(String, Vec<u8>)>,
+        options: &RequestOptions,
+    ) -> Result<PhaseoBytesResponse, PhaseoError> {
+        let method = method.to_uppercase();
+        let path = Url::parse(url)
+            .map(|parsed| parsed.path().to_string())
+            .unwrap_or_else(|_| url.to_string());
+        let max_retries = if method == "GET" || method == "HEAD" {
+            options.max_retries.unwrap_or(self.max_retries)
+        } else {
+            0
+        };
+        let mut attempt = 0;
+        loop {
+            let authorization = self.authorization(options)?;
+            let mut builder = self.agent.request(&method, url);
+            if let Some(authorization) = &authorization {
+                builder = builder.set("Authorization", authorization);
+            }
+            builder = builder
+                .set("X-Phaseo-Client", "phaseo-rust")
+                .set("X-Phaseo-Client-Version", env!("CARGO_PKG_VERSION"))
+                .set(
+                    "User-Agent",
+                    concat!("phaseo-rust/", env!("CARGO_PKG_VERSION")),
+                )
+                .timeout(options.timeout.unwrap_or(self.timeout));
+            if let Some((content_type, _)) = &body {
+                builder = builder.set("Content-Type", content_type);
+            }
+            for (name, value) in self.headers.iter().chain(options.headers.iter()) {
+                builder = builder.set(name, value);
+            }
+            if let Some(key) = &options.idempotency_key {
+                builder = builder.set("Idempotency-Key", key);
+            }
+            if let Some(hook) = &self.on_request {
+                hook(&RequestEvent {
+                    method: method.clone(),
+                    path: path.clone(),
+                    attempt,
+                });
+            }
+            let result = match &body {
+                Some((_, bytes)) => builder.send_bytes(bytes),
+                None => builder.call(),
+            };
+            let status = match &result {
+                Ok(response) => Some(response.status()),
+                Err(ureq::Error::Status(status, _)) => Some(*status),
+                Err(ureq::Error::Transport(_)) => None,
+            };
+            let should_retry =
+                attempt < max_retries && status.map(retryable_status).unwrap_or(true);
+            if should_retry {
+                let retry_after = match &result {
+                    Ok(response) => response.header("retry-after"),
+                    Err(ureq::Error::Status(_, response)) => response.header("retry-after"),
+                    Err(ureq::Error::Transport(_)) => None,
+                };
+                let delay = retry_delay(retry_after, attempt);
+                if let Some(hook) = &self.on_retry {
+                    hook(&RetryEvent {
+                        method: method.clone(),
+                        path: path.clone(),
+                        attempt: attempt + 1,
+                        status,
+                        delay,
+                    });
+                }
+                if !delay.is_zero() {
+                    thread::sleep(delay);
+                }
+                attempt += 1;
+                continue;
+            }
+            if let (Some(hook), Some(status)) = (&self.on_response, status) {
+                let headers = match &result {
+                    Ok(response) => response_headers(response),
+                    Err(ureq::Error::Status(_, response)) => response_headers(response),
+                    Err(ureq::Error::Transport(_)) => HashMap::new(),
+                };
+                hook(&ResponseEvent {
+                    method: method.clone(),
+                    path: path.clone(),
+                    attempt,
+                    status,
+                    headers,
+                });
+            }
+            return match result {
+                Ok(response) => {
+                    let status = response.status();
+                    let headers = response_headers(&response);
+                    let request_id = headers.get("x-request-id").cloned();
+                    let trace_url = request_trace_url(request_id.as_deref());
+                    let mut bytes = Vec::new();
+                    response
+                        .into_reader()
+                        .read_to_end(&mut bytes)
+                        .map_err(|error| PhaseoError {
+                            message: format!("Phaseo response read error: {error}"),
+                            status: Some(status),
+                            headers: Box::new(headers.clone()),
+                            body: None,
+                            code: None,
+                            request_id: request_id.clone().map(String::into_boxed_str),
+                            trace_url: trace_url.clone().map(String::into_boxed_str),
+                            retry_after: headers
+                                .get("retry-after")
+                                .map(|value| value.clone().into_boxed_str()),
+                        })?;
+                    Ok(PhaseoBytesResponse {
+                        status,
+                        headers,
+                        body: bytes,
+                        request_id,
+                        trace_url,
+                    })
+                }
+                Err(ureq::Error::Status(status, response)) => {
+                    Err(error_from_status(status, response))
+                }
+                Err(ureq::Error::Transport(error)) => Err(PhaseoError {
+                    message: format!("Phaseo transport error: {error}"),
+                    status: None,
+                    headers: Box::new(HashMap::new()),
+                    body: None,
+                    code: None,
+                    request_id: None,
+                    trace_url: None,
+                    retry_after: None,
+                }),
+            };
+        }
+    }
+
     fn open_stream(&self, path: &str, request: &Value) -> Result<EventStream, PhaseoError> {
         let authorization = self.authorization(&RequestOptions::default())?;
         let url = format!("{}{}", self.base_url, normalized_path(path));
@@ -591,6 +774,7 @@ impl Phaseo {
             Ok(response) => {
                 let status = response.status();
                 let headers = response_headers(&response);
+                let request_id = headers.get("x-request-id").cloned();
                 if let Some(hook) = &self.on_response {
                     hook(&ResponseEvent {
                         method: "POST".to_string(),
@@ -600,9 +784,21 @@ impl Phaseo {
                         headers,
                     });
                 }
-                Ok(EventStream::new(response.into_reader()))
+                Ok(EventStream::new(response.into_reader(), request_id))
             }
-            Err(ureq::Error::Status(status, response)) => Err(error_from_status(status, response)),
+            Err(ureq::Error::Status(status, response)) => {
+                let headers = response_headers(&response);
+                if let Some(hook) = &self.on_response {
+                    hook(&ResponseEvent {
+                        method: "POST".to_string(),
+                        path: normalized_path(path),
+                        attempt: 0,
+                        status,
+                        headers,
+                    });
+                }
+                Err(error_from_status(status, response))
+            }
             Err(ureq::Error::Transport(error)) => Err(PhaseoError {
                 message: format!("Phaseo transport error: {error}"),
                 status: None,
@@ -1221,6 +1417,37 @@ mod tests {
         let request = captured.lock().unwrap()[0].clone();
         assert!(request.starts_with("POST /responses HTTP/1.1"));
         assert!(request.contains("\"stream\":true"));
+    }
+
+    #[test]
+    fn get_bytes_preserves_binary_payloads() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            while !String::from_utf8_lossy(&request).contains("\r\n\r\n") {
+                let mut chunk = [0_u8; 1024];
+                let size = stream.read(&mut chunk).unwrap();
+                request.extend_from_slice(&chunk[..size]);
+            }
+            let body = [0_u8, 255, 128, 16];
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nContent-Length: {}\r\nX-Request-Id: req-bin\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(head.as_bytes()).unwrap();
+            stream.write_all(&body).unwrap();
+        });
+        let client = Phaseo::new("test")
+            .unwrap()
+            .with_base_url(format!("http://{address}"))
+            .unwrap();
+        let response = client.get_bytes("/audio/speech").unwrap();
+        assert_eq!(response.body, vec![0, 255, 128, 16]);
+        assert_eq!(response.request_id.as_deref(), Some("req-bin"));
+        assert_eq!(response.headers["content-type"], "audio/mpeg");
+        server.join().unwrap();
     }
 
     #[test]

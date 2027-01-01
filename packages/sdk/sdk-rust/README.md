@@ -32,7 +32,7 @@ Set `PHASEO_API_KEY` before running the example. `PHASEO_BASE_URL` can override 
 
 The generated low-level client remains available under `phaseo::gen` for endpoints not yet wrapped by the ergonomic client.
 
-Unreleased: parameter support (`model_endpoint_capabilities`, `check_model_parameters`, `preflight_request`) and `workflows::Pager` are on main and will ship in the next crate release; published 0.2.0 does not include them yet.
+Unreleased: parameter support (`model_endpoint_capabilities`, `check_model_parameters`, `preflight_request`), `workflows::Pager`, multipart uploads, SSE streaming, async-job WebSocket URLs and the endpoint wrappers are on main and will ship in the next crate release; published 0.2.0 does not include them yet.
 
 Use `model_endpoint_capabilities` for live provider routes, or `check_model_parameters` to highlight unsupported, partially supported, unknown, and out-of-range values before submitting a request.
 

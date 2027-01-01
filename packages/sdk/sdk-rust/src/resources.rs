@@ -1,6 +1,8 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde_json::{json, Value};
 
-use crate::phaseo::{Phaseo, PhaseoError, PhaseoResponse};
+use crate::phaseo::{Phaseo, PhaseoBytesResponse, PhaseoError, PhaseoResponse};
 
 fn path_with_query(path: &str, query: &[(&str, &str)]) -> String {
     if query.is_empty() {
@@ -32,9 +34,60 @@ fn get_with_query(
     client.get(&path_with_query(path, query))
 }
 
+fn normalized_lifecycle_status(
+    status: Option<&str>,
+    deprecation_date: Option<&str>,
+    retirement_date: Option<&str>,
+) -> &'static str {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0);
+    if date_ms(retirement_date)
+        .map(|at| at <= now)
+        .unwrap_or(false)
+    {
+        return "retired";
+    }
+    let normalized = status.unwrap_or_default().trim().to_ascii_lowercase();
+    if normalized == "retired" {
+        return "retired";
+    }
+    if date_ms(deprecation_date)
+        .map(|at| at <= now)
+        .unwrap_or(false)
+    {
+        return "deprecated";
+    }
+    if normalized == "deprecated" {
+        return "deprecated";
+    }
+    "active"
+}
+
+fn date_ms(value: Option<&str>) -> Option<u64> {
+    let value = value?.trim();
+    let date = value.get(..10)?;
+    let mut parts = date.split('-');
+    let year: i64 = parts.next()?.parse().ok()?;
+    let month: i64 = parts.next()?.parse().ok()?;
+    let day: i64 = parts.next()?.parse().ok()?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let year = year - if month <= 2 { 1 } else { 0 };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let month_prime = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * month_prime + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    u64::try_from(days).ok().map(|days| days * 86_400_000)
+}
+
 impl Phaseo {
-    pub fn generate_speech(&self, request: &Value) -> Result<PhaseoResponse, PhaseoError> {
-        self.post("/audio/speech", request)
+    pub fn generate_speech(&self, request: &Value) -> Result<PhaseoBytesResponse, PhaseoError> {
+        self.post_bytes("/audio/speech", request)
     }
 
     pub fn generate_embedding(&self, request: &Value) -> Result<PhaseoResponse, PhaseoError> {
@@ -73,28 +126,63 @@ impl Phaseo {
         self.get_models(query)
     }
 
-    /// Looks up the model lifecycle row from `/data/models`. Returns `None` when the
+    /// Looks up the model lifecycle row from `/models`. Returns `None` when the
     /// catalogue has no row for `model_id`.
     pub fn get_model_deprecation_info(&self, model_id: &str) -> Result<Option<Value>, PhaseoError> {
         let model_id = model_id.trim();
         if model_id.is_empty() {
             return Ok(None);
         }
-        let response = get_with_query(
-            self,
-            "/data/models",
-            &[("model_id", model_id), ("limit", "1")],
-        )?;
+        let response = get_with_query(self, "/models", &[("model_id", model_id), ("limit", "1")])?;
         let Some(rows) = response.body.get("models").and_then(Value::as_array) else {
             return Ok(None);
         };
-        Ok(rows
-            .iter()
-            .find(|row| {
-                row.get("model_id").and_then(Value::as_str) == Some(model_id)
-                    || row.get("id").and_then(Value::as_str) == Some(model_id)
-            })
-            .cloned())
+        let Some(row) = rows.iter().find(|row| {
+            row.get("model_id").and_then(Value::as_str) == Some(model_id)
+                || row.get("id").and_then(Value::as_str) == Some(model_id)
+        }) else {
+            return Ok(None);
+        };
+        let lifecycle = row.get("lifecycle").unwrap_or(&Value::Null);
+        let source_status = row
+            .get("status")
+            .and_then(Value::as_str)
+            .or_else(|| lifecycle.get("status").and_then(Value::as_str));
+        let lifecycle_status = lifecycle
+            .get("status")
+            .and_then(Value::as_str)
+            .or(source_status);
+        let deprecation_date = lifecycle
+            .get("deprecation_date")
+            .and_then(Value::as_str)
+            .or_else(|| row.get("deprecation_date").and_then(Value::as_str));
+        let retirement_date = lifecycle
+            .get("retirement_date")
+            .and_then(Value::as_str)
+            .or_else(|| row.get("retirement_date").and_then(Value::as_str));
+        let status =
+            normalized_lifecycle_status(lifecycle_status, deprecation_date, retirement_date);
+        let replacement_model_id = lifecycle
+            .get("replacement_model_id")
+            .and_then(Value::as_str)
+            .or_else(|| row.get("replacement_model_id").and_then(Value::as_str));
+        let message = lifecycle
+            .get("message")
+            .and_then(Value::as_str)
+            .or_else(|| row.get("message").and_then(Value::as_str));
+        Ok(Some(json!({
+            "model_id": row
+                .get("model_id")
+                .and_then(Value::as_str)
+                .or_else(|| row.get("id").and_then(Value::as_str))
+                .unwrap_or(model_id),
+            "status": status,
+            "source_status": source_status,
+            "deprecation_date": deprecation_date,
+            "retirement_date": retirement_date,
+            "replacement_model_id": replacement_model_id,
+            "message": message,
+        })))
     }
 
     pub fn validate_model(&self, model_id: &str) -> Result<Value, PhaseoError> {
@@ -237,8 +325,8 @@ impl Phaseo {
         self.get(&format!("/files/{}", encode_segment(file_id)))
     }
 
-    pub fn get_file_content(&self, file_id: &str) -> Result<PhaseoResponse, PhaseoError> {
-        self.get(&format!("/files/{}/content", encode_segment(file_id)))
+    pub fn get_file_content(&self, file_id: &str) -> Result<PhaseoBytesResponse, PhaseoError> {
+        self.get_bytes(&format!("/files/{}/content", encode_segment(file_id)))
     }
 
     pub fn list_files(&self) -> Result<PhaseoResponse, PhaseoError> {
@@ -253,8 +341,11 @@ impl Phaseo {
         self.get(&format!("/batches/files/{}", encode_segment(file_id)))
     }
 
-    pub fn get_batch_file_content(&self, file_id: &str) -> Result<PhaseoResponse, PhaseoError> {
-        self.get(&format!(
+    pub fn get_batch_file_content(
+        &self,
+        file_id: &str,
+    ) -> Result<PhaseoBytesResponse, PhaseoError> {
+        self.get_bytes(&format!(
             "/batches/files/{}/content",
             encode_segment(file_id)
         ))
@@ -318,8 +409,8 @@ impl Phaseo {
         self.delete(&format!("/videos/{}", encode_segment(video_id)))
     }
 
-    pub fn get_video_content(&self, video_id: &str) -> Result<PhaseoResponse, PhaseoError> {
-        self.get(&format!("/videos/{}/content", encode_segment(video_id)))
+    pub fn get_video_content(&self, video_id: &str) -> Result<PhaseoBytesResponse, PhaseoError> {
+        self.get_bytes(&format!("/videos/{}/content", encode_segment(video_id)))
     }
 
     pub fn create_video_download_url(&self, video_id: &str) -> Result<PhaseoResponse, PhaseoError> {
@@ -435,9 +526,7 @@ mod tests {
         assert!(retired["reason"].as_str().unwrap().contains("openai/new"));
         server.join().unwrap();
         let requests = captured.lock().unwrap().clone();
-        assert!(
-            requests[0].starts_with("GET /data/models?model_id=openai%2Fgpt-5.4&limit=1 HTTP/1.1")
-        );
+        assert!(requests[0].starts_with("GET /models?model_id=openai%2Fgpt-5.4&limit=1 HTTP/1.1"));
     }
 
     #[test]

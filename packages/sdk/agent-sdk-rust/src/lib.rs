@@ -644,19 +644,31 @@ impl Agent {
             .clone()
             .ok_or_else(|| AgentError::new("Agent run is not waiting for human input"))?;
 
+        if signal
+            .as_ref()
+            .map(CancellationToken::is_cancelled)
+            .unwrap_or(false)
+        {
+            result.run.pause = None;
+            self.finish_cancelled(&mut result, &mut on_event)?;
+            return Ok(result);
+        }
         if pause.kind == "human_review" {
             let input = human_input
                 .filter(|value| !value.trim().is_empty())
                 .ok_or_else(|| AgentError::new("Human input is required to resume this run"))?;
             result.messages.push(Message::user(input));
-        } else {
-            self.resolve_pending_tools(
-                &mut result,
-                &pause,
-                &approvals,
-                &rejections,
-                &tool_outputs,
-            )?;
+        } else if self.resolve_pending_tools(
+            &mut result,
+            &pause,
+            &approvals,
+            &rejections,
+            &tool_outputs,
+            signal.as_ref(),
+        )? {
+            result.run.pause = None;
+            self.finish_cancelled(&mut result, &mut on_event)?;
+            return Ok(result);
         }
 
         result.run.pause = None;
@@ -711,25 +723,38 @@ impl Agent {
             };
 
             let (response, attempts) = if stream {
-                let mut on_delta = |event: &Value| {
-                    emit(
-                        on_event,
-                        result,
-                        "model.delta",
-                        json!({
-                            "step_index": step_index,
-                            "delta": event.get("delta").cloned().unwrap_or(Value::Null),
-                            "event": event,
-                        }),
-                    );
+                let mut on_stream = |attempt: usize, event: Option<&Value>| {
+                    if let Some(event) = event {
+                        emit(
+                            on_event,
+                            result,
+                            "model.delta",
+                            json!({
+                                "step_index": step_index,
+                                "attempt": attempt,
+                                "delta": event.get("delta").cloned().unwrap_or(Value::Null),
+                                "event": event,
+                            }),
+                        );
+                    } else {
+                        emit(
+                            on_event,
+                            result,
+                            "model.attempt.started",
+                            json!({"step_index": step_index, "attempt": attempt}),
+                        );
+                    }
                 };
-                self.generate_with_retry_stream(client, &request, &mut on_delta)?
+                match self.generate_with_retry_stream(client, &request, signal, &mut on_stream)? {
+                    Some(result) => result,
+                    None => return self.finish_cancelled(result, on_event),
+                }
             } else {
-                self.generate_with_retry(client, &request)?
+                match self.generate_with_retry(client, &request, signal)? {
+                    Some(result) => result,
+                    None => return self.finish_cancelled(result, on_event),
+                }
             };
-            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
-                return self.finish_cancelled(result, on_event);
-            }
             result.run.step_count += 1;
             result.run.updated_at_ms = now_ms();
             result.usage.add(&response.usage);
@@ -752,6 +777,9 @@ impl Agent {
                 "model.response.completed",
                 json!({"step_index": step_index, "attempts": attempts}),
             );
+            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                return self.finish_cancelled(result, on_event);
+            }
 
             if !response.message.tool_calls.is_empty() {
                 let pending = self.pending_tools(&response.message.tool_calls)?;
@@ -763,6 +791,9 @@ impl Agent {
                     .cloned()
                     .collect();
                 self.execute_tools(result, &automatic, on_event)?;
+                if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                    return self.finish_cancelled(result, on_event);
+                }
                 if !pending.is_empty() {
                     let pause_kind = if pending.iter().all(|call| call.kind == "external_output") {
                         "external_output"
@@ -829,6 +860,9 @@ impl Agent {
             return Ok(());
         }
 
+        if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+            return self.finish_cancelled(result, on_event);
+        }
         result.run.status = "stopped".to_string();
         result.run.stop_reason = Some(format!("max_steps:{max_steps}"));
         emit(
@@ -844,18 +878,33 @@ impl Agent {
         &self,
         client: &mut dyn ModelClient,
         request: &ModelRequest,
-    ) -> Result<(ModelResponse, usize), AgentError> {
+        signal: Option<&CancellationToken>,
+    ) -> Result<Option<(ModelResponse, usize)>, AgentError> {
         let mut attempts = 0;
         loop {
+            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                return Ok(None);
+            }
             attempts += 1;
             match client.generate(request) {
-                Ok(response) => return Ok((response, attempts)),
+                Ok(response) => return Ok(Some((response, attempts))),
                 Err(_) if attempts <= self.definition.max_retries => {
+                    if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                        return Ok(None);
+                    }
                     if !self.definition.retry_backoff.is_zero() {
                         thread::sleep(self.definition.retry_backoff);
                     }
+                    if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                        return Ok(None);
+                    }
                 }
-                Err(error) => return Err(error),
+                Err(error) => {
+                    if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                        return Ok(None);
+                    }
+                    return Err(error);
+                }
             }
         }
     }
@@ -873,19 +922,39 @@ impl Agent {
         &self,
         client: &mut dyn ModelClient,
         request: &ModelRequest,
-        on_event: &mut dyn FnMut(&Value),
-    ) -> Result<(ModelResponse, usize), AgentError> {
+        signal: Option<&CancellationToken>,
+        on_stream: &mut dyn FnMut(usize, Option<&Value>),
+    ) -> Result<Option<(ModelResponse, usize)>, AgentError> {
         let mut attempts = 0;
         loop {
+            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                return Ok(None);
+            }
             attempts += 1;
-            match client.generate_stream(request, on_event) {
-                Ok(response) => return Ok((response, attempts)),
+            on_stream(attempts, None);
+            let result = {
+                let mut on_event = |event: &Value| on_stream(attempts, Some(event));
+                client.generate_stream(request, &mut on_event)
+            };
+            match result {
+                Ok(response) => return Ok(Some((response, attempts))),
                 Err(_) if attempts <= self.definition.max_retries => {
+                    if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                        return Ok(None);
+                    }
                     if !self.definition.retry_backoff.is_zero() {
                         thread::sleep(self.definition.retry_backoff);
                     }
+                    if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                        return Ok(None);
+                    }
                 }
-                Err(error) => return Err(error),
+                Err(error) => {
+                    if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                        return Ok(None);
+                    }
+                    return Err(error);
+                }
             }
         }
     }
@@ -938,6 +1007,7 @@ impl Agent {
                 index: usize,
                 output: Value,
                 is_error: bool,
+                completed_at: Instant,
             },
         }
 
@@ -992,12 +1062,98 @@ impl Agent {
                     index,
                     output,
                     is_error,
+                    completed_at: Instant::now(),
                 });
             });
         }
         drop(sender);
 
+        let timeout_error = |index: usize| -> AgentError {
+            let tool = self
+                .definition
+                .tools
+                .iter()
+                .find(|tool| tool.id == calls[index].name);
+            let name = tool.map(|tool| tool.id.as_str()).unwrap_or("unknown");
+            let timeout_ms = tool
+                .and_then(|tool| tool.timeout)
+                .map(|timeout| timeout.as_millis())
+                .unwrap_or(0);
+            AgentError::new(format!("Tool {name} timed out after {timeout_ms} ms"))
+        };
+        macro_rules! process_message {
+            ($message:expr) => {
+                match $message {
+                    ToolMessage::Progress { index, value } => {
+                        let call = &calls[index];
+                        emit(
+                            on_event,
+                            result,
+                            "tool.preliminary_result",
+                            json!({
+                                "step_index": step_index,
+                                "tool_call_id": call.id,
+                                "name": call.name,
+                                "result": value,
+                            }),
+                        );
+                    }
+                    ToolMessage::Done {
+                        index,
+                        output,
+                        is_error,
+                        completed_at,
+                    } => {
+                        if results[index].is_none() {
+                            if let Some(deadline) = deadlines[index] {
+                                if completed_at > deadline {
+                                    return Err(timeout_error(index));
+                                }
+                            }
+                            results[index] = Some((output, is_error));
+                            pending -= 1;
+                        }
+                    }
+                }
+            };
+        }
+        let fill_disconnected = |results: &mut Vec<Option<(Value, bool)>>| {
+            for slot in results.iter_mut() {
+                if slot.is_none() {
+                    *slot = Some((
+                        json!({"error": "Tool execution stopped unexpectedly"}),
+                        true,
+                    ));
+                }
+            }
+        };
+
         while pending > 0 {
+            loop {
+                match receiver.try_recv() {
+                    Ok(message) => process_message!(message),
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        fill_disconnected(&mut results);
+                        pending = 0;
+                        break;
+                    }
+                }
+            }
+            if pending == 0 {
+                break;
+            }
+            let now = Instant::now();
+            if let Some(index) = deadlines
+                .iter()
+                .enumerate()
+                .find(|(index, deadline)| {
+                    results[*index].is_none() && deadline.map(|value| value <= now).unwrap_or(false)
+                })
+                .map(|(index, _)| index)
+            {
+                return Err(timeout_error(index));
+            }
             let next_deadline = deadlines
                 .iter()
                 .enumerate()
@@ -1005,93 +1161,16 @@ impl Agent {
                 .filter_map(|(_, deadline)| *deadline)
                 .min();
             let message = match next_deadline {
-                Some(deadline) => {
-                    let now = Instant::now();
-                    if deadline <= now {
-                        let index = deadlines
-                            .iter()
-                            .enumerate()
-                            .find(|(index, deadline)| {
-                                results[*index].is_none()
-                                    && deadline.map(|value| value <= now).unwrap_or(false)
-                            })
-                            .map(|(index, _)| index)
-                            .unwrap_or(0);
-                        let tool = self
-                            .definition
-                            .tools
-                            .iter()
-                            .find(|tool| tool.id == calls[index].name)
-                            .ok_or_else(|| AgentError::new("Unknown tool"))?;
-                        return Err(AgentError::new(format!(
-                            "Tool {} timed out after {} ms",
-                            tool.id,
-                            tool.timeout.map(|timeout| timeout.as_millis()).unwrap_or(0)
-                        )));
-                    }
-                    receiver.recv_timeout(deadline - now)
-                }
+                Some(deadline) => receiver.recv_timeout(deadline.saturating_duration_since(now)),
                 None => receiver
                     .recv()
                     .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
             };
             match message {
-                Ok(ToolMessage::Progress { index, value }) => {
-                    let call = &calls[index];
-                    emit(
-                        on_event,
-                        result,
-                        "tool.preliminary_result",
-                        json!({
-                            "step_index": step_index,
-                            "tool_call_id": call.id,
-                            "name": call.name,
-                            "result": value,
-                        }),
-                    );
-                }
-                Ok(ToolMessage::Done {
-                    index,
-                    output,
-                    is_error,
-                }) => {
-                    if results[index].is_none() {
-                        results[index] = Some((output, is_error));
-                        pending -= 1;
-                    }
-                }
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    let now = Instant::now();
-                    let index = deadlines
-                        .iter()
-                        .enumerate()
-                        .find(|(index, deadline)| {
-                            results[*index].is_none()
-                                && deadline.map(|value| value <= now).unwrap_or(false)
-                        })
-                        .map(|(index, _)| index)
-                        .unwrap_or(0);
-                    let tool = self
-                        .definition
-                        .tools
-                        .iter()
-                        .find(|tool| tool.id == calls[index].name)
-                        .ok_or_else(|| AgentError::new("Unknown tool"))?;
-                    return Err(AgentError::new(format!(
-                        "Tool {} timed out after {} ms",
-                        tool.id,
-                        tool.timeout.map(|timeout| timeout.as_millis()).unwrap_or(0)
-                    )));
-                }
+                Ok(message) => process_message!(message),
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    for slot in results.iter_mut() {
-                        if slot.is_none() {
-                            *slot = Some((
-                                json!({"error": "Tool execution stopped unexpectedly"}),
-                                true,
-                            ));
-                        }
-                    }
+                    fill_disconnected(&mut results);
                     pending = 0;
                 }
             }
@@ -1142,8 +1221,12 @@ impl Agent {
         approvals: &[ToolDecision],
         rejections: &[ToolDecision],
         tool_outputs: &[ToolOutput],
-    ) -> Result<(), AgentError> {
+        signal: Option<&CancellationToken>,
+    ) -> Result<bool, AgentError> {
         for pending in &pause.pending_tool_calls {
+            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                return Ok(true);
+            }
             match pending.kind.as_str() {
                 "external_output" => {
                     if let Some(output) = tool_outputs
@@ -1231,7 +1314,7 @@ impl Agent {
                 pending.call.id
             )));
         }
-        Ok(())
+        Ok(false)
     }
 }
 
@@ -1343,8 +1426,10 @@ impl ModelClient for GatewayAgentClient {
         on_event: &mut dyn FnMut(&Value),
     ) -> Result<ModelResponse, AgentError> {
         let body = self.request_body(request);
+        let mut stream = self.client.stream_responses(&body)?;
+        let request_id = stream.request_id().map(str::to_string);
         let mut completed = None;
-        for event in self.client.stream_responses(&body)? {
+        for event in &mut stream {
             let event = event?;
             on_event(&event);
             if event.get("type").and_then(Value::as_str) == Some("response.completed") {
@@ -1356,7 +1441,7 @@ impl ModelClient for GatewayAgentClient {
         let body = completed.ok_or_else(|| {
             AgentError::new("Streaming response ended without a response.completed event")
         })?;
-        model_response_from_body(body, None)
+        model_response_from_body(body, request_id)
     }
 }
 
@@ -1532,13 +1617,37 @@ fn emit(
 }
 
 fn validate_schema(schema: &Value, value: &Value) -> Result<(), String> {
-    match schema {
+    validate_schema_at(schema, schema, value, 0)
+}
+
+fn validate_schema_at(
+    schema: &Value,
+    root: &Value,
+    value: &Value,
+    depth: usize,
+) -> Result<(), String> {
+    if depth > 64 {
+        return Err("schema reference depth exceeded".to_string());
+    }
+    let schema = match schema {
         Value::Bool(true) | Value::Null => return Ok(()),
         Value::Bool(false) => return Err("value is not allowed".to_string()),
-        Value::Object(_) => {}
+        Value::Object(object) => object,
         _ => return Ok(()),
+    };
+    if let Some(Value::String(reference)) = schema.get("$ref") {
+        if !reference.starts_with('#') {
+            return Err(format!("unsupported schema $ref: {reference}"));
+        }
+        let pointer = reference.trim_start_matches('#');
+        let target = if pointer.is_empty() {
+            root
+        } else {
+            root.pointer(pointer)
+                .ok_or_else(|| format!("unresolved schema $ref: {reference}"))?
+        };
+        validate_schema_at(target, root, value, depth + 1)?;
     }
-    let schema = schema.as_object().expect("schema object");
     if let Some(expected) = schema.get("type") {
         let types: Vec<&str> = match expected {
             Value::String(value) => vec![value.as_str()],
@@ -1558,36 +1667,43 @@ fn validate_schema(schema: &Value, value: &Value) -> Result<(), String> {
             return Err(format!("value {value} is not one of the allowed values"));
         }
     }
-    if let Some(Value::Array(required)) = schema.get("required") {
-        let object = value
-            .as_object()
-            .ok_or_else(|| "expected an object for required fields".to_string())?;
+    if let (Some(Value::Array(required)), Some(object)) =
+        (schema.get("required"), value.as_object())
+    {
         for key in required.iter().filter_map(Value::as_str) {
             if !object.contains_key(key) {
                 return Err(format!("missing required property \"{key}\""));
             }
         }
     }
-    if let (Some(Value::Object(properties)), Some(object)) =
-        (schema.get("properties"), value.as_object())
-    {
-        for (key, subschema) in properties {
-            if let Some(item) = object.get(key) {
-                validate_schema(subschema, item).map_err(|error| format!("{key}: {error}"))?;
+    if let Some(object) = value.as_object() {
+        let properties = schema.get("properties").and_then(Value::as_object);
+        if let Some(properties) = properties {
+            for (key, subschema) in properties {
+                if let Some(item) = object.get(key) {
+                    validate_schema_at(subschema, root, item, depth + 1)
+                        .map_err(|error| format!("{key}: {error}"))?;
+                }
             }
         }
         match schema.get("additionalProperties") {
             Some(Value::Bool(false)) => {
                 for key in object.keys() {
-                    if !properties.contains_key(key) {
+                    if properties
+                        .map(|properties| !properties.contains_key(key))
+                        .unwrap_or(true)
+                    {
                         return Err(format!("unexpected property \"{key}\""));
                     }
                 }
             }
             Some(additional @ Value::Object(_)) => {
                 for (key, item) in object {
-                    if !properties.contains_key(key) {
-                        validate_schema(additional, item)
+                    if properties
+                        .map(|properties| !properties.contains_key(key))
+                        .unwrap_or(true)
+                    {
+                        validate_schema_at(additional, root, item, depth + 1)
                             .map_err(|error| format!("{key}: {error}"))?;
                     }
                 }
@@ -1595,28 +1711,28 @@ fn validate_schema(schema: &Value, value: &Value) -> Result<(), String> {
             _ => {}
         }
     }
-    if let Some(items) = schema.get("items") {
-        if let Some(array) = value.as_array() {
-            if let Some(min) = schema.get("minItems").and_then(Value::as_u64) {
-                if (array.len() as u64) < min {
-                    return Err(format!("expected at least {min} items"));
-                }
+    if let Some(array) = value.as_array() {
+        if let Some(min) = schema.get("minItems").and_then(Value::as_u64) {
+            if (array.len() as u64) < min {
+                return Err(format!("expected at least {min} items"));
             }
-            if let Some(max) = schema.get("maxItems").and_then(Value::as_u64) {
-                if (array.len() as u64) > max {
-                    return Err(format!("expected at most {max} items"));
-                }
+        }
+        if let Some(max) = schema.get("maxItems").and_then(Value::as_u64) {
+            if (array.len() as u64) > max {
+                return Err(format!("expected at most {max} items"));
             }
+        }
+        if let Some(items) = schema.get("items") {
             if let Value::Array(schemas) = items {
                 for (index, item) in array.iter().enumerate() {
                     if let Some(subschema) = schemas.get(index) {
-                        validate_schema(subschema, item)
+                        validate_schema_at(subschema, root, item, depth + 1)
                             .map_err(|error| format!("item {index}: {error}"))?;
                     }
                 }
             } else {
                 for (index, item) in array.iter().enumerate() {
-                    validate_schema(items, item)
+                    validate_schema_at(items, root, item, depth + 1)
                         .map_err(|error| format!("item {index}: {error}"))?;
                 }
             }
@@ -1649,13 +1765,13 @@ fn validate_schema(schema: &Value, value: &Value) -> Result<(), String> {
     }
     if let Some(Value::Array(schemas)) = schema.get("allOf") {
         for subschema in schemas {
-            validate_schema(subschema, value)?;
+            validate_schema_at(subschema, root, value, depth + 1)?;
         }
     }
     if let Some(Value::Array(schemas)) = schema.get("anyOf") {
         if !schemas
             .iter()
-            .any(|subschema| validate_schema(subschema, value).is_ok())
+            .any(|subschema| validate_schema_at(subschema, root, value, depth + 1).is_ok())
         {
             return Err("value does not match any allowed schema".to_string());
         }
@@ -1663,7 +1779,7 @@ fn validate_schema(schema: &Value, value: &Value) -> Result<(), String> {
     if let Some(Value::Array(schemas)) = schema.get("oneOf") {
         let matches = schemas
             .iter()
-            .filter(|subschema| validate_schema(subschema, value).is_ok())
+            .filter(|subschema| validate_schema_at(subschema, root, value, depth + 1).is_ok())
             .count();
         if matches != 1 {
             return Err("value must match exactly one allowed schema".to_string());
@@ -1678,7 +1794,14 @@ fn value_matches_type(value: &Value, kind: &str) -> bool {
         "array" => value.is_array(),
         "string" => value.is_string(),
         "number" => value.is_number(),
-        "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+        "integer" => {
+            value.as_i64().is_some()
+                || value.as_u64().is_some()
+                || value
+                    .as_f64()
+                    .map(|number| number.is_finite() && number.fract() == 0.0)
+                    .unwrap_or(false)
+        }
         "boolean" => value.is_boolean(),
         "null" => value.is_null(),
         _ => true,
@@ -2113,10 +2236,10 @@ mod tests {
     #[test]
     fn prefers_output_text_and_falls_back_to_first_nonempty_message() {
         let mut body = json!({
-            "output_text": "🦀",
+            "output_text": "ðŸ¦€",
             "output": [
                 {"type":"message","content":[{"text":null}]},
-                {"type":"message","content":[{"text":"café"},{"text":" 東京"}]},
+                {"type":"message","content":[{"text":"cafÃ©"},{"text":" æ±äº¬"}]},
                 {"type":"message","content":[{"text":"ignored"}]}
             ],
             "usage": {"prompt_tokens": 7, "cache_read_input_tokens": 3},
@@ -2124,14 +2247,14 @@ mod tests {
             "cost": 1
         });
         let response = model_response_from_body(body.clone(), None).unwrap();
-        assert_eq!(response.message.content, "🦀");
+        assert_eq!(response.message.content, "ðŸ¦€");
         assert_eq!(response.usage.input_tokens, 7);
         assert_eq!(response.usage.cached_tokens, 3);
         assert_eq!(response.usage.cost, 0.5);
 
         body["output_text"] = Value::Null;
         let response = model_response_from_body(body, None).unwrap();
-        assert_eq!(response.message.content, "café 東京");
+        assert_eq!(response.message.content, "cafÃ© æ±äº¬");
         let error = model_response_from_body(json!({"output_text": 42}), None).unwrap_err();
         assert_eq!(
             error.to_string(),
@@ -2379,6 +2502,29 @@ mod tests {
         });
         assert_eq!(body["temperature"], 0.2);
         assert_eq!(body["model"], "test/model");
+    }
+
+    #[test]
+    fn schema_validation_resolves_refs_and_checks_constraints() {
+        let schema = json!({
+            "$defs": {
+                "input": {
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": {"id": {"type": "integer"}},
+                    "additionalProperties": false
+                }
+            },
+            "$ref": "#/$defs/input"
+        });
+        assert!(validate_schema(&schema, &json!({"id": 1.0})).is_ok());
+        assert!(validate_schema(&schema, &json!({})).is_err());
+        assert!(validate_schema(&schema, &json!({"id": 1, "extra": true})).is_err());
+        assert!(validate_schema(&json!({"additionalProperties": false}), &json!({"x": 1})).is_err());
+        assert!(validate_schema(&json!({"minItems": 2}), &json!([1])).is_err());
+        assert!(validate_schema(&json!({"type": "integer"}), &json!(1.5)).is_err());
+        assert!(validate_schema(&json!({"required": ["id"]}), &json!("text")).is_ok());
+        assert!(validate_schema(&json!({"$ref": "#/$defs/missing"}), &json!({})).is_err());
     }
 
     #[test]
