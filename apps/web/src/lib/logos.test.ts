@@ -251,4 +251,17 @@ describe("logos", () => {
 			src: "/logos/moonshotai_dark.svg",
 		});
 	});
+
+	test("resolves the pewdsiepie lab mark in both themes", () => {
+		expect(resolveLogo("pewdsiepie", { theme: "light" })).toMatchObject({
+			id: "pewdsiepie",
+			label: "pewdsiepie",
+			src: "/logos/pewdsiepie.png",
+		});
+		expect(resolveLogo("pewdsiepie", { theme: "dark" })).toMatchObject({
+			id: "pewdsiepie",
+			label: "pewdsiepie",
+			src: "/logos/pewdsiepie-alt.png",
+		});
+	});
 });
