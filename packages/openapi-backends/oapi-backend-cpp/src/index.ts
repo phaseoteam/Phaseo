@@ -146,7 +146,7 @@ function renderClient(): string {
 		"public:",
 		"\tClient(std::string base_url, Transport* transport) : base_url_(std::move(base_url)), transport_(transport) {",
 		"\t\theaders_[\"X-Phaseo-Client\"] = \"phaseo-cpp\";",
-		"\t\theaders_[\"X-Phaseo-Client-Version\"] = \"1.0.2\";",
+		"\t\theaders_[\"X-Phaseo-Client-Version\"] = \"2.0.0\";",
 		"\t}",
 		"\tvoid set_header(const std::string& key, const std::string& value) { headers_[key] = value; }",
 		"\t// Sends `Authorization: Bearer <provider()>` on every attempt unless the client or request already sets Authorization.",

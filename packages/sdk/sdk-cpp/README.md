@@ -1,10 +1,10 @@
 # Phaseo C++ SDK
 
-C++ SDK preview for Phaseo Gateway.
+Header-only C++17 client for Phaseo Gateway.
 
-This package currently exposes the generated headers and operation helpers.
+The SDK exposes the generated client, models and operation helpers, plus `phaseo.hpp` for capability checks and `workflows.hpp` for pagination and job polling. It has no HTTP stack of its own: implement `phaseo::gen::Transport` with your preferred client.
 
-`src/phaseo.hpp` adds `GetModelEndpointCapabilities` plus `CheckParameterSupport`. The checker returns route matches and highlights unsupported, partially supported, unknown, and out-of-range values. Because the preview C++ transport returns raw JSON, deserialize the capability response into `ModelEndpointCapabilities` before calling the checker.
+`phaseo.hpp` adds `GetModelEndpointCapabilities` plus `CheckParameterSupport`. The checker returns route matches and highlights unsupported, partially supported, unknown, and out-of-range values. Deserialize the capability response into `ModelEndpointCapabilities` before calling the checker.
 
 `PreflightRequest` validates a complete request from the same capability object.
 `workflows.hpp` adds typed `PageIterator<T>` and `JobHandle<T>` helpers for lazy
@@ -12,14 +12,44 @@ pagination and resuming existing asynchronous jobs.
 
 ## Status
 
-- Preview SDK
-- Generated client surface only
+- Header-only C++17 SDK
+- Distributed from GitHub releases under the `@phaseo/cpp-sdk@<version>` tag
 - Requires a transport implementation in your application
 
 ## Requirements
 
 - C++17 compiler
-- `curl` available in your environment (used by smoke examples)
+- An HTTP transport in your application (the smoke examples use `curl`)
+
+## Install
+
+Use CMake `FetchContent` with the release tag (replace `3.0.0` with the latest `@phaseo/cpp-sdk` release):
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+  phaseo_sdk
+  GIT_REPOSITORY https://github.com/phaseoteam/Phaseo.git
+  GIT_TAG @phaseo/cpp-sdk@3.0.0
+  SOURCE_SUBDIR packages/sdk/sdk-cpp
+)
+FetchContent_MakeAvailable(phaseo_sdk)
+target_link_libraries(my_app PRIVATE phaseo::sdk)
+```
+
+Or configure and install the source tree, then use `find_package`:
+
+```bash
+cmake -S packages/sdk/sdk-cpp -B build
+cmake --install build --prefix /path/to/prefix
+```
+
+```cmake
+find_package(phaseo-sdk CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE phaseo::sdk)
+```
+
+Include `<phaseo.hpp>` for the high-level helpers, or `<gen/client.hpp>` and `<gen/operations.hpp>` for the generated surface. From a source checkout without CMake, add `packages/sdk/sdk-cpp/src` to your include path.
 
 ## Quick start
 
@@ -29,8 +59,8 @@ pagination and resuming existing asynchronous jobs.
 #include <map>
 #include <string>
 
-#include "src/gen/client.hpp"
-#include "src/gen/operations.hpp"
+#include <gen/client.hpp>
+#include <gen/operations.hpp>
 
 using phaseo::gen::Client;
 using phaseo::gen::Response;

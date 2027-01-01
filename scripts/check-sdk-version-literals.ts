@@ -10,7 +10,7 @@ type Check = {
 };
 
 type Spec = {
-  sdkKey: "ts" | "py" | "go" | "csharp" | "java" | "php" | "ruby" | "rust" | "agentRust" | "agent";
+  sdkKey: "ts" | "py" | "go" | "csharp" | "java" | "php" | "ruby" | "rust" | "cpp" | "agentRust" | "agent";
   sdkLabel: string;
   packageJsonPath: string;
   checks: Check[];
@@ -25,6 +25,7 @@ const SDK_VERSION_OVERRIDE_ENV: Record<Spec["sdkKey"], string> = {
   php: "PHASEO_SDK_VERSION_OVERRIDE_PHP",
   ruby: "PHASEO_SDK_VERSION_OVERRIDE_RUBY",
   rust: "PHASEO_SDK_VERSION_OVERRIDE_RUST",
+  cpp: "PHASEO_SDK_VERSION_OVERRIDE_CPP",
   agentRust: "PHASEO_SDK_VERSION_OVERRIDE_AGENT_RUST",
   agent: "PHASEO_SDK_VERSION_OVERRIDE_AGENT",
 };
@@ -186,6 +187,23 @@ async function main(): Promise<void> {
           filePath: file("packages", "sdk", "sdk-rust", "Cargo.lock"),
           pattern: /\[\[package\]\]\s+name = "phaseo"\s+version = "([^"]+)"$/m,
           label: "Cargo.lock package version",
+        },
+      ],
+    },
+    {
+      sdkKey: "cpp",
+      sdkLabel: "C++",
+      packageJsonPath: file("packages", "sdk", "sdk-cpp", "package.json"),
+      checks: [
+        {
+          filePath: file("packages", "sdk", "sdk-cpp", "src", "gen", "client.hpp"),
+          pattern: /"X-Phaseo-Client-Version"\] = "([^"]+)"/m,
+          label: "C++ telemetry version",
+        },
+        {
+          filePath: file("packages", "openapi-backends", "oapi-backend-cpp", "src", "index.ts"),
+          pattern: /headers_\[\\"X-Phaseo-Client-Version\\"\] = \\"([^\\"]+)\\"/m,
+          label: "C++ generator telemetry version",
         },
       ],
     },
