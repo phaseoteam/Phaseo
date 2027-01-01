@@ -56,22 +56,22 @@ Every SDK runs local tools, pauses on exact tool-call IDs for approval or manual
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Default step limit | 12 | 12 | 8 | 12 | 12 | 12 | 12 | 8 |
 | Step limit reached | Throws `Max steps exceeded` | Raises `RuntimeError` | Returns an error | Throws `InvalidOperationException` | Throws | Raises | Throws | Returns a `stopped` run (`max_steps:N`) |
-| Model streaming | Async iterable | Iterator (background thread) | Channel | Async enumerable | Iterable; runs only while you iterate (Fiber) | Enumerator (worker thread) | Lists after the run; live through `onEvent` | Not yet |
-| Tool progress events | Async generator | `emit_progress` or generator | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | Not yet |
-| Concurrent tools | Yes | Yes (threads) | Yes | Yes | No | Yes (threads) | Yes (thread pool) | No |
-| Tool timeout | Aborts `context.signal` | Fails the run; thread keeps running | Fails the call; goroutine keeps running | Cancels `CancellationToken` | Checked after the tool returns | Interrupts the call | Interrupts the thread | None |
-| Runtime schema validation | Yes | Yes | Yes | Yes | Yes | Yes | Yes | No; JSON Schema is only sent to the model |
+| Model streaming | Async iterable | Iterator (background thread) | Channel | Async enumerable | Iterable; runs only while you iterate (Fiber) | Enumerator (worker thread) | Lists after the run; live through `onEvent` | SSE events through `RunOptions::stream` |
+| Tool progress events | Async generator | `emit_progress` or generator | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | `RuntimeContext::emit_progress` |
+| Concurrent tools | Yes | Yes (threads) | Yes | Yes | No | Yes (threads) | Yes (thread pool) | Yes (threads) |
+| Tool timeout | Aborts `context.signal` | Fails the run; thread keeps running | Fails the call; goroutine keeps running | Cancels `CancellationToken` | Checked after the tool returns | Interrupts the call | Interrupts the thread | Fails the run; thread keeps running |
+| Runtime schema validation | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes; input and optional output JSON Schema |
 | Tool error by default | Fails the run | Fails the run | Fails the run | Fails the run | Fails the run | Fails the run | Fails the run | Returned to the model |
-| Approve and reject by call ID | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Approve only |
+| Approve and reject by call ID | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | Interactive (human-in-the-loop) tools | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Agent-level `human_review` only |
 | Stop conditions | Composable | Composable; checked only on steps without tool calls | Composable | Composable | Composable | Composable | Composable | Step limit |
 | Dynamic turns | Yes | Model, instructions, and sampling; tools through `next_turn_params` | Yes | Yes | Yes | Yes | Yes | Per-run model, step limit, and context |
 | Typed timeline items | `AgentItem` union | Dicts | `Details` map | `Details` dictionary | Arrays | Hashes | `details()` map | No; read `messages` and `steps` |
 | Usage and cost | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Tokens, plus cost when the response has `meta.cost` or `cost` |
-| Cancellation | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | Not yet |
+| Cancellation | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | `CancellationToken` |
 | Devtools capture | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not yet |
 
-Rust (`phaseo-agent` 0.2) is synchronous: no streaming, async execution, concurrent tools, runtime schema validation, or Devtools capture. Run it on a worker thread when a run shouldn't block a request handler. PHP runs tools one at a time, and its stream only advances while your code iterates.
+Rust (`phaseo-agent` 0.2.0) is synchronous and does not yet include the streaming, progress, concurrent-tool, timeout, schema-validation, rejection or cancellation features that are in the next release; run it on a worker thread when a run shouldn't block a request handler. PHP runs tools one at a time, and its stream only advances while your code iterates.
 
 ## Choose the Agent SDK, the client, or the raw API
 
@@ -81,7 +81,7 @@ Rust (`phaseo-agent` 0.2) is synchronous: no streaming, async execution, concurr
 | Tool-using, multi-step application logic | Agent SDK | Local loop, tools, checkpoints, review, events, and Devtools |
 | Custom transport or an unsupported language | Raw API | HTTP request and response handling |
 
-Each Agent SDK's gateway client sends model turns through that language's client SDK. Most accept a `requestOptions` map (or the language's equivalent) for extra Responses API fields; the agent still sets `model`, `input`, `instructions`, and its function tools. The Rust 0.2 adapter sends only the normalized agent fields and has no extra-options hook.
+Each Agent SDK's gateway client sends model turns through that language's client SDK. Most accept a `requestOptions` map (or the language's equivalent) for extra Responses API fields; the agent still sets `model`, `input`, `instructions`, and its function tools. The Rust adapter sends the normalized agent fields and has no extra-options hook.
 
 ## Start from a recipe
 

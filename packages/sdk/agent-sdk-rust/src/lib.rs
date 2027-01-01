@@ -2,10 +2,11 @@
 
 use std::error::Error;
 use std::fmt;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use phaseo::{ApiKeyProvider, Phaseo};
 use serde::{Deserialize, Serialize};
@@ -128,6 +129,37 @@ pub struct ModelResponse {
 
 pub trait ModelClient {
     fn generate(&mut self, request: &ModelRequest) -> Result<ModelResponse, AgentError>;
+
+    /// Streams a model turn, calling `on_event` for each provider event before
+    /// returning the completed response. The default falls back to `generate`.
+    fn generate_stream(
+        &mut self,
+        request: &ModelRequest,
+        on_event: &mut dyn FnMut(&Value),
+    ) -> Result<ModelResponse, AgentError> {
+        let _ = on_event;
+        self.generate(request)
+    }
+}
+
+/// A cooperative cancellation signal for an agent run.
+#[derive(Clone, Debug, Default)]
+pub struct CancellationToken {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl CancellationToken {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -147,6 +179,8 @@ pub struct Tool {
     pub parameters: Value,
     pub execute: Option<ToolExecutor>,
     pub require_approval: bool,
+    pub timeout: Option<Duration>,
+    pub output_schema: Option<Value>,
 }
 
 impl fmt::Debug for Tool {
@@ -158,6 +192,8 @@ impl fmt::Debug for Tool {
             .field("parameters", &self.parameters)
             .field("has_executor", &self.execute.is_some())
             .field("require_approval", &self.require_approval)
+            .field("timeout", &self.timeout)
+            .field("has_output_schema", &self.output_schema.is_some())
             .finish()
     }
 }
@@ -178,6 +214,8 @@ impl Tool {
             parameters,
             execute: Some(Arc::new(execute)),
             require_approval: false,
+            timeout: None,
+            output_schema: None,
         }
     }
 
@@ -192,11 +230,25 @@ impl Tool {
             parameters,
             execute: None,
             require_approval: false,
+            timeout: None,
+            output_schema: None,
         }
     }
 
     pub fn require_approval(mut self) -> Self {
         self.require_approval = true;
+        self
+    }
+
+    /// Fails the run if the tool does not finish within `timeout`.
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = Some(timeout);
+        self
+    }
+
+    /// Validates the tool's output against this JSON Schema before returning it to the model.
+    pub fn output_schema(mut self, schema: Value) -> Self {
+        self.output_schema = Some(schema);
         self
     }
 
@@ -213,13 +265,39 @@ pub fn define_tool(tool: Tool) -> Tool {
     tool
 }
 
-#[derive(Clone, Debug)]
+pub type ProgressEmitter = Arc<dyn Fn(Value) + Send + Sync>;
+
+#[derive(Clone)]
 pub struct RuntimeContext {
     pub run_id: String,
     pub agent_id: String,
     pub step_index: usize,
     pub context: Value,
     pub tool_call: ToolCall,
+    pub progress: Option<ProgressEmitter>,
+}
+
+impl fmt::Debug for RuntimeContext {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RuntimeContext")
+            .field("run_id", &self.run_id)
+            .field("agent_id", &self.agent_id)
+            .field("step_index", &self.step_index)
+            .field("context", &self.context)
+            .field("tool_call", &self.tool_call)
+            .field("has_progress", &self.progress.is_some())
+            .finish()
+    }
+}
+
+impl RuntimeContext {
+    /// Emits a preliminary result while the tool is running.
+    pub fn emit_progress(&self, progress: impl Into<Value>) {
+        if let Some(emitter) = &self.progress {
+            emitter(progress.into());
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -382,6 +460,8 @@ pub struct RunOptions {
     pub context: Value,
     pub model: Option<String>,
     pub max_steps: Option<usize>,
+    pub stream: bool,
+    pub signal: Option<CancellationToken>,
 }
 
 impl RunOptions {
@@ -391,7 +471,19 @@ impl RunOptions {
             context: Value::Null,
             model: None,
             max_steps: None,
+            stream: false,
+            signal: None,
         }
+    }
+
+    pub fn stream(mut self, stream: bool) -> Self {
+        self.stream = stream;
+        self
+    }
+
+    pub fn signal(mut self, signal: CancellationToken) -> Self {
+        self.signal = Some(signal);
+        self
     }
 }
 
@@ -412,7 +504,9 @@ pub struct ContinueOptions {
     pub result: RunResult,
     pub human_input: Option<String>,
     pub approvals: Vec<ToolDecision>,
+    pub rejections: Vec<ToolDecision>,
     pub tool_outputs: Vec<ToolOutput>,
+    pub signal: Option<CancellationToken>,
 }
 
 impl ContinueOptions {
@@ -421,8 +515,23 @@ impl ContinueOptions {
             result,
             human_input: None,
             approvals: Vec::new(),
+            rejections: Vec::new(),
             tool_outputs: Vec::new(),
+            signal: None,
         }
+    }
+
+    pub fn reject(mut self, tool_call_id: impl Into<String>, reason: Option<String>) -> Self {
+        self.rejections.push(ToolDecision {
+            tool_call_id: tool_call_id.into(),
+            reason,
+        });
+        self
+    }
+
+    pub fn signal(mut self, signal: CancellationToken) -> Self {
+        self.signal = Some(signal);
+        self
     }
 }
 
@@ -451,6 +560,8 @@ impl Agent {
     ) -> Result<RunResult, AgentError> {
         let timestamp = now_ms();
         let run_id = new_run_id();
+        let stream = options.stream;
+        let signal = options.signal;
         let model = options
             .model
             .unwrap_or_else(|| self.definition.model.clone());
@@ -480,7 +591,7 @@ impl Agent {
             usage: UsageSummary::default(),
         };
         emit(&mut on_event, &result, "run.started", Value::Null);
-        self.drive(client, &mut result, &mut on_event)?;
+        self.drive(client, &mut result, &mut on_event, stream, signal.as_ref())?;
         Ok(result)
     }
 
@@ -502,7 +613,9 @@ impl Agent {
             mut result,
             human_input,
             approvals,
+            rejections,
             tool_outputs,
+            signal,
         } = options;
         let pause = result
             .run
@@ -516,15 +629,33 @@ impl Agent {
                 .ok_or_else(|| AgentError::new("Human input is required to resume this run"))?;
             result.messages.push(Message::user(input));
         } else {
-            self.resolve_pending_tools(&mut result, &pause, &approvals, &tool_outputs)?;
+            self.resolve_pending_tools(
+                &mut result,
+                &pause,
+                &approvals,
+                &rejections,
+                &tool_outputs,
+            )?;
         }
 
         result.run.pause = None;
         result.run.status = "running".to_string();
         result.run.updated_at_ms = now_ms();
         emit(&mut on_event, &result, "run.resumed", Value::Null);
-        self.drive(client, &mut result, &mut on_event)?;
+        self.drive(client, &mut result, &mut on_event, false, signal.as_ref())?;
         Ok(result)
+    }
+
+    fn finish_cancelled(
+        &self,
+        result: &mut RunResult,
+        on_event: &mut Option<&mut dyn FnMut(&AgentEvent)>,
+    ) -> Result<(), AgentError> {
+        result.run.status = "cancelled".to_string();
+        result.run.stop_reason = Some("cancelled".to_string());
+        result.run.updated_at_ms = now_ms();
+        emit(on_event, result, "run.cancelled", Value::Null);
+        Ok(())
     }
 
     fn drive(
@@ -532,10 +663,15 @@ impl Agent {
         client: &mut dyn ModelClient,
         result: &mut RunResult,
         on_event: &mut Option<&mut dyn FnMut(&AgentEvent)>,
+        stream: bool,
+        signal: Option<&CancellationToken>,
     ) -> Result<(), AgentError> {
         let max_steps = result.run.max_steps.max(1);
 
         while result.run.step_count < max_steps {
+            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                return self.finish_cancelled(result, on_event);
+            }
             let step_index = result.run.step_count;
             emit(
                 on_event,
@@ -553,7 +689,26 @@ impl Agent {
                 context: result.run.context.clone(),
             };
 
-            let (response, attempts) = self.generate_with_retry(client, &request)?;
+            let (response, attempts) = if stream {
+                let mut on_delta = |event: &Value| {
+                    emit(
+                        on_event,
+                        result,
+                        "model.delta",
+                        json!({
+                            "step_index": step_index,
+                            "delta": event.get("delta").cloned().unwrap_or(Value::Null),
+                            "event": event,
+                        }),
+                    );
+                };
+                self.generate_with_retry_stream(client, &request, &mut on_delta)?
+            } else {
+                self.generate_with_retry(client, &request)?
+            };
+            if signal.map(CancellationToken::is_cancelled).unwrap_or(false) {
+                return self.finish_cancelled(result, on_event);
+            }
             result.run.step_count += 1;
             result.run.updated_at_ms = now_ms();
             result.usage.add(&response.usage);
@@ -667,6 +822,27 @@ impl Agent {
         }
     }
 
+    fn generate_with_retry_stream(
+        &self,
+        client: &mut dyn ModelClient,
+        request: &ModelRequest,
+        on_event: &mut dyn FnMut(&Value),
+    ) -> Result<(ModelResponse, usize), AgentError> {
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            match client.generate_stream(request, on_event) {
+                Ok(response) => return Ok((response, attempts)),
+                Err(_) if attempts <= self.definition.max_retries => {
+                    if !self.definition.retry_backoff.is_zero() {
+                        thread::sleep(self.definition.retry_backoff);
+                    }
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
     fn pending_tools(&self, calls: &[ToolCall]) -> Result<Vec<PendingToolCall>, AgentError> {
         calls
             .iter()
@@ -703,33 +879,192 @@ impl Agent {
         calls: &[ToolCall],
         on_event: &mut Option<&mut dyn FnMut(&AgentEvent)>,
     ) -> Result<(), AgentError> {
-        for call in calls {
+        if calls.is_empty() {
+            return Ok(());
+        }
+        enum ToolMessage {
+            Progress {
+                index: usize,
+                value: Value,
+            },
+            Done {
+                index: usize,
+                output: Value,
+                is_error: bool,
+            },
+        }
+
+        let step_index = result.run.step_count.saturating_sub(1);
+        let (sender, receiver) = mpsc::channel::<ToolMessage>();
+        let mut deadlines: Vec<Option<Instant>> = Vec::with_capacity(calls.len());
+        let mut results: Vec<Option<(Value, bool)>> = vec![None; calls.len()];
+        let mut pending = calls.len();
+
+        for (index, call) in calls.iter().enumerate() {
             let tool = self
                 .definition
                 .tools
                 .iter()
                 .find(|tool| tool.id == call.name)
                 .ok_or_else(|| AgentError::new(format!("Unknown tool: {}", call.name)))?;
+            validate_schema(&tool.parameters, &call.input).map_err(|error| {
+                AgentError::new(format!("Invalid input for tool {}: {error}", call.name))
+            })?;
             let executor = tool.execute.as_ref().ok_or_else(|| {
                 AgentError::new(format!("Tool requires external output: {}", call.name))
             })?;
-            let runtime = RuntimeContext {
-                run_id: result.run.id.clone(),
-                agent_id: result.run.agent_id.clone(),
-                step_index: result.run.step_count.saturating_sub(1),
-                context: result.run.context.clone(),
-                tool_call: call.clone(),
-            };
+            let timeout = tool.timeout;
+            deadlines.push(timeout.map(|timeout| Instant::now() + timeout));
             emit(
                 on_event,
                 result,
                 "tool.started",
-                json!({"tool_call_id": call.id, "name": call.name}),
+                json!({"step_index": step_index, "tool_call_id": call.id, "name": call.name}),
             );
-            let (output, is_error) = match executor(call.input.clone(), &runtime) {
-                Ok(output) => (output, false),
-                Err(error) => (json!({"error": error.to_string()}), true),
+            let progress_sender = sender.clone();
+            let progress = Some(Arc::new(move |value: Value| {
+                let _ = progress_sender.send(ToolMessage::Progress { index, value });
+            }) as ProgressEmitter);
+            let runtime = RuntimeContext {
+                run_id: result.run.id.clone(),
+                agent_id: result.run.agent_id.clone(),
+                step_index,
+                context: result.run.context.clone(),
+                tool_call: call.clone(),
+                progress,
             };
+            let executor = Arc::clone(executor);
+            let input = call.input.clone();
+            let sender = sender.clone();
+            thread::spawn(move || {
+                let (output, is_error) = match executor(input, &runtime) {
+                    Ok(output) => (output, false),
+                    Err(error) => (json!({"error": error.to_string()}), true),
+                };
+                let _ = sender.send(ToolMessage::Done {
+                    index,
+                    output,
+                    is_error,
+                });
+            });
+        }
+        drop(sender);
+
+        while pending > 0 {
+            let next_deadline = deadlines
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| results[*index].is_none())
+                .filter_map(|(_, deadline)| *deadline)
+                .min();
+            let message = match next_deadline {
+                Some(deadline) => {
+                    let now = Instant::now();
+                    if deadline <= now {
+                        let index = deadlines
+                            .iter()
+                            .enumerate()
+                            .find(|(index, deadline)| {
+                                results[*index].is_none()
+                                    && deadline.map(|value| value <= now).unwrap_or(false)
+                            })
+                            .map(|(index, _)| index)
+                            .unwrap_or(0);
+                        let tool = self
+                            .definition
+                            .tools
+                            .iter()
+                            .find(|tool| tool.id == calls[index].name)
+                            .ok_or_else(|| AgentError::new("Unknown tool"))?;
+                        return Err(AgentError::new(format!(
+                            "Tool {} timed out after {} ms",
+                            tool.id,
+                            tool.timeout.map(|timeout| timeout.as_millis()).unwrap_or(0)
+                        )));
+                    }
+                    receiver.recv_timeout(deadline - now)
+                }
+                None => receiver
+                    .recv()
+                    .map_err(|_| mpsc::RecvTimeoutError::Disconnected),
+            };
+            match message {
+                Ok(ToolMessage::Progress { index, value }) => {
+                    let call = &calls[index];
+                    emit(
+                        on_event,
+                        result,
+                        "tool.preliminary_result",
+                        json!({
+                            "step_index": step_index,
+                            "tool_call_id": call.id,
+                            "name": call.name,
+                            "result": value,
+                        }),
+                    );
+                }
+                Ok(ToolMessage::Done {
+                    index,
+                    output,
+                    is_error,
+                }) => {
+                    if results[index].is_none() {
+                        results[index] = Some((output, is_error));
+                        pending -= 1;
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    let now = Instant::now();
+                    let index = deadlines
+                        .iter()
+                        .enumerate()
+                        .find(|(index, deadline)| {
+                            results[*index].is_none()
+                                && deadline.map(|value| value <= now).unwrap_or(false)
+                        })
+                        .map(|(index, _)| index)
+                        .unwrap_or(0);
+                    let tool = self
+                        .definition
+                        .tools
+                        .iter()
+                        .find(|tool| tool.id == calls[index].name)
+                        .ok_or_else(|| AgentError::new("Unknown tool"))?;
+                    return Err(AgentError::new(format!(
+                        "Tool {} timed out after {} ms",
+                        tool.id,
+                        tool.timeout.map(|timeout| timeout.as_millis()).unwrap_or(0)
+                    )));
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    for slot in results.iter_mut() {
+                        if slot.is_none() {
+                            *slot = Some((
+                                json!({"error": "Tool execution stopped unexpectedly"}),
+                                true,
+                            ));
+                        }
+                    }
+                    pending = 0;
+                }
+            }
+        }
+
+        for (index, call) in calls.iter().enumerate() {
+            let (output, is_error) = results[index].clone().unwrap_or((Value::Null, true));
+            let tool = self
+                .definition
+                .tools
+                .iter()
+                .find(|tool| tool.id == call.name)
+                .ok_or_else(|| AgentError::new(format!("Unknown tool: {}", call.name)))?;
+            if !is_error {
+                if let Some(schema) = &tool.output_schema {
+                    validate_schema(schema, &output).map_err(|error| {
+                        AgentError::new(format!("Invalid output for tool {}: {error}", call.name))
+                    })?;
+                }
+            }
             result.messages.push(Message {
                 role: "tool".to_string(),
                 content: value_to_text(&output),
@@ -742,7 +1077,12 @@ impl Agent {
                 on_event,
                 result,
                 "tool.completed",
-                json!({"tool_call_id": call.id, "name": call.name, "is_error": is_error}),
+                json!({
+                    "step_index": step_index,
+                    "tool_call_id": call.id,
+                    "name": call.name,
+                    "is_error": is_error,
+                }),
             );
         }
         Ok(())
@@ -753,6 +1093,7 @@ impl Agent {
         result: &mut RunResult,
         pause: &HumanPause,
         approvals: &[ToolDecision],
+        rejections: &[ToolDecision],
         tool_outputs: &[ToolOutput],
     ) -> Result<(), AgentError> {
         for pending in &pause.pending_tool_calls {
@@ -773,6 +1114,25 @@ impl Agent {
                     }
                 }
                 "approval" => {
+                    if let Some(rejection) = rejections
+                        .iter()
+                        .find(|decision| decision.tool_call_id == pending.call.id)
+                    {
+                        let reason = rejection
+                            .reason
+                            .clone()
+                            .filter(|value| !value.trim().is_empty())
+                            .unwrap_or_else(|| "Tool call rejected".to_string());
+                        result.messages.push(Message {
+                            role: "tool".to_string(),
+                            content: value_to_text(&json!({"error": reason})),
+                            tool_call_id: Some(pending.call.id.clone()),
+                            name: Some(pending.call.name.clone()),
+                            is_error: true,
+                            ..Message::default()
+                        });
+                        continue;
+                    }
                     let approved = approvals
                         .iter()
                         .any(|decision| decision.tool_call_id == pending.call.id);
@@ -857,22 +1217,8 @@ impl GatewayAgentClient {
     pub fn from_api_key_provider(provider: ApiKeyProvider, model: impl Into<String>) -> Self {
         Self::new(agent_client(Phaseo::from_api_key_provider(provider)), model)
     }
-}
 
-fn agent_client(client: Phaseo) -> Phaseo {
-    client
-        .with_header("X-Phaseo-Client", "phaseo-agent-rust")
-        .with_header("X-Phaseo-Client-Version", env!("CARGO_PKG_VERSION"))
-}
-
-pub fn create_gateway_agent_client(
-    model: impl Into<String>,
-) -> Result<GatewayAgentClient, AgentError> {
-    GatewayAgentClient::from_env(model)
-}
-
-impl ModelClient for GatewayAgentClient {
-    fn generate(&mut self, request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+    fn request_body(&self, request: &ModelRequest) -> Value {
         let model = if request.model.trim().is_empty() {
             &self.model
         } else {
@@ -903,9 +1249,49 @@ impl ModelClient for GatewayAgentClient {
         if !tools.is_empty() {
             body["tools"] = Value::Array(tools);
         }
+        body
+    }
+}
 
+fn agent_client(client: Phaseo) -> Phaseo {
+    client
+        .with_header("X-Phaseo-Client", "phaseo-agent-rust")
+        .with_header("X-Phaseo-Client-Version", env!("CARGO_PKG_VERSION"))
+}
+
+pub fn create_gateway_agent_client(
+    model: impl Into<String>,
+) -> Result<GatewayAgentClient, AgentError> {
+    GatewayAgentClient::from_env(model)
+}
+
+impl ModelClient for GatewayAgentClient {
+    fn generate(&mut self, request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+        let body = self.request_body(request);
         let response = self.client.responses(&body)?;
         model_response_from_body(response.body, response.request_id)
+    }
+
+    fn generate_stream(
+        &mut self,
+        request: &ModelRequest,
+        on_event: &mut dyn FnMut(&Value),
+    ) -> Result<ModelResponse, AgentError> {
+        let body = self.request_body(request);
+        let mut completed = None;
+        for event in self.client.stream_responses(&body)? {
+            let event = event?;
+            on_event(&event);
+            if event.get("type").and_then(Value::as_str) == Some("response.completed") {
+                if let Some(response) = event.get("response") {
+                    completed = Some(response.clone());
+                }
+            }
+        }
+        let body = completed.ok_or_else(|| {
+            AgentError::new("Streaming response ended without a response.completed event")
+        })?;
+        model_response_from_body(body, None)
     }
 }
 
@@ -1077,6 +1463,171 @@ fn emit(
             timestamp_ms: now_ms(),
             details,
         });
+    }
+}
+
+fn validate_schema(schema: &Value, value: &Value) -> Result<(), String> {
+    match schema {
+        Value::Bool(true) | Value::Null => return Ok(()),
+        Value::Bool(false) => return Err("value is not allowed".to_string()),
+        Value::Object(_) => {}
+        _ => return Ok(()),
+    }
+    let schema = schema.as_object().expect("schema object");
+    if let Some(expected) = schema.get("type") {
+        let types: Vec<&str> = match expected {
+            Value::String(value) => vec![value.as_str()],
+            Value::Array(values) => values.iter().filter_map(Value::as_str).collect(),
+            _ => Vec::new(),
+        };
+        if !types.is_empty() && !types.iter().any(|kind| value_matches_type(value, kind)) {
+            return Err(format!(
+                "expected {}, got {}",
+                types.join(" or "),
+                json_type(value)
+            ));
+        }
+    }
+    if let Some(Value::Array(options)) = schema.get("enum") {
+        if !options.iter().any(|option| option == value) {
+            return Err(format!("value {value} is not one of the allowed values"));
+        }
+    }
+    if let Some(Value::Array(required)) = schema.get("required") {
+        let object = value
+            .as_object()
+            .ok_or_else(|| "expected an object for required fields".to_string())?;
+        for key in required.iter().filter_map(Value::as_str) {
+            if !object.contains_key(key) {
+                return Err(format!("missing required property \"{key}\""));
+            }
+        }
+    }
+    if let (Some(Value::Object(properties)), Some(object)) =
+        (schema.get("properties"), value.as_object())
+    {
+        for (key, subschema) in properties {
+            if let Some(item) = object.get(key) {
+                validate_schema(subschema, item).map_err(|error| format!("{key}: {error}"))?;
+            }
+        }
+        match schema.get("additionalProperties") {
+            Some(Value::Bool(false)) => {
+                for key in object.keys() {
+                    if !properties.contains_key(key) {
+                        return Err(format!("unexpected property \"{key}\""));
+                    }
+                }
+            }
+            Some(additional @ Value::Object(_)) => {
+                for (key, item) in object {
+                    if !properties.contains_key(key) {
+                        validate_schema(additional, item)
+                            .map_err(|error| format!("{key}: {error}"))?;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(items) = schema.get("items") {
+        if let Some(array) = value.as_array() {
+            if let Some(min) = schema.get("minItems").and_then(Value::as_u64) {
+                if (array.len() as u64) < min {
+                    return Err(format!("expected at least {min} items"));
+                }
+            }
+            if let Some(max) = schema.get("maxItems").and_then(Value::as_u64) {
+                if (array.len() as u64) > max {
+                    return Err(format!("expected at most {max} items"));
+                }
+            }
+            if let Value::Array(schemas) = items {
+                for (index, item) in array.iter().enumerate() {
+                    if let Some(subschema) = schemas.get(index) {
+                        validate_schema(subschema, item)
+                            .map_err(|error| format!("item {index}: {error}"))?;
+                    }
+                }
+            } else {
+                for (index, item) in array.iter().enumerate() {
+                    validate_schema(items, item)
+                        .map_err(|error| format!("item {index}: {error}"))?;
+                }
+            }
+        }
+    }
+    if let Some(text) = value.as_str() {
+        let length = text.chars().count() as u64;
+        if let Some(min) = schema.get("minLength").and_then(Value::as_u64) {
+            if length < min {
+                return Err(format!("expected at least {min} characters"));
+            }
+        }
+        if let Some(max) = schema.get("maxLength").and_then(Value::as_u64) {
+            if length > max {
+                return Err(format!("expected at most {max} characters"));
+            }
+        }
+    }
+    if let Some(number) = value.as_f64() {
+        if let Some(min) = schema.get("minimum").and_then(Value::as_f64) {
+            if number < min {
+                return Err(format!("expected a value >= {min}"));
+            }
+        }
+        if let Some(max) = schema.get("maximum").and_then(Value::as_f64) {
+            if number > max {
+                return Err(format!("expected a value <= {max}"));
+            }
+        }
+    }
+    if let Some(Value::Array(schemas)) = schema.get("allOf") {
+        for subschema in schemas {
+            validate_schema(subschema, value)?;
+        }
+    }
+    if let Some(Value::Array(schemas)) = schema.get("anyOf") {
+        if !schemas
+            .iter()
+            .any(|subschema| validate_schema(subschema, value).is_ok())
+        {
+            return Err("value does not match any allowed schema".to_string());
+        }
+    }
+    if let Some(Value::Array(schemas)) = schema.get("oneOf") {
+        let matches = schemas
+            .iter()
+            .filter(|subschema| validate_schema(subschema, value).is_ok())
+            .count();
+        if matches != 1 {
+            return Err("value must match exactly one allowed schema".to_string());
+        }
+    }
+    Ok(())
+}
+
+fn value_matches_type(value: &Value, kind: &str) -> bool {
+    match kind {
+        "object" => value.is_object(),
+        "array" => value.is_array(),
+        "string" => value.is_string(),
+        "number" => value.is_number(),
+        "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+        "boolean" => value.is_boolean(),
+        "null" => value.is_null(),
+        _ => true,
+    }
+}
+
+fn json_type(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
     }
 }
 
@@ -1561,5 +2112,195 @@ mod tests {
         )
         .unwrap();
         assert_eq!(response.usage.cached_tokens, 7);
+    }
+
+    struct TwoToolClient {
+        calls: usize,
+    }
+
+    impl ModelClient for TwoToolClient {
+        fn generate(&mut self, _request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+            self.calls += 1;
+            if self.calls == 1 {
+                return Ok(ModelResponse {
+                    message: Message {
+                        role: "assistant".to_string(),
+                        tool_calls: vec![
+                            ToolCall {
+                                id: "call_1".to_string(),
+                                name: "work".to_string(),
+                                input: json!({"id": 1}),
+                            },
+                            ToolCall {
+                                id: "call_2".to_string(),
+                                name: "work".to_string(),
+                                input: json!({"id": 2}),
+                            },
+                        ],
+                        ..Message::default()
+                    },
+                    ..ModelResponse::default()
+                });
+            }
+            Ok(ModelResponse {
+                message: Message::assistant("done"),
+                ..ModelResponse::default()
+            })
+        }
+    }
+
+    #[test]
+    fn runs_local_tools_concurrently_emits_progress_and_preserves_order() {
+        let active = Arc::new(AtomicU64::new(0));
+        let max_active = Arc::new(AtomicU64::new(0));
+        let tool_active = Arc::clone(&active);
+        let tool_max = Arc::clone(&max_active);
+        let tool = Tool::new(
+            "work",
+            "Run a short task",
+            json!({
+                "type": "object",
+                "properties": {"id": {"type": "integer"}},
+                "required": ["id"],
+                "additionalProperties": false
+            }),
+            move |input, context| {
+                let current = tool_active.fetch_add(1, Ordering::SeqCst) + 1;
+                tool_max.fetch_max(current, Ordering::SeqCst);
+                context.emit_progress(json!({"id": input["id"], "stage": "started"}));
+                thread::sleep(Duration::from_millis(80));
+                tool_active.fetch_sub(1, Ordering::SeqCst);
+                Ok(json!({"id": input["id"]}))
+            },
+        )
+        .output_schema(json!({
+            "type": "object",
+            "properties": {"id": {"type": "integer"}},
+            "required": ["id"]
+        }));
+        let agent = create_agent(AgentDefinition::new("parallel", "test/model").tool(tool));
+        let mut client = TwoToolClient { calls: 0 };
+        let mut events = Vec::new();
+        let result = agent
+            .run_with_events(
+                &mut client,
+                RunOptions::new("go"),
+                Some(&mut |event| events.push(event.clone())),
+            )
+            .unwrap();
+        assert_eq!(result.run.status, "completed");
+        assert_eq!(max_active.load(Ordering::SeqCst), 2);
+        let tool_messages: Vec<&Message> = result
+            .messages
+            .iter()
+            .filter(|message| message.role == "tool")
+            .collect();
+        assert_eq!(tool_messages.len(), 2);
+        assert_eq!(tool_messages[0].tool_call_id.as_deref(), Some("call_1"));
+        assert_eq!(tool_messages[1].tool_call_id.as_deref(), Some("call_2"));
+        let progress: Vec<&AgentEvent> = events
+            .iter()
+            .filter(|event| event.event_type == "tool.preliminary_result")
+            .collect();
+        assert_eq!(progress.len(), 2);
+        assert!(progress
+            .iter()
+            .any(|event| event.details["tool_call_id"] == "call_1"));
+    }
+
+    struct SlowToolClient;
+
+    impl ModelClient for SlowToolClient {
+        fn generate(&mut self, _request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+            Ok(ModelResponse {
+                message: Message {
+                    role: "assistant".to_string(),
+                    tool_calls: vec![ToolCall {
+                        id: "slow_1".to_string(),
+                        name: "slow".to_string(),
+                        input: json!({}),
+                    }],
+                    ..Message::default()
+                },
+                ..ModelResponse::default()
+            })
+        }
+    }
+
+    #[test]
+    fn tool_timeout_fails_the_run() {
+        let tool = Tool::new("slow", "Sleep", json!({"type": "object"}), |_, _| {
+            thread::sleep(Duration::from_millis(250));
+            Ok(json!({"ok": true}))
+        })
+        .timeout(Duration::from_millis(20));
+        let agent = create_agent(AgentDefinition::new("timeout", "test/model").tool(tool));
+        let error = agent
+            .run(&mut SlowToolClient, RunOptions::new("go"))
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("timed out after 20 ms"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn cancelled_run_stops_before_requesting_the_model() {
+        struct PanicClient;
+        impl ModelClient for PanicClient {
+            fn generate(&mut self, _request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+                panic!("model should not be called after cancellation");
+            }
+        }
+        let agent = create_agent(AgentDefinition::new("cancel", "test/model"));
+        let token = CancellationToken::new();
+        token.cancel();
+        let result = agent
+            .run(&mut PanicClient, RunOptions::new("go").signal(token))
+            .unwrap();
+        assert_eq!(result.run.status, "cancelled");
+        assert_eq!(result.run.stop_reason.as_deref(), Some("cancelled"));
+    }
+
+    struct StreamingClient;
+
+    impl ModelClient for StreamingClient {
+        fn generate(&mut self, _request: &ModelRequest) -> Result<ModelResponse, AgentError> {
+            panic!("streaming should use generate_stream");
+        }
+
+        fn generate_stream(
+            &mut self,
+            _request: &ModelRequest,
+            on_event: &mut dyn FnMut(&Value),
+        ) -> Result<ModelResponse, AgentError> {
+            on_event(&json!({"type": "response.output_text.delta", "delta": "Hel"}));
+            on_event(&json!({"type": "response.output_text.delta", "delta": "lo"}));
+            Ok(ModelResponse {
+                message: Message::assistant("Hello"),
+                ..ModelResponse::default()
+            })
+        }
+    }
+
+    #[test]
+    fn streaming_model_emits_delta_events() {
+        let agent = create_agent(AgentDefinition::new("stream", "test/model"));
+        let mut events = Vec::new();
+        let result = agent
+            .run_with_events(
+                &mut StreamingClient,
+                RunOptions::new("go").stream(true),
+                Some(&mut |event| events.push(event.clone())),
+            )
+            .unwrap();
+        assert_eq!(result.output, "Hello");
+        let deltas: Vec<&AgentEvent> = events
+            .iter()
+            .filter(|event| event.event_type == "model.delta")
+            .collect();
+        assert_eq!(deltas.len(), 2);
+        assert_eq!(deltas[0].details["delta"], "Hel");
+        assert_eq!(deltas[1].details["delta"], "lo");
     }
 }

@@ -60,7 +60,31 @@ let mut client = GatewayAgentClient::from_api_key_provider(
 
 `GatewayAgentClient::new` also accepts any `phaseo::Phaseo`, including one built with `Phaseo::from_api_key_provider`. See the Phaseo Rust SDK README for the helpers' options.
 
-Agent runs support model retries, local and externally fulfilled tools, approval gates, human-review pauses, resumption, lifecycle events, usage aggregation, and serializable run state.
+Agent runs support model retries, local and externally fulfilled tools, approval gates, rejections by call ID, human-review pauses, resumption, lifecycle events, usage aggregation, and serializable run state.
+
+Local tools run concurrently on threads. Use `Tool::timeout` to fail a run when a tool takes too long, `Tool::output_schema` to validate a tool result, and `RuntimeContext::emit_progress` to stream `tool.preliminary_result` events. Inputs are validated against each tool's `parameters` JSON Schema before the tool runs.
+
+```rust
+use std::time::Duration;
+
+let tool = Tool::new("slow", "Do work", json!({"type": "object"}), |input, context| {
+    context.emit_progress(json!({"stage": "started"}));
+    Ok(input)
+})
+.timeout(Duration::from_secs(10))
+.output_schema(json!({"type": "object"}));
+```
+
+Set `RunOptions::stream(true)` to use the Responses SSE stream and emit `model.delta` events through the event callback. Pass `RunOptions::signal(token)` or `ContinueOptions::signal(token)` to stop cooperatively; a cancelled run returns with status `cancelled`. Use `ContinueOptions::reject(call_id, reason)` to reject an approval-gated call instead of approving it.
+
+```rust
+let token = phaseo_agent::CancellationToken::new();
+let result = agent.run_with_events(
+    &mut client,
+    RunOptions::new("Summarize the release").stream(true).signal(token.clone()),
+    Some(&mut |event| println!("{}", event.event_type)),
+)?;
+```
 
 ## Development
 
