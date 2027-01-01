@@ -9,6 +9,7 @@ const MAX_RESPONSE_CACHE_TTL_SECONDS = 86_400;
 const RESPONSE_CACHE_ELIGIBLE_ENDPOINTS = new Set<Endpoint>([
 	"responses",
 	"chat.completions",
+	"completions",
 	"messages",
 ]);
 

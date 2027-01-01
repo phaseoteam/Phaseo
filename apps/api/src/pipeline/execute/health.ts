@@ -919,7 +919,7 @@ export async function onCallEnd(
     const { provider, model, ok, latency_ms } = params;
     const impact = params.healthImpact ?? (ok ? "success" : "failure");
     const rateLimited = impact === "failure" && (params.upstreamStatus === 429 || isRateLimitSignal(params.errorCode) || isRateLimitSignal(params.errorMessage));
-    const textGeneration = endpoint === "responses" || endpoint === "chat.completions" || endpoint === "messages";
+    const textGeneration = endpoint === "responses" || endpoint === "chat.completions" || endpoint === "completions" || endpoint === "messages";
     // Generated text speed excludes the prompt. Other endpoints retain their
     // existing token-volume metric (e.g. input tokens processed by embeddings).
     const tokens = Math.max(0, params.tokens_out ?? 0) + (textGeneration ? 0 : Math.max(0, params.tokens_in ?? 0));

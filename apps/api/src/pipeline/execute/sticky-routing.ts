@@ -30,6 +30,7 @@ const CONTEXT_HASH_VERSION = "v2-opening-anchors";
 const CACHE_AWARE_ROUTING_ENDPOINTS = new Set<Endpoint>([
     "responses",
     "chat.completions",
+    "completions",
     "messages",
 ]);
 

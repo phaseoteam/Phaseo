@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import type { Env } from "@/runtime/types";
 
 import { chatCompletionsRoutes } from "./chat-completions";
+import { completionsRoutes } from "./completions";
 import { messagesRoutes } from "./messages";
 import { responsesRoutes } from "./responses";
 import { lazyRouter } from "@/routes/lazy";
@@ -19,9 +20,11 @@ function quota(path: string) {
     inferenceRouter.use(`${path}/*`, customerQuotaMiddleware);
 }
 quota("/chat/completions");
+quota("/completions");
 quota("/messages");
 quota("/responses");
 inferenceRouter.route("/chat/completions", chatCompletionsRoutes);
+inferenceRouter.route("/completions", completionsRoutes);
 inferenceRouter.route("/messages", messagesRoutes);
 inferenceRouter.route("/responses", responsesRoutes);
 // Keep text route initialization small; initialize other surfaces on first use.

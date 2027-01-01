@@ -413,6 +413,14 @@ export type IRChatRequest = {
 	// Vendor-specific extensions (for features that don't map cleanly)
 	vendor?: Record<string, any>;
 
+	/** OpenAI legacy `/v1/completions` request carried through the chat IR. */
+	legacyCompletions?: {
+		prompt: string | number[] | Array<string | number[]>;
+		echo?: boolean;
+		ignoreEos?: boolean;
+		logprobs?: number;
+	};
+
 	// Debug-only fields (never logged)
 	rawRequest?: any;
 };

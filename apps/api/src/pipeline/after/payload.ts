@@ -456,7 +456,7 @@ export function extractFinishReason(payload: any): string | null {
 }
 
 /** Endpoints whose client usage reports `cost` and `cost_details`. */
-const USAGE_COST_ENDPOINTS = new Set<string>(["chat.completions", "responses", "messages", "embeddings"]);
+const USAGE_COST_ENDPOINTS = new Set<string>(["chat.completions", "completions", "responses", "messages", "embeddings"]);
 
 const NANOS_PER_USD = 1_000_000_000;
 
@@ -525,7 +525,7 @@ export function presentUsageForClient(usage: any, ctx?: { endpoint?: PipelineCon
         ? usageCostFields(shaped.pricing ?? shaped.pricing_breakdown)
         : undefined;
 
-    if (ctx?.endpoint === "chat.completions") {
+    if (ctx?.endpoint === "chat.completions" || ctx?.endpoint === "completions") {
         const out: any = {
             prompt_tokens: inputTokens,
             completion_tokens: outputTokens,
@@ -930,7 +930,7 @@ export function formatClientPayload(args: {
         return attachTopLevelPricing(response, usage);
     }
 
-    if (ctx.endpoint === "chat.completions") {
+    if (ctx.endpoint === "chat.completions" || ctx.endpoint === "completions") {
         if (ctx.protocol === "anthropic.messages") {
             return buildAnthropicMessagesPayload(ctx, result, payload, {
                 includeMeta,

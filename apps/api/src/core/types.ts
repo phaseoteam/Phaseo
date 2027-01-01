@@ -4,6 +4,7 @@
 
 export type Endpoint =
     | "chat.completions"
+    | "completions"
     | "responses"
     | "messages"
     | "images.generations"

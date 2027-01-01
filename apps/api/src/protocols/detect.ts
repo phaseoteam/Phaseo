@@ -63,6 +63,7 @@ export function detectProtocol(endpoint: Endpoint, requestPath?: string): Protoc
 			return "phaseo.extractions";
 
 		case "chat.completions":
+		case "completions":
 			return "openai.chat.completions";
 
 		// Default: treat everything else as OpenAI Chat for now
@@ -84,6 +85,7 @@ export function detectTextProtocol(
 		case "responses":
 			return "openai.responses";
 		case "chat.completions":
+		case "completions":
 			return "openai.chat.completions";
 		case "messages":
 			return "anthropic.messages";

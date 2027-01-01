@@ -23,6 +23,7 @@ const PIPELINES: Record<Endpoint, PipelineRunner> = {
 	decisions: runDecisionsPipeline,
 	extractions: runExtractionsPipeline,
 	"chat.completions": runTextGeneratePipeline,
+	completions: runTextGeneratePipeline,
 	responses: runTextGeneratePipeline,
 	messages: runTextGeneratePipeline,
 	"images.generations": runNonTextPipeline,

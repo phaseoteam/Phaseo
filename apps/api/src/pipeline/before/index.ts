@@ -141,7 +141,7 @@ function objectOrEmpty(value: unknown): Record<string, unknown> {
 }
 
 function requiredExecutionParams(endpoint: Endpoint): string[] {
-	return endpoint === "chat.completions" || endpoint === "responses" || endpoint === "messages"
+	return endpoint === "chat.completions" || endpoint === "completions" || endpoint === "responses" || endpoint === "messages"
 		? ["stream"]
 		: [];
 }
@@ -646,7 +646,7 @@ async function runBeforeRequest(
     // final charging invalidates that cache (charge awaits creditCacheWrites).
     // Media/async reservation paths remain ordered.
     const creditCacheWrites: Promise<void>[] = [];
-    const onCreditCacheWrite = ["responses", "chat.completions", "messages"].includes(endpoint)
+    const onCreditCacheWrite = ["responses", "chat.completions", "completions", "messages"].includes(endpoint)
         ? (write: Promise<void>) => { creditCacheWrites.push(write); }
         : undefined;
 	const contextForModel = (candidateModel: string, flags: { testingMode: boolean; internalOnly: boolean }) => guardContext({

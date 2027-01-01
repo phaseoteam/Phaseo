@@ -5,7 +5,7 @@
 import type { Endpoint } from "@core/types";
 import { resolveTextProviderParamPolicyOverride } from "@providers/textProfiles";
 
-export type TextEndpoint = "chat.completions" | "responses" | "messages";
+export type TextEndpoint = "chat.completions" | "completions" | "responses" | "messages";
 
 export type EndpointParamRegistry = {
 	allowedTopLevel: Set<string>;
@@ -174,6 +174,63 @@ const TEXT_ENDPOINT_REGISTRY: Record<TextEndpoint, EndpointParamRegistry> = {
 			web_search_options: "web_search_options",
 			webSearchOptions: "web_search_options",
 			mcp_servers: "mcp_servers",
+			safety_identifier: "safety_identifier",
+		},
+	},
+	completions: {
+		allowedTopLevel: new Set([
+			"model",
+			"prompt",
+			"max_tokens",
+			"temperature",
+			"top_p",
+			"top_k",
+			"stop",
+			"seed",
+			"logprobs",
+			"echo",
+			"ignore_eos",
+			"stream",
+			"stream_options",
+			"n",
+			"presence_penalty",
+			"frequency_penalty",
+			"user",
+			"user_id",
+			"metadata",
+			"service_tier",
+			"provider",
+			"routing",
+			"meta",
+			"debug",
+			"echo_upstream_request",
+			"provider_options",
+			"providerOptions",
+			"prompt_cache_key",
+			"prompt_cache_options",
+			"session_id",
+			"safety_identifier",
+		]),
+		keyToCanonicalParam: {
+			prompt: "prompt",
+			max_tokens: "max_tokens",
+			temperature: "temperature",
+			top_p: "top_p",
+			top_k: "top_k",
+			stop: "stop",
+			seed: "seed",
+			logprobs: "logprobs",
+			echo: "echo",
+			ignore_eos: "ignore_eos",
+			n: "n",
+			presence_penalty: "presence_penalty",
+			frequency_penalty: "frequency_penalty",
+			metadata: "metadata",
+			service_tier: "service_tier",
+			prompt_cache_key: "prompt_cache_key",
+			prompt_cache_options: "prompt_cache_options",
+			provider_options: "provider_options",
+			providerOptions: "provider_options",
 			safety_identifier: "safety_identifier",
 		},
 	},
@@ -432,6 +489,7 @@ export function textEndpointRegistryFor(
 ): EndpointParamRegistry | null {
 	if (
 		endpoint === "chat.completions" ||
+		endpoint === "completions" ||
 		endpoint === "responses" ||
 		endpoint === "messages"
 	) {
@@ -467,7 +525,7 @@ export function withoutNullTextParams<T>(endpoint: Endpoint, body: T): T {
  */
 export function gatewayMappedParamIds(): Set<string> {
 	const ids = new Set<string>();
-	for (const endpoint of ["chat.completions", "responses", "messages"] as const) {
+	for (const endpoint of ["chat.completions", "completions", "responses", "messages"] as const) {
 		const registry = TEXT_ENDPOINT_REGISTRY[endpoint];
 		for (const canonical of Object.values(registry.keyToCanonicalParam)) ids.add(canonical);
 	}

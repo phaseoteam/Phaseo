@@ -186,6 +186,7 @@ export function normaliseGenAiProvider(provider: unknown): string | null {
 export function genAiOperation(endpoint: Endpoint): string {
 	switch (endpoint) {
 		case "chat.completions":
+		case "completions":
 		case "messages":
 			return "chat";
 		case "embeddings":
@@ -223,7 +224,7 @@ function outputType(endpoint: Endpoint, request: unknown): string | null {
 	if (object(request).response_format?.type === "json_schema" || object(request).response_format?.type === "json_object") {
 		return "json";
 	}
-	return ["chat.completions", "messages", "responses", "audio.transcription", "audio.translations", "ocr", "parse", "decisions"].includes(endpoint)
+	return ["chat.completions", "completions", "messages", "responses", "audio.transcription", "audio.translations", "ocr", "parse", "decisions"].includes(endpoint)
 		? "text"
 		: null;
 }

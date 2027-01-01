@@ -62,6 +62,7 @@ function isGoogleImageGenerationModel(model: string | null | undefined): boolean
 export function getContextCapabilityCandidates(capability: string, model?: string): string[] {
 	const normalized = normalizeContextCapability(capability);
 	if (!normalized) return [];
+	if (normalized === "completions") return ["text.generate", "completions"];
 	const mediaGroup = MEDIA_CONTEXT_CAPABILITY_GROUPS.find((group) =>
 		(group as readonly string[]).includes(normalized),
 	);

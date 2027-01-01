@@ -3,6 +3,7 @@ import type { Endpoint } from "./types";
 // Private simulation capabilities only. Never use these to advertise or rank a provider.
 export const fakeOperations = {
 	"chat.completions": "chat",
+	completions: "chat",
 	"images.generations": "image",
 	"images.edits": "image",
 	"audio.speech": "audio",

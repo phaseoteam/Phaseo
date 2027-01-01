@@ -267,6 +267,7 @@ export function shapeUsageForClient(
     const shaped: any = {};
     const textEndpoint =
         ctx?.endpoint === "chat.completions" ||
+        ctx?.endpoint === "completions" ||
         ctx?.endpoint === "responses" ||
         ctx?.endpoint === "messages";
 
@@ -326,7 +327,7 @@ export function shapeUsageForClient(
     // OpenAI documents the per-lifetime write split on Responses usage only; Chat Completions
     // usage has no such field, so it keeps just the total.
     const writeTtlDetails = openAICacheWriteTtlDetails(cache);
-    if (writeTtlDetails && ctx?.endpoint !== "chat.completions") inputDetails.cache_write_tokens_details = writeTtlDetails;
+    if (writeTtlDetails && ctx?.endpoint !== "chat.completions" && ctx?.endpoint !== "completions") inputDetails.cache_write_tokens_details = writeTtlDetails;
     if (inputImages !== undefined) inputDetails.input_images = inputImages;
     if (inputAudio !== undefined) inputDetails.input_audio = inputAudio;
     if (inputVideo !== undefined) inputDetails.input_videos = inputVideo;

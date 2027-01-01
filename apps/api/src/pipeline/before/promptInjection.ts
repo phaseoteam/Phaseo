@@ -545,7 +545,16 @@ function collectExtractionTargets(body: any): TextTarget[] {
 	return targets;
 }
 
+function collectCompletionsTargets(body: any): TextTarget[] {
+	const targets = collectChatTargets(body);
+	if (typeof body?.prompt === "string" && body.prompt.trim()) {
+		targets.push({ path: ["prompt"], text: body.prompt });
+	}
+	return targets;
+}
+
 function collectPromptInjectionTargets(endpoint: Endpoint, body: any): TextTarget[] {
+	if (endpoint === "completions") return collectCompletionsTargets(body);
 	if (endpoint === "chat.completions") return collectChatTargets(body);
 	if (endpoint === "messages") return collectAnthropicTargets(body);
 	if (endpoint === "responses") return collectResponsesTargets(body);

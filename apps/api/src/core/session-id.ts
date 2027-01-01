@@ -5,6 +5,7 @@ export const TEXT_SESSION_ID_MAX_LENGTH = 256;
 export function isBodyOnlyTextSessionEndpoint(endpoint: Endpoint): boolean {
 	return (
 		endpoint === "chat.completions" ||
+		endpoint === "completions" ||
 		endpoint === "responses" ||
 		endpoint === "messages"
 	);

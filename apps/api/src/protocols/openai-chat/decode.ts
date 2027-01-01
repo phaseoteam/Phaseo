@@ -266,6 +266,20 @@ export function decodeOpenAIChatRequest(req: ChatCompletionsRequest): IRChatRequ
 			} } : {}),
 		}
 		: undefined;
+	const legacyCompletionsRaw = reqAny.phaseo_completions;
+	const legacyCompletions =
+		legacyCompletionsRaw &&
+		typeof legacyCompletionsRaw === "object" &&
+		"prompt" in legacyCompletionsRaw
+			? {
+				prompt: legacyCompletionsRaw.prompt,
+				...(legacyCompletionsRaw.echo === true ? { echo: true } : {}),
+				...(legacyCompletionsRaw.ignore_eos === true ? { ignoreEos: true } : {}),
+				...(typeof legacyCompletionsRaw.logprobs === "number"
+					? { logprobs: legacyCompletionsRaw.logprobs }
+					: {}),
+			}
+			: undefined;
 
 	return {
 		messages,
@@ -316,6 +330,7 @@ export function decodeOpenAIChatRequest(req: ChatCompletionsRequest): IRChatRequ
 		// The schema fills an absent value with null; null is never sent upstream.
 		safetyIdentifier: typeof (req as any).safety_identifier === "string" ? (req as any).safety_identifier : undefined,
 		vendor,
+		...(legacyCompletions ? { legacyCompletions } : {}),
 		userId: req.user_id ?? req.user,
 		metadata,
 	};

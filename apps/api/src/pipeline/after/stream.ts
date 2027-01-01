@@ -236,7 +236,7 @@ export async function handleStreamResponse(
     let cachedFinishReason: string | null = null;
     let latestStreamUsageRaw: any = null;
     let latestGatewaySnapshot: any = null;
-    const chatChunkAccumulator = ctx.endpoint === "chat.completions" ? createChatChunkAccumulator() : null;
+    const chatChunkAccumulator = ctx.endpoint === "chat.completions" || ctx.endpoint === "completions" ? createChatChunkAccumulator() : null;
     const messagesEventAccumulator = ctx.endpoint === "messages" ? createMessagesEventAccumulator() : null;
     const auditGatewayResponse = () =>
         chatChunkAccumulator
@@ -500,9 +500,9 @@ export async function handleStreamResponse(
             delete next.provider;
             delete next.gateway;
 
-            if (ctx.endpoint === "chat.completions" || ctx.endpoint === "responses") {
+            if (ctx.endpoint === "chat.completions" || ctx.endpoint === "completions" || ctx.endpoint === "responses") {
                 rememberNativeId(next);
-                if (ctx.endpoint === "chat.completions" && !next.nativeResponseId && cachedNativeId) {
+                if ((ctx.endpoint === "chat.completions" || ctx.endpoint === "completions") && !next.nativeResponseId && cachedNativeId) {
                     next.nativeResponseId = cachedNativeId;
                 }
                 next.id = ctx.requestId;
@@ -735,6 +735,7 @@ export async function handleStreamResponse(
             const effectiveUsageRaw = usageRaw ?? latestStreamUsageRaw ?? stripUsagePricing(result.bill.usage);
             const hasTextRequestFallbackEndpoint =
                 ctx.endpoint === "chat.completions" ||
+                ctx.endpoint === "completions" ||
                 ctx.endpoint === "responses" ||
                 ctx.endpoint === "messages";
             const usageForShaping =
