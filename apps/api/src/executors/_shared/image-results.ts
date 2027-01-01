@@ -1,12 +1,9 @@
 import type { IRImageGenerationRequest, IRImageGenerationResponse } from "@core/ir";
 import type { ExecutorUpstreamTiming } from "@executors/types";
 import { fetchPublicMedia } from "@core/public-media-fetch";
+import { encodeBase64 } from "./media/remote-media";
 
-export function imageBytesToBase64(bytes: Uint8Array): string {
-	let binary = "";
-	for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-	return btoa(binary);
-}
+export const imageBytesToBase64 = encodeBase64;
 
 export async function imageInputUrl(image: string | Blob): Promise<string> {
 	if (typeof image === "string") return image;
