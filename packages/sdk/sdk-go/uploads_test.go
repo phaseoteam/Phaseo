@@ -17,6 +17,7 @@ type capturedUpload struct {
 	query       string
 	contentType string
 	fields      map[string]string
+	allFields   map[string][]string
 	filename    string
 	fileType    string
 	fileData    string
@@ -40,8 +41,10 @@ func newUploadServer(t *testing.T, captured *capturedUpload) *httptest.Server {
 				return
 			}
 			captured.fields = map[string]string{}
+			captured.allFields = map[string][]string{}
 			for key, values := range r.MultipartForm.Value {
 				captured.fields[key] = values[0]
+				captured.allFields[key] = append([]string(nil), values...)
 			}
 			if files := r.MultipartForm.File["file"]; len(files) == 1 {
 				captured.filename = files[0].Filename
@@ -165,6 +168,32 @@ func TestTranscriptionByURLStaysJSON(t *testing.T) {
 	}
 	if captured.contentType != "application/json" || captured.jsonBody["file_url"] != "https://example.com/clip.mp3" {
 		t.Fatalf("sent %q %#v, want JSON with file_url", captured.contentType, captured.jsonBody)
+	}
+}
+
+func TestTranscriptionRepeatsSpeakerArraysAndJSONEncodesJSONFormFields(t *testing.T) {
+	var captured capturedUpload
+	server := newUploadServer(t, &captured)
+	client := New("test", server.URL, WithDeprecationWarnings(false))
+
+	_, err := client.CreateTranscription(context.Background(), map[string]any{
+		"model":                    "openai/gpt-4o-transcribe-diarize",
+		"file":                     File{Filename: "clip.wav", Data: []byte("RIFF")},
+		"known_speaker_names":      []string{"agent", "customer"},
+		"known_speaker_references": []string{"data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG"},
+		"include":                  []string{"logprobs"},
+	})
+	if err != nil {
+		t.Fatalf("CreateTranscription failed: %v", err)
+	}
+	if got := captured.allFields["known_speaker_names"]; len(got) != 2 || got[0] != "agent" || got[1] != "customer" {
+		t.Fatalf("known_speaker_names = %#v, want repeated values", got)
+	}
+	if got := captured.allFields["known_speaker_references"]; len(got) != 2 || got[0] != "data:audio/wav;base64,AQID" || got[1] != "data:audio/wav;base64,BAUG" {
+		t.Fatalf("known_speaker_references = %#v, want repeated values", got)
+	}
+	if got := captured.fields["include"]; got != `["logprobs"]` {
+		t.Fatalf("include = %q, want JSON-encoded array", got)
 	}
 }
 

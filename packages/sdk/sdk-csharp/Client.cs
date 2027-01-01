@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Diagnostics;
@@ -162,6 +163,11 @@ namespace PhaseoSdk
     {
         private const string FileNameKey = "filename";
         private const string ContentTypeKey = "content_type";
+        private static readonly HashSet<string> JsonFormFields = new(StringComparer.Ordinal)
+        {
+            "provider", "config", "debug", "include", "timestamp_granularities", "chunking_strategy",
+            "languages", "keywords", "context_bias", "input_reference", "models",
+        };
 
         /// <summary>
         /// Builds a multipart body when the request has a "file" entry, otherwise null (the request is sent as JSON).
@@ -181,6 +187,20 @@ namespace PhaseoSdk
             foreach (var pair in request)
             {
                 if (pair.Key == "file" || IsMetaKey(pair.Key)) continue;
+                if (!JsonFormFields.Contains(pair.Key)
+                    && pair.Value is IEnumerable items
+                    && pair.Value is not string
+                    && pair.Value is not byte[]
+                    && pair.Value is not IDictionary
+                    && pair.Value is not JsonElement)
+                {
+                    foreach (var item in items)
+                    {
+                        var itemEncoded = EncodeField(item);
+                        if (itemEncoded is not null) form.AddField(pair.Key, itemEncoded);
+                    }
+                    continue;
+                }
                 var encoded = EncodeField(pair.Value);
                 if (encoded is not null) form.AddField(pair.Key, encoded);
             }

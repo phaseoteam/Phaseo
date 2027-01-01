@@ -83,6 +83,23 @@ $encoded = $body->encode();
 assert_true(str_contains($encoded, "Content-Disposition: form-data; name=\"file\"; filename=\"clip.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\nRIFFfakeaudio\r\n"), "expected encoded file part");
 assert_true(str_contains($encoded, "Content-Disposition: form-data; name=\"model\"\r\n\r\nopenai/gpt-4o-transcribe\r\n"), "expected encoded model field");
 
+// Speaker arrays repeat the field; JSON form fields keep one JSON-encoded value.
+$client->generateTranscription([
+    "model" => "openai/gpt-4o-transcribe-diarize",
+    "file" => PhaseoFile::fromBytes("RIFFfakeaudio", "clip.wav"),
+    "known_speaker_names" => ["agent", "customer"],
+    "known_speaker_references" => ["data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG"],
+    "include" => ["logprobs"],
+]);
+$speakerBody = last_call($fake)[4];
+$speakerFields = [];
+foreach ($speakerBody->fields() as [$name, $value]) {
+    $speakerFields[$name][] = $value;
+}
+assert_true($speakerFields["known_speaker_names"] === ["agent", "customer"], "expected repeated known_speaker_names");
+assert_true($speakerFields["known_speaker_references"] === ["data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG"], "expected repeated known_speaker_references");
+assert_true($speakerFields["include"] === ["[\"logprobs\"]"], "expected JSON-encoded include");
+
 /** @return array{0: string, 1: string, 2: ?array, 3: ?array, 4: mixed} */
 function last_call(FakeAudioClient $fake): array
 {

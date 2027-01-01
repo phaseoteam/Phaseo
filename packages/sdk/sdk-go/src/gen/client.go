@@ -138,8 +138,15 @@ func (c *Client) WithContext(ctx context.Context) *Client {
 	return &clone
 }
 
+func (c *Client) defaultContext() context.Context {
+	if c.ctx != nil {
+		return c.ctx
+	}
+	return context.Background()
+}
+
 func (c *Client) Request(method string, path string, query map[string]string, headers map[string]string, body any) ([]byte, error) {
-	return c.RequestWithContext(context.Background(), method, path, query, headers, body)
+	return c.RequestWithContext(c.defaultContext(), method, path, query, headers, body)
 }
 
 func (c *Client) RequestWithContext(ctx context.Context, method string, path string, query map[string]string, headers map[string]string, body any) ([]byte, error) {

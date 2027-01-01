@@ -100,6 +100,8 @@ public class AudioMultipartTests
                 ["temperature"] = 0.2,
                 ["stream"] = false,
                 ["timestamp_granularities"] = new[] { "word", "segment" },
+                ["known_speaker_names"] = new[] { "agent", "customer" },
+                ["known_speaker_references"] = new[] { "data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG" },
                 ["provider"] = new Dictionary<string, object> { ["order"] = new[] { "openai" } },
             });
 
@@ -116,6 +118,8 @@ public class AudioMultipartTests
         Assert.Equal("0.2", Field(request, "temperature").Body);
         Assert.Equal("false", Field(request, "stream").Body);
         Assert.Equal("[\"word\",\"segment\"]", Field(request, "timestamp_granularities").Body);
+        Assert.Equal(new[] { "agent", "customer" }, request.Parts.Where(p => p.Name == "known_speaker_names").Select(p => p.Body).ToArray());
+        Assert.Equal(new[] { "data:audio/wav;base64,AQID", "data:audio/wav;base64,BAUG" }, request.Parts.Where(p => p.Name == "known_speaker_references").Select(p => p.Body).ToArray());
         Assert.Equal("{\"order\":[\"openai\"]}", Field(request, "provider").Body);
     }
 

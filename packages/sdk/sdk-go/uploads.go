@@ -11,6 +11,7 @@ import (
 	"net/textproto"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,8 +123,24 @@ func isFilePart(value any) bool {
 	return false
 }
 
+// jsonFormFields are the form fields the gateway parses from one JSON string.
+var jsonFormFields = map[string]bool{
+	"provider":                true,
+	"config":                  true,
+	"debug":                   true,
+	"include":                 true,
+	"timestamp_granularities": true,
+	"chunking_strategy":       true,
+	"languages":               true,
+	"keywords":                true,
+	"context_bias":            true,
+	"input_reference":         true,
+	"models":                  true,
+}
+
 // encodeMultipart writes each field as a form part. Strings, numbers and booleans are sent as
 // text; maps and slices as JSON text, which the gateway parses for fields such as provider.
+// Other arrays repeat the field once per item.
 func encodeMultipart(fields map[string]any) (gen.RawBody, error) {
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
@@ -148,6 +165,25 @@ func encodeMultipart(fields map[string]any) (gen.RawBody, error) {
 				return gen.RawBody{}, err
 			}
 			continue
+		}
+		if !jsonFormFields[key] {
+			rv := reflect.ValueOf(value)
+			if rv.IsValid() && (rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array) {
+				for i := 0; i < rv.Len(); i++ {
+					item := rv.Index(i).Interface()
+					if item == nil {
+						continue
+					}
+					text, err := formFieldText(item)
+					if err != nil {
+						return gen.RawBody{}, fmt.Errorf("phaseo: encode form field %q: %w", key, err)
+					}
+					if err := writer.WriteField(key, text); err != nil {
+						return gen.RawBody{}, err
+					}
+				}
+				continue
+			}
 		}
 		text, err := formFieldText(value)
 		if err != nil {

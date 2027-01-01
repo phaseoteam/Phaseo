@@ -194,6 +194,10 @@ final class PhaseoFile
 final class MultipartRequests
 {
     private const META_KEYS = ["filename", "content_type"];
+    private const JSON_FIELDS = [
+        "provider", "config", "debug", "include", "timestamp_granularities", "chunking_strategy",
+        "languages", "keywords", "context_bias", "input_reference", "models",
+    ];
 
     /**
      * Returns a multipart body when the payload has a "file" entry, otherwise null (the payload is sent as JSON).
@@ -210,6 +214,15 @@ final class MultipartRequests
         foreach ($payload as $key => $value) {
             $key = (string) $key;
             if ($key === "file" || in_array($key, self::META_KEYS, true)) {
+                continue;
+            }
+            if (is_array($value) && array_is_list($value) && !in_array($key, self::JSON_FIELDS, true)) {
+                foreach ($value as $item) {
+                    $itemEncoded = self::encodeField($item);
+                    if ($itemEncoded !== null) {
+                        $form->addField($key, $itemEncoded);
+                    }
+                }
                 continue;
             }
             $encoded = self::encodeField($value);
