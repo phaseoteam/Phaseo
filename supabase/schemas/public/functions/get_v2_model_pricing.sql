@@ -91,7 +91,12 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing (
               coalesce(pricing_rule.item->>'model_key', ''),
               '^[^:]+:',
               'stealth:'
-            )
+            ),
+            'route_variant_id', null,
+            'variant_key', null,
+            'execution_region', null,
+            'data_region', null,
+            'endpoint_label', null
           )
           else pricing_rule.item end
         )

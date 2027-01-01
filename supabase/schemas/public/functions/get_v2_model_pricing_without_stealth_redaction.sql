@@ -63,8 +63,6 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
     left join public.v2_route_capabilities capability on capability.provider_model_id = route.provider_model_id
     where route.model_slug = lower(trim(p_model_slug))
       and provider.status <> 'disabled'
-      -- External providers are catalogue listings: returned only when the caller
-      -- asks for them, and never routable without the route-level override.
       and (
         p_include_external
         or provider.status <> 'external'
@@ -126,6 +124,12 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
           'id', sku.sku_id,
           'model_key', model.provider_slug || ':' || route.model_slug || ':' || sku.operation,
           'capability_id', sku.operation,
+          'provider_model_id', sku.provider_model_id,
+          'route_variant_id', sku.route_variant_id,
+          'variant_key', sku_variant.variant_key,
+          'execution_region', sku_variant.execution_region,
+          'data_region', sku_variant.data_region,
+          'endpoint_label', sku_variant.endpoint_label,
           'pricing_plan', sku.service_tier_slug,
           'meter', meter.meter_key,
           'rule_id', meter.sku_meter_id,
@@ -157,6 +161,7 @@ CREATE OR REPLACE FUNCTION public.get_v2_model_pricing_without_stealth_redaction
         from public.v2_pricing_skus sku
         join public.v2_pricing_sku_meters meter on meter.sku_id = sku.sku_id and meter.billable
         join public.v2_model_provider_routes route on route.provider_model_id = sku.provider_model_id
+        left join public.v2_route_variants sku_variant on sku_variant.variant_id = sku.route_variant_id
         where route.model_slug = lower(trim(p_model_slug))
           and route.access_scope = 'public'
           and sku.provider_model_id in (
