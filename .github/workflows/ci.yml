@@ -207,6 +207,8 @@ jobs:
               run: pnpm run validate:model-parameters
             - name: Validate shared theme tokens
               run: pnpm run validate:theme-tokens
+            - name: Validate shared SSRF guard
+              run: pnpm run validate:ssrf
 
             - name: Validate unique Supabase migration versions
               shell: bash
