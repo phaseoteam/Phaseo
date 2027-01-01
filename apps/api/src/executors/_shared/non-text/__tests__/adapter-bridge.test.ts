@@ -125,7 +125,7 @@ describe("non-text adapter bridge", () => {
 		expect(irResult?.provider).toBe("elevenlabs");
 		expect(irResult?.model).toBe("eleven-labs/eleven-v3");
 		expect(irResult?.audio?.mimeType).toBe("audio/mpeg");
-		expect(typeof irResult?.audio?.data).toBe("string");
+		expect(irResult?.audio?.data).toBe(btoa("AUDIO_BRIDGE"));
 		expect(irResult?.usage?.input_characters).toBe(
 			"Bridge level ElevenLabs TTS check".length,
 		);
