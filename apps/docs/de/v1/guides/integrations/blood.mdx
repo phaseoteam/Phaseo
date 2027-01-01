@@ -1,0 +1,191 @@
+---
+title: "Blood"
+icon: "droplet"
+description: "Rufe Phaseo Gateway aus Blood mit dessen HTTP-Client und JSON-Derives auf."
+---
+
+<Warning>
+  Blood ist frühes Pre-Alpha (0.0.x). Sprache, Pakete und APIs ändern sich ohne Rückwärtskompatibilität, und die TLS- und Kryptografie-Pakete sind nicht auditiert. Behandle diese Anleitung als Evaluierungspfad, nicht als Produktionsintegration.
+</Warning>
+
+Blood hat noch kein offizielles Phaseo-SDK. Das First-Party-Paket `http` bietet HTTP/1.1-, HTTP/2- und SSE-Clients, `@derive(std.Json)` verarbeitet Anfrage- und Antwortkörper, und `tls.awslc` liefert ein TLS-1.3-Backend. Du kannst die OpenAI-kompatiblen Endpunkte von Phaseo direkt aus einem kompilierten Blood-Programm aufrufen.
+
+## Blood installieren
+
+Installiere den Compiler aus dem [Blood-Repository](https://github.com/anomalyco/blood):
+
+```bash
+curl -fsSL https://blood-lang.org/install.sh | sh
+export PATH="$HOME/.blood/bin:$PATH"
+blood --version
+```
+
+Blood hat außerdem einen [Windows-Installer](https://github.com/anomalyco/blood/blob/dev/docs/windows-bootstrap.md), der in 0.0.x experimentell ist.
+
+## Projekt erstellen
+
+```bash
+blood new phaseo-demo
+cd phaseo-demo
+```
+
+Füge den HTTP-Client und das AWS-LC-TLS-Backend hinzu:
+
+```bash
+blood pkg add http
+blood pkg add tls.awslc
+```
+
+`blood pkg add` gibt die `Dep`- und `Grant`-Zeilen aus, die das Projekt benötigt. Füge sie in `package.blood` ein, sodass die Datei so aussieht:
+
+```blood package.blood
+Package {
+    name: "phaseo_demo"
+    version: "0.1.0"
+    entry: "phaseo_demo.main"
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls.awslc", source: .Blood, caps: [.Fs, .Random], allow_ffi: true }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls"], source: .Blood, caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
+}
+```
+
+Sperre danach die Abhängigkeiten:
+
+```bash
+blood pkg lock
+```
+
+## Anfrage senden
+
+Ersetze `main.blood` durch eine Responses-Anfrage. Das Beispiel verwendet `phaseo/free`, das ein verfügbares kostenloses Modell wählt und ohne Credits funktioniert; tausche es gegen eine Modell-ID aus [Models](https://phaseo.app/models) aus, wenn du ein bestimmtes Modell willst.
+
+```blood main.blood
+namespace phaseo_demo
+
+@derive(std.Json)
+struct ResponseRequest {
+    model: str,
+    input: str,
+}
+
+@derive(std.Json)
+struct ResponseContent {
+    @std.Json(rename: "type") kind: str,
+    text: str,
+}
+
+@derive(std.Json)
+struct ResponseOutput {
+    @std.Json(rename: "type") kind: str,
+    content: Vec<ResponseContent> = [],
+}
+
+@derive(std.Json)
+struct ResponseBody {
+    id: str,
+    model: str,
+    output: Vec<ResponseOutput>,
+}
+
+fn first_output_text(body: ResponseBody) -> str {
+    for item in body.output {
+        if item.kind == "message" {
+            for part in item.content {
+                if part.kind == "output_text" {
+                    return part.text.clone()
+                }
+            }
+        }
+    }
+    ""
+}
+
+fn ask(api_key: str, prompt: str) -> str needs { http.Client } fails { http.ClientError, http.InvalidHeader } {
+    let request = http.ClientRequest.post("https://api.phaseo.app/v1/responses")
+        .with_bearer(api_key)?
+        .with_json(ResponseRequest {
+            model: "phaseo/free",
+            input: prompt.clone(),
+        })
+    let response = http.Client.execute(request)?
+    let ok = response.filter_status_ok()?
+    let parsed: ResponseBody = ok.json<ResponseBody>()?
+    first_output_text(parsed)
+}
+
+pub fn main() fails { http.ClientError, http.InvalidHeader, std.sys.IoError } {
+    provide { tls.awslc.Sys, tls.awslc.Live, http.Client.Host } {
+        let api_key = std.sys.Env.var("PHASEO_API_KEY") ?? ""
+        let reply = ask(api_key, "Reply with exactly: Blood works with Phaseo")?
+        std.sys.Stdio.write_out("${reply}\n")?
+    }
+}
+
+test "an output_text part is read from a Responses reply" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post(
+            "/v1/responses",
+            200,
+            r#"{"id":"resp_1","model":"phaseo/free","output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]}"#,
+        )
+        assert ask("test-key", "say ok")? == "ok"
+        let sent = http.ClientStubCtrl.requests()
+        assert sent.len() == 1
+        assert sent[0].url == "https://api.phaseo.app/v1/responses"
+        assert sent[0].headers.get("Authorization") == Option<str>.Some("Bearer test-key")
+        match sent[0].body {
+            http.ClientBody.Json { data } => {
+                assert data.contains("\"model\":\"phaseo/free\"")
+                assert data.contains("\"input\":\"say ok\"")
+            },
+            _ => assert false,
+        }
+    }
+}
+```
+
+Setze den Schlüssel in der Umgebung, die das Programm startet:
+
+```bash
+export PHASEO_API_KEY="phaseo_v1_sk_..."
+blood run
+```
+
+PowerShell:
+
+```powershell
+$env:PHASEO_API_KEY = "phaseo_v1_sk_..."
+blood run
+```
+
+## Lokal prüfen
+
+Führe den Stub-Test aus, der Anfragekodierung und Antwortauswertung ohne Netzwerkzugriff prüft:
+
+```bash
+blood test
+blood check
+blood lint
+```
+
+Danach sendet `blood run` eine echte Anfrage an Phaseo. Die Antwort erscheint in **Settings -> Usage -> Logs** und wird als normale Nutzung abgerechnet.
+
+## Hinweise
+
+- Verwende `https://api.phaseo.app/v1` als Base URL und halte Modell-IDs im Phaseo-Format, etwa `phaseo/free` oder `openai/gpt-6-astra`.
+- `tls.awslc` bindet AWS-LC per FFI ein. Die eigenen TLS- und Kryptografie-Pakete von Blood sind noch Pre-Alpha und nicht auditiert.
+- Für Streaming enthält `pkg/http` `HttpStream` für SSE. Das obige Beispiel nutzt zur Klarheit eine gepufferte Anfrage; siehe [Streaming](../streaming.mdx) für das Ereignisformat von Phaseo.
+- Fehlerantworten enthalten das strukturierte Fehler-JSON von Phaseo und den Header `x-request-id`. Nutze beides für Support und Debugging.
+
+## Verwandtes
+
+- [Responses-API](../../api-reference/endpoint/responses.mdx)
+- [OpenAI SDK](./openai-sdk.mdx)
+- [Blood-Repository](https://github.com/anomalyco/blood)
+- [Blood-Sprachführer](https://github.com/anomalyco/blood/blob/dev/docs/guide/README.md)
