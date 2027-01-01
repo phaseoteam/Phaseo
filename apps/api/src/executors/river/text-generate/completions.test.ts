@@ -126,7 +126,10 @@ describe("River legacy completions executor", () => {
 		}
 	});
 
-	it("rejects unsupported chat features explicitly", async () => {
+	it.each([
+		["tools", { tools: [{ name: "lookup", parameters: { type: "object" } }] }],
+		["logprobs", { logprobs: true, topLogprobs: 2 }],
+	])("rejects unsupported %s explicitly", async (_label, feature) => {
 		const mock = installFetchMock([]);
 		try {
 			const executor = resolveProviderExecutor("river", "text.generate");
@@ -135,7 +138,7 @@ describe("River legacy completions executor", () => {
 					model: "river/river-1-base",
 					stream: false,
 					messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }],
-					tools: [{ name: "lookup", parameters: { type: "object" } }],
+					...feature,
 				},
 			});
 			const result = await executor!(args);

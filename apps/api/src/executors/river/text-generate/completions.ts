@@ -50,6 +50,7 @@ function unsupportedFeature(ir: IRChatRequest): string | null {
 	if (ir.audioConfig) return "audio";
 	if (ir.modalities?.some((modality) => modality !== "text")) return "modalities";
 	if (typeof ir.frequencyPenalty === "number" && ir.frequencyPenalty !== 0) return "frequency_penalty";
+	if (ir.logprobs === true || typeof ir.topLogprobs === "number") return "logprobs";
 	return null;
 }
 
@@ -68,9 +69,6 @@ function buildCompletionsPayload(args: ExecutorExecuteArgs, model: string): Reco
 	if (ir.stop !== undefined) payload.stop = ir.stop;
 	if (ir.seed !== undefined) payload.seed = ir.seed;
 	if (ir.presencePenalty !== undefined) payload.presence_penalty = ir.presencePenalty;
-	if (ir.logprobs === true) {
-		payload.logprobs = Math.min(5, Math.max(0, ir.topLogprobs ?? 0));
-	}
 	return payload;
 }
 
@@ -103,15 +101,14 @@ export function transformTextCompletionStreamToChat(
 	stream: ReadableStream<Uint8Array>,
 	fallback: { requestId: string; model: string },
 ): ReadableStream<Uint8Array> {
-	const reader = stream.getReader();
 	const parser = new SseParser();
 	const encoder = new TextEncoder();
 	let sawDone = false;
-	const emit = (controller: ReadableStreamDefaultController<Uint8Array>, data: string) => {
+	const emit = (controller: TransformStreamDefaultController<Uint8Array>, data: string) => {
 		controller.enqueue(encoder.encode(`data: ${data}\n\n`));
 	};
 	const emitFrame = (
-		controller: ReadableStreamDefaultController<Uint8Array>,
+		controller: TransformStreamDefaultController<Uint8Array>,
 		frame: { data?: string | null },
 	) => {
 		const data = frame.data;
@@ -130,26 +127,15 @@ export function transformTextCompletionStreamToChat(
 		}
 		emit(controller, JSON.stringify(textCompletionChunkToChatChunk(payload, fallback)));
 	};
-	return new ReadableStream<Uint8Array>({
-		async start(controller) {
-			try {
-				while (true) {
-					const { value, done } = await reader.read();
-					if (done) break;
-					if (!value) continue;
-					for (const frame of parser.pushBytes(value)) emitFrame(controller, frame);
-				}
-				for (const frame of parser.flush()) emitFrame(controller, frame);
-				if (!sawDone) emit(controller, "[DONE]");
-				controller.close();
-			} catch (error) {
-				controller.error(error);
-			}
+	return stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			for (const frame of parser.pushBytes(chunk)) emitFrame(controller, frame);
 		},
-		async cancel(reason) {
-			await reader.cancel(reason).catch(() => undefined);
+		flush(controller) {
+			for (const frame of parser.flush()) emitFrame(controller, frame);
+			if (!sawDone) emit(controller, "[DONE]");
 		},
-	});
+	}));
 }
 
 function localClientError(message: string): ExecutorResult {
