@@ -447,8 +447,21 @@ describe("runPublicModelAnnouncementCheck", () => {
 		vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/waiting") ? new Response("not ready", { status: 503 }) : valid()));
 		expect(await runPublicModelAnnouncementCheck({ runId: "first", notify: true })).toMatchObject({ notified: 1, pending: 1 });
 		expect(mocks.sendDiscordWebhookPayload.mock.calls[0]?.[1].embeds.map((embed: {title: string}) => embed.title)).toEqual(["lab/ready"]);
-		expect(first.updates.some(update => JSON.stringify(update.values).includes("OG image not ready"))).toBe(true);
-		const second = buildClient([ready, waiting], [old, { ...pending(ready), status: "announced", catalogue_status_snapshot: "available", public_visibility_snapshot: true }, pending(waiting)], [pending(waiting)]);
+		const persisted = first.updates.filter(update => update.table === "model_discovery_public_announcements");
+		expect(persisted).toHaveLength(2);
+		const failed = persisted.find(update => (update.values as Partial<StateRow>).status === "pending");
+		const delivered = persisted.find(update => (update.values as Partial<StateRow>).status === "announced");
+		expect(failed).toMatchObject({
+			values: { status: "pending", attempt_count: 1, claim_run_id: null, claim_expires_at: null, last_error: expect.stringContaining("OG image not ready") },
+			filters: [["eq", "model_slug", waiting.model_slug], ["eq", "claim_run_id", "first"]],
+		});
+		expect(delivered).toMatchObject({
+			values: { status: "announced", catalogue_status_snapshot: "available", claim_run_id: null, claim_expires_at: null },
+			filters: [["in", "model_slug", [ready.model_slug]], ["eq", "claim_run_id", "first"]],
+		});
+		const readyState = { ...pending(ready), public_visibility_snapshot: true, ...delivered!.values as Partial<StateRow> };
+		const waitingState = { ...pending(waiting), ...failed!.values as Partial<StateRow> };
+		const second = buildClient([ready, waiting], [old, readyState, waitingState], [waitingState]);
 		mocks.getSupabaseAdmin.mockReturnValue(second.client);
 		vi.stubGlobal("fetch", vi.fn(async () => valid()));
 		expect(await runPublicModelAnnouncementCheck({ runId: "second", notify: true })).toMatchObject({ notified: 1, pending: 0 });
