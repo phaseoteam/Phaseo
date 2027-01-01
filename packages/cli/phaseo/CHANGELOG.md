@@ -1,5 +1,13 @@
 # @phaseo/cli
 
+## 0.4.1
+
+### Patch Changes
+
+- [#3954](https://github.com/phaseoteam/Phaseo/pull/3954) [`861bd90`](https://github.com/phaseoteam/Phaseo/commit/861bd90692f51b7549ebe87715edd86d483ff15e) Thanks [@DanielButler1](https://github.com/DanielButler1)! - `phaseo mcp` now works with MCP clients on the 2026-07-28 protocol. Each modern message is sent with its own `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers, with no initialize or session. The server's JSON-RPC errors are passed through unchanged, so clients can negotiate a protocol version. Clients on the 2025 protocol work as before.
+
+- [#4166](https://github.com/phaseoteam/Phaseo/pull/4166) [`7393d63`](https://github.com/phaseoteam/Phaseo/commit/7393d63a18fad24f1e0d14e7352303c70a51b7d9) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Speed up CLI startup for help and API commands by deferring integration adapters and configuration parsers until needed.
+
 ## 0.4.0
 
 ### Minor Changes

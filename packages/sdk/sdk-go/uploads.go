@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	gen "github.com/phaseoteam/Phaseo/packages/sdk/sdk-go/v3/src/gen"
+	gen "github.com/phaseoteam/Phaseo/packages/sdk/sdk-go/v4/src/gen"
 )
 
 // File is a file sent as a multipart/form-data part. Put it under "file" in a transcription
