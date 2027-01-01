@@ -17,11 +17,12 @@ const readMigration = async (suffix) => {
 };
 const migration = await readMigration('_list_external_providers_on_model_pages.sql');
 const retentionMigration = await readMigration('_provider_retention_in_pricing.sql');
+const routeRegionsMigration = await readMigration('_add_route_regions_to_model_pricing.sql');
+const stealthRedactionMigration = await readMigration('_redact_stealth_pricing_rule_regions.sql');
 // The generator reformats signatures, so compare function bodies only.
 const bodies = (sql) => sql.split('$function$').filter((_, index) => index % 2 === 1).map((text) => text.trim());
-for (const schema of [rawSchema, wrapperSchema]) {
-  assert.ok(bodies(retentionMigration).includes(bodies(schema)[0]), 'declarative definition matches the latest migration');
-}
+assert.ok(bodies(routeRegionsMigration).includes(bodies(rawSchema)[0]), 'declarative definition matches the latest raw migration');
+assert.ok(bodies(stealthRedactionMigration).includes(bodies(wrapperSchema)[0]), 'declarative definition matches the latest wrapper migration');
 
 const db = new PGlite();
 await db.exec(`
@@ -59,6 +60,8 @@ insert into v2_pricing_sku_meters(sku_id,meter_key,unit,unit_quantity,price_nano
 `);
 await db.exec(migration);
 await db.exec(retentionMigration);
+await db.exec(routeRegionsMigration);
+await db.exec(stealthRedactionMigration);
 
 const pricing = async (sql) => Object.fromEntries(
   (await db.query(sql)).rows.map((row) => row.get_v2_model_pricing).map((row) => [row.provider.api_provider_id, row]),
