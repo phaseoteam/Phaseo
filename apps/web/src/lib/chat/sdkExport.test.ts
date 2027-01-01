@@ -243,6 +243,27 @@ test.each([
   expect(sdkCode({ endpoint: "/responses", body: { model: "phaseo/free", input: "Hello" } }, sample)).toContain(marker);
 });
 
+test("Rust SDK samples name the current crate version", () => {
+  const request = { endpoint: "/responses", body: { model: "phaseo/free", input: "Hello" } };
+  expect(sdkCode(request, "sdk-rust")).toContain('phaseo = "0.2"');
+  expect(sdkCode(request, "agent-rust")).toContain('phaseo = "0.2", phaseo-agent = "0.2"');
+  expect(sdkCode(request, "agent-rust")).not.toContain("serde_json");
+});
+
+test("Rust agent gateway-tools sample lists serde_json and flags the unreleased API", () => {
+  const request = {
+    endpoint: "/responses",
+    body: {
+      model: "phaseo/free",
+      input: "What time is it?",
+      tools: [{ type: "gateway:datetime", parameters: { timezones: ["UTC", "Europe/London"] } }],
+    },
+  };
+  const code = sdkCode(request, "agent-rust");
+  expect(code).toContain('// Cargo.toml: phaseo = "0.2", phaseo-agent = "0.2", serde_json = "1"');
+  expect(code).toContain("// Unreleased: gateway tools need a phaseo-agent build from main; published 0.2.0 does not include them yet.");
+});
+
 test("uses captured base URLs in Go and the C# response payload property", () => {
   const request = { endpoint: "/responses", baseUrl: "http://localhost:8787/v1", body: { model: "phaseo/free", input: "Hello" } };
   const go = sdkCode(request, "sdk-go");
