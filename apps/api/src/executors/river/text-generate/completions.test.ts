@@ -7,18 +7,17 @@ import { setupRuntimeFromEnv, teardownTestRuntime } from "../../../../tests/help
 beforeAll(() => setupRuntimeFromEnv({}));
 afterAll(teardownTestRuntime);
 
-function completionArgs(overrides: Record<string, unknown> = {}): ExecutorExecuteArgs {
+function completionArgs(
+	protocol: "openai.chat.completions" | "openai.responses" | "anthropic.messages",
+	overrides: Record<string, unknown> = {},
+): ExecutorExecuteArgs {
+	const endpoint =
+		protocol === "openai.responses" ? "responses" : protocol === "anthropic.messages" ? "messages" : "chat.completions";
 	return {
 		ir: {
 			model: "river/river-1-base",
 			stream: true,
 			messages: [{ role: "user", content: [{ type: "text", text: "def fib(n):\n" }] }],
-			legacyCompletions: {
-				prompt: "def fib(n):\n",
-				echo: true,
-				ignoreEos: true,
-				logprobs: 2,
-			},
 			maxTokens: 128,
 			temperature: 0.2,
 			topP: 0.95,
@@ -28,10 +27,10 @@ function completionArgs(overrides: Record<string, unknown> = {}): ExecutorExecut
 		workspaceId: "ws_test",
 		providerId: "river",
 		providerModelSlug: "river/River-1-Base",
-		endpoint: "completions",
-		protocol: "openai.chat.completions",
+		endpoint,
+		protocol,
 		capability: "text.generate",
-		capabilityParams: { prompt: {}, legacy_completions: {} },
+		capabilityParams: { legacy_completions: {} },
 		byokMeta: [{ id: "byok_river", providerId: "river", key: "river-key", alwaysUse: true }],
 		pricingCard: { rules: [] },
 		meta: {},
@@ -46,23 +45,29 @@ function sse(frames: unknown[]): Response {
 	);
 }
 
+const upstreamFrames = [
+	{ id: "cmpl_1", object: "text_completion", created: 123, model: "river/River-1-Base",
+		choices: [{ index: 0, text: "    if n", finish_reason: null }] },
+	{ id: "cmpl_1", object: "text_completion", created: 123, model: "river/River-1-Base",
+		choices: [{ index: 0, text: "", finish_reason: "stop" }] },
+	{ id: "cmpl_1", object: "text_completion", created: 123, model: "river/River-1-Base",
+		choices: [], usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 } },
+	"[DONE]",
+];
+
 describe("River legacy completions executor", () => {
-	it("sends a raw prompt to /v1/completions and streams text_completion as chat chunks", async () => {
+	it.each([
+		["openai.chat.completions", "chat.completion.chunk"],
+		["openai.responses", "response.output_text.delta"],
+		["anthropic.messages", "content_block_delta"],
+	] as const)("serves %s by calling River /v1/completions", async (protocol, expectedFrame) => {
 		const mock = installFetchMock([{
 			match: (url) => url === "https://api.river.ai/v1/completions",
-			response: sse([
-				{ id: "cmpl_1", object: "text_completion", created: 123, model: "river/River-1-Base",
-					choices: [{ index: 0, text: "    if n", finish_reason: null }] },
-				{ id: "cmpl_1", object: "text_completion", created: 123, model: "river/River-1-Base",
-					choices: [{ index: 0, text: "", finish_reason: "stop" }] },
-				{ id: "cmpl_1", object: "text_completion", created: 123, model: "river/River-1-Base",
-					choices: [], usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 } },
-				"[DONE]",
-			]),
+			response: sse(upstreamFrames),
 		}]);
 		try {
 			const executor = resolveProviderExecutor("river", "text.generate");
-			const result = await executor!(completionArgs());
+			const result = await executor!(completionArgs(protocol));
 			expect(mock.calls).toHaveLength(1);
 			expect(mock.calls[0].headers.Authorization).toBe("Bearer river-key");
 			expect(mock.calls[0].bodyJson).toMatchObject({
@@ -72,28 +77,14 @@ describe("River legacy completions executor", () => {
 				temperature: 0.2,
 				top_p: 0.95,
 				stop: ["\n\n"],
-				echo: true,
-				ignore_eos: true,
-				logprobs: 2,
 				stream: true,
 				stream_options: { include_usage: true },
 			});
 			expect(result.kind).toBe("stream");
 			if (result.kind !== "stream") return;
-			const frames = (await new Response(result.stream).text())
-				.split("\n")
-				.filter((line) => line.startsWith("data: "))
-				.map((line) => line.slice(6));
-			expect(frames.at(-1)).toBe("[DONE]");
-			expect(JSON.parse(frames[0])).toMatchObject({
-				object: "chat.completion.chunk",
-				choices: [{ index: 0, delta: { content: "    if n" }, finish_reason: null }],
-			});
-			expect(JSON.parse(frames[2])).toMatchObject({
-				object: "chat.completion.chunk",
-				choices: [],
-				usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
-			});
+			const body = await new Response(result.stream).text();
+			expect(body).toContain(expectedFrame);
+			expect(body).toContain("    if n");
 		} finally {
 			mock.restore();
 		}
@@ -118,7 +109,7 @@ describe("River legacy completions executor", () => {
 		}]);
 		try {
 			const executor = resolveProviderExecutor("river", "text.generate");
-			const result = await executor!(completionArgs());
+			const result = await executor!(completionArgs("openai.chat.completions"));
 			expect(result.kind).toBe("completed");
 			if (result.kind !== "completed") return;
 			expect(result.ir?.choices[0]).toMatchObject({
@@ -135,15 +126,16 @@ describe("River legacy completions executor", () => {
 		}
 	});
 
-	it("rejects chat-shaped requests for River-1-Base with a clear client error", async () => {
+	it("rejects unsupported chat features explicitly", async () => {
 		const mock = installFetchMock([]);
 		try {
 			const executor = resolveProviderExecutor("river", "text.generate");
-			const args = completionArgs({
+			const args = completionArgs("openai.chat.completions", {
 				ir: {
 					model: "river/river-1-base",
 					stream: false,
 					messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }],
+					tools: [{ name: "lookup", parameters: { type: "object" } }],
 				},
 			});
 			const result = await executor!(args);

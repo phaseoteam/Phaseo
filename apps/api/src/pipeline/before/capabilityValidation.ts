@@ -493,14 +493,6 @@ function validateStructuredOutputs(args: {
  * Main entry point for capability-based validation
  * Validates parameter support and token limits, filters providers accordingly
  */
-function filterProvidersForCompletionsEndpoint(
-	endpoint: Endpoint,
-	providers: ProviderCandidate[],
-): ProviderCandidate[] {
-	if (endpoint !== "completions") return providers;
-	return providers.filter((provider) => Boolean(provider.capabilityParams?.legacy_completions));
-}
-
 export function validateCapabilities(args: {
 	endpoint: Endpoint;
 	rawBody: any;
@@ -512,23 +504,7 @@ export function validateCapabilities(args: {
 	requiredParams?: string[];
 }): ValidationResult {
 	const filteringStages: ParamRoutingDiagnostics["filteringStages"] = [];
-	const initialProviders = filterProvidersForCompletionsEndpoint(args.endpoint, args.providers);
-	if (initialProviders.length === 0) {
-		return {
-			ok: false,
-			response: err("validation_error", {
-				description: `Model "${args.model}" has no providers that support the completions endpoint.`,
-				details: [{
-					message: `Model "${args.model}" has no providers that support the completions endpoint.`,
-					path: ["model"],
-					keyword: "completions_endpoint_unsupported",
-					params: { model: args.model },
-				}],
-				request_id: args.requestId,
-				workspace_id: args.workspaceId,
-			}),
-		};
-	}
+	const initialProviders = args.providers;
 
 	// Step 1: Basic parameter support (always active)
 	const paramResult = validateParameterSupport({
@@ -537,7 +513,7 @@ export function validateCapabilities(args: {
 		body: args.body,
 		requestId: args.requestId,
 		workspaceId: args.workspaceId,
-		providers: initialProviders,
+		providers: args.providers,
 		model: args.model,
 		requiredParams: args.requiredParams,
 	});

@@ -25,7 +25,7 @@ function request(url: string, init?: RequestInit): Promise<Response> {
 }
 
 describe("inferenceRouter staged feature mounts", () => {
-	it.each(["completions", "ocr", "rerank", "embeddings", "moderations", "images/generations", "audio/speech", "audio/transcriptions", "audio/translations"])("mounts authenticated /%s inference", async (path) => {
+	it.each(["ocr", "rerank", "embeddings", "moderations", "images/generations", "audio/speech", "audio/transcriptions", "audio/translations"])("mounts authenticated /%s inference", async (path) => {
 		const response = await request(`https://example.com/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
 		expect(response.status).toBe(401);
 	});

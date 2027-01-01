@@ -5,7 +5,6 @@ export type GatewayRoutingRegion = "eu" | "us";
 
 const REGIONAL_TEXT_ENDPOINTS = new Set<Endpoint>([
 	"chat.completions",
-	"completions",
 	"responses",
 	"messages",
 ]);

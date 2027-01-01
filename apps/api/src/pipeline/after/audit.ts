@@ -1050,7 +1050,7 @@ function enrichUsageWithMultimodal(ctx: PipelineContext, result: RequestResult, 
             }),
         );
 
-        if (ctx.endpoint === "chat.completions" || ctx.endpoint === "completions") {
+        if (ctx.endpoint === "chat.completions") {
             const body: any = ctx.body ?? {};
             const messages: any[] = Array.isArray(body.messages) ? body.messages : [];
 

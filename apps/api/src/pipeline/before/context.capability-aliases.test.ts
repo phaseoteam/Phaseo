@@ -35,10 +35,6 @@ describe("getContextCapabilityCandidates", () => {
 			"chat.generate",
 			"text",
 		]);
-		expect(getContextCapabilityCandidates("completions")).toEqual([
-			"text.generate",
-			"completions",
-		]);
 	});
 
 	it("expands moderation capability aliases", () => {

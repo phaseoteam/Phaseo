@@ -1104,46 +1104,6 @@ export const ChatCompletionsSchema = lazySchema(() => z.object({
 
 export type ChatCompletionsRequest = z.infer<typeof ChatCompletionsSchema>;
 
-// OpenAI legacy Completions schema
-const CompletionsPromptSchema = lazySchema(() => z.union([
-    z.string(),
-    z.array(z.number().int()),
-    z.array(z.union([z.string(), z.array(z.number().int())])).min(1).max(1),
-]));
-
-export const CompletionsSchema = lazySchema(() => z.object({
-    model: z.string().min(1),
-    prompt: CompletionsPromptSchema,
-    max_tokens: z.number().int().positive().optional(),
-    temperature: z.number().min(0).max(2).optional(),
-    top_p: z.number().min(0).max(1).optional(),
-    top_k: z.number().int().min(-1).max(1000).optional(),
-    stop: z.union([z.string(), z.array(z.string())]).optional(),
-    seed: z.number().int().optional(),
-    logprobs: z.number().int().min(0).max(5).optional(),
-    echo: z.boolean().optional(),
-    stream: z.boolean().optional().default(false),
-    stream_options: z.record(z.string(), z.any()).optional(),
-    n: z.number().int().min(1).max(1).optional(),
-    presence_penalty: z.number().min(-2).max(2).optional(),
-    frequency_penalty: z.number().min(-2).max(2).optional(),
-    ignore_eos: z.boolean().optional(),
-    user: z.string().optional(),
-    metadata: z.record(z.string(), z.string()).optional(),
-    service_tier: OpenAIServiceTierSchema.optional(),
-    provider: ProviderRoutingSchema,
-    routing: ProviderRoutingSchema,
-    meta: z.boolean().optional().default(false),
-    debug: DebugOptionsSchema,
-    echo_upstream_request: z.boolean().optional(),
-    provider_options: ResponsesProviderOptionsSchema.optional(),
-    prompt_cache_key: z.string().nullable().optional(),
-    prompt_cache_options: OpenAIPromptCacheOptionsSchema.optional(),
-    session_id: z.string().trim().min(1).max(256).optional(),
-}).passthrough());
-
-export type CompletionsRequest = z.infer<typeof CompletionsSchema>;
-
 // Anthropic Messages schema
 const AnthropicTextContentSchema = lazySchema(() => z.object({
     type: z.literal("text"),
@@ -2880,7 +2840,6 @@ export type GenerationResponse = z.infer<typeof GenerationResponseSchema>;
 export function schemaFor(endpoint: Endpoint): z.ZodTypeAny | null {
     switch (endpoint) {
         case "chat.completions": return ChatCompletionsSchema;
-        case "completions": return CompletionsSchema;
         case "responses": return ResponsesSchema;
         case "messages": return AnthropicMessagesSchema;
         case "moderations": return ModerationsSchema;

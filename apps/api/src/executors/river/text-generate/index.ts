@@ -14,28 +14,14 @@ export function preprocess(ir: IRChatRequest, args: ExecutorExecuteArgs): IRChat
 	return cherryPickIRParams(ir, args.capabilityParams);
 }
 
-function isRiverBaseModel(args: ExecutorExecuteArgs): boolean {
+function usesRiverCompletions(args: ExecutorExecuteArgs): boolean {
+	if (args.capabilityParams?.legacy_completions) return true;
 	const model = String(args.providerModelSlug ?? args.ir?.model ?? "").trim().toLowerCase();
 	return model.includes("river-1-base");
 }
 
 export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
-	if (args.ir?.legacyCompletions) return executeRiverCompletions(args);
-	if (isRiverBaseModel(args)) {
-		return {
-			kind: "completed",
-			terminal: true,
-			localClientError: true,
-			upstream: Response.json({
-				error: {
-					type: "invalid_request_error",
-					code: "completions_endpoint_required",
-					message: "River-1-Base is a base model. Call it on /v1/completions with a prompt.",
-				},
-			}, { status: 400 }),
-			bill: { cost_cents: 0, currency: "USD" },
-		};
-	}
+	if (usesRiverCompletions(args)) return executeRiverCompletions(args);
 	return executeOpenAIWire(args);
 }
 

@@ -106,7 +106,6 @@ function zeroOutputBillingPolicy(args: {
 }): { pricedUsage: any; totalNanos: number; totalCents: number; billingSuppressed: boolean } {
 	const isTextGeneration =
 		args.endpoint === "chat.completions" ||
-		args.endpoint === "completions" ||
 		args.endpoint === "responses" ||
 		args.endpoint === "messages";
 	const outputTokens = Number(

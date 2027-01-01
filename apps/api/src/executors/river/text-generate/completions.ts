@@ -1,13 +1,14 @@
 // Purpose: Executor for River's OpenAI-compatible legacy completions endpoint.
 // Why: River-1-Base is a base model served only on POST /v1/completions with a raw prompt.
-// How: Sends the legacy request upstream and converts its text_completion SSE frames into
-// chat completion chunks so the shared text pipeline can account for and re-encode them.
+// How: Builds a raw prompt from the IR, sends it upstream, and converts text_completion SSE
+// into the client protocol stream (Chat Completions, Responses, or Anthropic Messages).
 
-import type { IRChatResponse } from "@core/ir";
+import type { IRChatRequest, IRChatResponse, IRMessage } from "@core/ir";
 import type { ExecutorExecuteArgs, ExecutorResult } from "@executors/types";
 import { fetchUpstream } from "@executors/_shared/timing/upstream";
 import { normalizeTextUsageForPricing } from "@executors/_shared/usage/text";
 import { openAICompletionsToIR } from "@executors/_shared/text-generate/openai-compat/transform-legacy";
+import { resolveStreamForProtocol } from "@executors/_shared/text-generate/openai-compat";
 import { upstreamTestHeaders } from "@providers/shared/testing";
 import {
 	openAICompatHeaders,
@@ -17,12 +18,46 @@ import {
 } from "@providers/openai-compatible/config";
 import { SseParser } from "@core/sse-parser";
 
+function messageText(message: IRMessage): string {
+	if (message.role === "tool") {
+		return message.toolResults
+			.map((result) => result.content)
+			.filter(Boolean)
+			.join("\n");
+	}
+	return message.content
+		.filter((part): part is Extract<typeof part, { type: "text" }> => part.type === "text")
+		.map((part) => part.text)
+		.join("");
+}
+
+export function buildCompletionsPrompt(ir: IRChatRequest): string {
+	const messages = Array.isArray(ir.messages) ? ir.messages : [];
+	if (messages.length === 1 && messages[0].role === "user") {
+		return messageText(messages[0]);
+	}
+	const lines = messages.map((message) => `${message.role}: ${messageText(message)}`);
+	const lastRole = messages.length ? messages[messages.length - 1].role : null;
+	if (lastRole !== "assistant") lines.push("assistant:");
+	return lines.join("\n");
+}
+
+function unsupportedFeature(ir: IRChatRequest): string | null {
+	if (ir.tools?.length) return "tools";
+	if (ir.toolChoice) return "tool_choice";
+	if (ir.responseFormat && ir.responseFormat.type !== "text") return "response_format";
+	if (ir.reasoning) return "reasoning";
+	if (ir.audioConfig) return "audio";
+	if (ir.modalities?.some((modality) => modality !== "text")) return "modalities";
+	if (typeof ir.frequencyPenalty === "number" && ir.frequencyPenalty !== 0) return "frequency_penalty";
+	return null;
+}
+
 function buildCompletionsPayload(args: ExecutorExecuteArgs, model: string): Record<string, any> {
-	const ir = args.ir;
-	const legacy = ir.legacyCompletions;
+	const ir = args.ir as IRChatRequest;
 	const payload: Record<string, any> = {
 		model,
-		prompt: legacy.prompt,
+		prompt: buildCompletionsPrompt(ir),
 		stream: true,
 		stream_options: { include_usage: true },
 	};
@@ -33,10 +68,9 @@ function buildCompletionsPayload(args: ExecutorExecuteArgs, model: string): Reco
 	if (ir.stop !== undefined) payload.stop = ir.stop;
 	if (ir.seed !== undefined) payload.seed = ir.seed;
 	if (ir.presencePenalty !== undefined) payload.presence_penalty = ir.presencePenalty;
-	if (ir.frequencyPenalty !== undefined) payload.frequency_penalty = ir.frequencyPenalty;
-	if (legacy.echo === true) payload.echo = true;
-	if (legacy.ignoreEos === true) payload.ignore_eos = true;
-	if (typeof legacy.logprobs === "number") payload.logprobs = legacy.logprobs;
+	if (ir.logprobs === true) {
+		payload.logprobs = Math.min(5, Math.max(0, ir.topLogprobs ?? 0));
+	}
 	return payload;
 }
 
@@ -118,7 +152,27 @@ export function transformTextCompletionStreamToChat(
 	});
 }
 
+function localClientError(message: string): ExecutorResult {
+	return {
+		kind: "completed",
+		terminal: true,
+		localClientError: true,
+		upstream: Response.json({
+			error: {
+				type: "invalid_request_error",
+				code: "unsupported_feature",
+				message,
+			},
+		}, { status: 400 }),
+		bill: { cost_cents: 0, currency: "USD" },
+	};
+}
+
 export async function executeRiverCompletions(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
+	const unsupported = unsupportedFeature(args.ir as IRChatRequest);
+	if (unsupported) {
+		return localClientError(`River-1-Base is a base text model and does not support ${unsupported}.`);
+	}
 	const keyInfo = resolveOpenAICompatKey({
 		providerId: "river",
 		byokMeta: args.byokMeta,
@@ -186,12 +240,21 @@ export async function executeRiverCompletions(args: ExecutorExecuteArgs): Promis
 	}
 	const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
 	if (contentType.includes("text/event-stream") && response.body) {
+		const chatStream = transformTextCompletionStreamToChat(response.body, {
+			requestId: args.requestId,
+			model: args.ir.model,
+		});
+		const stream = resolveStreamForProtocol(
+			new Response(chatStream, {
+				status: 200,
+				headers: { "Content-Type": "text/event-stream" },
+			}),
+			args,
+			"chat",
+		);
 		return {
 			kind: "stream",
-			stream: transformTextCompletionStreamToChat(response.body, {
-				requestId: args.requestId,
-				model: args.ir.model,
-			}),
+			stream,
 			usageFinalizer: async () => null,
 			bill,
 			upstream: response,
