@@ -27,11 +27,11 @@ assert.ok(bodies(stealthRedactionMigration).includes(bodies(wrapperSchema)[0]), 
 const db = new PGlite();
 await db.exec(`
 create role service_role; create role anon; create role authenticated;
-create table v2_route_variants(variant_id uuid,provider_model_id text,service_tier_slug text,execution_region text,data_region text,status text,routing_enabled boolean,metadata jsonb);
+create table v2_route_variants(variant_id uuid,provider_model_id text,service_tier_slug text,variant_key text,execution_region text,data_region text,endpoint_label text,status text,routing_enabled boolean,metadata jsonb);
 create table v2_model_provider_routes(provider_slug text,provider_model_id text,model_slug text,provider_model_slug text,status text,routing_enabled boolean,provider_availability_status text,phaseo_status text,access_scope text,input_modalities text[],output_modalities text[],context_length integer,max_output_tokens integer,effective_from timestamptz,effective_to timestamptz,metadata jsonb,is_stealth boolean default false);
 create table v2_providers(provider_slug text,name text,status text,routing_enabled boolean,provider_family_slug text,offer_label text,offer_scope text,country_code text,metadata jsonb,base_url text,residency_mode text,default_execution_regions text[],default_data_regions text[],zero_data_retention boolean,prompt_training_policy text,data_policy_tier text,data_policy_confidence text,data_policy_contract_mode text,data_retention_days integer);
 create table v2_route_capabilities(provider_model_id text,capability_id text,status text,params jsonb,metadata jsonb,max_input_tokens integer,max_output_tokens integer);
-create table v2_pricing_skus(sku_id uuid,provider_model_id text,operation text,service_tier_slug text,currency text,status text,effective_from timestamptz,effective_to timestamptz,metadata jsonb,description text);
+create table v2_pricing_skus(sku_id uuid,provider_model_id text,route_variant_id uuid,operation text,service_tier_slug text,currency text,status text,effective_from timestamptz,effective_to timestamptz,metadata jsonb,description text);
 create table v2_pricing_sku_meters(sku_id uuid,sku_meter_id uuid,meter_key text,modality text,direction text,display_label text,display_unit text,unit text,unit_quantity numeric,price_nanos numeric,meter_order integer,billable boolean,metadata jsonb);
 create function resolve_catalog_data_policy(text, text) returns jsonb language sql as $$ select '{}'::jsonb $$;
 -- Production has the three-argument versions that the migration replaces.
