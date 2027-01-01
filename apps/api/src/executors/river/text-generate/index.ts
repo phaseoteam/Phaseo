@@ -7,13 +7,21 @@ import type { IRChatRequest } from "@core/ir";
 import type { ExecutorExecuteArgs, ExecutorResult } from "@executors/types";
 import { executeOpenAIWire } from "@executors/_shared/text-generate/openai-compat";
 import { buildTextExecutor, cherryPickIRParams } from "@executors/_shared/text-generate/shared";
+import { executeRiverCompletions } from "./completions";
 import type { ProviderExecutor } from "../../types";
 
 export function preprocess(ir: IRChatRequest, args: ExecutorExecuteArgs): IRChatRequest {
 	return cherryPickIRParams(ir, args.capabilityParams);
 }
 
+function usesRiverCompletions(args: ExecutorExecuteArgs): boolean {
+	if (args.capabilityParams?.legacy_completions) return true;
+	const model = String(args.providerModelSlug ?? args.ir?.model ?? "").trim().toLowerCase();
+	return model.includes("river-1-base");
+}
+
 export async function execute(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
+	if (usesRiverCompletions(args)) return executeRiverCompletions(args);
 	return executeOpenAIWire(args);
 }
 
