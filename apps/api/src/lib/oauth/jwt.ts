@@ -12,6 +12,8 @@
  * 5. Extract custom claims (user_id, workspace_id, client_id)
  */
 
+import { importVerificationKey, isJwsAlg, resolveJwkAlg, verifyJws, type Jwk, type JwsAlg } from "./jws";
+
 export interface JWTClaims {
 	// Standard claims
 	iss: string; // Issuer (Supabase project URL)
@@ -38,6 +40,13 @@ export interface JWTValidationResult {
 	error?: string;
 }
 
+function decodeJsonSegment(segment: string): any {
+	const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+	const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+	const bytes = Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+	return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
+
 /**
  * Decode JWT without verification (for extracting header/payload)
  */
@@ -54,9 +63,10 @@ export function decodeJWT(token: string): {
 
 		const [headerB64, payloadB64, signature] = parts;
 
-		// Decode header and payload (URL-safe base64)
-		const header = JSON.parse(atob(headerB64.replace(/-/g, "+").replace(/_/g, "/")));
-		const payload = JSON.parse(atob(payloadB64.replace(/-/g, "+").replace(/_/g, "/")));
+		// Signing encodes JSON as UTF-8, so decode bytes as UTF-8 rather than
+		// treating atob's Latin-1 string as the JSON text.
+		const header = decodeJsonSegment(headerB64);
+		const payload = decodeJsonSegment(payloadB64);
 
 		return { header, payload, signature };
 	} catch {
@@ -133,7 +143,8 @@ export function validateClaims(
  */
 export async function verifyJWTSignature(
 	token: string,
-	publicKey: CryptoKey
+	publicKey: CryptoKey,
+	alg: JwsAlg = "RS256",
 ): Promise<boolean> {
 	try {
 		const parts = token.split(".");
@@ -143,24 +154,13 @@ export async function verifyJWTSignature(
 
 		const [headerB64, payloadB64, signatureB64] = parts;
 
-		// Reconstruct the signed data (header.payload)
-		const data = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
-
 		// Decode signature from URL-safe base64
-		const signature = Uint8Array.from(
+		const signature: Uint8Array<ArrayBuffer> = Uint8Array.from(
 			atob(signatureB64.replace(/-/g, "+").replace(/_/g, "/")),
 			(c) => c.charCodeAt(0)
 		);
 
-		// Verify signature using Web Crypto API
-		const verified = await crypto.subtle.verify(
-			{ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-			publicKey,
-			signature,
-			data
-		);
-
-		return verified;
+		return await verifyJws(`${headerB64}.${payloadB64}`, signature, publicKey, alg);
 	} catch (error) {
 		console.error("Error verifying JWT signature:", error);
 		return false;
@@ -168,16 +168,15 @@ export async function verifyJWTSignature(
 }
 
 /**
- * Import public key from JWK
+ * Import public key from JWK. The algorithm comes from the trusted JWK metadata
+ * (or is inferred from its key type and curve), never from the token header.
  */
-export async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
-	return await crypto.subtle.importKey(
-		"jwk",
-		jwk,
-		{ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-		false,
-		["verify"]
-	);
+export async function importPublicKey(jwk: Jwk, alg?: JwsAlg): Promise<CryptoKey> {
+	const resolved = alg ?? resolveJwkAlg(jwk);
+	if (!resolved || !isJwsAlg(resolved)) {
+		throw new Error("Unsupported JWK algorithm");
+	}
+	return await importVerificationKey(jwk, resolved);
 }
 
 /**
@@ -187,7 +186,7 @@ export async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
  */
 export async function validateOAuthToken(
 	token: string,
-	jwks: any[],
+	jwks: Jwk[],
 	expectedIssuer: string,
 	expectedAudience?: string
 ): Promise<JWTValidationResult> {
@@ -199,9 +198,18 @@ export async function validateOAuthToken(
 
 	const { header, payload } = decoded;
 
+	if (header.crit !== undefined) {
+		return { valid: false, error: "Unsupported JWT critical header" };
+	}
+
+	const alg = header.alg;
+	if (!isJwsAlg(alg)) {
+		return { valid: false, error: "Unsupported JWT algorithm" };
+	}
+
 	// Get key ID from header
 	const kid = header.kid;
-	if (!kid) {
+	if (typeof kid !== "string" || kid.length === 0) {
 		return { valid: false, error: "Missing kid in JWT header" };
 	}
 
@@ -211,16 +219,23 @@ export async function validateOAuthToken(
 		return { valid: false, error: "Public key not found in JWKS" };
 	}
 
+	// The JWK's own metadata must agree with the token header; never let a
+	// token select an algorithm the key was not published for.
+	const jwkAlg = resolveJwkAlg(jwk);
+	if (!jwkAlg || jwkAlg !== alg) {
+		return { valid: false, error: "JWT algorithm does not match signing key" };
+	}
+
 	// Import public key
 	let publicKey: CryptoKey;
 	try {
-		publicKey = await importPublicKey(jwk);
+		publicKey = await importPublicKey(jwk, alg);
 	} catch (error) {
 		return { valid: false, error: "Failed to import public key" };
 	}
 
 	// Verify signature
-	const signatureValid = await verifyJWTSignature(token, publicKey);
+	const signatureValid = await verifyJWTSignature(token, publicKey, alg);
 	if (!signatureValid) {
 		return { valid: false, error: "Invalid signature" };
 	}

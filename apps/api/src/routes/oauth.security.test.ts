@@ -166,6 +166,7 @@ vi.mock("@/lib/oauth/service", () => ({
 	getApiBaseUrl: vi.fn(() => "https://api.example.com"),
 	getGatewayOAuthResource: vi.fn(() => "https://api.example.com/v1"),
 	getIssuer: vi.fn(() => "https://api.example.com/oauth"),
+	getConfiguredSigningAlgorithms: vi.fn(() => ["RS256"]),
 	getLocalJwks: vi.fn(async () => ({ keys: [] })),
 	getActiveOAuthWorkspaceScopes: vi.fn(async () => (
 		state.authorizationRow && state.authorizationRow.revoked_at == null
