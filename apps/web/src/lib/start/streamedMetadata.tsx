@@ -7,14 +7,16 @@ import { defer, useMatches } from "@tanstack/react-router";
 import { Suspense, use, useEffect } from "react";
 import { COMPLETE_HEAD_HEADER } from "@/lib/start/completeHead";
 import { getCurrentRequest } from "@/lib/start/request-context";
-import { metadataToHead } from "./metadataToHead";
+import { applyMetadataToHead } from "./applyMetadata";
 import type { SerializableMetadata } from "./metadata";
 
 // Bots that read metadata from the first HTML (Googlebot etc. render JS, but still index the
 // first HTML), plus generic crawler words for bots that identify themselves. The `-User`
 // agents are AI assistants fetching a page for a user (Claude-User, ChatGPT-User,
-// Perplexity-User, MistralAI-User); they read the first HTML only.
-const BOT_USER_AGENT = /Googlebot|Google-|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|TelegramBot|Embedly|Pinterest|Claude-|ChatGPT-|Perplexity-|MistralAI-|DuckAssist|bot\b|crawler|spider/i;
+// Perplexity-User, MistralAI-User); they read the first HTML only. Google's crawler tokens
+// include several that do not contain "Googlebot" or "bot" (Mediapartners-Google,
+// GoogleOther, FeedFetcher-Google, APIs-Google), so list them explicitly.
+const BOT_USER_AGENT = /Googlebot|Google-|Mediapartners-Google|GoogleOther|FeedFetcher-Google|APIs-Google|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|TelegramBot|Embedly|Pinterest|Claude-|ChatGPT-|Perplexity-|MistralAI-|DuckAssist|bot\b|crawler|spider/i;
 
 export function wantsCompleteHead(request: Request | undefined): boolean {
 	if (!request) return false;
@@ -38,21 +40,7 @@ export async function metadataLoaderData(promise: Promise<Metadata>): Promise<Me
 
 function ApplyMetadata({ promise }: { promise: Promise<Metadata> }) {
 	const metadata = use(promise);
-	useEffect(() => {
-		const meta = metadataToHead(metadata).meta;
-		const title = meta.find((entry) => entry.title)?.title;
-		if (title) document.title = title;
-		const description = meta.find((entry) => entry.name === "description")?.content;
-		if (description) {
-			let tag = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
-			if (!tag) {
-				tag = document.createElement("meta");
-				tag.name = "description";
-				document.head.appendChild(tag);
-			}
-			tag.content = description;
-		}
-	}, [metadata]);
+	useEffect(() => applyMetadataToHead(metadata, document), [metadata]);
 	return null;
 }
 

@@ -7,6 +7,14 @@ const request = (headers: Record<string, string>) => new Request("https://phaseo
 describe("wantsCompleteHead", () => {
 	it.each([
 		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+		"Googlebot-News",
+		"Mozilla/5.0 (compatible; Mediapartners-Google/2.1)",
+		"Mediapartners-Google",
+		"AdsBot-Google (+http://www.google.com/adsbot.html)",
+		"AdsBot-Google-Mobile",
+		"Google-InspectionTool",
+		"GoogleOther",
+		"FeedFetcher-Google",
 		"Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot",
 		"Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
 		"Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)",

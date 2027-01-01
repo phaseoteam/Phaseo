@@ -86,7 +86,7 @@ const staticRoutes: Array<{
         { path: "/chat", changeFrequency: "weekly", priority: 0.55 },
         { path: "/chat/image", changeFrequency: "weekly", priority: 0.5 },
         { path: "/chat/video", changeFrequency: "weekly", priority: 0.5 },
-        { path: "/chat/audio", changeFrequency: "weekly", priority: 0.5 },
+        { path: "/chat/speech", changeFrequency: "weekly", priority: 0.5 },
         { path: "/chat/moderation", changeFrequency: "weekly", priority: 0.5 },
         { path: "/chat/embeddings", changeFrequency: "weekly", priority: 0.5 },
         { path: "/chat/decisions", changeFrequency: "weekly", priority: 0.5 },
