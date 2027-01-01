@@ -43,7 +43,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 	const [topN, setTopN] = useState(5);
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [result, setResult] = useState<{ raw: unknown; documents: string[]; model: string } | null>(null);
+	const [result, setResult] = useState<{ raw: unknown; documents: string[] } | null>(null);
 	const controller = useRef<AbortController | null>(null);
 	useEffect(() => () => controller.current?.abort(), []);
 	const text = result ? ocrText(result.raw) : "";
@@ -87,7 +87,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 			});
 			if (!response.ok) throw new Error(await response.text() || t("newMainCopy.requestStatusFailed", {status: response.status}));
 			const raw: unknown = await response.json();
-			if (!requestController.signal.aborted) setResult({ raw, documents: inputDocuments, model: modelId });
+			if (!requestController.signal.aborted) setResult({ raw, documents: inputDocuments });
 		} catch (cause) {
 			if (!requestController.signal.aborted) setError(cause instanceof Error ? cause.message : t("newMainCopy.requestFailed"));
 		} finally {
@@ -144,7 +144,6 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 							<Button variant="outline" size="sm" onClick={download}><Download className="size-4" />{t("newMainCopy.downloadJson")}</Button>
 						</div>
 						<h2 className="text-sm font-medium">{t("newMainCopy.results")}</h2>
-						<p className="break-all text-xs text-muted-foreground">{result.model}</p>
 						{isOcr ? <pre className="whitespace-pre-wrap break-words rounded-md border border-border p-4 font-sans text-sm">{text || t("newMainCopy.noText")}</pre> : ranked.length ? <ol className="space-y-3">{ranked.map((item, position) => <li key={`${item.index}-${position}`} className="rounded-md border border-border p-4"><div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{t("newMainCopy.documentRank", {rank: position + 1, index: item.index + 1})}</span><span>{item.score === null ? t("newMainCopy.scoreUnavailable") : t("newMainCopy.score", {score: item.score.toLocaleString(locale, {minimumFractionDigits: 4, maximumFractionDigits: 4})})}</span></div><p className="whitespace-pre-wrap break-words text-sm">{item.text}</p></li>)}</ol> : <p className="text-sm text-muted-foreground">{t("newMainCopy.noRanked")}</p>}
 						<Collapsible><CollapsibleTrigger className="group flex cursor-pointer items-center gap-1 text-left text-sm text-muted-foreground"><ChevronRight className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" aria-hidden />{t("newMainCopy.fullResponse")}</CollapsibleTrigger><CollapsibleContent hiddenUntilFound><pre className="mt-3 max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(result.raw, null, 2)}</pre></CollapsibleContent></Collapsible>
 					</section>
