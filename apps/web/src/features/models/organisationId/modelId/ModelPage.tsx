@@ -1,5 +1,6 @@
 import { getModelAccessLayout } from "@/lib/models/modelAccessLayout";
 import {
+	fetchFrontendModelAvailability,
 	fetchFrontendModelBenchmarkHighlights,
 	fetchFrontendModelGatewayMetadata,
 	fetchFrontendModelOverview,
@@ -38,6 +39,7 @@ import {
 	analyseModelIndexability,
 	robotsForModelIndexability,
 } from "@/lib/seo/modelIndexability";
+import { modelIndexabilityProviderSignals } from "@/lib/models/modelProviderSignals";
 import { notFound, permanentRedirect } from "@/lib/navigation";
 import { Suspense } from "react";
 import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
@@ -271,14 +273,15 @@ export async function getModelMetadata({ params }: RouteMetadataInput): Promise<
 			robots: { index: false, follow: false },
 		});
 	}
-	const [benchmarks, pricing, gatewayMetadata, subscriptions] = await Promise.all([
+	const [benchmarks, pricing, gatewayMetadata, subscriptions, availability] = await Promise.all([
 		fetchFrontendModelBenchmarkHighlights(modelId).catch(() => []),
 		fetchFrontendModelPricing(modelId).catch(() => []),
 		fetchFrontendModelGatewayMetadata(modelId).catch(() => null),
 		fetchFrontendModelSubscriptionPlans(modelId).catch(() => []),
+		fetchFrontendModelAvailability(modelId).catch(() => null),
 	]);
 	const providerCount = countModelMetadataProviders(gatewayMetadata?.providers);
-	const activeProviderCount = countModelMetadataProviders(gatewayMetadata?.activeProviders);
+	const providerSignals = modelIndexabilityProviderSignals(gatewayMetadata, availability);
 	const analysis = model
 		? analyseModelIndexability({
 				modelId: model.model_id,
@@ -296,9 +299,8 @@ export async function getModelMetadata({ params }: RouteMetadataInput): Promise<
 				modelDetails: model.model_details,
 				modelLinks: model.model_links,
 				benchmarkCount: benchmarks.length,
-				// A failed gateway lookup is unknown, not zero providers.
-				providerCount: gatewayMetadata ? providerCount : undefined,
-				activeProviderCount: gatewayMetadata ? activeProviderCount : undefined,
+				providerCount: providerSignals.providerCount,
+				activeProviderCount: providerSignals.activeProviderCount,
 				pricingRuleCount: pricing.flatMap((entry) => entry.pricing_rules).length,
 				contextLengths: gatewayMetadata?.providers.map((entry) => entry.context_length),
 				supportedParameters: Object.values(
