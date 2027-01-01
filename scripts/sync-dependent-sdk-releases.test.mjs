@@ -22,7 +22,8 @@ test("release synchronization updates real manifests, dependencies, attribution 
   await mkdir(path.join(root, ".tmp"), { recursive: true });
   const fixture = await mkdtemp(path.join(root, ".tmp/release-sync-"));
   for (const relative of [
-    "packages/sdk", "apps/docs/v1", "apps/docs/de/v1", "apps/docs/openapi/v1/openapi.yaml",
+    "packages/sdk", "packages/openapi-backends/oapi-backend-cpp/src/index.ts",
+    "apps/docs/v1", "apps/docs/de/v1", "apps/docs/openapi/v1/openapi.yaml",
     "apps/docs/translation-status.json", "apps/docs/scripts/translation-freshness.mjs",
     "apps/web/src/lib/chat/sdkExport.ts", "apps/web/src/lib/chat/sdkIntegrations.ts",
     "scripts/update-sdk-language-manifest-versions.ts", "scripts/update-pyproject-version.ts", "scripts/sync-dependent-sdk-releases.mjs",
@@ -42,6 +43,12 @@ test("release synchronization updates real manifests, dependencies, attribution 
       metadata.version = language === "rust" ? "0.2.0" : kind === "agent-sdk" ? "0.3.0" : language === "go" ? "4.0.0" : "3.0.0";
       await writeFile(path.join(fixture, relative), JSON.stringify(metadata, null, 2) + "\n");
     }
+  }
+  {
+    const relative = "packages/sdk/sdk-cpp/package.json";
+    const metadata = JSON.parse(await read(relative));
+    metadata.version = "3.0.0";
+    await writeFile(path.join(fixture, relative), JSON.stringify(metadata, null, 2) + "\n");
   }
   const sync = () => {
     for (const script of ["update-pyproject-version.ts", "update-sdk-language-manifest-versions.ts"]) {
@@ -69,6 +76,7 @@ test("release synchronization updates real manifests, dependencies, attribution 
     ["agent-sdk-php/src/AgentSdk.php", /clientSourceVersion: "0\.3\.0"/],
     ["agent-sdk-ruby/phaseo_agent_sdk.gemspec", /spec.version\s*=\s*"0\.3\.0"/, /">= 3\.0\.0", "< 4\.0\.0"/],
     ["agent-sdk-ruby/lib/phaseo_agent_sdk.rb", /client_source_version: "0\.3\.0"/],
+    ["sdk-cpp/src/gen/client.hpp", /"X-Phaseo-Client-Version"\] = "3\.0\.0"/],
     ["sdk-rust/Cargo.toml", /version = "0\.2\.0"/],
     ["agent-sdk-rust/Cargo.toml", /version = "0\.2\.0"/, /phaseo = \{[^\n]*version = "0\.2\.0"/],
     ["agent-sdk-rust/Cargo.lock", /name = "phaseo"\s+version = "0\.2\.0"/, /name = "phaseo-agent"\s+version = "0\.2\.0"/],
@@ -77,6 +85,10 @@ test("release synchronization updates real manifests, dependencies, attribution 
     const content = await read(`packages/sdk/${file}`);
     for (const pattern of patterns) assert.match(content, pattern, file);
   }
+  assert.match(
+    await read("packages/openapi-backends/oapi-backend-cpp/src/index.ts"),
+    /headers_\[\\"X-Phaseo-Client-Version\\"\] = \\"3\.0\.0\\"/,
+  );
   // Every Go package, page, translation and website sample names the new module.
   for (const file of [
     "packages/sdk/sdk-go/realtime/realtime.go", "packages/sdk/sdk-go/README.md",

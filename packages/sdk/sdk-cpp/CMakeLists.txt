@@ -1,10 +1,45 @@
 cmake_minimum_required(VERSION 3.16)
-project(phaseo_cpp_sdk LANGUAGES CXX)
+
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/package.json" PHASEO_PACKAGE_JSON)
+string(REGEX MATCH "\"version\"[ \t\r\n]*:[ \t\r\n]*\"([^\"]+)\"" PHASEO_VERSION_MATCH "${PHASEO_PACKAGE_JSON}")
+if(NOT CMAKE_MATCH_1)
+  message(FATAL_ERROR "Could not read the C++ SDK version from package.json")
+endif()
+set(PHASEO_CPP_SDK_VERSION "${CMAKE_MATCH_1}")
+
+project(phaseo_cpp_sdk VERSION ${PHASEO_CPP_SDK_VERSION} LANGUAGES CXX)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 add_library(phaseo_sdk INTERFACE)
 add_library(phaseo::sdk ALIAS phaseo_sdk)
-target_include_directories(phaseo_sdk INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+set_target_properties(phaseo_sdk PROPERTIES EXPORT_NAME sdk)
+target_include_directories(phaseo_sdk INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/phaseo>)
 target_compile_features(phaseo_sdk INTERFACE cxx_std_17)
+target_compile_definitions(phaseo_sdk INTERFACE PHASEO_CPP_SDK_VERSION="${PHASEO_CPP_SDK_VERSION}")
+
+install(TARGETS phaseo_sdk EXPORT phaseo-sdk-targets)
+install(DIRECTORY src/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/phaseo"
+  FILES_MATCHING PATTERN "*.hpp")
+install(EXPORT phaseo-sdk-targets
+  NAMESPACE phaseo::
+  FILE phaseo-sdk-targets.cmake
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/phaseo-sdk")
+configure_package_config_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/phaseo-sdk-config.cmake.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/phaseo-sdk-config.cmake"
+  INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/phaseo-sdk")
+write_basic_package_version_file(
+  "${CMAKE_CURRENT_BINARY_DIR}/phaseo-sdk-config-version.cmake"
+  VERSION "${PHASEO_CPP_SDK_VERSION}"
+  COMPATIBILITY SameMajorVersion)
+install(FILES
+  "${CMAKE_CURRENT_BINARY_DIR}/phaseo-sdk-config.cmake"
+  "${CMAKE_CURRENT_BINARY_DIR}/phaseo-sdk-config-version.cmake"
+  DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/phaseo-sdk")
 
 include(CTest)
 if(BUILD_TESTING)

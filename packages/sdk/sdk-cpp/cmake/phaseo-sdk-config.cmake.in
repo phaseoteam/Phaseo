@@ -1,0 +1,5 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/phaseo-sdk-targets.cmake")
+
+check_required_components(phaseo-sdk)

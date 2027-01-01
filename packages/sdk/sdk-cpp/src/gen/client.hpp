@@ -85,7 +85,7 @@ class Client {
 public:
 	Client(std::string base_url, Transport* transport) : base_url_(std::move(base_url)), transport_(transport) {
 		headers_["X-Phaseo-Client"] = "phaseo-cpp";
-		headers_["X-Phaseo-Client-Version"] = "1.0.2";
+		headers_["X-Phaseo-Client-Version"] = "2.0.0";
 	}
 	void set_header(const std::string& key, const std::string& value) { headers_[key] = value; }
 	// Sends `Authorization: Bearer <provider()>` on every attempt unless the client or request already sets Authorization.

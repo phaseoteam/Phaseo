@@ -32,7 +32,7 @@ Set `PHASEO_API_KEY` before running the example. `PHASEO_BASE_URL` can override 
 
 The generated low-level client remains available under `phaseo::gen` for endpoints not yet wrapped by the ergonomic client.
 
-Unreleased: parameter support (`model_endpoint_capabilities`, `check_model_parameters`, `preflight_request`) and `workflows::Pager` are on main and will ship in the next crate release; published 0.2.0 does not include them yet.
+Unreleased: parameter support (`model_endpoint_capabilities`, `check_model_parameters`, `preflight_request`), `workflows::Pager`, multipart uploads, SSE streaming, async-job WebSocket URLs and the endpoint wrappers are on main and will ship in the next crate release; published 0.2.0 does not include them yet.
 
 Use `model_endpoint_capabilities` for live provider routes, or `check_model_parameters` to highlight unsupported, partially supported, unknown, and out-of-range values before submitting a request.
 
@@ -50,6 +50,61 @@ let report = client.check_model_parameters(
 Use `client.preflight_request(...)` to validate a complete request against live
 routes. `workflows::Pager` and `workflows::JobHandle` provide lazy pagination and
 resumable job polling.
+
+## Streaming
+
+`stream_responses`, `stream_chat` and `stream_messages` return an iterator of parsed
+SSE `data:` payloads. Each method forces `"stream": true` on the request.
+
+```rust
+let mut stream = client.stream_responses(&json!({
+    "model": "openai/gpt-5.4-nano",
+    "input": "Write a short haiku"
+}))?;
+while let Some(event) = stream.next() {
+    let event = event?;
+    println!("{}", event["type"]);
+}
+```
+
+## File uploads
+
+Use `File` for multipart audio and batch uploads. `File::from_path` names the part
+from the path and guesses the content type; `File::from_bytes` requires a filename
+because the gateway reads the audio format from its extension.
+
+```rust
+use phaseo::File;
+
+let audio = File::from_path("clip.mp3")?;
+let transcript = client.create_transcription(
+    &json!({"model": "openai/gpt-4o-transcribe", "language": "en"}),
+    &audio,
+)?;
+
+let batch_input = File::from_bytes(b"{\"custom_id\":\"1\"}\n", "input.jsonl", None)?;
+let uploaded = client.upload_file(&batch_input, Some("batch"), Some("openai/gpt-4o"), None)?;
+```
+
+`post_multipart(path, fields, &file)` sends any multipart endpoint, and
+`create_translation` handles `/audio/translations`.
+
+## Endpoint wrappers
+
+The client wraps the current API surface: speech, embeddings, moderations, rerank,
+images, Anthropic messages, models and model lifecycle checks, generation lookup,
+providers/endpoints/pricing, credits/activity/analytics, health, files, batches,
+videos, async-job WebSocket URLs, API keys and workspaces. Query parameters use a
+`&[(&str, &str)]` slice, for example:
+
+```rust
+let models = client.list_models(&[("limit", "5"), ("include", "pricing")])?;
+let credits = client.get_credits(&[("workspace_id", "ws_123")])?;
+let url = client.get_async_job_websocket_url("batch", "batch_123", Some(250), Some(true))?;
+```
+
+Use `client.request(...)` or `phaseo::gen` for any endpoint without a dedicated
+wrapper.
 
 ## Trusted workloads (OIDC tokens instead of an API key)
 

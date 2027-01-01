@@ -70,6 +70,33 @@ async function syncRubyVersion(version: string): Promise<void> {
   }
 }
 
+async function syncCppTelemetryVersion(version: string): Promise<void> {
+  const files = [
+    {
+      path: path.join(ROOT, "packages", "sdk", "sdk-cpp", "src", "gen", "client.hpp"),
+      pattern: /"X-Phaseo-Client-Version"\] = "([^"]+)"/m,
+      replacement: () => `"X-Phaseo-Client-Version"] = "${version}"`,
+    },
+    {
+      path: path.join(ROOT, "packages", "openapi-backends", "oapi-backend-cpp", "src", "index.ts"),
+      pattern: /headers_\[\\"X-Phaseo-Client-Version\\"\] = \\"([^\\"]+)\\"/m,
+      replacement: () =>
+        `headers_[\\"X-Phaseo-Client-Version\\"] = \\"${version}\\"`,
+    },
+  ];
+  let updated = false;
+  for (const file of files) {
+    if (await replaceInFile(file.path, file.pattern, file.replacement)) {
+      updated = true;
+    }
+  }
+  if (updated) {
+    console.log(`[sdk-sync] Updated C++ telemetry version to ${version}`);
+  } else {
+    console.log("[sdk-sync] C++ telemetry version already up to date");
+  }
+}
+
 async function syncRustVersion(packageDirectory: string, version: string, label: string): Promise<void> {
   const cargoPath = path.join(ROOT, "packages", "sdk", packageDirectory, "Cargo.toml");
   const updated = await replaceInFile(
@@ -315,6 +342,10 @@ async function syncAll(): Promise<void> {
     {
       packageJsonPath: path.join(ROOT, "packages", "sdk", "sdk-ruby", "package.json"),
       apply: syncRubyTelemetryVersion,
+    },
+    {
+      packageJsonPath: path.join(ROOT, "packages", "sdk", "sdk-cpp", "package.json"),
+      apply: syncCppTelemetryVersion,
     },
     {
       packageJsonPath: path.join(ROOT, "packages", "sdk", "sdk-rust", "package.json"),
