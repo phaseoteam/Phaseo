@@ -18909,8 +18909,10 @@ components:
           nullable: true
         latency_ms:
           type: number
+          nullable: true
         generation_ms:
           type: number
+          nullable: true
         usage:
           type: object
           nullable: true
