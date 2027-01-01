@@ -55,22 +55,22 @@ Todos los SDK ejecutan herramientas locales, se detienen en IDs exactos de llama
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Límite de pasos predeterminado | 12 | 12 | 8 | 12 | 12 | 12 | 12 | 8 |
 | Al alcanzar el límite de pasos | Lanza `Max steps exceeded` | Lanza `RuntimeError` | Devuelve un error | Lanza `InvalidOperationException` | Lanza una excepción | Lanza una excepción | Lanza una excepción | Devuelve una ejecución `stopped` (`max_steps:N`) |
-| Streaming del modelo | Iterable asíncrono | Iterador (hilo en segundo plano) | Canal | Enumerable asíncrono | Iterable; solo avanza mientras iteras (Fiber) | Enumerador (hilo de trabajo) | Listas tras la ejecución; en directo mediante `onEvent` | Todavía no |
-| Eventos de progreso de herramientas | Generador asíncrono | `emit_progress` o generador | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | Todavía no |
-| Herramientas concurrentes | Sí | Sí (hilos) | Sí | Sí | No | Sí (hilos) | Sí (pool de hilos) | No |
-| Tiempo de espera de herramienta | Aborta `context.signal` | Hace fallar la ejecución; el hilo sigue en marcha | Hace fallar la llamada; la goroutine sigue en marcha | Cancela el `CancellationToken` | Se comprueba cuando la herramienta termina | Interrumpe la llamada | Interrumpe el hilo | Ninguno |
-| Validación de esquemas en tiempo de ejecución | Sí | Sí | Sí | Sí | Sí | Sí | Sí | No; el JSON Schema solo se envía al modelo |
+| Streaming del modelo | Iterable asíncrono | Iterador (hilo en segundo plano) | Canal | Enumerable asíncrono | Iterable; solo avanza mientras iteras (Fiber) | Enumerador (hilo de trabajo) | Listas tras la ejecución; en directo mediante `onEvent` | Eventos SSE mediante `RunOptions::stream` |
+| Eventos de progreso de herramientas | Generador asíncrono | `emit_progress` o generador | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | `RuntimeContext::emit_progress` |
+| Herramientas concurrentes | Sí | Sí (hilos) | Sí | Sí | No | Sí (hilos) | Sí (pool de hilos) | Sí (hilos) |
+| Tiempo de espera de herramienta | Aborta `context.signal` | Hace fallar la ejecución; el hilo sigue en marcha | Hace fallar la llamada; la goroutine sigue en marcha | Cancela el `CancellationToken` | Se comprueba cuando la herramienta termina | Interrumpe la llamada | Interrumpe el hilo | Hace fallar la ejecución; el hilo sigue ejecutándose |
+| Validación de esquemas en tiempo de ejecución | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí; JSON Schema para entradas y salidas opcionales |
 | Error de herramienta por defecto | Hace fallar la ejecución | Hace fallar la ejecución | Hace fallar la ejecución | Hace fallar la ejecución | Hace fallar la ejecución | Hace fallar la ejecución | Hace fallar la ejecución | Se devuelve al modelo |
-| Aprobar y rechazar por ID de llamada | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Solo aprobar |
+| Aprobar y rechazar por ID de llamada | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí |
 | Herramientas interactivas (con intervención humana) | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Solo `human_review` a nivel de agente |
-| Condiciones de parada | Componibles | Componibles; solo se comprueban en pasos sin llamadas a herramientas | Componibles | Componibles | Componibles | Componibles | Componibles | Límite de pasos |
-| Turnos dinámicos | Sí | Modelo, instrucciones y muestreo; herramientas mediante `next_turn_params` | Sí | Sí | Sí | Sí | Sí | Modelo, límite de pasos y contexto por ejecución |
+| Condiciones de parada | Componibles | Componibles; solo se comprueban en pasos sin llamadas a herramientas | Componibles | Componibles | Componibles | Componibles | Componibles | Límite de pasos o callback `stop_when` personalizado |
+| Turnos dinámicos | Sí | Modelo, instrucciones y muestreo; herramientas mediante `next_turn_params` | Sí | Sí | Sí | Sí | Sí | Modelo, límite de pasos y contexto por ejecución; campos extra de Responses mediante `with_request_options` |
 | Elementos de la línea de tiempo tipados | Unión `AgentItem` | Dicts | Mapa `Details` | Diccionario `Details` | Arrays | Hashes | Mapa `details()` | No; lee `messages` y `steps` |
 | Uso y coste | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Tokens, más el coste cuando la respuesta tiene `meta.cost` o `cost` |
-| Cancelación | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | Todavía no |
+| Cancelación | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | `CancellationToken` |
 | Captura de Devtools | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Todavía no |
 
-Rust (`phaseo-agent` 0.2) es síncrono: no tiene streaming, ejecución asíncrona, herramientas concurrentes, validación de esquemas en tiempo de ejecución ni captura de Devtools. Ejecútalo en un hilo de trabajo cuando una ejecución no deba bloquear un manejador de solicitudes. PHP ejecuta las herramientas de una en una, y su stream solo avanza mientras tu código itera.
+Rust (`phaseo-agent` 0.2.0) es síncrono y aún no incluye las funciones de streaming, progreso, herramientas concurrentes, timeout, validación de esquemas, rechazo o cancelación que llegarán en la próxima versión; ejecútalo en un hilo de trabajo cuando una ejecución no deba bloquear un manejador de solicitudes. PHP ejecuta las herramientas de una en una, y su stream solo avanza mientras tu código itera.
 
 ## Elige el Agent SDK, el cliente o la API directa
 
@@ -80,7 +80,7 @@ Rust (`phaseo-agent` 0.2) es síncrono: no tiene streaming, ejecución asíncron
 | Lógica de aplicación de varios pasos que usa herramientas | Agent SDK | Bucle local, herramientas, puntos de control, revisión, eventos y Devtools |
 | Transporte personalizado o un lenguaje sin SDK | API directa | Gestión de la solicitud y la respuesta HTTP |
 
-El cliente de gateway de cada Agent SDK envía los turnos del modelo a través del client SDK de ese lenguaje. La mayoría acepta un mapa `requestOptions` (o el equivalente del lenguaje) para campos adicionales de la API de Responses; el agente sigue estableciendo `model`, `input`, `instructions` y sus herramientas de función. El adaptador de Rust 0.2 solo envía los campos normalizados del agente y no tiene ningún punto de extensión para opciones adicionales.
+El cliente de gateway de cada Agent SDK envía los turnos del modelo a través del SDK de cliente de ese lenguaje. La mayoría acepta un mapa `requestOptions` (o el equivalente del lenguaje) para campos adicionales de la API de Responses; el agente sigue estableciendo `model`, `input`, `instructions` y sus herramientas de función. El adaptador de Rust envía los campos normalizados del agente y acepta campos adicionales de la API de Responses mediante `with_request_options`.
 
 ## Empieza con una receta
 

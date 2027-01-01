@@ -138,6 +138,25 @@ cargo add phaseo@0.2 serde_json
 你需要 Rust 1.86 或更高版本。该 crate 尚未到 `1.0`，其 API 在次版本之间仍可能变化，因此在生产环境中请固定一个兼容的次版本。
 
 </Tab>
+<Tab title="C++">
+
+C++ SDK 为纯头文件，通过 GitHub 发布中的 `@phaseo/cpp-sdk@<version>` 标签分发。你需要 C++17 编译器，并在应用中提供 HTTP 传输。使用 CMake `FetchContent`（将 `3.0.0` 替换为最新版本）：
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+  phaseo_sdk
+  GIT_REPOSITORY https://github.com/phaseoteam/Phaseo.git
+  GIT_TAG @phaseo/cpp-sdk@3.0.0
+  SOURCE_SUBDIR packages/sdk/sdk-cpp
+)
+FetchContent_MakeAvailable(phaseo_sdk)
+target_link_libraries(my_app PRIVATE phaseo::sdk)
+```
+
+或者配置并安装源码树，然后使用 `find_package(phaseo-sdk CONFIG REQUIRED)`。包含 `<phaseo.hpp>` 以使用高层辅助函数，或包含 `<gen/client.hpp>` 以使用生成的客户端。[C++ README](https://github.com/phaseoteam/Phaseo/tree/main/packages/sdk/sdk-cpp) 中有完整的传输示例。
+
+</Tab>
 </Tabs>
 
 </Step>

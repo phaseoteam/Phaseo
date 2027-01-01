@@ -55,22 +55,22 @@ Jedes SDK führt lokale Tools aus, pausiert für Freigaben oder manuelle Ausgabe
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Standard-Schrittlimit | 12 | 12 | 8 | 12 | 12 | 12 | 12 | 8 |
 | Schrittlimit erreicht | Wirft `Max steps exceeded` | Löst `RuntimeError` aus | Gibt einen Fehler zurück | Wirft `InvalidOperationException` | Wirft | Löst aus | Wirft | Gibt einen `stopped`-Lauf zurück (`max_steps:N`) |
-| Modell-Streaming | Async Iterable | Iterator (Hintergrund-Thread) | Channel | Async Enumerable | Iterable; läuft nur, während du iterierst (Fiber) | Enumerator (Worker-Thread) | Listen nach dem Lauf; live über `onEvent` | Noch nicht |
-| Tool-Fortschritts-Events | Async Generator | `emit_progress` oder Generator | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | Noch nicht |
-| Parallele Tools | Ja | Ja (Threads) | Ja | Ja | Nein | Ja (Threads) | Ja (Thread-Pool) | Nein |
-| Tool-Timeout | Bricht `context.signal` ab | Lässt den Lauf fehlschlagen; der Thread läuft weiter | Lässt den Aufruf fehlschlagen; die Goroutine läuft weiter | Bricht `CancellationToken` ab | Wird geprüft, nachdem das Tool zurückkehrt | Unterbricht den Aufruf | Unterbricht den Thread | Keiner |
-| Schemavalidierung zur Laufzeit | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Nein; das JSON-Schema wird nur an das Modell gesendet |
+| Modell-Streaming | Async Iterable | Iterator (Hintergrund-Thread) | Channel | Async Enumerable | Iterable; läuft nur, während du iterierst (Fiber) | Enumerator (Worker-Thread) | Listen nach dem Lauf; live über `onEvent` | SSE-Events über `RunOptions::stream` |
+| Tool-Fortschritts-Events | Async Generator | `emit_progress` oder Generator | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | `RuntimeContext::emit_progress` |
+| Parallele Tools | Ja | Ja (Threads) | Ja | Ja | Nein | Ja (Threads) | Ja (Thread-Pool) | Ja (Threads) |
+| Tool-Timeout | Bricht `context.signal` ab | Lässt den Lauf fehlschlagen; der Thread läuft weiter | Lässt den Aufruf fehlschlagen; die Goroutine läuft weiter | Bricht `CancellationToken` ab | Wird geprüft, nachdem das Tool zurückkehrt | Unterbricht den Aufruf | Unterbricht den Thread | Lässt den Lauf fehlschlagen; der Thread läuft weiter |
+| Schemavalidierung zur Laufzeit | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Ja; JSON-Schema für Eingaben und optionale Ausgaben |
 | Tool-Fehler standardmäßig | Lässt den Lauf fehlschlagen | Lässt den Lauf fehlschlagen | Lässt den Lauf fehlschlagen | Lässt den Lauf fehlschlagen | Lässt den Lauf fehlschlagen | Lässt den Lauf fehlschlagen | Lässt den Lauf fehlschlagen | Geht an das Modell zurück |
-| Freigeben und Ablehnen per Call-ID | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Nur Freigeben |
+| Freigeben und Ablehnen per Call-ID | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Ja |
 | Interaktive Tools (Human-in-the-Loop) | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Nur `human_review` auf Agentenebene |
-| Stoppbedingungen | Kombinierbar | Kombinierbar; nur bei Schritten ohne Tool-Aufrufe geprüft | Kombinierbar | Kombinierbar | Kombinierbar | Kombinierbar | Kombinierbar | Schrittlimit |
-| Dynamische Turns | Ja | Modell, Anweisungen und Sampling; Tools über `next_turn_params` | Ja | Ja | Ja | Ja | Ja | Modell, Schrittlimit und Kontext pro Lauf |
+| Stoppbedingungen | Kombinierbar | Kombinierbar; nur bei Schritten ohne Tool-Aufrufe geprüft | Kombinierbar | Kombinierbar | Kombinierbar | Kombinierbar | Kombinierbar | Schrittlimit oder eigener `stop_when`-Callback |
+| Dynamische Turns | Ja | Modell, Anweisungen und Sampling; Tools über `next_turn_params` | Ja | Ja | Ja | Ja | Ja | Modell, Schrittlimit und Kontext pro Lauf; zusätzliche Responses-Felder über `with_request_options` |
 | Typisierte Timeline-Items | `AgentItem`-Union | Dicts | `Details`-Map | `Details`-Dictionary | Arrays | Hashes | `details()`-Map | Nein; lies `messages` und `steps` |
 | Nutzung und Kosten | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Tokens, dazu Kosten, wenn die Antwort `meta.cost` oder `cost` enthält |
-| Abbruch | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | Noch nicht |
+| Abbruch | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | `CancellationToken` |
 | Devtools-Aufzeichnung | Ja | Ja | Ja | Ja | Ja | Ja | Ja | Noch nicht |
 
-Rust (`phaseo-agent` 0.2) ist synchron: kein Streaming, keine asynchrone Ausführung, keine parallelen Tools, keine Schemavalidierung zur Laufzeit und keine Devtools-Aufzeichnung. Führe es auf einem Worker-Thread aus, wenn ein Lauf keinen Request-Handler blockieren soll. PHP führt Tools nacheinander aus, und sein Stream geht nur weiter, während dein Code iteriert.
+Rust (`phaseo-agent` 0.2.0) ist synchron und enthält noch nicht die Streaming-, Fortschritts-, Parallel-Tool-, Timeout-, Schema-Validierungs-, Ablehnungs- oder Abbruchfunktionen der nächsten Version; führe es auf einem Worker-Thread aus, wenn ein Lauf keinen Request-Handler blockieren soll. PHP führt Tools nacheinander aus, und sein Stream geht nur weiter, während dein Code iteriert.
 
 ## Zwischen Agent SDK, Client und roher API wählen
 
@@ -80,7 +80,7 @@ Rust (`phaseo-agent` 0.2) ist synchron: kein Streaming, keine asynchrone Ausfüh
 | Mehrstufige Anwendungslogik mit Tools | Agent SDK | Lokale Schleife, Tools, Checkpoints, Prüfung, Events und Devtools |
 | Eigener Transport oder eine nicht unterstützte Sprache | Rohe API | Verarbeitung von HTTP-Anfrage und -Antwort |
 
-Der Gateway-Client jedes Agent SDK sendet Modell-Turns über das Client-SDK der jeweiligen Sprache. Die meisten akzeptieren eine `requestOptions`-Map (oder das Gegenstück der Sprache) für zusätzliche Responses-API-Felder; `model`, `input`, `instructions` und die Funktions-Tools setzt weiterhin der Agent. Der Rust-0.2-Adapter sendet nur die normalisierten Agentenfelder und hat keinen Hook für zusätzliche Optionen.
+Der Gateway-Client jedes Agent SDK sendet Modell-Turns über das Client-SDK der jeweiligen Sprache. Die meisten akzeptieren eine `requestOptions`-Map (oder das Gegenstück der Sprache) für zusätzliche Responses-API-Felder; `model`, `input`, `instructions` und die Funktions-Tools setzt weiterhin der Agent. Der Rust-Adapter sendet die normalisierten Agentenfelder und akzeptiert zusätzliche Responses-API-Felder über `with_request_options`.
 
 ## Mit einem Rezept starten
 

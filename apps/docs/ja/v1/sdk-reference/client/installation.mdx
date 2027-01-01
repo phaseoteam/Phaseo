@@ -138,6 +138,25 @@ cargo add phaseo@0.2 serde_json
 Rust 1.86 以降が必要です。crate は `1.0` より前で、マイナーバージョン間で API が変わる可能性があるため、本番環境では互換性のあるマイナーバージョンに固定してください。
 
 </Tab>
+<Tab title="C++">
+
+C++ SDK はヘッダーのみで、GitHub リリースの `@phaseo/cpp-sdk@<version>` タグで配布されます。C++17 コンパイラと、アプリケーション内の HTTP トランスポートが必要です。CMake の `FetchContent` を使用します（`3.0.0` を最新リリースに置き換えてください）：
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+  phaseo_sdk
+  GIT_REPOSITORY https://github.com/phaseoteam/Phaseo.git
+  GIT_TAG @phaseo/cpp-sdk@3.0.0
+  SOURCE_SUBDIR packages/sdk/sdk-cpp
+)
+FetchContent_MakeAvailable(phaseo_sdk)
+target_link_libraries(my_app PRIVATE phaseo::sdk)
+```
+
+またはソースツリーを構成してインストールし、`find_package(phaseo-sdk CONFIG REQUIRED)` を使用します。高レベルのヘルパーには `<phaseo.hpp>`、生成クライアントには `<gen/client.hpp>` を含めます。[C++ README](https://github.com/phaseoteam/Phaseo/tree/main/packages/sdk/sdk-cpp) に完全なトランスポート例があります。
+
+</Tab>
 </Tabs>
 
 </Step>

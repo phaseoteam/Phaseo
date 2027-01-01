@@ -55,22 +55,22 @@ Todo SDK executa ferramentas locais, pausa em IDs exatos de chamada de ferrament
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Limite padrão de etapas | 12 | 12 | 8 | 12 | 12 | 12 | 12 | 8 |
 | Limite de etapas atingido | Lança `Max steps exceeded` | Lança `RuntimeError` | Retorna um erro | Lança `InvalidOperationException` | Lança exceção | Lança exceção | Lança exceção | Retorna uma execução `stopped` (`max_steps:N`) |
-| Streaming do modelo | Iterável assíncrono | Iterador (thread em segundo plano) | Channel | Enumerável assíncrono | Iterável; só avança enquanto você itera (Fiber) | Enumerator (thread de trabalho) | Listas após a execução; ao vivo por `onEvent` | Ainda não |
-| Eventos de progresso de ferramentas | Gerador assíncrono | `emit_progress` ou gerador | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | Ainda não |
-| Ferramentas concorrentes | Sim | Sim (threads) | Sim | Sim | Não | Sim (threads) | Sim (pool de threads) | Não |
-| Timeout de ferramenta | Aborta `context.signal` | Faz a execução falhar; a thread continua rodando | Faz a chamada falhar; a goroutine continua rodando | Cancela o `CancellationToken` | Verificado depois que a ferramenta retorna | Interrompe a chamada | Interrompe a thread | Nenhum |
-| Validação de schema em tempo de execução | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Não; o JSON Schema só é enviado ao modelo |
+| Streaming do modelo | Iterável assíncrono | Iterador (thread em segundo plano) | Channel | Enumerável assíncrono | Iterável; só avança enquanto você itera (Fiber) | Enumerator (thread de trabalho) | Listas após a execução; ao vivo por `onEvent` | Eventos SSE via `RunOptions::stream` |
+| Eventos de progresso de ferramentas | Gerador assíncrono | `emit_progress` ou gerador | `EmitProgress` | `EmitProgress` | `emitProgress` | `emit_progress` | `emitProgress` | `RuntimeContext::emit_progress` |
+| Ferramentas concorrentes | Sim | Sim (threads) | Sim | Sim | Não | Sim (threads) | Sim (pool de threads) | Sim (threads) |
+| Timeout de ferramenta | Aborta `context.signal` | Faz a execução falhar; a thread continua rodando | Faz a chamada falhar; a goroutine continua rodando | Cancela o `CancellationToken` | Verificado depois que a ferramenta retorna | Interrompe a chamada | Interrompe a thread | Falha a execução; a thread continua rodando |
+| Validação de schema em tempo de execução | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim; JSON Schema para entradas e saídas opcionais |
 | Erro de ferramenta por padrão | Faz a execução falhar | Faz a execução falhar | Faz a execução falhar | Faz a execução falhar | Faz a execução falhar | Faz a execução falhar | Faz a execução falhar | Devolvido ao modelo |
-| Aprovar e rejeitar por ID de chamada | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Só aprovar |
+| Aprovar e rejeitar por ID de chamada | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Sim |
 | Ferramentas interativas (com intervenção humana) | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Só `human_review` no nível do agente |
-| Condições de parada | Combináveis | Combináveis; verificadas só em etapas sem chamadas de ferramenta | Combináveis | Combináveis | Combináveis | Combináveis | Combináveis | Limite de etapas |
-| Turnos dinâmicos | Sim | Modelo, instruções e amostragem; ferramentas por `next_turn_params` | Sim | Sim | Sim | Sim | Sim | Modelo, limite de etapas e contexto por execução |
+| Condições de parada | Combináveis | Combináveis; verificadas só em etapas sem chamadas de ferramenta | Combináveis | Combináveis | Combináveis | Combináveis | Combináveis | Limite de passos ou callback `stop_when` personalizado |
+| Turnos dinâmicos | Sim | Modelo, instruções e amostragem; ferramentas por `next_turn_params` | Sim | Sim | Sim | Sim | Sim | Modelo, limite de passos e contexto por execução; campos extras de Responses via `with_request_options` |
 | Itens tipados da linha do tempo | União `AgentItem` | Dicts | Mapa `Details` | Dicionário `Details` | Arrays | Hashes | Mapa `details()` | Não; leia `messages` e `steps` |
 | Uso e custo | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Tokens, mais custo quando a resposta tem `meta.cost` ou `cost` |
-| Cancelamento | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | Ainda não |
+| Cancelamento | `cancel()` | `cancel()` | Context | `CancellationToken` | `cancel()` | `cancel` | `cancel()` | `CancellationToken` |
 | Captura do Devtools | Sim | Sim | Sim | Sim | Sim | Sim | Sim | Ainda não |
 
-Rust (`phaseo-agent` 0.2) é síncrono: sem streaming, execução assíncrona, ferramentas concorrentes, validação de schema em tempo de execução nem captura do Devtools. Execute-o em uma thread de trabalho quando uma execução não deve bloquear um handler de requisição. PHP executa as ferramentas uma de cada vez, e seu stream só avança enquanto seu código itera.
+Rust (`phaseo-agent` 0.2.0) é síncrono e ainda não inclui os recursos de streaming, progresso, ferramentas concorrentes, timeout, validação de esquema, rejeição ou cancelamento que estão na próxima versão; execute-o em uma thread de trabalho quando uma execução não deve bloquear um manipulador de requisições. PHP executa ferramentas uma de cada vez, e seu stream só avança enquanto seu código itera.
 
 ## Escolha entre o Agent SDK, o cliente ou a API direta
 
@@ -80,7 +80,7 @@ Rust (`phaseo-agent` 0.2) é síncrono: sem streaming, execução assíncrona, f
 | Lógica de aplicativo com várias etapas que usa ferramentas | Agent SDK | Loop local, ferramentas, checkpoints, revisão, eventos e Devtools |
 | Transporte personalizado ou uma linguagem sem suporte | API direta | Tratamento da requisição e da resposta HTTP |
 
-O cliente de gateway de cada Agent SDK envia os turnos do modelo pelo SDK cliente daquela linguagem. A maioria aceita um mapa `requestOptions` (ou o equivalente da linguagem) para campos extras da Responses API; o agente continua definindo `model`, `input`, `instructions` e suas ferramentas de função. O adaptador Rust 0.2 envia só os campos normalizados do agente e não tem gancho para opções extras.
+O cliente de gateway de cada Agent SDK envia os turnos do modelo pelo SDK de cliente daquela linguagem. A maioria aceita um mapa `requestOptions` (ou o equivalente da linguagem) para campos extras da API de Responses; o agente ainda define `model`, `input`, `instructions` e suas ferramentas de função. O adaptador Rust envia os campos normalizados do agente e aceita campos extras da API de Responses via `with_request_options`.
 
 ## Comece por uma receita
 

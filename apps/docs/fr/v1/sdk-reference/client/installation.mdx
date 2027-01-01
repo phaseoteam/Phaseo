@@ -138,6 +138,25 @@ cargo add phaseo@0.2 serde_json
 Il vous faut Rust 1.86 ou une version ultérieure. Le crate est en version antérieure à `1.0` et son API peut encore changer d’une version mineure à l’autre : épinglez donc une version mineure compatible en production.
 
 </Tab>
+<Tab title="C++">
+
+Le SDK C++ est header-only et distribué via les releases GitHub sous le tag `@phaseo/cpp-sdk@<version>`. Vous avez besoin d'un compilateur C++17 et d'un transport HTTP dans votre application. Utilisez CMake `FetchContent` (remplacez `3.0.0` par la dernière version) :
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+  phaseo_sdk
+  GIT_REPOSITORY https://github.com/phaseoteam/Phaseo.git
+  GIT_TAG @phaseo/cpp-sdk@3.0.0
+  SOURCE_SUBDIR packages/sdk/sdk-cpp
+)
+FetchContent_MakeAvailable(phaseo_sdk)
+target_link_libraries(my_app PRIVATE phaseo::sdk)
+```
+
+Ou configurez et installez l'arborescence source, puis utilisez `find_package(phaseo-sdk CONFIG REQUIRED)`. Incluez `<phaseo.hpp>` pour les helpers de haut niveau ou `<gen/client.hpp>` pour le client généré. Le [README C++](https://github.com/phaseoteam/Phaseo/tree/main/packages/sdk/sdk-cpp) contient un exemple complet de transport.
+
+</Tab>
 </Tabs>
 
 </Step>
