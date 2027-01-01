@@ -173,10 +173,10 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 								<label className="grid gap-1 text-xs" htmlFor="ocr-file">
 									<span className="text-muted-foreground">{t("uploadImage")}</span>
 									<Input ref={fileInput} id="ocr-file" type="file" className="h-9" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-									<span className="text-[11px] text-muted-foreground">{t("newMainCopy.formatsHelp")}</span>
 								</label>
 								<Button type="submit" className="h-9" disabled={pending || !ready}>{pending ? <RoomWorkingIndicator label={t("newMainCopy.extracting")} /> : t("newMainCopy.extract")}</Button>
 							</div>
+							<span className="text-[11px] text-muted-foreground">{t("newMainCopy.formatsHelp")}</span>
 							{file && <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }}>{t("newMainCopy.removeImage")}</Button>}
 						</> : <>
 							<div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
