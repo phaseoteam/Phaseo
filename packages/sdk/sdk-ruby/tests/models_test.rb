@@ -37,6 +37,14 @@ class ModelsTest < Minitest::Test
     assert_equal [["GET", "/models", {"availability" => "all"}, nil, nil]], calls
   end
 
+  def test_matching_routes_keep_order_duplicates_and_numeric_equality
+    routes = [["7", %w[a]], [7, %w[a]], [7.0, %w[b]], ["x", %w[a b]], ["x", []]].map do |id, names|
+      { "id" => id, "routable" => true, "status" => "active", "capabilities" => { "parameters" => names } }
+    end
+    report = PhaseoSdk::Phaseo.check_parameter_support({ "endpoints" => routes }, { "a" => 1, "b" => 2 })
+    assert_equal [7, 7.0, "x", "x"], report[:matching_routes].map { |route| route[:id] }
+  end
+
   def test_parameter_support_highlights_invalid_value
     report = PhaseoSdk::Phaseo.check_parameter_support(
       {

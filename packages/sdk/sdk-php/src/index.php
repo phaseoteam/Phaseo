@@ -929,9 +929,18 @@ class Phaseo
                 "issues" => $issues,
             ];
         }
-        $matchingRoutes = array_values(array_map([self::class, "parameterRouteReference"], array_filter($routes, static function ($route) use ($parameters): bool {
+        // PHP coerces numeric string keys to integers. Keep strict matching for non-string IDs.
+        $acceptedIds = array_map(static fn($parameter) => array_fill_keys(
+            array_filter(array_column($parameter["accepted_by"], "id"), "is_string"), true
+        ), $parameters);
+        $matchingRoutes = array_values(array_map([self::class, "parameterRouteReference"], array_filter($routes, static function ($route) use ($parameters, $acceptedIds): bool {
             $id = self::parameterRouteReference($route)["id"];
-            foreach ($parameters as $parameter) if (!in_array($id, array_column($parameter["accepted_by"], "id"), true)) return false;
+            foreach ($parameters as $index => $parameter) {
+                $accepted = is_string($id)
+                    ? isset($acceptedIds[$index][$id])
+                    : in_array($id, array_column($parameter["accepted_by"], "id"), true);
+                if (!$accepted) return false;
+            }
             return true;
         })));
         $issues = [];

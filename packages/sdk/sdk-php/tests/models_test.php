@@ -75,4 +75,11 @@ assert_true($report["ok"] === false, "expected invalid value to be highlighted")
 assert_true($report["parameters"][0]["status"] === "supported", "expected parameter name support");
 assert_true($report["parameters"][0]["accepted_by"] === [], "expected no accepting route");
 
+$routes = [];
+foreach ([["7", ["a"]], [7, ["b"]], ["x", ["a", "b"]], ["x", []], ["y", ["a", "b"]]] as [$id, $names]) {
+    $routes[] = ["id" => $id, "routable" => true, "status" => "active", "capabilities" => ["parameters" => $names]];
+}
+$report = Phaseo::checkParameterSupport(["endpoints" => $routes], ["a" => 1, "b" => 2]);
+assert_true(array_column($report["matching_routes"], "id") === ["x", "x", "y"], "expected strict IDs, duplicates and route order");
+
 echo "php models tests ok" . PHP_EOL;
