@@ -183,6 +183,7 @@ export const logoAliases: Record<string, KnownLogoId> = {
 	"xiaomi-token-plan-ams": "xiaomi",
 	"crof": "crofai",
 	"liquid": "liquid-ai",
+	"supabase": "observability-supabase",
 };
 
 function normalise(value: string): string {
