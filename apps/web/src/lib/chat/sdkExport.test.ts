@@ -243,6 +243,12 @@ test.each([
   expect(sdkCode({ endpoint: "/responses", body: { model: "phaseo/free", input: "Hello" } }, sample)).toContain(marker);
 });
 
+test("Rust SDK samples name the current crate version", () => {
+  const request = { endpoint: "/responses", body: { model: "phaseo/free", input: "Hello" } };
+  expect(sdkCode(request, "sdk-rust")).toContain('phaseo = "0.2"');
+  expect(sdkCode(request, "agent-rust")).toContain('phaseo = "0.2", phaseo-agent = "0.2"');
+});
+
 test("uses captured base URLs in Go and the C# response payload property", () => {
   const request = { endpoint: "/responses", baseUrl: "http://localhost:8787/v1", body: { model: "phaseo/free", input: "Hello" } };
   const go = sdkCode(request, "sdk-go");

@@ -6,8 +6,8 @@ Build tool-using agents on [Phaseo Gateway](https://phaseo.app) with native Rust
 
 ```toml
 [dependencies]
-phaseo = "0.1"
-phaseo-agent = "0.1"
+phaseo = "0.2"
+phaseo-agent = "0.2"
 serde_json = "1"
 ```
 

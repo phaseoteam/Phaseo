@@ -6,7 +6,7 @@ The official Rust client for [Phaseo Gateway](https://phaseo.app).
 
 ```toml
 [dependencies]
-phaseo = "0.1"
+phaseo = "0.2"
 serde_json = "1"
 ```
 
