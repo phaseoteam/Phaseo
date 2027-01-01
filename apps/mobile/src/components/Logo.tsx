@@ -1,7 +1,9 @@
+import { phaseoMarkPath } from "@phaseo/app-kit/logos";
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { View } from "react-native";
-import { Text } from "@/components/ui";
+import Svg, { Path } from "react-native-svg";
+import { Text, useToneColor } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { WEB_ORIGIN } from "@/lib/config";
 import { logoResolverStore } from "@/lib/logos";
@@ -24,6 +26,16 @@ export function LogoMark({ id, size = 18 }: { id: string; size?: number }) {
   const uri = logoUri(id, resolved, resolver);
   if (!uri || failed) return null;
   return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="contain" cachePolicy="disk" onError={() => setFailed(true)} accessibilityElementsHidden importantForAccessibility="no" />;
+}
+
+/** The Phaseo "P" mark, filled with the theme foreground so it follows light and dark mode. */
+export function PhaseoMark({ size = 28, ...props }: { size?: number } & Omit<ComponentProps<typeof Svg>, "width" | "height" | "viewBox">) {
+  const tint = useToneColor("foreground");
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64" {...props}>
+      <Path d={phaseoMarkPath} fill={tint} />
+    </Svg>
+  );
 }
 
 /** A logo tile's corner radius: rounded-md (8 px) on normal tiles; small tiles scale down so they stay squares, not circles. */
