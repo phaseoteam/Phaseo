@@ -271,6 +271,37 @@ describe("validateProviderDocsCompliance", () => {
 				expect(JSON.stringify(await result.response.json())).toContain("web_search_options");
 			}
 		});
+
+		it.each(["none", "minimal", "xhigh"])(
+			"rejects unsupported per-message Messages effort marker %s",
+			async (effort) => {
+				const result = run({
+					max_tokens: 100,
+					messages: [
+						{ role: "user", content: "hi" },
+						{ role: "system", content: [], output_config: { effort } },
+					],
+				}, [grok5()], "messages");
+				expect(result.ok).toBe(false);
+				if (result.ok) return;
+				expect(result.response.status).toBe(400);
+				expect(JSON.stringify(await result.response.json())).toContain("Grok 5 beta");
+			},
+		);
+
+		it.each(["low", "max"])(
+			"accepts supported per-message Messages effort marker %s",
+			(effort) => {
+				const result = run({
+					max_tokens: 100,
+					messages: [
+						{ role: "user", content: "hi" },
+						{ role: "system", content: [], output_config: { effort } },
+					],
+				}, [grok5()], "messages");
+				expect(result.ok).toBe(true);
+			},
+		);
 	});
 
 	it("rejects a forced tool choice for Sonnet 5.5 and Fable and Mythos 5.1 and 5.2 with a clear 400", async () => {

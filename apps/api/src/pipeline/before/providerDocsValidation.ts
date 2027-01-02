@@ -6,6 +6,7 @@ import type { Endpoint } from "@core/types";
 import type { ProviderCandidate } from "./types";
 import { isClaude56, isClaudeOpus55, claudeModelWithoutForcedToolChoice } from "@core/claudeModelCapabilities";
 import { claudeRequestIssues } from "@core/claudeRequestValidation";
+import { effectiveEffortFromMarkers } from "@core/claudePerMessageEffort";
 import { decodeProtocol } from "@protocols/index";
 import { dropVerbatimResponsesItems } from "@pipeline/execute/responsesItems";
 import { forwardsOpenAIAllowedTools, resolveAllowedTools } from "@protocols/shared/text-normalizers";
@@ -141,17 +142,20 @@ function validateXAiGrok5Beta(args: {
 	const ir = decodeProtocol(protocol, args.body);
 	const issues: Grok5BetaIssue[] = [];
 	const reasoning = ir.reasoning;
+	const markerEffort = effectiveEffortFromMarkers(ir.messages ?? []);
+	const effectiveEffort = markerEffort ?? reasoning?.effort;
 	if (reasoning?.enabled === false) {
 		issues.push({
 			param: "reasoning.enabled",
 			value: false,
 			message: `Grok 5 beta cannot disable reasoning. Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
 		});
-	} else if (reasoning?.effort != null && !isGrok5BetaReasoningEffort(reasoning.effort)) {
+	} else if (effectiveEffort != null && !isGrok5BetaReasoningEffort(effectiveEffort)) {
 		issues.push({
-			param: "reasoning.effort",
-			value: reasoning.effort,
-			message: `Grok 5 beta does not support reasoning effort "${reasoning.effort}". Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
+			param: markerEffort ? "messages.output_config.effort" : "reasoning.effort",
+			path: markerEffort ? ["messages"] : ["reasoning", "effort"],
+			value: effectiveEffort,
+			message: `Grok 5 beta does not support reasoning effort "${effectiveEffort}". Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
 		});
 	}
 	const n = args.body?.n;
