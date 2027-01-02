@@ -2217,7 +2217,8 @@
 			"thirdParties": "10. 第三方网站和服务",
 			"changes": "11. 本隐私政策的变更",
 			"contact": "12. 联系方式和投诉",
-			"advertising": "2.7 广告"
+			"advertising": "2.7 广告",
+			"desktopExtension": "2.8 Phaseo Desktop 及其浏览器扩展"
 		},
 		"termsHeadings": {
 			"serviceOverview": "1. 服务概述",
@@ -2255,6 +2256,7 @@
 				"创建并使用 Phaseo 账户；",
 				"使用 Phaseo Gateway 将请求路由至第三方模型提供商；",
 				"将 Phaseo 连接到 ChatGPT、Codex 或其他兼容 MCP 的客户端；",
+				"使用 Phaseo Desktop 或其浏览器扩展；",
 				"通过电子邮件、支持渠道或其他方式与我们联系。"
 			],
 			"providerRoles": "第三方模型提供商有各自的隐私和数据处理惯例。通过 Phaseo 管理的凭据使用提供商时，如果适用合同支持该角色，我们计划由其作为推理服务的次级处理方。使用你的凭据或直接协议时，提供商通常是由客户指定的接收方或你的处理方。如果提供商为自身目的处理数据，例如在其条款允许时用于模型训练，也可能单独作为数据控制者。我们对这些角色的最新评估发布在 Phaseo 的次级处理方清单中。",
@@ -2484,7 +2486,16 @@
 			"advertisingIntro": "部分 Phaseo 网站（包括 phaseo.app 子域名上的网站）会展示由 Google AdSense 投放的广告。我们不会在 Gateway、API 或你的账户控制台中展示广告，也不会使用你的提示词、Output 或账户数据来定向投放广告。",
 			"advertisingDetails": "包括 Google 在内的第三方供应商会使用 Cookie，根据你以前对我们网站或其他网站的访问情况投放广告。Google 使用广告 Cookie，使其及其合作伙伴能够根据你对我们网站和/或互联网上其他网站的访问情况向你投放广告。",
 			"advertisingConsent": "如果你位于英国、欧洲经济区或瑞士，我们会在使用广告 Cookie 对广告进行个性化之前，通过同意提示征求你的同意。如果你不同意，Google 仍可能展示非个性化广告，这类广告仅出于频次上限、汇总报告和防止欺诈等目的使用 Cookie 或类似技术。你可以随时通过这些页面上的同意提示链接更改你的选择。",
-			"advertisingOptOut": "你可以在 <adsSettings>Google 广告设置</adsSettings> 中停用个性化广告，或前往 <aboutAds>aboutads.info</aboutAds> 或 <yourChoices>youronlinechoices.eu</yourChoices> 停用部分第三方供应商为个性化广告使用 Cookie。Google 在 <partnerSites>Google 如何使用来自使用其服务的网站或应用的信息</partnerSites> 中说明了其如何使用这些数据。"
+			"advertisingOptOut": "你可以在 <adsSettings>Google 广告设置</adsSettings> 中停用个性化广告，或前往 <aboutAds>aboutads.info</aboutAds> 或 <yourChoices>youronlinechoices.eu</yourChoices> 停用部分第三方供应商为个性化广告使用 Cookie。Google 在 <partnerSites>Google 如何使用来自使用其服务的网站或应用的信息</partnerSites> 中说明了其如何使用这些数据。",
+			"desktopExtensionIntro": "Phaseo Desktop 是一款在你的电脑上与 AI 智能体协作的应用。它提供可选的 Chrome、Edge 和 Brave 浏览器扩展，让这些智能体以你的登录身份使用你的浏览器。该扩展：",
+			"desktopExtensionItems": [
+				"只在智能体打开的标签页和你通过工具栏按钮借给它的标签页中操作，从不读取你的其他标签页；",
+				"在这些标签页中读取页面内容（如文字、链接和表单字段），并执行智能体请求的点击、输入和页面跳转。Phaseo 获取的页面快照不包含密码字段的值，并且 Phaseo 会遮盖页面地址中看起来像密钥的部分；",
+				"只把读取的内容发送给同一台电脑上的 Phaseo Desktop，所用的本地连接（127.0.0.1）由一次性配对码生成的密钥保护。扩展本身不会向 Phaseo 的服务器或任何其他方发送任何内容，也不包含任何分析或广告代码；",
+				"把配对密钥以及智能体标签页和借出标签页的列表保存在浏览器的扩展存储中。移除扩展后，这些数据会被删除。"
+			],
+			"desktopExtensionModels": "智能体读取的页面内容会成为该对话的一部分。Phaseo Desktop 会把对话发送给你为其选择的 AI 模型或编程智能体：通过第 2.2 节所述的 Phaseo Gateway，或直接发送给你连接的提供商或工具，并适用该提供商自己的条款。",
+			"desktopExtensionUse": "我们仅将扩展处理的数据用于完成你让智能体执行的任务。我们不会出售这些数据，也不会将其用于广告、信用评估或贷款决策。"
 		},
 		"termsBody": {
 			"operator": "本服务由 <person>Daniel Butler</person> 以 <brand>Phaseo</brand> 名义运营（“Phaseo”“我们”）。",
