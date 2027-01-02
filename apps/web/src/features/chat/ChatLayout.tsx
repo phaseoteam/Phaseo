@@ -11,6 +11,7 @@ import { ChatFeatureFlagsProvider } from "@/components/(chat)/ChatFeatureFlags";
 import { shellDataQuery } from "@/components/header/shellData";
 import { ChatAuthProvider } from "@/components/(chat)/ChatAuthProvider";
 import { ChatRoomPreview } from "@/components/(chat)/ChatRoomPreview";
+import { ChatStorageBoundary } from "@/components/(chat)/ChatStorageBoundary";
 
 export async function getChatLayoutMetadata(): Promise<PageMetadata> {
 	const t = await getTranslations("Product.chat");
@@ -32,18 +33,7 @@ export default function ChatLayout() {
 	const initialAuth = shellData.account;
 
 	return (
-		<ChatAuthProvider
-			initialAuth={initialAuth}
-			fallback={({ failed, retry }) => (
-				<ChatRoomPreview
-					pathname={pathname}
-					realtimeEnabled={realtimeEnabled}
-					videoEnabled={videoEnabled}
-					failed={failed}
-					retry={retry}
-				/>
-			)}
-		>
+		<ChatAuthProvider initialAuth={initialAuth}>
 			<ChatFeatureFlagsProvider
 				realtimeEnabled={realtimeEnabled}
 				videoEnabled={videoEnabled}
@@ -55,7 +45,19 @@ export default function ChatLayout() {
 					data-chat-viewport-root="true"
 				className="ph-mask fixed inset-x-0 top-[calc(var(--chat-viewport-top,0px)+var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] box-border flex h-[calc(var(--chat-viewport-height,100dvh)-var(--site-notice-height,0px)-var(--site-header-height,3.75rem))] min-h-0 min-w-0 flex-col overflow-hidden overscroll-none bg-background pb-[env(safe-area-inset-bottom)] [&_[data-slot=sidebar-container]]:!top-[calc(var(--chat-viewport-top,0px)+var(--site-notice-height,0px)+var(--site-header-height,3.75rem))] [&_[data-slot=sidebar-container]]:!bottom-[env(safe-area-inset-bottom)] [&_[data-slot=sidebar-container]]:!h-auto"
 				>
-					<Outlet />
+					<ChatStorageBoundary
+						fallback={({ failed, retry }) => (
+							<ChatRoomPreview
+								pathname={pathname}
+								realtimeEnabled={realtimeEnabled}
+								videoEnabled={videoEnabled}
+								failed={failed}
+								retry={retry}
+							/>
+						)}
+					>
+						<Outlet />
+					</ChatStorageBoundary>
 				</div>
 			</ChatFeatureFlagsProvider>
 		</ChatAuthProvider>

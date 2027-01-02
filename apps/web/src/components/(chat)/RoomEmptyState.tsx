@@ -13,6 +13,7 @@ type RoomEmptyStateProps = {
 	modelHint?: ReactNode;
 	suggestions: Array<{ label: string; prompt: string }>;
 	onSelectPrompt: (prompt: string) => void;
+	disabled?: boolean;
 };
 
 type DayPeriod = "morning" | "afternoon" | "evening";
@@ -31,6 +32,7 @@ export function RoomEmptyState({
 	modelHint,
 	suggestions,
 	onSelectPrompt,
+	disabled = false,
 }: RoomEmptyStateProps) {
 	const initialAuth = useInitialChatAuth();
 	const t = useTranslations("Product.chat");
@@ -75,8 +77,9 @@ export function RoomEmptyState({
 							<button
 								key={suggestion.label}
 								type="button"
+								disabled={disabled}
 								onClick={() => onSelectPrompt(suggestion.prompt)}
-								className="group flex min-h-12 items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								className="group flex min-h-12 items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
 							>
 								<span>{suggestion.label}</span>
 								<ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />

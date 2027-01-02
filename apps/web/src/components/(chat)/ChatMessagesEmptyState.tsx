@@ -30,9 +30,11 @@ const PROMPT_STARTERS: PromptStarter[] = [
 export function ChatMessagesEmptyState({
 	onSelectPrompt,
 	temporaryMode = false,
+	disabled = false,
 }: {
 	onSelectPrompt: (prompt: string) => void;
 	temporaryMode?: boolean;
+	disabled?: boolean;
 }) {
 	const t = useTranslations("Product.chat");
 	const tRooms = useTranslations("Product.chatRooms");
@@ -63,8 +65,9 @@ export function ChatMessagesEmptyState({
 							<button
 								key={starter.key}
 								type="button"
+								disabled={disabled}
 								onClick={() => onSelectPrompt(t(`promptStarters.${starter.key}.prompt` as never))}
-								className="group flex min-h-12 items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								className="group flex min-h-12 items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
 							>
 								<Icon className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
 								<span>{label}</span>
