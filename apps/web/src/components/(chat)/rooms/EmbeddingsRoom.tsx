@@ -1248,6 +1248,8 @@ export function EmbeddingsRoom({ models }: { models: GatewaySupportedModel[] }) 
 				<div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5">
 					{activeEntries.length === 0 ? (
 						<RoomEmptyState
+							roomId="embeddings"
+							modelHint={!modelId && filteredModels.length > 0 ? t("roomDirectory.preview.modelHint") : undefined}
 							description={t("embeddingsEmptyDescription")}
 							suggestions={[
 							{ label: t("embeddingCompareLabel"), prompt: t("embeddingComparePrompt") },

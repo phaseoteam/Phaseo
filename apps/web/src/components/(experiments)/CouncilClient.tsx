@@ -43,6 +43,7 @@ export default function CouncilClient({
 	routeBasePath = "/experiments/council",
 }: CouncilClientProps) {
 	const t = useTranslations("Product.experimentsCouncil");
+	const tChat = useTranslations("Product.chat");
 	const localizeCouncilError = useCouncilErrorLocalizer();
 	const initialAuth = useInitialChatAuth();
 	const [dayPeriod, setDayPeriod] = useState<"morning" | "afternoon" | "evening">("morning");
@@ -273,6 +274,8 @@ export default function CouncilClient({
 						</div>
 					) : (
 						<CouncilNewRunPanel
+							heading={routeBasePath === "/chat/fusion" ? tChat("fusion") : undefined}
+							description={routeBasePath === "/chat/fusion" ? tChat("fusionDescription") : undefined}
 							dayPeriod={dayPeriod}
 							firstName={firstName}
 							setPrompt={setPrompt}

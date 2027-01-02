@@ -973,6 +973,25 @@
 		"leaderboardDescription": "Sortiert nach Tokennutzung der letzten vier Wochen."
 	},
 	"chatRooms": {
+		"roomDirectory": {
+			"preview": {
+				"navigationLabel": "Chat-Räume",
+				"exampleLabel": "Beispiel",
+				"modelHint": "Wähle in der Kopfzeile ein Modell aus, um diesen Raum zu nutzen.",
+				"loadingNote": "Private Chats und Einstellungen bleiben in diesem Browser."
+			},
+			"rooms": {
+				"text": {
+					"heading": "Mit jedem Modell chatten"
+				}
+			},
+			"examples": {
+				"speechToText": "Lade eine Meeting-Aufnahme hoch und mache daraus ein Transkript.",
+				"realtime": "Starte eine Sprachsitzung und bitte um eine gesprochene Zusammenfassung eines Dokuments.",
+				"ocr": "Füge eine Bild-URL ein oder lade einen Screenshot hoch, um den Text zu extrahieren.",
+				"rerank": "Abfrage: beste Noise-Cancelling-Kopfhörer unter 200 $."
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Modellkontextnutzung",
 			"totalCost": "Gesamtkosten",

@@ -973,6 +973,25 @@
 		"leaderboardDescription": "Ranked by token usage over the last 4 weeks."
 	},
 	"chatRooms": {
+		"roomDirectory": {
+			"preview": {
+				"navigationLabel": "Chat rooms",
+				"exampleLabel": "Example",
+				"modelHint": "Select a model in the header to start using this room.",
+				"loadingNote": "Private chats and settings stay in this browser."
+			},
+			"rooms": {
+				"text": {
+					"heading": "Chat with any model"
+				}
+			},
+			"examples": {
+				"speechToText": "Upload a meeting recording and turn it into a transcript.",
+				"realtime": "Start a voice session and ask for a spoken summary of a document.",
+				"ocr": "Paste an image URL or upload a screenshot to extract its text.",
+				"rerank": "Query: best noise-cancelling headphones under $200."
+			}
+		},
 		"aiElements": {
 			"modelContextUsage": "Model context usage",
 			"totalCost": "Total cost",

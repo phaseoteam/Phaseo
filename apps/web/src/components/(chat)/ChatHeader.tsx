@@ -1564,18 +1564,18 @@ export function ChatHeader({
 				>
 					<ModelSelectorTrigger asChild>
 						<Button
-							variant="ghost"
+							variant={selectedModelIds.length === 0 ? "outline" : "ghost"}
 							size="sm"
-							aria-label={tUi("accessibility.addModel")}
+							aria-label={selectedModelIds.length === 0 ? tChat("selectModel") : tUi("accessibility.addModel")}
 							title={tUi("accessibility.addModelShortcut", { shortcut: "Ctrl/Cmd+Shift+M" })}
 							className={cn(
 								"h-8 gap-1.5 rounded-md",
-								selectedModelIds.length === 0 ? "px-2 text-xs" : "w-8 px-0",
+								selectedModelIds.length === 0 ? "px-2.5 text-xs" : "w-8 px-0",
 							)}
 						>
 							<Plus className="h-4 w-4" />
 							{selectedModelIds.length === 0 ? (
-								<span className="truncate text-xs">{tUi("accessibility.addModel")}</span>
+								<span className="truncate text-xs">{tChat("selectModel")}</span>
 							) : null}
 						</Button>
 					</ModelSelectorTrigger>

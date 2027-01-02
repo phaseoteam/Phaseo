@@ -50,6 +50,29 @@ function mount() {
 	cleanup = effect() as (() => void) | undefined;
 	return html;
 }
+it("renders the public fallback instead of private children and exposes failure state", () => {
+	let fallbackState: { failed: boolean; retry: () => void } | undefined;
+	const fallback = (state: { failed: boolean; retry: () => void }) => {
+		fallbackState = state;
+		return <p>{state.failed ? "history failed" : "room preview"}</p>;
+	};
+	const html = renderToStaticMarkup(<ChatStorageBoundary fallback={fallback}><p>private history</p></ChatStorageBoundary>);
+	expect(html).toContain("room preview");
+	expect(html).not.toContain("private history");
+	expect(initializeChatStorage).not.toHaveBeenCalled();
+	vi.mocked(React.useState)
+		.mockImplementationOnce((initial?: unknown) => [initial, setState] as never)
+		.mockImplementationOnce(() => [true, setState] as never)
+		.mockImplementationOnce((initial?: unknown) => [initial, setState] as never);
+	const failedHtml = renderToStaticMarkup(<ChatStorageBoundary fallback={fallback}><p>private history</p></ChatStorageBoundary>);
+	expect(failedHtml).toContain("history failed");
+	expect(failedHtml).not.toContain("private history");
+	expect(fallbackState?.failed).toBe(true);
+	fallbackState?.retry();
+	expect(setState).toHaveBeenCalledWith(false);
+	expect(setState).toHaveBeenCalledWith(expect.any(Function));
+});
+
 it("does not mount history before the browser session resolves", async () => {
 	expect(mount()).not.toContain("private history");
 	expect(initializeChatStorage).not.toHaveBeenCalled();

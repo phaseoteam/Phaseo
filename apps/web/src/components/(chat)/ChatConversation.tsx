@@ -893,6 +893,7 @@ export function ChatConversation({
 		}
 	}, [isSending, onSend, webSearchEnabled, apiServerToolsEnabled, serverTools, serverToolConfigs]);
 	const hasNoMessages = (activeThread?.messages.length ?? 0) === 0;
+	const hasSelectedModel = selectedModelIds.length > 0 || selectedModelCount > 0 || Boolean(selectedModelId);
 	const promptHistory = useMemo(
 		() =>
 			(activeThread?.messages ?? [])
@@ -1036,7 +1037,7 @@ export function ChatConversation({
 				onServerToolsChange={onServerToolsChange}
 				serverToolConfigs={serverToolConfigs}
 				onServerToolConfigsChange={onServerToolConfigsChange}
-				showEvaluationPrompts={hasNoMessages}
+				showEvaluationPrompts={hasNoMessages && hasSelectedModel}
 				reasoningEnabled={reasoningEnabled}
 				reasoningPickerOpen={reasoningPickerOpen}
 				onReasoningPickerOpenChange={setReasoningPickerOpen}
