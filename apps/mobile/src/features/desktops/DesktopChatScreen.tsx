@@ -24,7 +24,7 @@ import { knownModelsOf, useDesktopChat, useDesktopModels } from "./hooks";
 import { choiceLabel, listAgents, permissionLabel, threadModel, type ModelChoice, type ModelList } from "./newThread";
 import { PendingCards } from "./PendingCards";
 import { chooseDesktop } from "./picked";
-import type { PhoneActivity, PhoneChatDetail, PhoneMessage, PhoneQueueAction, PhoneTurnChanges } from "./protocol";
+import type { PhoneActivity, PhoneChatDetail, PhoneMessage, PhoneQueueAction, PhoneSettingValues, PhoneTurnChanges } from "./protocol";
 import { readsFiles } from "./files/fileTree";
 import { readsGit } from "./git/gitState";
 import { readsCode } from "./review/diffLines";
@@ -368,10 +368,10 @@ function useThreadSettings({ client, chat, running, label: thread, onSettings }:
   const [sheet, setSheet] = useState<"model" | "mode" | null>(null);
   // Only the thread's own agent: another one would be a handoff to a new thread, which the phone doesn't offer.
   const own: ModelList | null = useMemo(() => (list && chat.harness ? { ...list, agents: listAgents(list).filter((agent) => agent.harness === chat.harness && (agent.accountId ?? "") === (chat.accountId ?? "")) } : null), [list, chat.harness, chat.accountId]);
-  const choice: ModelChoice | null = chat.model && chat.harness ? { harness: chat.harness, ...(chat.accountId ? { accountId: chat.accountId } : {}), model: chat.model, effort: chat.reasoningEffort ?? null } : null;
+  const choice: ModelChoice | null = chat.model && chat.harness ? { harness: chat.harness, ...(chat.accountId ? { accountId: chat.accountId } : {}), model: chat.model, effort: chat.reasoningEffort ?? null, settings: chat.settings ?? {} } : null;
   const usable = Boolean(changeable && own?.agents?.length && choice);
   const blocked = running ? "Stop the turn to change this." : null;
-  const set = async (change: { mode?: "code" | "plan"; model?: string; reasoningEffort?: string; defaultEffort?: true }) => {
+  const set = async (change: { mode?: "code" | "plan"; model?: string; reasoningEffort?: string; defaultEffort?: true; settings?: PhoneSettingValues }) => {
     if (blocked) { toast(blocked); return; }
     try { onSettings((await client.request("set_chat", { chatId: chat.id, ...change })).chat); }
     catch (problem) { reportFailure("Couldn't change the thread", problem); }
@@ -389,7 +389,7 @@ function useThreadSettings({ client, chat, running, label: thread, onSettings }:
   const logos = chat.model ? modelLogo({ model: chat.model, harness: chat.harness, label: label.model }) : null;
   const opens = usable ? "model" : mode ? "mode" : null;
   const model: ComposerModel = opens
-    ? { label, logos, hint: usable ? (mode ? "Choose the model, its effort and the mode" : "Choose the model and its effort") : "Choose the mode", onPress: () => (blocked ? toast(blocked) : setSheet(opens)) }
+    ? { label, logos, hint: usable ? (mode ? "Choose the model, its settings and the mode" : "Choose the model and its settings") : "Choose the mode", onPress: () => (blocked ? toast(blocked) : setSheet(opens)) }
     : { label, logos, readOnlyReason: ["Change it on the computer", permission ? `Permissions: ${permissionLabel(permission)}` : null].filter(Boolean).join(". ") };
   const sheets = (
     <>

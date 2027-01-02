@@ -9,10 +9,13 @@ import { utf8Length } from "./base64url";
  * archived list; 4 added git_status, read_diff, read_diff_file, the access event and forbidden; 5 added list_files and
  * read_file; 6 added list_branches, git_action, commit_message, the pull request frames, git_status's pullRequest and
  * new_chat's workspace; 7 added the terminal and server frames, terminal_output and terminal_updated; 8 added triage,
- * issue_draft and the chat's issueDraft. A phone gates each newer frame on hello.protocol, since an older computer
- * answers an unknown request with invalid_frame.
+ * issue_draft and the chat's issueDraft; 9 added list_orbits, orbit_action and orbits_changed; 10 added a model's
+ * settings (speed, thinking, context and the like) to list_models, and settings to new_chat, set_chat and the chat;
+ * 11 added create_orbit, read_orbit, update_orbit, orbit_action's remember, forget, unwatch, remove_webhook,
+ * make_primary and archive, and a chat's orbitId.
+ * A phone gates each newer frame on hello.protocol, since an older computer answers an unknown request with invalid_frame.
  */
-export const phoneProtocolVersion = 8;
+export const phoneProtocolVersion = 11;
 export const phoneLimits = {
 	/** Largest frame either side accepts, before or after decryption. */
 	frameBytes: 1024 * 1024,
@@ -36,6 +39,13 @@ export const phoneLimits = {
 	terminalReplayBytes: 64 * 1024,
 	/** Most output one terminal_output frame carries, measured as JSON; anything older in the same batch is skipped. */
 	terminalFrameBytes: 256 * 1024,
+	/** Longest answer a phone may give an Orbit's request. */
+	orbitAnswerChars: 8000,
+	/** An Orbit's name, job, instructions and one memory, as the computer limits them. */
+	orbitNameChars: 80,
+	orbitJobChars: 8000,
+	orbitInstructionsChars: 16_000,
+	orbitMemoryChars: 2000,
 	/** Longest terminal_input; a longer paste goes in pieces. */
 	terminalInputChars: 16 * 1024,
 	/** Longest diagnostics a triage request carries. */
@@ -50,6 +60,7 @@ export type PhoneChat = {
 	/** A worktree chat's own project, where Git, files and terminals act; projectId is the project it's listed under. */ workProjectId?: string;
 	/** The model's id on the computer. */ model?: string; /** The worktree branch it works on. */ branch?: string; /** Settled on the computer: done with, kept at the foot of the list. */ settled?: true;
 	/** From protocol 3. */ pinned?: true; /** Hidden until then, unless it needs the person sooner. */ snoozedUntil?: string; /** Only in the archived list, or in the update that archived it. */ archived?: true;
+	/** From protocol 11: the Orbit whose chat this is. A phone shows it with its Orbit, not among Code's threads. */ orbitId?: string;
 };
 /**
  * "Until I wake it": a snooze with no end, which the computer stores (and sends as `snoozedUntil`) as the last day of year
@@ -74,6 +85,8 @@ export type PhoneChatDetail = PhoneChat & {
 	queue?: { id: string; text: string; truncated?: true }[]; harness?: string; accountId?: string; permissionMode?: PhonePermissionMode; pullRequests?: PhoneLinkedPullRequest[];
 	/** From protocol 8: the issue a triage chat's agent drafted. Only the person files it, with issue_draft. */
 	issueDraft?: PhoneIssueDraft;
+	/** From protocol 10: the model's settings that differ from its defaults (its effort is reasoningEffort). */
+	settings?: PhoneSettingValues;
 };
 /** An issue a triage chat drafted for `repository`: waiting, filed (with its number and link) or discarded. */
 export type PhoneIssueDraft = { repository: string; title: string; body: string; status: "draft" | "filed" | "discarded"; number?: number; url?: string; /** The body was cut for the phone; the computer files all of it. */ truncated?: true; /** When the agent drafted it; issue_draft sends it back so only the draft the person read is filed. */ draftedAt?: string };
@@ -87,14 +100,25 @@ export type PhoneModel = {
 	id: string; name: string; efforts?: { id: string; label: string }[]; defaultEffort?: string;
 	/** From protocol 2: an older model, listed behind "N older"; when it came out; its lab, for the logo; whether it has a fast tier. */
 	legacy?: true; releaseDate?: string; organisationId?: string; fast?: true;
+	/** From protocol 10: the model's other settings, as the window's settings menu lists them after its effort. */
+	settings?: PhoneModelSetting[];
 };
+/**
+ * One of a model's settings besides its effort: a choice among options (Speed, Context window) or on and off (Fast
+ * mode, Thinking). Without a value set, the model runs at `default` (a select's first option when it names none).
+ */
+export type PhoneModelSetting =
+	| { id: string; label: string; type: "select"; options: { id: string; label: string; description?: string }[]; default?: string }
+	| { id: string; label: string; type: "boolean"; default?: boolean };
+/** A model's settings by id, each only when it isn't the model's default. */
+export type PhoneSettingValues = Record<string, string | boolean>;
 /**
  * One agent a new chat can run on, from protocol 2: Phaseo (source "phaseo", with the computer's Phaseo account) or a
  * coding agent on the computer (source "local"). `error` says why its models couldn't be read; it then has none.
  */
 export type PhoneAgent = { harness: string; name: string; accountId?: string; agentId?: string; source: "phaseo" | "local"; models: PhoneModel[]; error?: string };
 /** The agent and model a new chat starts with, and the effort when it sets one. */
-export type PhoneModelChoice = { harness?: string; accountId?: string; agentId?: string; model: string; reasoningEffort?: string };
+export type PhoneModelChoice = { harness?: string; accountId?: string; agentId?: string; model: string; reasoningEffort?: string; /** From protocol 10: its settings that aren't the model's default. */ settings?: PhoneSettingValues };
 export type PhonePermissionMode = "supervised" | "accept-edits" | "full-access";
 /** What a turn changed in the project, from its snapshots; lines are -1 when only binary files changed. */
 export type PhoneTurnChanges = { files: number; additions: number; deletions: number };
@@ -181,6 +205,45 @@ export type PhoneScript = { id: string; name: string; command: string };
 /** A local web server a chat's terminal or background command started, as the window's Running servers lists it. */
 export type PhoneServer = { port: number; url: string; process?: string; startedBy: string };
 export type AttentionKind = "approval" | "question" | "done" | "failed";
+/**
+ * From protocol 9: an Orbit, a long-running agent on the computer, as a phone lists it. Its chat (chatId) is a top-level
+ * chat like any other, so the phone opens it as a thread. `color` is the picture's tint as a hex colour.
+ */
+export type PhoneOrbitPicture = { kind: "icon"; icon: string; color: string } | { kind: "emoji"; emoji: string; color: string };
+/** Something an Orbit asked the person, open until answered, dismissed or snoozed. */
+export type PhoneOrbitRequest = { id: string; kind: "decision" | "review" | "permission" | "fyi"; title: string; detail?: string; options?: string[]; recommended?: string; url?: string; createdAt: string };
+/** needs-you: it has open requests; working: its chat is running; waiting: idle until something wakes it. */
+export type PhoneOrbitStatus = "needs-you" | "working" | "waiting" | "paused";
+export type PhoneOrbit = {
+	id: string; name: string; picture: PhoneOrbitPicture; primary?: true; status: PhoneOrbitStatus; job: string; chatId: string;
+	/** Plan items done of all (dropped ones left out), and the one in progress. */
+	plan: { done: number; total: number; current?: string };
+	/** Open requests, oldest first; snoozed ones are left out until they're due. */
+	requests: PhoneOrbitRequest[];
+	updatedAt: string;
+};
+/**
+ * From protocol 11: an Orbit in full, as its screen shows it. `model` is its lead's; `watches` are what wakes it from
+ * its MCP servers, in words; `webhook` is its address on Phaseo Connect, when it has one.
+ */
+export type PhoneOrbitDetail = PhoneOrbit & {
+	instructions: string; notify: boolean; model: { harness: string; model: string; reasoningEffort?: string };
+	projectId?: string; project?: string;
+	memory: { id: string; text: string; createdAt: string }[];
+	watches: { id: string; label: string; note?: string; problem?: string }[];
+	webhook?: { url: string; lastAt?: string };
+};
+/** Picture colours an Orbit can have: their names, and the colour each is drawn in (PhoneOrbitPicture.color). */
+export const orbitPictureColors = { blue: "#2f7cf6", violet: "#7c5cf2", pink: "#e2499a", red: "#e5484d", orange: "#f2762e", amber: "#c99700", green: "#2fa86b", teal: "#1a9e9e", slate: "#64748b" } as const;
+export type OrbitPictureColor = keyof typeof orbitPictureColors;
+/** A picture a phone gives an Orbit: an emoji or a Lucide icon's name, on one of orbitPictureColors. */
+export type PhoneOrbitPictureInput = { kind: "icon"; icon: string; color: OrbitPictureColor } | { kind: "emoji"; emoji: string; color: OrbitPictureColor };
+/**
+ * What orbit_action does: answer, dismiss or snooze one request (requestId), or pause or resume the Orbit. From
+ * protocol 11: remember (text) or forget (memoryId) a memory, unwatch (watchId), remove_webhook, make_primary, archive.
+ */
+export const orbitActions = ["answer", "dismiss", "snooze", "pause", "resume", "remember", "forget", "unwatch", "remove_webhook", "make_primary", "archive"] as const;
+export type PhoneOrbitAction = typeof orbitActions[number];
 /** What update_chat does, as the window's sidebar menu does it; each has its reverse, so a phone can undo. */
 export const chatActions = ["settle", "unsettle", "wake", "mark-unread", "archive", "unarchive", "pin", "unpin", "rename", "snooze"] as const;
 export type PhoneChatAction = typeof chatActions[number];
@@ -197,14 +260,15 @@ export type PhoneRequest =
 	| { id: string; type: "stop"; chatId: string }
 	| { id: string; type: "new_chat"; text: string; projectId?: string; mode: PhoneChatMode; /** One of list_models' ids; the computer's choice without it. */ model?: string; reasoningEffort?: string;
 		/** From protocol 2: the agent (one of list_models' agents) the model belongs to; without it, the model is the default agent's. */ harness?: string; accountId?: string; agentId?: string;
-		/** From protocol 6, with the changes capability: a new worktree from `base` (one of list_branches'), as the window's New worktree does. */ workspace?: { kind: "worktree"; base: string } }
+		/** From protocol 6, with the changes capability: a new worktree from `base` (one of list_branches'), as the window's New worktree does. */ workspace?: { kind: "worktree"; base: string };
+		/** From protocol 10, with model: the model's settings that aren't its default. */ settings?: PhoneSettingValues }
 	| { id: string; type: "list_models"; projectId?: string; /** From protocol 2: some agents run only in Code (Grok). */ mode?: PhoneChatMode }
 	| { id: string; type: "list_projects" }
 	| { id: string; type: "subscribe"; chatIds: string[] }
 	/** From protocol 3. `title` goes with rename, `until` (an ISO time) with snooze. */
 	| { id: string; type: "update_chat"; chatId: string; action: PhoneChatAction; title?: string; until?: string }
 	/** From protocol 3: a stopped chat's mode (Code or Plan; a Chat stays one), model (one of its own agent's) or effort; `defaultEffort` goes back to the model's own. */
-	| { id: string; type: "set_chat"; chatId: string; mode?: PhoneChatMode; model?: string; reasoningEffort?: string; defaultEffort?: true }
+	| { id: string; type: "set_chat"; chatId: string; mode?: PhoneChatMode; model?: string; reasoningEffort?: string; defaultEffort?: true; /** From protocol 10: all of the model's settings that aren't its default; {} puts them back. */ settings?: PhoneSettingValues }
 	/** From protocol 3: a queued message removed, edited (`text`), moved, or sent into the running turn now. */
 	| { id: string; type: "queue"; chatId: string; messageId: string; action: PhoneQueueAction; text?: string }
 	/** From protocol 4, with the code capability: a project's branch and changed files, without their text. */
@@ -263,6 +327,16 @@ export type PhoneRequest =
 	 */
 	| { id: string; type: "triage"; text: string; build: PhoneBuild; diagnostics?: string; model?: string; reasoningEffort?: string; harness?: string; accountId?: string; agentId?: string }
 	/** From protocol 8, with the changes capability: files the chat's issue draft on GitHub, or discards it. */
+	/** From protocol 9: the computer's Orbits (not archived), primary first. */
+	| { id: string; type: "list_orbits" }
+	/** From protocol 9: answer (with answer), dismiss or snooze (until, an ISO time) a request, or pause or resume an Orbit. */
+	| { id: string; type: "orbit_action"; orbitId: string; action: PhoneOrbitAction; requestId?: string; answer?: string; until?: string; /** remember */ text?: string; /** forget */ memoryId?: string; /** unwatch */ watchId?: string }
+	/** From protocol 11: a new Orbit, its model chosen as new_chat's is (from list_models with mode code); job is optional. */
+	| { id: string; type: "create_orbit"; name: string; picture?: PhoneOrbitPictureInput; projectId?: string; primary?: true; job?: string; model?: string; reasoningEffort?: string; harness?: string; accountId?: string; settings?: PhoneSettingValues }
+	/** From protocol 11: one Orbit in full. */
+	| { id: string; type: "read_orbit"; orbitId: string }
+	/** From protocol 11: an Orbit's name, picture, job, standing instructions or alerts (notify) changed. */
+	| { id: string; type: "update_orbit"; orbitId: string; name?: string; picture?: PhoneOrbitPictureInput; job?: string; instructions?: string; notify?: boolean }
 	| { id: string; type: "issue_draft"; chatId: string; action: "file" | "discard"; /** The draft the person read; the computer refuses if the agent has replaced it since. */ draftedAt?: string };
 export type PhoneFrame = PhoneRequest | { id?: string; type: "ping" } | { id?: string; type: "pong" };
 
@@ -329,6 +403,12 @@ export type PhoneResults = {
 	triage: { chat: PhoneChat; commit: string; exact: boolean };
 	/** The chat after the draft was filed or discarded. */
 	issue_draft: { chat: PhoneChatDetail };
+	list_orbits: { orbits: PhoneOrbit[] };
+	/** The Orbit after the action. */
+	orbit_action: { orbit: PhoneOrbit };
+	create_orbit: { orbit: PhoneOrbit };
+	read_orbit: { orbit: PhoneOrbitDetail };
+	update_orbit: { orbit: PhoneOrbitDetail };
 };
 /** forbidden (from protocol 4): the phone lacks the capability; the person allows it on the computer. */
 export type PhoneErrorCode = "invalid_frame" | "too_large" | "rate_limited" | "unauthorized" | "not_found" | "rejected" | "forbidden" | "internal";
@@ -350,6 +430,8 @@ export type DesktopEvent =
 	| { type: "terminal_output"; terminalId: string; data: string; skipped?: true }
 	/** An attached terminal exited or was renamed. */
 	| { type: "terminal_updated"; terminal: PhoneTerminal }
+	/** From protocol 9: the Orbits changed. Sent only to a phone that has asked list_orbits. */
+	| { type: "orbits_changed"; orbits: PhoneOrbit[] }
 	| { id?: string; type: "ping" } | { id?: string; type: "pong" };
 export type DesktopFrame = PhoneResponse | DesktopEvent;
 
@@ -357,7 +439,7 @@ export class PhoneProtocolError extends Error {
 	constructor(readonly code: PhoneErrorCode, message: string, readonly id?: string, readonly type?: string) { super(message); this.name = "PhoneProtocolError"; }
 }
 
-const requestTypes = new Set(["hello", "list_chats", "read_chat", "send", "answer_approval", "answer_question", "stop", "new_chat", "list_models", "subscribe", "list_projects", "update_chat", "set_chat", "queue", "git_status", "read_diff", "read_diff_file", "list_files", "read_file", "list_branches", "git_action", "commit_message", "create_pull_request", "list_pull_requests", "read_pull_request", "pull_request_files", "pr_action", "list_terminals", "open_terminal", "attach_terminal", "detach_terminal", "terminal_input", "close_terminal", "list_servers", "stop_server", "triage", "issue_draft"]);
+const requestTypes = new Set(["hello", "list_chats", "read_chat", "send", "answer_approval", "answer_question", "stop", "new_chat", "list_models", "subscribe", "list_projects", "update_chat", "set_chat", "queue", "git_status", "read_diff", "read_diff_file", "list_files", "read_file", "list_branches", "git_action", "commit_message", "create_pull_request", "list_pull_requests", "read_pull_request", "pull_request_files", "pr_action", "list_terminals", "open_terminal", "attach_terminal", "detach_terminal", "terminal_input", "close_terminal", "list_servers", "stop_server", "triage", "issue_draft", "list_orbits", "orbit_action", "create_orbit", "read_orbit", "update_orbit"]);
 /** A branch name as git takes one on the command line: no leading dash, spaces, control characters or ref syntax. */
 const refName = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 250 && !value.startsWith("-") && !/[\u0000-\u0020\u007f~^:?*[\\]|\.\.|@\{/.test(value);
 const pullNumber = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= 2147483647;
@@ -366,7 +448,13 @@ const commitId = (value: unknown): value is string => typeof value === "string" 
 const projectPath = (value: unknown, top = false): value is string => typeof value === "string" && value.length <= 4096 && !/[\u0000-\u001f\\]/.test(value)
 	&& (value === "" ? top : !/^[a-zA-Z]:/.test(value) && value.split("/").every(segment => segment !== "" && segment !== "." && segment !== ".."));
 const plain = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const orbitPicture = (value: unknown) => plain(value) && typeof value.color === "string" && Object.hasOwn(orbitPictureColors, value.color)
+	&& (value.kind === "emoji" ? typeof value.emoji === "string" && value.emoji.length >= 1 && value.emoji.length <= 16 && Object.keys(value).length === 3
+		: value.kind === "icon" && typeof value.icon === "string" && /^[a-z0-9-]{1,60}$/.test(value.icon) && Object.keys(value).length === 3);
 const validId = (value: unknown, max = 200): value is string => typeof value === "string" && value.length > 0 && value.length <= max && !/[\u0000-\u001f]/.test(value);
+/** A model's settings as a phone sends them: up to 16, each a short id set to a short string or true/false. */
+const settingValues = (value: unknown): value is PhoneSettingValues => plain(value) && Object.keys(value).length <= 16
+	&& Object.entries(value).every(([key, setting]) => validId(key, 100) && (typeof setting === "boolean" || validId(setting, 100)));
 
 /** The JSON a frame carries, refused when larger than phoneLimits.frameBytes or not an object with a type. */
 export function readFrameObject(text: string): Record<string, unknown> {
@@ -455,11 +543,14 @@ export function parsePhoneFrame(text: string): PhoneFrame {
 			const workspace = frame.workspace;
 			if (workspace !== undefined && (!plain(workspace) || workspace.kind !== "worktree" || !refName(workspace.base) || Object.keys(workspace).length !== 2)) fail("workspace must be a worktree with a base branch.");
 			if (workspace !== undefined && frame.projectId === undefined) fail("A worktree needs its projectId.");
+			if (frame.settings !== undefined && !settingValues(frame.settings)) fail("settings must map up to 16 setting ids to their values.");
+			if (frame.settings !== undefined && frame.model === undefined) fail("settings need their model.");
 			return {
 				id: request, type, text: text_("text"), mode: frame.mode as PhoneChatMode, ...projectId(),
 				...frame.model !== undefined ? { model: frame.model as string } : {}, ...frame.reasoningEffort !== undefined ? { reasoningEffort: frame.reasoningEffort as string } : {},
 				...agent ? { harness: agent } : {}, ...accountId ? { accountId } : {}, ...agentId ? { agentId } : {},
 				...workspace !== undefined ? { workspace: { kind: "worktree" as const, base: (workspace as { base: string }).base } } : {},
+				...frame.settings !== undefined ? { settings: { ...frame.settings as PhoneSettingValues } } : {},
 			};
 		}
 		case "list_models": {
@@ -484,8 +575,10 @@ export function parsePhoneFrame(text: string): PhoneFrame {
 			if (frame.defaultEffort !== undefined && frame.defaultEffort !== true) fail("defaultEffort must be true.");
 			const defaultEffort = frame.defaultEffort === true;
 			if (defaultEffort && reasoningEffort) fail("Send reasoningEffort or defaultEffort, not both.");
-			if (frame.mode === undefined && !model && !reasoningEffort && !defaultEffort) fail("set_chat needs a mode, model or reasoningEffort.");
-			return { id: request, type, chatId: chatId(), ...frame.mode !== undefined ? { mode: frame.mode as PhoneChatMode } : {}, ...model ? { model } : {}, ...reasoningEffort ? { reasoningEffort } : {}, ...defaultEffort ? { defaultEffort: true as const } : {} };
+			if (frame.settings !== undefined && !settingValues(frame.settings)) fail("settings must map up to 16 setting ids to their values.");
+			const settings = frame.settings as PhoneSettingValues | undefined;
+			if (frame.mode === undefined && !model && !reasoningEffort && !defaultEffort && !settings) fail("set_chat needs a mode, model, reasoningEffort or settings.");
+			return { id: request, type, chatId: chatId(), ...frame.mode !== undefined ? { mode: frame.mode as PhoneChatMode } : {}, ...model ? { model } : {}, ...reasoningEffort ? { reasoningEffort } : {}, ...defaultEffort ? { defaultEffort: true as const } : {}, ...settings ? { settings: { ...settings } } : {} };
 		}
 		case "queue": {
 			const action = frame.action as PhoneQueueAction;
@@ -650,6 +743,60 @@ export function parsePhoneFrame(text: string): PhoneFrame {
 			if (frame.draftedAt !== undefined && (typeof frame.draftedAt !== "string" || !frame.draftedAt || frame.draftedAt.length > 64)) fail("draftedAt must be a short string.");
 			return { id: request, type, chatId: chatId(), action: frame.action as "file" | "discard", ...frame.draftedAt !== undefined ? { draftedAt: frame.draftedAt as string } : {} };
 		}
+		case "list_orbits": return { id: request, type };
+		case "orbit_action": {
+			if (!validId(frame.orbitId)) fail("orbitId is required.");
+			if (!orbitActions.includes(frame.action as PhoneOrbitAction)) fail(`action must be one of ${orbitActions.join(", ")}.`);
+			const action = frame.action as PhoneOrbitAction, requestId = optional("requestId");
+			if (["answer", "dismiss", "snooze"].includes(action) && !requestId) fail(`${action} needs a requestId.`);
+			if (action === "answer" && (typeof frame.answer !== "string" || !frame.answer.trim() || frame.answer.length > phoneLimits.orbitAnswerChars)) fail(`answer must be 1 to ${phoneLimits.orbitAnswerChars} characters.`);
+			if (action === "snooze" && (typeof frame.until !== "string" || frame.until.length > 40 || Number.isNaN(Date.parse(frame.until)))) fail("until must be an ISO time.");
+			if (action === "remember" && (typeof frame.text !== "string" || !frame.text.trim() || frame.text.length > phoneLimits.orbitMemoryChars)) fail(`text must be 1 to ${phoneLimits.orbitMemoryChars} characters.`);
+			const memoryId = optional("memoryId", 100), watchId = optional("watchId", 100);
+			if (action === "forget" && !memoryId) fail("forget needs a memoryId.");
+			if (action === "unwatch" && !watchId) fail("unwatch needs a watchId.");
+			return {
+				id: request, type, orbitId: frame.orbitId as string, action, ...requestId ? { requestId } : {}, ...action === "answer" ? { answer: frame.answer as string } : {}, ...action === "snooze" ? { until: frame.until as string } : {},
+				...action === "remember" ? { text: (frame.text as string).trim() } : {}, ...action === "forget" ? { memoryId } : {}, ...action === "unwatch" ? { watchId } : {},
+			};
+		}
+		case "read_orbit": {
+			if (!validId(frame.orbitId)) fail("orbitId is required.");
+			return { id: request, type, orbitId: frame.orbitId as string };
+		}
+		case "create_orbit": case "update_orbit": {
+			const words = (key: string, max: number, empty = false) => {
+				const value = frame[key];
+				if (value === undefined) return {};
+				if (typeof value !== "string" || value.length > max || (!empty && !value.trim())) fail(`${key} must be ${empty ? "up to" : "1 to"} ${max} characters.`);
+				return { [key]: (value as string).trim() };
+			};
+			const picture = frame.picture;
+			if (picture !== undefined && !orbitPicture(picture)) fail("picture must be an emoji or an icon name on one of the Orbit colours.");
+			const shown = picture !== undefined ? { picture: picture as PhoneOrbitPictureInput } : {};
+			if (type === "update_orbit") {
+				if (!validId(frame.orbitId)) fail("orbitId is required.");
+				if (frame.notify !== undefined && typeof frame.notify !== "boolean") fail("notify must be true or false.");
+				const change = { ...words("name", phoneLimits.orbitNameChars), ...shown, ...words("job", phoneLimits.orbitJobChars, true), ...words("instructions", phoneLimits.orbitInstructionsChars, true), ...frame.notify !== undefined ? { notify: frame.notify as boolean } : {} };
+				if (!Object.keys(change).length) fail("update_orbit needs something to change.");
+				return { id: request, type, orbitId: frame.orbitId as string, ...change };
+			}
+			if (typeof frame.name !== "string" || !frame.name.trim()) fail("name is required.");
+			if (frame.primary !== undefined && frame.primary !== true) fail("primary must be true or left out.");
+			if (frame.model !== undefined && !validId(frame.model)) fail("Invalid model.");
+			if (frame.reasoningEffort !== undefined && !validId(frame.reasoningEffort, 100)) fail("Invalid reasoningEffort.");
+			const agent = optional("harness", 40), accountId = optional("accountId");
+			if (accountId && !agent) fail("accountId needs a harness.");
+			if (agent && frame.model === undefined) fail("A harness needs its model.");
+			if (frame.settings !== undefined && !settingValues(frame.settings)) fail("settings must map up to 16 setting ids to their values.");
+			if (frame.settings !== undefined && frame.model === undefined) fail("settings need their model.");
+			const job = words("job", phoneLimits.orbitJobChars, true) as { job?: string };
+			return {
+				id: request, type, name: (words("name", phoneLimits.orbitNameChars) as { name: string }).name, ...shown, ...projectId(), ...frame.primary ? { primary: true as const } : {}, ...job.job ? { job: job.job } : {},
+				...frame.model !== undefined ? { model: frame.model as string } : {}, ...frame.reasoningEffort !== undefined ? { reasoningEffort: frame.reasoningEffort as string } : {},
+				...agent ? { harness: agent } : {}, ...accountId ? { accountId } : {}, ...frame.settings !== undefined ? { settings: { ...frame.settings as PhoneSettingValues } } : {},
+			};
+		}
 		case "subscribe": {
 			const ids = frame.chatIds;
 			if (!Array.isArray(ids) || ids.length > phoneLimits.subscriptions || ids.some(value => !validId(value))) fail(`chatIds must list up to ${phoneLimits.subscriptions} chat ids.`);
@@ -675,6 +822,7 @@ export function parseDesktopFrame(text: string): DesktopFrame {
 		case "access": if (Array.isArray(frame.capabilities)) return { type: "access", capabilities: frame.capabilities.filter((value): value is PhoneCapability => phoneCapabilities.includes(value as PhoneCapability)) }; break;
 		case "terminal_output": if (validId(frame.terminalId) && typeof frame.data === "string") return frame as unknown as DesktopEvent; break;
 		case "terminal_updated": if (plain(frame.terminal) && validId(frame.terminal.id)) return frame as unknown as DesktopEvent; break;
+		case "orbits_changed": if (Array.isArray(frame.orbits)) return frame as unknown as DesktopEvent; break;
 		case "ping": case "pong": return { type: frame.type, ...validId(frame.id, 64) ? { id: frame.id as string } : {} };
 	}
 	throw new PhoneProtocolError("invalid_frame", "Unknown or invalid desktop frame.");

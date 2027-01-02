@@ -1,4 +1,4 @@
-import { choiceIn, choiceLabel, initialChoice, newThreadModel, sheetTabs, tabOf, threadModel, threadModelLabel, threadSheetRows, type ModelList, type ThreadSheetRow } from "./newThread";
+import { choiceIn, choiceLabel, initialChoice, newThreadModel, settingsFor, settingValue, sheetTabs, tabOf, threadModel, threadModelLabel, threadSheetRows, withSetting, type ModelList, type ThreadSheetRow } from "./newThread";
 
 const codex = [
   { id: "gpt-6.1", name: "GPT-6.1", efforts: [{ id: "low", label: "Low" }, { id: "medium", label: "Medium" }, { id: "xhigh", label: "Extra high" }], defaultEffort: "medium" },
@@ -43,6 +43,26 @@ describe("a new thread's model on a computer that lists agents", () => {
     // A model its agent didn't list, or an effort the model doesn't offer, isn't sent.
     expect(newThreadModel(list, { harness: "claude", model: "claude-opus-5-5", effort: null })).toEqual({});
     expect(newThreadModel(list, { harness: "codex", model: "gpt-6.1-mini", effort: "high" })).toEqual({ harness: "codex", model: "gpt-6.1-mini" });
+  });
+
+  it("sends the model's other settings once picked, each only when it isn't the default", () => {
+    const speed = { id: "serviceTier", label: "Speed", type: "select" as const, default: "default", options: [{ id: "default", label: "Standard" }, { id: "fast", label: "Fast" }] };
+    const thinking = { id: "thinking", label: "Thinking", type: "boolean" as const };
+    const model = { ...codex[0]!, settings: [speed, thinking] };
+    const withSettings: ModelList = { ...list, selected: { ...list.selected, settings: { serviceTier: "fast" } }, agents: list.agents!.map((agent) => (agent.harness === "codex" ? { ...agent, models: [model, ...codex.slice(1)] } : agent)) };
+    // The computer's own choice carries its settings, and the sheet shows them.
+    const start = initialChoice(withSettings);
+    expect(start.settings).toEqual({ serviceTier: "fast" });
+    expect([settingValue(speed, start.settings), settingValue(thinking, start.settings)]).toEqual(["fast", false]);
+    expect(newThreadModel(withSettings, start)).toEqual({ harness: "codex", model: "gpt-6.1", reasoningEffort: "low", settings: { serviceTier: "fast" } });
+    // Back to the default is unset, which the computer then stores as the model's default.
+    const standard = withSetting(start, model, "serviceTier", "default");
+    expect(standard.settings).toEqual({});
+    expect(newThreadModel(withSettings, withSetting(standard, model, "thinking", true))).toMatchObject({ settings: { thinking: true } });
+    // Untouched (another model just picked) sends nothing, and settings the model doesn't have never go.
+    expect(newThreadModel(withSettings, { harness: "codex", model: "gpt-6.1", effort: null })).not.toHaveProperty("settings");
+    expect(newThreadModel(withSettings, { harness: "codex", model: "gpt-6.1-mini", effort: null, settings: { serviceTier: "fast" } })).not.toHaveProperty("settings");
+    expect(settingsFor(model, { serviceTier: "warp", thinking: true, other: "x" })).toEqual({ thinking: true });
   });
 
   it("keeps a pick across modes while it's still offered", () => {

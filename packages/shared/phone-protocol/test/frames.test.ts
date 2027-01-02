@@ -3,6 +3,36 @@ import { effortLabel, isSnoozedForever, snoozeForever, parseDesktopFrame, parseP
 
 const refused = (text: string) => { try { parsePhoneFrame(text); } catch (error) { return error as PhoneProtocolError; } throw new Error("accepted"); };
 
+describe("Orbits from a phone (protocol 11)", () => {
+	const parse = (frame: object) => parsePhoneFrame(JSON.stringify(frame));
+	it("checks a new Orbit, a change to one, and the new actions", () => {
+		expect(parse({ id: "1", type: "create_orbit", name: " Scout ", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, job: "", model: "m" })).toEqual({ id: "1", type: "create_orbit", name: "Scout", picture: { kind: "emoji", emoji: "🔭", color: "teal" }, model: "m" });
+		expect(() => parse({ id: "1", type: "create_orbit", name: "" })).toThrow("name is required");
+		expect(() => parse({ id: "1", type: "create_orbit", name: "A", picture: { kind: "emoji", emoji: "x", color: "#fff" } })).toThrow("picture");
+		expect(() => parse({ id: "1", type: "create_orbit", name: "A", harness: "codex" })).toThrow("A harness needs its model");
+		expect(parse({ id: "2", type: "update_orbit", orbitId: "o1", instructions: "", notify: false })).toEqual({ id: "2", type: "update_orbit", orbitId: "o1", instructions: "", notify: false });
+		expect(() => parse({ id: "2", type: "update_orbit", orbitId: "o1" })).toThrow("needs something to change");
+		expect(() => parse({ id: "2", type: "update_orbit", orbitId: "o1", name: " " })).toThrow("name must be 1 to");
+		expect(parse({ id: "3", type: "orbit_action", orbitId: "o1", action: "remember", text: " Sam pays " })).toEqual({ id: "3", type: "orbit_action", orbitId: "o1", action: "remember", text: "Sam pays" });
+		expect(() => parse({ id: "3", type: "orbit_action", orbitId: "o1", action: "forget" })).toThrow("forget needs a memoryId");
+		expect(parse({ id: "4", type: "read_orbit", orbitId: "o1" })).toEqual({ id: "4", type: "read_orbit", orbitId: "o1" });
+	});
+});
+
+describe("Orbit frames (protocol 9)", () => {
+	it("lists Orbits and checks each action's fields", () => {
+		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "list_orbits", extra: 1 }))).toEqual({ id: "1", type: "list_orbits" });
+		expect(parsePhoneFrame(JSON.stringify({ id: "2", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: "Pay now", until: "ignored" }))).toEqual({ id: "2", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: "Pay now" });
+		expect(parsePhoneFrame(JSON.stringify({ id: "3", type: "orbit_action", orbitId: "o", action: "snooze", requestId: "r", until: "2026-12-09T09:00:00.000Z" }))).toMatchObject({ until: "2026-12-09T09:00:00.000Z" });
+		expect(parsePhoneFrame(JSON.stringify({ id: "4", type: "orbit_action", orbitId: "o", action: "pause", requestId: "r" }))).toEqual({ id: "4", type: "orbit_action", orbitId: "o", action: "pause", requestId: "r" });
+		expect(refused(JSON.stringify({ id: "5", type: "orbit_action", orbitId: "o", action: "answer" })).message).toMatch("needs a requestId");
+		expect(refused(JSON.stringify({ id: "6", type: "orbit_action", orbitId: "o", action: "answer", requestId: "r", answer: " " })).message).toMatch("answer must be");
+		expect(refused(JSON.stringify({ id: "7", type: "orbit_action", orbitId: "o", action: "snooze", requestId: "r", until: "soon" })).message).toMatch("ISO time");
+		expect(refused(JSON.stringify({ id: "8", type: "orbit_action", orbitId: "o", action: "delete" })).message).toMatch("action must be");
+		expect(parseDesktopFrame(JSON.stringify({ type: "orbits_changed", orbits: [] }))).toEqual({ type: "orbits_changed", orbits: [] });
+	});
+});
+
 describe("phone frames", () => {
 	it("accepts each request with its fields and drops unknown ones", () => {
 		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "send", chatId: "c", text: "hi", steer: true, extra: 1 }))).toEqual({ id: "1", type: "send", chatId: "c", text: "hi", steer: true });
@@ -65,6 +95,19 @@ describe("phone frames", () => {
 		expect(refused(JSON.stringify({ id: "4", type: "new_chat", text: "x", mode: "code", model: "m", harness: "h".repeat(41) })).message).toContain("harness");
 		expect(parsePhoneFrame(JSON.stringify({ id: "5", type: "list_models", mode: "code" }))).toEqual({ id: "5", type: "list_models", mode: "code" });
 		expect(refused(JSON.stringify({ id: "6", type: "list_models", mode: "admin" })).message).toContain("mode");
+	});
+	it("lets a new chat and a chat's settings carry the model's other settings", () => {
+		expect(parsePhoneFrame(JSON.stringify({ id: "1", type: "new_chat", text: "Fix it", mode: "code", model: "gpt-6.1", harness: "codex", settings: { serviceTier: "fast" } })))
+			.toEqual({ id: "1", type: "new_chat", text: "Fix it", mode: "code", model: "gpt-6.1", harness: "codex", settings: { serviceTier: "fast" } });
+		expect(refused(JSON.stringify({ id: "2", type: "new_chat", text: "x", mode: "code", settings: { fastMode: true } })).message).toContain("model");
+		expect(refused(JSON.stringify({ id: "3", type: "new_chat", text: "x", mode: "code", model: "m", settings: { fastMode: 1 } })).message).toContain("settings");
+		expect(refused(JSON.stringify({ id: "4", type: "new_chat", text: "x", mode: "code", model: "m", settings: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`s${i}`, true])) })).message).toContain("settings");
+		expect(parsePhoneFrame(JSON.stringify({ id: "5", type: "set_chat", chatId: "c", settings: { fastMode: true, contextWindow: "1m" } })))
+			.toEqual({ id: "5", type: "set_chat", chatId: "c", settings: { fastMode: true, contextWindow: "1m" } });
+		// {} puts every setting back to the model's default.
+		expect(parsePhoneFrame(JSON.stringify({ id: "6", type: "set_chat", chatId: "c", settings: {} }))).toEqual({ id: "6", type: "set_chat", chatId: "c", settings: {} });
+		expect(refused(JSON.stringify({ id: "7", type: "set_chat", chatId: "c", settings: ["fast"] })).message).toContain("settings");
+		expect(refused(JSON.stringify({ id: "8", type: "set_chat", chatId: "c" })).message).toContain("settings");
 	});
 	it("refuses a model, effort or project that isn't an id", () => {
 		expect(refused(JSON.stringify({ id: "1", type: "new_chat", text: "x", mode: "code", model: "" })).message).toContain("model");

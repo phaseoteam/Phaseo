@@ -1,7 +1,7 @@
 import {
   checkDirectAuth, directChallenge, encodePairingLink, EnvelopeChannel, generateKeyPair, isEnvelope, okResponse, openPairRequest, errorResponse, parsePhoneFrame,
-  randomToken, readRelayOutbound, relayDesktopAddress, relayPairing, sealPairResponse, sharedKey,
-  type DesktopFrame, type PhoneCapability, type PhoneChatDetail, type PhoneEntry, type PhoneFrame, type PhoneProject, type PhoneRequest, type PhoneResults, type PhoneResponse,
+  orbitPictureColors, randomToken, readRelayOutbound, relayDesktopAddress, relayPairing, sealPairResponse, sharedKey,
+  type DesktopFrame, type PhoneCapability, type PhoneChatDetail, type PhoneOrbit, type PhoneOrbitDetail, type PhoneEntry, type PhoneFrame, type PhoneProject, type PhoneRequest, type PhoneResults, type PhoneResponse,
 } from "./protocol";
 import type { FetchLike } from "./reach";
 import type { OpenSocket, SocketLike } from "./transport";
@@ -61,6 +61,20 @@ export class FakeDesktop {
   protocol = 6;
   /** What it lets this phone do beyond threads (sent from protocol 4). */
   capabilities: PhoneCapability[] = ["code"];
+  /** Its Orbits (from protocol 9): Postie asks something, Builder is working. orbit_action changes them as the computer would. */
+  orbits: PhoneOrbit[] = [
+    { id: "o1", name: "Postie", picture: { kind: "emoji", emoji: "📬", color: "#2f7cf6" }, primary: true, status: "needs-you", job: "Look after my inbox", chatId: "c1", plan: { done: 1, total: 2, current: "Reply to Dana" }, updatedAt: "2026-12-08T09:00:00.000Z",
+      requests: [{ id: "r1", kind: "decision", title: "Pay invoice 4471 now or next week?", options: ["Pay now", "Next week"], recommended: "Pay now", createdAt: "2026-12-08T09:00:00.000Z" }] },
+    { id: "o2", name: "Builder", picture: { kind: "icon", icon: "wrench", color: "#f2762e" }, status: "working", job: "Look after the Shop project", chatId: "c2", plan: { done: 0, total: 1, current: "Fix formatPrice" }, updatedAt: "2026-12-08T08:00:00.000Z", requests: [] },
+  ];
+  /** Each orbit_action the phone sent. */
+  readonly orbitActions: { orbitId: string; action: string; requestId?: string; answer?: string; until?: string; text?: string; memoryId?: string; watchId?: string }[] = [];
+  /** What read_orbit adds to each Orbit (from protocol 11); Postie has a memory, a watch and a webhook address. */
+  orbitSetup: Record<string, Omit<PhoneOrbitDetail, keyof PhoneOrbit>> = {
+    o1: { instructions: "Be brief.", notify: true, model: { harness: "codex", model: "gpt-6.1" }, memory: [{ id: "m1", text: "Dana pays on Fridays", createdAt: "2026-12-08T09:00:00.000Z" }], watches: [{ id: "w1", label: "Mail: on email.received (from *@acme.com)" }], webhook: { url: "https://connect.phaseo.app/v1/inbox/desk/abc" } },
+  };
+  /** Each create_orbit the phone sent. */
+  readonly createdOrbits: Omit<Extract<PhoneRequest, { type: "create_orbit" }>, "id" | "type">[] = [];
   /** The project's files by path, for list_files and read_file; folders are what their paths imply. */
   files: Record<string, PhoneResults["read_file"]> = { "src/usage.ts": { kind: "text", text: "export const usage = 1;\n", size: 24, truncated: false }, "README.md": { kind: "text", text: "# Phaseo\n", size: 9, truncated: false } };
   /** Its one checkout's git status, which git_action changes as git would. */
@@ -240,6 +254,28 @@ export class FakeDesktop {
         return this.respondGit(request);
       case "list_terminals": case "open_terminal": case "attach_terminal": case "detach_terminal": case "terminal_input": case "close_terminal": case "list_servers": case "stop_server":
         return this.respondTerminal(request);
+      case "create_orbit": case "read_orbit": case "update_orbit":
+        return this.respondOrbitSetup(request);
+      case "list_orbits": case "orbit_action": {
+        if (this.protocol < 9) return errorResponse(request.id, request.type, "invalid_frame", "Unknown frame type.") as PhoneResponse;
+        if (request.type === "list_orbits") return okResponse(request, { orbits: this.orbits });
+        const orbit = this.orbits.find((entry) => entry.id === request.orbitId);
+        if (!orbit) return errorResponse(request.id, request.type, "not_found", "This Orbit is no longer on this computer.") as PhoneResponse;
+        const { id: _id, type: _type, ...action } = request;
+        this.orbitActions.push(action);
+        const setup = this.setupOf(orbit.id);
+        if (request.action === "remember") setup.memory = [...setup.memory, { id: `m${setup.memory.length + 2}`, text: request.text!, createdAt: "2026-12-09T09:00:00.000Z" }];
+        if (request.action === "forget") setup.memory = setup.memory.filter((entry) => entry.id !== request.memoryId);
+        if (request.action === "unwatch") setup.watches = setup.watches.filter((entry) => entry.id !== request.watchId);
+        if (request.action === "remove_webhook") delete setup.webhook;
+        if (request.action === "archive") { this.orbits = this.orbits.filter((entry) => entry.id !== orbit.id); return okResponse(request, { orbit }); }
+        if (request.action === "make_primary") this.orbits = this.orbits.map((entry) => { const { primary: _primary, ...rest } = entry; return entry.id === orbit.id ? { ...rest, primary: true as const } : rest; });
+        const requests = request.requestId ? orbit.requests.filter((entry) => entry.id !== request.requestId) : orbit.requests;
+        const status = request.action === "pause" ? "paused" : request.action === "resume" || (orbit.status === "needs-you" && !requests.length) ? "waiting" : orbit.status;
+        const next = { ...this.orbits.find((entry) => entry.id === orbit.id) ?? orbit, requests, status } as PhoneOrbit;
+        this.orbits = this.orbits.map((entry) => (entry.id === next.id ? next : entry));
+        return okResponse(request, { orbit: next });
+      }
       // Triage is the computer's own work (a fetch and an agent); the desktop's tests cover it.
       case "triage": case "issue_draft":
         return errorResponse(request.id, request.type, "rejected", "This test computer can't triage.") as PhoneResponse;
@@ -256,9 +292,10 @@ export class FakeDesktop {
       }
       case "set_chat":
         if (request.mode) chat!.mode = request.mode;
-        if (request.model) { chat!.model = request.model; delete chat!.reasoningEffort; }
+        if (request.model) { chat!.model = request.model; delete chat!.reasoningEffort; delete chat!.settings; }
         if (request.reasoningEffort) chat!.reasoningEffort = request.reasoningEffort;
         if (request.defaultEffort) delete chat!.reasoningEffort;
+        if (request.settings) { if (Object.keys(request.settings).length) chat!.settings = request.settings; else delete chat!.settings; }
         return okResponse(request, { chat: chat! });
       case "queue":
         if (!chat!.queue?.some((entry) => entry.id === request.messageId)) return errorResponse(request.id, request.type, "not_found", "That message has already been sent or removed.") as PhoneResponse;
@@ -290,7 +327,7 @@ export class FakeDesktop {
         if (request.model && !model) return errorResponse(request.id, request.type, "rejected", "That model isn't available on this computer any more.") as PhoneResponse;
         if (request.reasoningEffort && !model?.efforts?.some((effort) => effort.id === request.reasoningEffort)) return errorResponse(request.id, request.type, "rejected", "That model doesn't offer that effort.") as PhoneResponse;
         const reasoningEffort = request.reasoningEffort ?? (request.model ? undefined : this.models?.selected.reasoningEffort);
-        const created: PhoneChatDetail = { id: `c${this.chats.length + 1}`, title: "New chat", mode: request.mode, status: "running", updatedAt: "2026-11-01T10:00:00.000Z", unread: false, needsYou: false, ...(model ? { model: model.id } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), approvals: [], questions: [] };
+        const created: PhoneChatDetail = { id: `c${this.chats.length + 1}`, title: "New chat", mode: request.mode, status: "running", updatedAt: "2026-11-01T10:00:00.000Z", unread: false, needsYou: false, ...(model ? { model: model.id } : {}), ...(reasoningEffort ? { reasoningEffort } : {}), ...(request.settings && Object.keys(request.settings).length ? { settings: request.settings } : {}), approvals: [], questions: [] };
         this.chats.push(created);
         this.entries.set(created.id, [{ kind: "message", id: "n1", role: "user", text: request.text, createdAt: created.updatedAt }]);
         return okResponse(request, { chat: created });
@@ -331,6 +368,35 @@ export class FakeDesktop {
   }
 
   /** The terminal frames from protocol 7, which need code and terminal as the computer checks them. */
+  private setupOf(orbitId: string) {
+    return (this.orbitSetup[orbitId] ??= { instructions: "", notify: true, model: { harness: "codex", model: "gpt-6.1" }, memory: [], watches: [] });
+  }
+
+  /** create_orbit, read_orbit and update_orbit, from protocol 11. */
+  private respondOrbitSetup(request: Extract<PhoneRequest, { type: "create_orbit" | "read_orbit" | "update_orbit" }>): PhoneResponse {
+    if (this.protocol < 11) return errorResponse(request.id, request.type, "invalid_frame", "Unknown frame type.") as PhoneResponse;
+    if (request.type === "create_orbit") {
+      const { id: _id, type: _type, ...fields } = request;
+      this.createdOrbits.push(fields);
+      const picture = fields.picture ? (fields.picture.kind === "emoji" ? { kind: "emoji" as const, emoji: fields.picture.emoji, color: orbitPictureColors[fields.picture.color] } : { kind: "icon" as const, icon: fields.picture.icon, color: orbitPictureColors[fields.picture.color] }) : { kind: "icon" as const, icon: "orbit", color: orbitPictureColors.blue };
+      const orbit: PhoneOrbit = { id: `o${this.orbits.length + 10}`, name: fields.name, picture, status: "waiting", job: fields.job ?? "", chatId: `c-${fields.name}`, plan: { done: 0, total: 0 }, requests: [], updatedAt: "2026-12-09T09:00:00.000Z" };
+      this.orbits = [...this.orbits, orbit];
+      return okResponse(request, { orbit });
+    }
+    const orbit = this.orbits.find((entry) => entry.id === request.orbitId);
+    if (!orbit) return errorResponse(request.id, request.type, "not_found", "This Orbit is no longer on this computer.") as PhoneResponse;
+    const setup = this.setupOf(orbit.id);
+    if (request.type === "update_orbit") {
+      if (request.instructions !== undefined) setup.instructions = request.instructions;
+      if (request.notify !== undefined) setup.notify = request.notify;
+      const picture = request.picture ? (request.picture.kind === "emoji" ? { kind: "emoji" as const, emoji: request.picture.emoji, color: orbitPictureColors[request.picture.color] } : { kind: "icon" as const, icon: request.picture.icon, color: orbitPictureColors[request.picture.color] }) : orbit.picture;
+      const next: PhoneOrbit = { ...orbit, picture, ...request.name ? { name: request.name } : {}, ...request.job !== undefined ? { job: request.job } : {} };
+      this.orbits = this.orbits.map((entry) => (entry.id === orbit.id ? next : entry));
+      return okResponse(request, { orbit: { ...next, ...setup } });
+    }
+    return okResponse(request, { orbit: { ...orbit, ...setup } });
+  }
+
   private respondTerminal(request: Extract<PhoneRequest, { type: "list_terminals" | "open_terminal" | "attach_terminal" | "detach_terminal" | "terminal_input" | "close_terminal" | "list_servers" | "stop_server" }>): PhoneResponse {
     const refuse = (code: "invalid_frame" | "forbidden" | "rejected" | "not_found", message: string) => errorResponse(request.id, request.type, code, message) as PhoneResponse;
     if (this.protocol < 7) return refuse("invalid_frame", "Unknown frame type.");

@@ -38,6 +38,15 @@ describe("organising a computer's threads", () => {
     expect(settingsChange({ model: "m", reasoningEffort: "high" }, { model: "n", effort: null })).toEqual({ model: "n" });
   });
 
+  it("sends a thread's settings as a whole when they change, and not when only the effort did", () => {
+    expect(settingsChange({ model: "m", reasoningEffort: "high" }, { model: "m", effort: "high", settings: { fastMode: true } })).toEqual({ settings: { fastMode: true } });
+    expect(settingsChange({ model: "m", settings: { fastMode: true } }, { model: "m", effort: null, settings: {} })).toEqual({ settings: {} });
+    expect(settingsChange({ model: "m", settings: { fastMode: true } }, { model: "m", effort: "low", settings: { fastMode: true } })).toEqual({ reasoningEffort: "low" });
+    expect(settingsChange({ model: "m", settings: { fastMode: true } }, { model: "m", effort: null, settings: { fastMode: true } })).toBeNull();
+    // Another model starts on its own settings.
+    expect(settingsChange({ model: "m", settings: { fastMode: true } }, { model: "n", effort: null, settings: { fastMode: true } })).toEqual({ model: "n" });
+  });
+
   it("offers the window's swipe buttons for an active, snoozed and settled thread, the main one last", () => {
     expect(swipeActions(chat("a")).map((action) => action.label)).toEqual(["Snooze", "Settle"]);
     expect(swipeActions(chat("a", { snoozedUntil: "2099-01-01T00:00:00Z" })).map((action) => action.label)).toEqual(["Archive", "Wake"]);

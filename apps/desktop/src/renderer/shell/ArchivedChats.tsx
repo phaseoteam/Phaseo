@@ -15,10 +15,10 @@ const listeners = new Set<() => void>();
 export function openArchivedChats(value = true) { open = value; for (const listener of listeners) listener(); }
 const useOpen = () => useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => open);
 
-/** Archived chats, newest first; agents' chats stay with the chat that started them. */
+/** Archived chats, newest first; agents' chats stay with the chat that started them, and Orbits are restored in Orbits. */
 export function archivedChats(tasks: readonly TaskOverview[], hidden: ReadonlySet<string>, query = "") {
 	const needle = query.trim().toLowerCase();
-	return tasks.filter(task => task.archived && !task.delegation?.parentTaskId && !hidden.has(task.id) && (!needle || task.title.toLowerCase().includes(needle))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+	return tasks.filter(task => task.archived && !task.delegation?.parentTaskId && !task.orbitId && !hidden.has(task.id) && (!needle || task.title.toLowerCase().includes(needle))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 

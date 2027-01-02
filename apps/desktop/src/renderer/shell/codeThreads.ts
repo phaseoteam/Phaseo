@@ -62,7 +62,7 @@ export function codeSections(tasks: TaskOverview[], projects: Project[], scope: 
 	const sections: CodeSections = { pinned: [], active: [], working: [], snoozed: [], settled: [] };
 	const background = options.working ? withBackgroundWork(tasks) : new Set<string>();
 	const groupOf = (task: TaskOverview) => options.groups ? codeGroup(task) : undefined;
-	const listed = tasks.filter(task => task.projectId && live.has(task.projectId) && !task.delegation?.parentTaskId && !task.archived && (!scopes.size || scopes.has(task.projectId)));
+	const listed = tasks.filter(task => task.projectId && live.has(task.projectId) && !task.delegation?.parentTaskId && !task.archived && !task.orbitId && (!scopes.size || scopes.has(task.projectId)));
 	// Pinning any chat in a group pulls the group's active chats into Pinned.
 	const pinnedGroups = new Set(listed.flatMap(task => { const group = groupOf(task); return group && sidebarSection(task, now) === "pinned" ? [group.id] : []; }));
 	for (const task of listed) {

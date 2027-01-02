@@ -27,6 +27,7 @@ import type { AgentMcpServer } from "./agentMcp";
 import type { WorkspacePreferences } from "./preferences";
 import type { InstructionDocument, InstructionEdit } from "./instructions";
 import type { Mission, MissionCommand } from "./missions";
+import type { Orbit, OrbitCommand } from "./orbits";
 import type { TaskHistoryPage, TaskHistoryQuery } from "./taskHistory";
 import type { ProjectContentSearch } from "./projectSearch";
 import type { ConversationFindQuery, ConversationFindResult, MessageSearchHit, MessageSearchQuery } from "./conversationSearch";
@@ -165,6 +166,8 @@ export type Task = {
 	activities?: AgentActivity[];
 	inboxReadAt?: string;
 	missionId?: string;
+	/** The Orbit whose home chat this is (shared/orbits.ts). */
+	orbitId?: string;
 	/** Pull requests linked to this chat. */
 	pullRequests?: TaskPullRequestLink[];
 	/** GitHub issues linked to this chat, beside its pull requests. */
@@ -320,6 +323,10 @@ export type WorkspaceApi = {
 	conversationFind: (query: ConversationFindQuery) => Promise<ConversationFindResult>;
 	/** Each chat's latest message containing the text, for the command palette. */
 	searchMessages: (query: MessageSearchQuery) => Promise<MessageSearchHit[]>;
+	orbits: () => Promise<Orbit[]>;
+	/** Create an Orbit (returns its home chat) or change one. */
+	orbit: (command: OrbitCommand) => Promise<{ orbits: Orbit[]; homeTaskId?: string }>;
+	onOrbitsChange: (listener: (orbits: Orbit[]) => void) => () => void;
 	missions: () => Promise<Mission[]>;
 	mission: (command: MissionCommand) => Promise<Mission[]>;
 	onMissionsChange: (listener: (missions: Mission[]) => void) => () => void;

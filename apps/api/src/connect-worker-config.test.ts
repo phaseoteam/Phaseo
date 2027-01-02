@@ -12,7 +12,7 @@ const vars = (toml: string) => {
 };
 const DESKTOP_ID = "desk_0123456789abcdef";
 
-function setup(auth: AuthSuccess | AuthFailure = { ok: true, workspaceId: "ws-1", apiKeyId: "key-1", apiKeyRef: "kid_x", apiKeyKid: "x" }) {
+function setup(auth: AuthSuccess | AuthFailure = { ok: true, workspaceId: "ws-1", apiKeyId: "key-1", apiKeyRef: "kid_x", apiKeyKid: "x" }, extra: Partial<ConnectWorkerEnv> = {}) {
 	const forwarded: Request[] = [];
 	const names: string[] = [];
 	const env = {
@@ -20,12 +20,16 @@ function setup(auth: AuthSuccess | AuthFailure = { ok: true, workspaceId: "ws-1"
 			idFromName: (name: string) => { names.push(name); return name; },
 			get: () => ({ fetch: async (request: Request) => { forwarded.push(request); return new Response("room", { status: 200 }); } }),
 		},
+		...extra,
 	} as unknown as ConnectWorkerEnv;
 	const authenticate = vi.fn(async () => auth);
 	const app = createConnectWorker(authenticate);
 	const call = (path: string, headers: Record<string, string> = {}, method = "GET") =>
 		app.fetch(new Request(`https://connect.phaseo.app${path}`, { method, headers: { upgrade: "websocket", ...headers } }), env, { waitUntil: () => {} } as unknown as ExecutionContext);
-	return { forwarded, names, authenticate, call };
+	const post = (path: string, body: string, headers: Record<string, string> = {}) =>
+		app.fetch(new Request(`https://connect.phaseo.app${path}`, { method: "POST", headers, body }), env, { waitUntil: () => {} } as unknown as ExecutionContext);
+	const send = (request: Request) => app.fetch(request, env, { waitUntil: () => {} } as unknown as ExecutionContext);
+	return { forwarded, names, authenticate, call, post, send };
 }
 
 describe("phaseo-connect (the Connect relay Worker)", () => {
@@ -49,7 +53,10 @@ describe("phaseo-connect (the Connect relay Worker)", () => {
 		const gateway = vars(config("wrangler.toml"));
 		const relay = vars(connect);
 		expect(Object.keys(relay).length).toBeGreaterThan(5);
-		for (const [name, value] of Object.entries(relay)) expect({ name, value }).toEqual({ name, value: gateway[name] });
+		// The relay's own switches have no gateway counterpart.
+		const relayOnly = new Set(["CONNECT_INBOX_ENABLED"]);
+		for (const [name, value] of Object.entries(relay)) if (!relayOnly.has(name)) expect({ name, value }).toEqual({ name, value: gateway[name] });
+		expect(relay.CONNECT_INBOX_ENABLED).toBe("false");
 		const cacheId = (toml: string) => /binding = "GATEWAY_CACHE"\s+id = "([^"]+)"/.exec(toml)?.[1];
 		expect(cacheId(connect)).toBe(cacheId(config("wrangler.toml")));
 	});
@@ -91,5 +98,44 @@ describe("phaseo-connect (the Connect relay Worker)", () => {
 		expect((await call("/")).status).toBe(404);
 		expect((await call(`/v1/desktop/${DESKTOP_ID}`, {}, "POST")).status).toBe(404);
 		expect((await call(`/v1/desktop/${DESKTOP_ID}`, { upgrade: "h2c" })).status).toBe(426);
+	});
+
+	it("takes webhooks for an inbox only when CONNECT_INBOX_ENABLED is on, passing the room the token's hash and a few headers", async () => {
+		const token = "A".repeat(43), path = `/v1/inbox/${DESKTOP_ID}/${token}`;
+		const off = setup();
+		expect((await off.post(path, "{}")).status).toBe(404);
+		expect(off.forwarded).toHaveLength(0);
+
+		const on = setup(undefined, { CONNECT_INBOX_ENABLED: "true" });
+		expect((await on.post(path, '{"a":1}', { "content-type": "application/json", "x-github-event": "push", cookie: "secret", authorization: "Bearer x" })).status).toBe(200);
+		expect(on.authenticate).not.toHaveBeenCalled();
+		expect(on.names).toEqual([DESKTOP_ID]);
+		const forwarded = on.forwarded[0];
+		expect(forwarded.headers.get("x-connect-role")).toBe("inbox");
+		expect(forwarded.headers.get("x-connect-inbox-token-hash")).toMatch(/^[0-9a-f]{64}$/);
+		expect(forwarded.headers.get("x-connect-inbox-token-hash")).not.toContain(token);
+		expect(JSON.parse(forwarded.headers.get("x-connect-inbox-headers")!)).toEqual({ "content-type": "application/json", "x-github-event": "push" });
+		expect(await forwarded.text()).toBe('{"a":1}');
+		expect((await on.call(path, {}, "GET")).status).toBe(405);
+		expect((await on.post(path, "x".repeat(256 * 1024 + 1))).status).toBe(413);
+		expect((await on.post(`/v1/inbox/${DESKTOP_ID}/short`, "{}")).status).toBe(404);
+	});
+
+	it("caps a streamed inbox body without content-length while reading it", async () => {
+		const path = `/v1/inbox/${DESKTOP_ID}/${"A".repeat(43)}`;
+		const on = setup(undefined, { CONNECT_INBOX_ENABLED: "true" });
+		let cancelled = false, pulls = 0;
+		const chunk = new Uint8Array(100 * 1024);
+		const stream = new ReadableStream<Uint8Array>({
+			pull(controller) { pulls++; if (pulls <= 10) controller.enqueue(chunk); else controller.close(); },
+			cancel() { cancelled = true; },
+		});
+		const request = new Request(`https://connect.phaseo.app${path}`, { method: "POST", body: stream, duplex: "half" });
+		expect(request.headers.get("content-length")).toBeNull();
+		const response = await on.send(request);
+		expect([response.status, await response.json()]).toEqual([413, { error: "too_large" }]);
+		expect(cancelled).toBe(true);
+		expect(pulls).toBe(3);
+		expect(on.forwarded).toHaveLength(0);
 	});
 });

@@ -9,11 +9,17 @@
 // and the phone; its header describes every frame. The relay never sees a
 // pairing code: a phone pairing over Connect signs in with a token derived from
 // it one way, registered by the desktop as an ordinary "pair-…" device.
+//
+// Inboxes take webhooks for the desktop's Orbits while it may be away: the
+// Worker passes a delivery's body, a few headers and its token's hash; the room
+// keeps it until the desktop acks it. These are plain text, not envelopes, and
+// are never logged either.
 import {
 	readRelayOutbound,
 	relayCloseCodes,
 	relayDesktopAddress,
 	relayDeviceIdPattern,
+	relayInboxIdPattern,
 	relayLimits,
 	relayPairingPrefix,
 	relayTokenHashPattern,
@@ -32,6 +38,9 @@ export type ConnectEntitlement = { enabled: boolean; paidUp: boolean };
 export const CONNECT_ROLE_HEADER = "x-connect-role";
 export const CONNECT_WORKSPACE_HEADER = "x-connect-workspace";
 export const CONNECT_KEY_HASH_HEADER = "x-connect-key-hash";
+/** For role "inbox": the SHA-256 hex of the token in the URL, and the kept headers as JSON (the Worker builds both). */
+export const CONNECT_INBOX_TOKEN_HEADER = "x-connect-inbox-token-hash";
+export const CONNECT_INBOX_HEADERS_HEADER = "x-connect-inbox-headers";
 
 export const HOLD_MAX_MESSAGES = relayLimits.holdMessages;
 export const HOLD_MAX_BYTES = relayLimits.holdBytes;
@@ -72,12 +81,13 @@ export async function fetchConnectEntitlement(env: ConnectEnv, workspaceId: stri
 	}
 }
 
-const json = (status: number, error: RelayRefusal | "not_found") =>
+const json = (status: number, error: RelayRefusal | "not_found" | "rate_limited" | "too_large") =>
 	new Response(JSON.stringify({ error }), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 export class ConnectRoom {
 	private readonly sql: SqlStorage;
 	private readonly rate = new WeakMap<WebSocket, { second: number; count: number }>();
+	private readonly inboxRate = new Map<string, { minute: number; count: number }>();
 
 	constructor(private readonly ctx: DurableObjectState, private readonly env: ConnectEnv) {
 		this.sql = ctx.storage.sql;
@@ -90,6 +100,12 @@ export class ConnectRoom {
 			);
 			CREATE INDEX IF NOT EXISTS held_recipient ON held (recipient, id);
 			CREATE INDEX IF NOT EXISTS held_device ON held (device_id, id);
+			CREATE TABLE IF NOT EXISTS inboxes (inbox_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+			CREATE TABLE IF NOT EXISTS inbox_held (
+				id INTEGER PRIMARY KEY AUTOINCREMENT, inbox_id TEXT NOT NULL, received_at INTEGER NOT NULL,
+				headers TEXT NOT NULL, body TEXT NOT NULL, bytes INTEGER NOT NULL, expires_at INTEGER NOT NULL
+			);
+			CREATE INDEX IF NOT EXISTS inbox_held_inbox ON inbox_held (inbox_id, id);
 		`);
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
 	}
@@ -98,7 +114,54 @@ export class ConnectRoom {
 		const role = request.headers.get(CONNECT_ROLE_HEADER);
 		if (role === "desktop") return this.connectDesktop(request);
 		if (role === "phone") return this.connectPhone(request);
+		if (role === "inbox") return this.receiveInbox(request);
 		return json(404, "not_found");
+	}
+
+	/** A webhook for one of the desktop's inboxes: kept, and sent to the desktop now if it's connected. */
+	private async receiveInbox(request: Request): Promise<Response> {
+		const tokenHash = request.headers.get(CONNECT_INBOX_TOKEN_HEADER) ?? "";
+		const inbox = this.sql.exec<{ inbox_id: string }>("SELECT inbox_id FROM inboxes WHERE token_hash = ?", tokenHash).toArray()[0];
+		const workspaceId = this.meta("workspace_id");
+		if (!tokenHash || !inbox || !workspaceId) return json(404, "not_found");
+		const entitlement = await this.entitlement(workspaceId);
+		if (!entitlement) return json(503, "entitlement_unavailable");
+		if (!entitlement.enabled) return json(403, "connect_off");
+		if (!entitlement.paidUp) return json(402, "payment_required");
+		const minute = Math.floor(Date.now() / 60_000), rate = this.inboxRate.get(inbox.inbox_id);
+		if (rate?.minute === minute && rate.count >= relayLimits.inboxPerMinute) return json(429, "rate_limited");
+		this.inboxRate.set(inbox.inbox_id, { minute, count: rate?.minute === minute ? rate.count + 1 : 1 });
+		const body = await request.text();
+		const bytes = new TextEncoder().encode(body).length;
+		if (bytes > relayLimits.inboxBodyBytes) return json(413, "too_large");
+		let headers: Record<string, string> = {};
+		try { headers = JSON.parse(request.headers.get(CONNECT_INBOX_HEADERS_HEADER) ?? "{}") as Record<string, string>; } catch { /* none kept */ }
+		const receivedAt = Date.now(), expiresAt = receivedAt + relayLimits.inboxHoldMs;
+		const id = this.sql.exec<{ id: number }>(
+			"INSERT INTO inbox_held (inbox_id, received_at, headers, body, bytes, expires_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+			inbox.inbox_id, receivedAt, JSON.stringify(headers), body, bytes, expiresAt,
+		).one().id;
+		// Oldest first out once the desktop is over 1,000 deliveries or 20 MB.
+		this.sql.exec(
+			`DELETE FROM inbox_held WHERE id IN (
+				SELECT id FROM (
+					SELECT id, SUM(bytes) OVER (ORDER BY id DESC) AS running, ROW_NUMBER() OVER (ORDER BY id DESC) AS n FROM inbox_held
+				) WHERE running > ? OR n > ?
+			)`,
+			relayLimits.inboxHoldBytes, relayLimits.inboxHoldMessages,
+		);
+		if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(expiresAt);
+		const desktop = this.desktop();
+		if (desktop) this.send(desktop, { type: "inbox_delivery", id, inboxId: inbox.inbox_id, receivedAt, headers, body });
+		return new Response(JSON.stringify({ ok: true }), { status: 202, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+	}
+
+	/** Everything still waiting for the desktop, oldest first; each stays until the desktop acks it. */
+	private deliverInbox(socket: WebSocket) {
+		const rows = this.sql.exec<{ id: number; inbox_id: string; received_at: number; headers: string; body: string }>(
+			"SELECT id, inbox_id, received_at, headers, body FROM inbox_held WHERE expires_at > ? ORDER BY id", Date.now(),
+		).toArray();
+		for (const row of rows) this.send(socket, { type: "inbox_delivery", id: row.id, inboxId: row.inbox_id, receivedAt: row.received_at, headers: JSON.parse(row.headers) as Record<string, string>, body: row.body });
 	}
 
 	private async connectDesktop(request: Request): Promise<Response> {
@@ -119,6 +182,7 @@ export class ConnectRoom {
 		const { response, socket } = this.upgrade({ role: "desktop" }, [DESKTOP]);
 		this.send(socket, { type: "devices_online", deviceIds: this.onlineDevices() });
 		this.deliverHeld(socket, DESKTOP);
+		this.deliverInbox(socket);
 		for (const phone of this.open("phone")) this.send(phone, { type: "desktop_online" });
 		return response;
 	}
@@ -195,10 +259,11 @@ export class ConnectRoom {
 		this.gone(socket);
 	}
 
-	/** Drops held envelopes that have waited 24 hours, then waits for the next one to expire. */
+	/** Drops held envelopes that have waited 24 hours and inbox deliveries that have waited 3 days, then waits for the next. */
 	async alarm(): Promise<void> {
 		this.sql.exec("DELETE FROM held WHERE expires_at <= ?", Date.now());
-		const next = this.sql.exec<{ next: number | null }>("SELECT MIN(expires_at) AS next FROM held").one().next;
+		this.sql.exec("DELETE FROM inbox_held WHERE expires_at <= ?", Date.now());
+		const next = this.sql.exec<{ next: number | null }>("SELECT MIN(at) AS next FROM (SELECT MIN(expires_at) AS at FROM held UNION ALL SELECT MIN(expires_at) FROM inbox_held)").one().next;
 		if (next !== null) await this.ctx.storage.setAlarm(next);
 	}
 
@@ -220,6 +285,33 @@ export class ConnectRoom {
 			);
 			if (!taken) for (const old of this.open(`device:${deviceId}`)) old.close(CLOSE_DEVICE_REMOVED, "token_rotated");
 			return reply();
+		}
+		if (frame.type === "set_inboxes") {
+			const inboxes = Array.isArray(frame.inboxes) ? frame.inboxes as Array<{ inboxId?: unknown; tokenHash?: unknown }> : null;
+			if (!inboxes || inboxes.length > relayLimits.inboxes) return reply("invalid_inboxes");
+			const valid = inboxes.every((inbox) => typeof inbox?.inboxId === "string" && relayInboxIdPattern.test(inbox.inboxId) && typeof inbox.tokenHash === "string" && relayTokenHashPattern.test(inbox.tokenHash));
+			const ids = new Set(inboxes.map((inbox) => inbox.inboxId)), hashes = new Set(inboxes.map((inbox) => inbox.tokenHash));
+			if (!valid || ids.size !== inboxes.length || hashes.size !== inboxes.length) return reply("invalid_inboxes");
+			const kept = this.sql.exec<{ inbox_id: string }>("SELECT inbox_id FROM inboxes").toArray().map((row) => row.inbox_id);
+			for (const id of kept) if (!ids.has(id)) {
+				this.sql.exec("DELETE FROM inboxes WHERE inbox_id = ?", id);
+				this.sql.exec("DELETE FROM inbox_held WHERE inbox_id = ?", id);
+			}
+			// Clear the hashes first, so two inboxes swapping tokens can't hit the unique index.
+			this.sql.exec("UPDATE inboxes SET token_hash = 'old:' || inbox_id");
+			for (const inbox of inboxes) this.sql.exec(
+				"INSERT INTO inboxes (inbox_id, token_hash, created_at) VALUES (?, ?, ?) ON CONFLICT (inbox_id) DO UPDATE SET token_hash = excluded.token_hash",
+				inbox.inboxId as string, (inbox.tokenHash as string).toLowerCase(), Date.now(),
+			);
+			return reply();
+		}
+		if (frame.type === "inbox_ack") {
+			const ids = Array.isArray(frame.ids) ? frame.ids.filter((id): id is number => Number.isSafeInteger(id)).slice(0, 1_000) : [];
+			for (let start = 0; start < ids.length; start += 100) {
+				const chunk = ids.slice(start, start + 100);
+				this.sql.exec(`DELETE FROM inbox_held WHERE id IN (${chunk.map(() => "?").join(", ")})`, ...chunk);
+			}
+			return;
 		}
 		if (frame.type === "remove_device") {
 			if (!deviceId) return reply("invalid_device");

@@ -40,12 +40,13 @@ function useShortcuts() {
 	useKeybindings();
 	// Project actions with shortcuts become commands of their own (Settings → Keyboard shortcuts → Project actions).
 	useEffect(() => setDynamicCommands(projectActionCommands(overview.projects)), [overview.projects]);
-	useKeybindingDispatcher(() => ({ chatMode: mode === "chat", codeMode: mode === "code", chatOpen: Boolean(selectedId) && !settings, paneOpen: Boolean(rightPanel) && !settings, settingsOpen: Boolean(settings) }), typeIntoComposer);
+	useKeybindingDispatcher(() => ({ chatMode: mode === "chat", codeMode: mode === "code", orbitsMode: mode === "orbits", chatOpen: Boolean(selectedId) && !settings, paneOpen: Boolean(rightPanel) && !settings, settingsOpen: Boolean(settings) }), typeIntoComposer);
 	useCommand("commandPalette.toggle", () => setCommandsOpen(open => !open));
 	useCommand("chat.new", () => select(undefined));
 	useCommand("settings.open", () => openSettings());
 	useCommand("mode.chat", () => setMode("chat"));
 	useCommand("mode.code", () => setMode("code"));
+	useCommand("mode.orbits", () => setMode("orbits"));
 	useCommand("sidebar.toggle", () => setSidebarOpen(open => !open));
 	// Code chats always work in a project, so a chat without one is a Chat-mode chat.
 	useCommand("chat.newWithoutProject", () => { setMode("chat"); select(undefined); });
@@ -88,11 +89,16 @@ const pages = {
 	settings: () => import("./settings/SettingsPage").then(module => ({ default: module.SettingsPage })),
 	usage: () => import("./views/Usage").then(module => ({ default: module.Usage })),
 	scheduled: () => import("./views/ScheduledTasks").then(module => ({ default: module.ScheduledTasks })),
+	orbits: () => import("./orbits/OrbitsHome").then(module => ({ default: module.OrbitsHome })),
 	pullRequests: () => import("./views/pullRequests/PullRequestsPage").then(module => ({ default: module.PullRequestsPage })),
 	issues: () => import("./views/issues/IssuesPage").then(module => ({ default: module.IssuesPage })),
 	factory: () => import("./factory/FactoryPage").then(module => ({ default: module.FactoryPage })),
 };
-const SettingsPage = lazy(pages.settings), Usage = lazy(pages.usage), ScheduledTasks = lazy(pages.scheduled), PullRequestsPage = lazy(pages.pullRequests), IssuesPage = lazy(pages.issues), FactoryPage = lazy(pages.factory);
+const SettingsPage = lazy(pages.settings), Usage = lazy(pages.usage), ScheduledTasks = lazy(pages.scheduled), OrbitsHome = lazy(pages.orbits), PullRequestsPage = lazy(pages.pullRequests), IssuesPage = lazy(pages.issues), FactoryPage = lazy(pages.factory);
+// Orbits overlays load after the shell paints, so their picker and profile code stay out of the window's first load.
+const NewOrbitDialog = lazy(() => import("./orbits/NewOrbitDialog").then(module => ({ default: module.NewOrbitDialog })));
+const OrbitCompanion = lazy(() => import("./orbits/OrbitCompanion").then(module => ({ default: module.OrbitCompanion })));
+const OrbitAlerts = lazy(() => import("./orbits/OrbitCompanion").then(module => ({ default: module.OrbitAlerts })));
 function usePreloadedPages() {
 	useEffect(() => {
 		const load = () => { for (const page of Object.values(pages)) void page().catch(() => undefined); };
@@ -121,6 +127,8 @@ function Page() {
 	// One ChatView across chats: its task cache and composer editor survive switching, so nothing flickers.
 	if (selectedId && poppedOut.has(selectedId)) return <PoppedOutThread id={selectedId} />;
 	if (selectedId) return <ChatView id={selectedId} />;
+	// Orbits has no blank chat: with no Orbit open it shows the primary Orbit, or how to make one.
+	if (mode === "orbits") return <OrbitsHome />;
 	return <NewChat />;
 }
 
@@ -152,6 +160,11 @@ function Shell() {
 		<QuitHoldNotice />
 		<ChatNotifications />
 		<GuideRunNotices />
+		<Suspense fallback={null}>
+			<NewOrbitDialog />
+			<OrbitCompanion />
+			<OrbitAlerts />
+		</Suspense>
 		<QuitRecoveryOffer />
 	</div>;
 }

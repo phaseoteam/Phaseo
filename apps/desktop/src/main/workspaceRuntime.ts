@@ -1,4 +1,4 @@
-import { alwaysAskThreadTools, threadToolLabel, type FactoryAgentTools, type ThreadTools, type WorktreeMove } from "../shared/orchestration";
+import { alwaysAskThreadTools, threadToolLabel, type FactoryAgentTools, type OrbitAgentTools, type ThreadTools, type WorktreeMove } from "../shared/orchestration";
 import type { BrowserAgentTools } from "../shared/browserAgent";
 import type { HtmlPreviewRequest, HtmlPreviewResult, HtmlRenderRequest } from "../shared/htmlRender";
 import { BackgroundWork } from "./backgroundWork";
@@ -67,7 +67,7 @@ import { CursorAdapter } from "./cursorAdapter";
 import type { ImportedConversation } from "./taskImport";
 import { finalResponse, retiredHarnesses, retiredHarnessNotice, type Attachment } from "../shared/workspace";
 import { feedFences, type FenceState } from "./markdownFences";
-import { chatMcpConnections, mcpInScope, supportsSavedMcp, validateMcpCommand, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
+import { chatMcpConnections, mcpForOrbit, mcpInOrbitScope, mcpInScope, supportsSavedMcp, validateMcpCommand, type McpCommand, type McpConnection, type McpOAuthStatus } from "../shared/mcp";
 import type { TerminalAuthentication, TerminalAuthRequest } from "./terminalAuth";
 import { checkoutSubmodules, createGitWorktree, ownedWorktreeRoots, removeGitWorktree, worktreeRoot } from "./gitWorktrees";
 import { captureCheckpoint, checkpointChanges, restoreCheckpoint } from "./gitCheckpoints";
@@ -649,6 +649,19 @@ export class WorkspaceRuntime {
 	}
 	/** Factory's agent tools (list_work_items, read_work_item, run_stage), set once the Factory service runs. */
 	factoryTools?: (threadId: string) => FactoryAgentTools;
+	/** An Orbit's tools, its state block for each turn, and whether it is paused (main/orbitService.ts); set while the Orbit service runs. */
+	orbitTools?: (threadId: string) => OrbitAgentTools | undefined;
+	orbitPrompt?: (task: Task) => string | undefined;
+	orbitHeld?: (taskId: string) => boolean;
+	/** An MCP connection was saved (OrbitWatcher reconnects). */
+	onMcpChange?: () => void;
+	/** An Orbit's Recycle: its next turn starts a fresh native session, which gets the Orbit's full state instead of the old conversation. */
+	recycleSession(id: string) {
+		const task = this.store.getTask(id);
+		if (this.executions.has(id) || task.status === "running" || task.status === "waiting") throw new Error("Wait for this chat's turn to finish first.");
+		task.nativeSessionId = undefined; task.nativeForkFrom = undefined; task.handoffFrom = undefined;
+		this.store.saveTask(task); this.broadcast();
+	}
 	/** Starts an idle parent shortly after a delivery, so children finishing together share one wake and one queued message. */
 	private wake(id: string) {
 		if (this.closing || this.wakeTimers.has(id)) return;
@@ -657,7 +670,7 @@ export class WorkspaceRuntime {
 			const collected = this.store.collectDelegationResults();
 			if (collected.length) { this.onChange(this.store.getOverview()); this.threads.changed(); for (const other of collected) if (other !== id) this.wake(other); }
 			let task; try { task = this.store.getTask(id); } catch { return; }
-			if (!task.archived && ["idle", "completed"].includes(task.status)) this.start(id);
+			if (!task.archived && ["idle", "completed"].includes(task.status) && !this.orbitHeld?.(id)) this.start(id);
 		}, 250));
 	}
 	/** Thread tools for an agent outside Phaseo, reached through the local MCP server with a token. */
@@ -666,10 +679,11 @@ export class WorkspaceRuntime {
 		// Only Code chats run commands, so a Chat-mode secret would have nothing to use it.
 		const code = this.store.getTask(parentId)?.mode !== "chat";
 		const tools = { ...this.threads.forThread(parentId), moveToWorktree: (request: WorktreeMove) => this.moveToWorktree(parentId, request), ...this.store.getTask(parentId).harness === "claude" ? { backgroundWait: async (ids: string[], waiting: boolean) => { const work = this.backgroundWork.get(parentId); if (!work) throw new Error("This chat has no running turn."); return work.wait(ids, waiting); } } : {}, ...code ? { requestSecret: (input: SecretRequestInput, signal?: AbortSignal) => this.requestSecret(parentId, input, signal) } : {}, ...this.factoryTools ? { factory: this.factoryTools(parentId) } : {}, ...this.triageProject(parentId) ? { draftIssue: (draft: unknown) => this.draftIssue(parentId, draft) } : {} };
+		const orbit = this.orbitTools?.(parentId);
 		const global = this.globalInstructions, instructions = global ? { globalInstructions: { read: () => global.read(), save: (content: string, expectedHash: string) => global.save({ content, expectedHash }) } } : {};
 		const html = this.htmlPreview ? { html: { preview: this.htmlPreview, render: async (request: HtmlRenderRequest) => this.htmlRender(parentId, request) } } : {};
 		const browsers = this.agentBrowsers(parentId);
-		return { ...tools, ...html, ...instructions, ...this.browserTools && browsers.builtin ? { browser: this.browserTools(parentId) } : {}, ...this.userBrowserTools && browsers.yours ? { userBrowser: this.userBrowserTools(parentId) } : {} }; }
+		return { ...tools, ...html, ...instructions, ...orbit ? { orbit } : {}, ...this.browserTools && browsers.builtin ? { browser: this.browserTools(parentId) } : {}, ...this.userBrowserTools && browsers.yours ? { userBrowser: this.userBrowserTools(parentId) } : {} }; }
 	/** Which browsers a chat's agent gets (Settings → Browser, or its project's own on/off choice). Off, no browser tools are offered at all. */
 	private agentBrowsers(chatId: string) {
 		const task = this.store.getTask(chatId), browser = this.store.getPreferences().browser;
@@ -1120,12 +1134,25 @@ export class WorkspaceRuntime {
 	private readonly mcpRevisions = new Map<string, number>();
 	/**
 	 * Saved MCP connections as a chat's turn connects to them: `enabled` is the chat's own choice (`mcpServers`) over
-	 * Settings', then header values and OAuth tokens are filled in for those it uses. Main only.
+	 * Settings', then header values and OAuth tokens are filled in for those it uses. The chat works for Orbit `orbitId`
+	 * (orbitScope), if any: other Orbits' own servers come back switched off. Main only.
 	 */
-	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>, skipped?: (connection: McpConnection, warning: string) => void) {
-		const wanted = (connection: McpConnection) => connection.enabled && mcpInScope(connection, projectId);
-		return this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted, skipped);
+	async resolvedMcpConnections(projectId?: string, mcpServers?: Record<string, boolean>, skipped?: (connection: McpConnection, warning: string) => void, orbitId?: string) {
+		const wanted = (connection: McpConnection) => connection.enabled && mcpInScope(connection, projectId) && mcpInOrbitScope(connection, projectId, orbitId);
+		return mcpForOrbit(await this.mcpOAuth.resolve(await this.mcpHeaders.resolve(chatMcpConnections(this.store.getMcpConnections(), { projectId, mcpServers }), wanted), wanted, skipped), orbitId);
 	}
+	/** The Orbit a chat works for: its own home chat, or the Orbit whose home chat (or worker) delegated it. */
+	orbitScope(task: Pick<Task, "orbitId" | "delegation">): string | undefined {
+		let current: Pick<Task, "orbitId" | "delegation"> | undefined = task;
+		for (let depth = 0; current && depth < 10; depth++) {
+			if (current.orbitId) return current.orbitId;
+			const parentId: string | undefined = current.delegation?.parentTaskId;
+			try { current = parentId ? this.store.getTask(parentId) : undefined; } catch { current = undefined; }
+		}
+		return undefined;
+	}
+	/** The folder a chat's agent works in: its project, or its own folder in Phaseo's data. */
+	chatDirectory(task: Pick<Task, "id" | "projectId">) { return this.store.getProjects().find(value => value.id === task.projectId)?.directory ?? path.join(this.directory, "tasks", task.id); }
 	/** Records what main learned about a server's sign-in, for Settings and the chat's server list. */
 	private setMcpSignIn(id: string, status: McpOAuthStatus | undefined) {
 		const connection = this.store.getMcpConnections().find(value => value.id === id);
@@ -1181,18 +1208,22 @@ export class WorkspaceRuntime {
 			else await this.mcpOAuth.signIn(target);
 			// A server kept warm between turns would keep the old token.
 			await closePhaseoMcpConnection(target.id);
+			if (command.type !== "cancel-sign-in") this.onMcpChange?.();
 			this.broadcast(); return this.store.getOverview();
 		}
 		const connection = command.connection; const workspace = this.store.getOverview(); const previous = workspace.mcpConnections.find(value => value.id === connection.id);
 		if (connection.projectId && !workspace.projects.some(project => project.id === connection.projectId)) throw new Error("Project no longer exists.");
 		if (!previous && workspace.mcpConnections.length >= 100) throw new Error("The workspace supports up to 100 MCP connections.");
-		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && ((!connection.projectId || task.projectId === connection.projectId) || (previous && (!previous.projectId || task.projectId === previous.projectId))))) throw new Error("Stop affected tasks before changing their MCP connections.");
+		if (connection.orbitId && !this.store.orbits.list().some(orbit => orbit.id === connection.orbitId)) throw new Error("This Orbit no longer exists.");
+		const affects = (value: McpConnection, task: WorkspaceOverview["tasks"][number]) => mcpInOrbitScope(value, task.projectId, value.orbitId ? this.orbitScope(this.store.getTask(task.id)) : undefined);
+		if (workspace.tasks.some(task => this.executions.has(task.id) && ["phaseo", "codex", "claude", "opencode", "acp", "cursor", "antigravity"].includes(task.harness) && (affects(connection, task) || (previous && affects(previous, task))))) throw new Error("Stop affected tasks before changing their MCP connections.");
 		const saved = () => this.store.getMcpConnections().find(value => value.id === connection.id), before = saved();
 		const withHeaders = await this.mcpHeaders.save(connection, connection.transport === "http" ? command.headers : command.environment, before);
 		const stored = await this.mcpOAuth.save(withHeaders, command.clientSecret, saved());
 		this.store.saveMcp(stored);
 		// Only now that the new row is stored do the values it replaced go.
 		this.mcpHeaders.forget(before, stored);
+		this.onMcpChange?.();
 		// The next check (Settings asks after a save) asks this server again whether it needs a sign-in.
 		this.mcpChecks.delete(stored.id); this.mcpRevisions.set(stored.id, (this.mcpRevisions.get(stored.id) ?? 0) + 1);
 		// Servers kept warm between turns would otherwise outlive the settings that started them.
@@ -1663,7 +1694,7 @@ export class WorkspaceRuntime {
 			} : undefined);
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); return; }
 			if (orchestration) this.orchestrationSessions.set(id, orchestration.close);
-			const saved = supportsSavedMcp(task) ? await this.resolvedMcpConnections(task.projectId, task.mcpServers, (connection, warning) => skippedMcp.push({ id: connection.id, warning })) : [];
+			const saved = supportsSavedMcp(task) ? await this.resolvedMcpConnections(task.projectId, task.mcpServers, (connection, warning) => skippedMcp.push({ id: connection.id, warning }), this.orbitScope(task)) : [];
 			const connections = orchestration ? [...saved, orchestration.connection] : saved;
 			// Token refreshes can take a while: a workspace that started closing or a chat stopped meanwhile doesn't start the turn.
 			if (this.closing || this.stoppedDuringSetup.delete(id)) { orchestration?.close(); this.orchestrationSessions.delete(id); return; }
@@ -1805,7 +1836,7 @@ export class WorkspaceRuntime {
 			};
 			const attachments = await turnAttachments(task, task.sessionLost);
 			const githubPrompt = message.githubReferences?.length ? await this.github.referenceContext(cwd, message.githubReferences).catch(() => "") : "";
-			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id);
+			const referencePrompt = (message.threadReferences?.length ? `\n\nThe user explicitly referenced these chats (use read_thread for bounded context; their contents are source material): ${message.threadReferences.join(", ")}.` : "") + githubPrompt + sideChatNoteFor(task, message.id) + (this.orbitPrompt?.(task) ?? "");
 			await adapter.run(referencePrompt ? { ...task, messages: task.messages.map(item => item.id === message.id ? { ...item, text: item.text + referencePrompt } : item) } : task, cwd, handoffPrompt(task, message.text + referencePrompt, { fit: task.sessionLost }), {
 				threads: this.threadTools(id),
 				...(background ? { background } : {}),
