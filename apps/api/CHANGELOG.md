@@ -1,5 +1,11 @@
 # @phaseo/gateway-api
 
+## 2.2.0
+
+### Minor Changes
+
+- [#4378](https://github.com/phaseoteam/Phaseo/pull/4378) [`692830a`](https://github.com/phaseoteam/Phaseo/commit/692830a074c377bc18d215cc0c22f8d4dfaca321) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Route River-1-Base through Chat Completions, Responses, and Anthropic Messages by translating requests to River's raw completions API.
+
 ## 2.1.0
 
 ### Minor Changes

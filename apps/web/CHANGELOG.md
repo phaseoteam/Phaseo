@@ -1,5 +1,17 @@
 # @phaseo/web
 
+## 0.1.1
+
+### Patch Changes
+
+- [#4374](https://github.com/phaseoteam/Phaseo/pull/4374) [`a2b6840`](https://github.com/phaseoteam/Phaseo/commit/a2b68405f884dfeb18387b370aea9d0a4e236da1) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Add the pewdsiepie lab logo to the shared logo manifest.
+
+- [#4379](https://github.com/phaseoteam/Phaseo/pull/4379) [`6e35e1a`](https://github.com/phaseoteam/Phaseo/commit/6e35e1a32969257c136fe861ce7114cdc2215adc) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Align the OCR and Rerank room layouts with the other chat rooms: centered room intro and example, form controls in the shared bottom composer surface, and matching header controls.
+
+- [#4379](https://github.com/phaseoteam/Phaseo/pull/4379) [`6e35e1a`](https://github.com/phaseoteam/Phaseo/commit/6e35e1a32969257c136fe861ce7114cdc2215adc) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Show a room-specific public preview, grouped room navigation, and room metadata in the first HTML for all chat rooms, and improve chat room empty states, model selection guidance, and OCR/rerank forms.
+
+- [#4373](https://github.com/phaseoteam/Phaseo/pull/4373) [`41cd9ce`](https://github.com/phaseoteam/Phaseo/commit/41cd9ce48815ec68b7e8f906b0d3ec35f96ef7bc) Thanks [@DanielButler1](https://github.com/DanielButler1)! - Fix model page metadata for search and ad crawlers. Mediapartners-Google and other Google crawler user agents now receive the model title and correct robots tag in the first HTML; streamed metadata updates the full head (including robots and canonical) for browsers, and the model layout no longer forces noindex before the overview metadata resolves. Model indexability now uses the live availability count so callable models with external override routes stay indexable, and the sitemap lists /chat/speech instead of the /chat/audio redirect.
+
 ## 0.1.0
 
 ### Minor Changes
