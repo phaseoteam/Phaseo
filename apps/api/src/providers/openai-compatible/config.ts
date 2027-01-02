@@ -131,11 +131,14 @@ function isNebiusTokenFactoryProvider(providerId: string): boolean {
 	);
 }
 
-export function resolveOpenAICompatConfig(providerId: string): OpenAICompatConfig {
+export function resolveOpenAICompatConfig(providerId: string, model?: string | null): OpenAICompatConfig {
 	const canonicalProviderId = normalizeCompatProviderId(providerId);
 	const fallback: OpenAICompatConfig = { providerId: canonicalProviderId };
 	const config = OPENAI_COMPAT_CONFIG[canonicalProviderId] ?? fallback;
 	const bindings = getBindings() as unknown as Record<string, string | undefined>;
+	const modelEndpoint = model
+		? config.modelEndpoints?.[normalizeOpenAIModelName(model).toLowerCase()]
+		: undefined;
 
 	const baseUrl =
 		((providerId === "byteplus" || providerId === "bytedance-seed")
@@ -144,6 +147,7 @@ export function resolveOpenAICompatConfig(providerId: string): OpenAICompatConfi
 		resolveNebiusBaseUrl(canonicalProviderId) ||
 		(config.baseUrlEnv && bindings[config.baseUrlEnv]) ||
 		resolveCloudflareWorkersAIBaseUrl(canonicalProviderId) ||
+		modelEndpoint?.baseUrl ||
 		config.baseUrl;
 
 	if (!baseUrl) {
@@ -153,6 +157,7 @@ export function resolveOpenAICompatConfig(providerId: string): OpenAICompatConfi
 	return {
 		...config,
 		baseUrl,
+		...(modelEndpoint?.pathPrefix !== undefined ? { pathPrefix: modelEndpoint.pathPrefix } : {}),
 	};
 }
 
@@ -162,7 +167,7 @@ export function isOpenAICompatProvider(providerId: string): boolean {
 
 export function openAICompatUrl(providerId: string, path: string, model?: string | null): string {
 	const canonicalProviderId = normalizeCompatProviderId(providerId);
-	const config = resolveOpenAICompatConfig(canonicalProviderId);
+	const config = resolveOpenAICompatConfig(canonicalProviderId, model);
 	const requestedSuffix = normalizePathSegment(path);
 	if (canonicalProviderId === "deepinfra") {
 		const mediaUrl = deepInfraMediaUrl(config.baseUrl ?? "", requestedSuffix);

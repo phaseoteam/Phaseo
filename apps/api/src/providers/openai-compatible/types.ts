@@ -11,4 +11,6 @@ export type OpenAICompatConfig = {
 	apiKeyHeader?: string;
 	apiKeyPrefix?: string;
 	supportsResponses?: boolean;
+	/** Per-model endpoint overrides keyed by upstream model name (case-insensitive). */
+	modelEndpoints?: Record<string, { baseUrl?: string; pathPrefix?: string }>;
 };

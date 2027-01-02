@@ -9,6 +9,12 @@ import { claudeRequestIssues } from "@core/claudeRequestValidation";
 import { decodeProtocol } from "@protocols/index";
 import { dropVerbatimResponsesItems } from "@pipeline/execute/responsesItems";
 import { forwardsOpenAIAllowedTools, resolveAllowedTools } from "@protocols/shared/text-normalizers";
+import {
+	GROK_5_BETA_REASONING_EFFORTS,
+	isGrok5BetaModel,
+	isGrok5BetaReasoningEffort,
+} from "@core/grok5";
+import { normalizeProviderId } from "@/lib/config/providerAliases";
 import { err } from "./http";
 
 type ValidationResult =
@@ -47,6 +53,9 @@ export function validateProviderDocsCompliance(args: {
 			request_id: args.requestId, workspace_id: args.workspaceId,
 		}) };
 	}
+	const grok5Check = validateXAiGrok5Beta(args);
+	if (grok5Check.ok === false) return grok5Check;
+	args = { ...args, providers: grok5Check.providers };
 	const reasoningCheck = excludeAlwaysReasoningProviders(args);
 	if (reasoningCheck.ok === false) return reasoningCheck;
 	args = { ...args, providers: reasoningCheck.providers };
@@ -68,6 +77,7 @@ export function validateProviderDocsCompliance(args: {
 
 // Providers whose models always reason and have no way to turn it off. A request
 // that disables reasoning skips them rather than being run with reasoning anyway.
+// (Grok 5 beta has its own model-scoped check above.)
 // lg: K-EXAONE forces enable_thinking on (https://docs.exaone.ai/en/docs/k-exaone-2.5).
 // The SubQ executor also rejects these requests, for callers that reach it directly.
 const ALWAYS_REASONING_PROVIDERS: Record<string, string> = {
@@ -75,6 +85,94 @@ const ALWAYS_REASONING_PROVIDERS: Record<string, string> = {
 	// subquadratic: Savant returns 400 for reasoning_effort none (https://docs.subq.ai/endpoints/chat-completions-api/).
 	subquadratic: "SubQ Savant always reasons and cannot turn reasoning off; choose reasoning effort low, high or max instead.",
 };
+
+type Grok5BetaIssue = {
+	param: string;
+	value: unknown;
+	message: string;
+};
+
+function isXAiGrok5BetaCandidate(
+	provider: ProviderCandidate,
+	model: string,
+): boolean {
+	const providerModelSlug = typeof provider.providerModelSlug === "string"
+		? provider.providerModelSlug.trim()
+		: "";
+	const isXAi = normalizeProviderId(provider.providerId) === "spacex-ai";
+	return isXAi && (isGrok5BetaModel(providerModelSlug) || (!providerModelSlug && isGrok5BetaModel(model)));
+}
+
+/**
+ * Grok 5 beta accepts only low/medium/high/max reasoning and a single choice.
+ * Reject unsupported switches instead of letting normalization clamp or drop them.
+ */
+function validateXAiGrok5Beta(args: {
+	endpoint: Endpoint;
+	body: any;
+	requestId: string;
+	workspaceId: string;
+	model: string;
+	providers: ProviderCandidate[];
+}): { ok: true; providers: ProviderCandidate[] } | { ok: false; response: Response } {
+	if (!["messages", "responses", "chat.completions"].includes(args.endpoint)) {
+		return { ok: true, providers: args.providers };
+	}
+	const grok5Providers = args.providers.filter((provider) => isXAiGrok5BetaCandidate(provider, args.model));
+	if (grok5Providers.length === 0) return { ok: true, providers: args.providers };
+
+	const protocol = args.endpoint === "messages"
+		? "anthropic.messages"
+		: args.endpoint === "responses"
+			? "openai.responses"
+			: "openai.chat.completions";
+	const ir = decodeProtocol(protocol, args.body);
+	const issues: Grok5BetaIssue[] = [];
+	const reasoning = ir.reasoning;
+	if (reasoning?.enabled === false) {
+		issues.push({
+			param: "reasoning.enabled",
+			value: false,
+			message: `Grok 5 beta cannot disable reasoning. Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
+		});
+	} else if (reasoning?.effort != null && !isGrok5BetaReasoningEffort(reasoning.effort)) {
+		issues.push({
+			param: "reasoning.effort",
+			value: reasoning.effort,
+			message: `Grok 5 beta does not support reasoning effort "${reasoning.effort}". Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
+		});
+	}
+	const n = args.body?.n;
+	if (typeof n === "number" && n > 1) {
+		issues.push({
+			param: "n",
+			value: n,
+			message: "Grok 5 beta supports only one choice; n must be 1.",
+		});
+	}
+	if (issues.length === 0) return { ok: true, providers: args.providers };
+
+	const compatible = args.providers.filter((provider) => !grok5Providers.includes(provider));
+	if (compatible.length > 0) return { ok: true, providers: compatible };
+	return {
+		ok: false,
+		response: err("validation_error", {
+			description: issues[0].message,
+			details: issues.map((issue) => ({
+				path: issue.param.split("."),
+				message: issue.message,
+				keyword: "unsupported_model_option",
+				params: {
+					provider: grok5Providers[0].providerId,
+					param: issue.param,
+					value: issue.value,
+				},
+			})),
+			request_id: args.requestId,
+			workspace_id: args.workspaceId,
+		}),
+	};
+}
 
 function excludeAlwaysReasoningProviders(args: {
 	endpoint: Endpoint;

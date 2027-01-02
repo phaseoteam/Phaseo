@@ -103,7 +103,7 @@ async function executeXAi(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
 			// ignore if readonly
 		}
 		const requestBody = JSON.stringify(sanitized.request);
-			const response = await fetchUpstream(args, openAICompatUrl(args.providerId, "/responses"), {
+			const response = await fetchUpstream(args, openAICompatUrl(args.providerId, "/responses", modelForRouting), {
 				method: "POST",
 				headers: openAICompatHeaders(args.providerId, keyInfo.key, {
 					// The client conversation id wins; otherwise the workspace-namespaced cache key

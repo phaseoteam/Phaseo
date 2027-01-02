@@ -26,4 +26,27 @@ describe("xAI reasoning effort", () => {
 	])("maps %s effort %s to the nearest supported level %s", (model, effort, expected) => {
 		expect(withNormalizedReasoning(ir(model, effort)).reasoning?.effort).toBe(expected);
 	});
+
+	it.each(["low", "medium", "high", "max"])(
+		"keeps grok-5-beta effort %s exactly",
+		(effort) => {
+			expect(withNormalizedReasoning(ir("x-ai/grok-5-beta", effort)).reasoning?.effort).toBe(effort);
+		},
+	);
+
+	it.each(["none", "minimal", "xhigh", "instant"])(
+		"rejects unsupported grok-5-beta effort %s instead of clamping it",
+		(effort) => {
+			expect(() => withNormalizedReasoning(ir("x-ai/grok-5-beta", effort)))
+				.toThrow(/does not support reasoning effort/);
+		},
+	);
+
+	it("rejects disabling reasoning on grok-5-beta", () => {
+		expect(() => withNormalizedReasoning({
+			model: "x-ai/grok-5-beta",
+			messages: [],
+			reasoning: { enabled: false },
+		} as any)).toThrow(/cannot disable reasoning/);
+	});
 });

@@ -139,6 +139,32 @@ describe("credential attempt plan", () => {
 		expect(buildCredentialAttemptPlan([{ candidate: { ...provider.candidate, byokMeta: [] } }], { allowManagedFallback: true })).toEqual([]);
 	});
 
+	it("never adds a managed fallback attempt for a BYOK-only Grok 5 beta route", () => {
+		const provider = {
+			candidate: {
+				providerId: "x-ai",
+				providerModelSlug: "grok-5-beta",
+				credentialMode: "byok_only",
+				byokMeta: [
+					key("grok-priority", "priority", 0),
+					key("grok-fallback", "fallback", 0),
+				],
+			},
+		};
+		const plan = buildCredentialAttemptPlan([provider], {
+			allowManagedFallback: true,
+			canUseManagedCredential: () => true,
+		});
+		expect(plan.map((attempt) => [
+			attempt.phase,
+			attempt.credential.kind,
+		])).toEqual([
+			["priority_byok", "byok"],
+			["fallback_byok", "byok"],
+		]);
+		expect(plan.some((attempt) => attempt.credential.kind === "gateway")).toBe(false);
+	});
+
 	it("caps total BYOK attempts without removing the managed provider attempt", () => {
 		const provider = {
 			candidate: {

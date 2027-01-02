@@ -274,6 +274,82 @@ describe("x-ai text executor", () => {
 		});
 	});
 
+	it("sends Grok 5 beta requests to api.grok.com with max effort, store:false and cached input billed as a subset", async () => {
+		const mock = installFetchMock([{
+			match: (url) => url === "https://api.grok.com/v1/responses",
+			response: jsonResponse({
+				id: "resp_grok5_1",
+				object: "response",
+				status: "completed",
+				output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "ok" }] }],
+				usage: {
+					input_tokens: 300_000,
+					input_tokens_details: { cached_tokens: 60_000 },
+					output_tokens: 8,
+					total_tokens: 300_008,
+				},
+			}, { status: 200 }),
+		}]);
+
+		const result = await executor({
+			...buildArgs({
+				model: "x-ai/grok-5-beta",
+				reasoning: { effort: "max" },
+			}),
+			providerModelSlug: "grok-5-beta",
+		});
+		mock.restore();
+
+		expect(result.kind).toBe("completed");
+		expect(mock.calls).toHaveLength(1);
+		expect(mock.calls[0]?.url).toBe("https://api.grok.com/v1/responses");
+		expect(mock.calls[0]?.bodyJson).toMatchObject({
+			model: "grok-5-beta",
+			stream: true,
+			store: false,
+			reasoning: { effort: "max" },
+		});
+		if (result.kind !== "completed") return;
+		expect(result.bill.usage).toMatchObject({
+			input_text_tokens: 240_000,
+			cached_read_text_tokens: 60_000,
+			output_text_tokens: 8,
+		});
+	});
+
+	it("sends Grok 5 beta streamed requests to api.grok.com with max effort", async () => {
+		const sse = [
+			`event: response.created\ndata: ${JSON.stringify({ type: "response.created", response: { id: "resp_grok5_stream", status: "in_progress", output: [] } })}\n\n`,
+			`event: response.completed\ndata: ${JSON.stringify({ type: "response.completed", response: { id: "resp_grok5_stream", status: "completed", output: [], usage: { input_tokens: 12, output_tokens: 4, total_tokens: 16 } } })}\n\n`,
+		].join("");
+		const mock = installFetchMock([{
+			match: (url) => url === "https://api.grok.com/v1/responses",
+			response: new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } }),
+		}]);
+
+		const result = await executor({
+			...buildArgs({
+				model: "x-ai/grok-5-beta",
+				stream: true,
+				reasoning: { effort: "max" },
+			}),
+			providerModelSlug: "grok-5-beta",
+		});
+		expect(result.kind).toBe("stream");
+		if (result.kind !== "stream") return;
+		const frames = await new Response(result.stream).text();
+		mock.restore();
+
+		expect(mock.calls).toHaveLength(1);
+		expect(mock.calls[0]?.url).toBe("https://api.grok.com/v1/responses");
+		expect(mock.calls[0]?.bodyJson).toMatchObject({
+			model: "grok-5-beta",
+			store: false,
+			reasoning: { effort: "max" },
+		});
+		expect(frames).toContain("response.completed");
+	});
+
 	it("sends json_schema structured outputs to xAI unchanged", async () => {
 		const mock = installFetchMock([{
 			match: (url) => url.includes("/responses"),

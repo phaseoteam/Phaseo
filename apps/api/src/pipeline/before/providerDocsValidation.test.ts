@@ -164,6 +164,72 @@ describe("validateProviderDocsCompliance", () => {
 		});
 	});
 
+	describe("xAI Grok 5 beta contracts", () => {
+		const grok5 = () => ({
+			providerId: "x-ai",
+			providerModelSlug: "grok-5-beta",
+		});
+		const run = (
+			body: Record<string, unknown>,
+			providers: any[] = [grok5()],
+			endpoint: "chat.completions" | "responses" = "chat.completions",
+		) => validateProviderDocsCompliance({
+			endpoint,
+			body: { model: "x-ai/grok-5-beta", ...body },
+			requestId: "req_test",
+			workspaceId: "team_test",
+			model: "x-ai/grok-5-beta",
+			providers,
+			requestedParams: Object.keys(body),
+		});
+		const messages = [{ role: "user", content: "hi" }];
+
+		it.each(["low", "medium", "high", "max"])("accepts reasoning effort %s", (effort) => {
+			const result = run({ messages, reasoning_effort: effort });
+			expect(result.ok).toBe(true);
+		});
+
+		it.each([
+			["none", { messages, reasoning_effort: "none" }],
+			["minimal", { messages, reasoning_effort: "minimal" }],
+			["xhigh", { messages, reasoning_effort: "xhigh" }],
+			["instant", { messages, reasoning_effort: "instant" }],
+			["enabled false", { messages, reasoning: { enabled: false } }],
+		])("rejects unsupported reasoning %s with a clear 400", async (_label, body) => {
+			const result = run(body);
+			expect(result.ok).toBe(false);
+			if (result.ok) return;
+			expect(result.response.status).toBe(400);
+			const payload = await result.response.json() as any;
+			expect(payload.code).toBe("validation_error");
+			expect(JSON.stringify(payload)).toContain("Grok 5 beta");
+		});
+
+		it("rejects Responses reasoning effort none", async () => {
+			const result = run({ input: "hi", reasoning: { effort: "none" } }, [grok5()], "responses");
+			expect(result.ok).toBe(false);
+			if (!result.ok) expect(result.response.status).toBe(400);
+		});
+
+		it("rejects n > 1 and accepts n = 1", async () => {
+			const rejected = run({ messages, n: 2 });
+			expect(rejected.ok).toBe(false);
+			if (!rejected.ok) {
+				expect(rejected.response.status).toBe(400);
+				expect(JSON.stringify(await rejected.response.json())).toContain("n must be 1");
+			}
+			expect(run({ messages, n: 1 }).ok).toBe(true);
+		});
+
+		it("does not apply the Grok 5 beta limits to Grok 4.7", () => {
+			const result = run(
+				{ messages, reasoning_effort: "xhigh", n: 2 },
+				[{ providerId: "x-ai", providerModelSlug: "grok-4.7" }],
+			);
+			expect(result.ok).toBe(true);
+		});
+	});
+
 	it("rejects a forced tool choice for Sonnet 5.5 and Fable and Mythos 5.1 and 5.2 with a clear 400", async () => {
 		const tools = [{ name: "get_weather", input_schema: { type: "object", properties: {} } }];
 		for (const [model, label] of [
