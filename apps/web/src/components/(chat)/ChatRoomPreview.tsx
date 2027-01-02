@@ -67,7 +67,10 @@ export function ChatRoomPreview({
 				: tChat("modelPicker.title");
 
 	const roomLinks = (
-		<nav aria-label={tRooms("roomDirectory.preview.navigationLabel")} className="sr-only">
+		<nav
+			aria-label={tRooms("roomDirectory.preview.navigationLabel")}
+			className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:inset-x-2 focus-within:bottom-2 focus-within:z-20 focus-within:max-h-64 focus-within:overflow-y-auto focus-within:rounded-md focus-within:border focus-within:border-border focus-within:bg-popover focus-within:p-2 focus-within:shadow-md"
+		>
 			{chatRoomsByGroup().map(({ group, rooms }) => (
 				<div key={group}>
 					<p>{tUi(`chatRooms.groups.${CHAT_ROOM_GROUP_LABEL_KEYS[group]}` as never)}</p>
@@ -81,7 +84,9 @@ export function ChatRoomPreview({
 									{disabled ? (
 										<span>{label} {comingSoon ? tUi("status.comingSoon") : null} {description}</span>
 									) : (
-										<Link href={room.route}>{label} {description}</Link>
+										<Link href={room.route} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+											{label} {description}
+										</Link>
 									)}
 								</li>
 							);
@@ -488,7 +493,7 @@ export function ChatRoomPreview({
 								placeholder={tCouncil("askAnything")}
 								className="min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0"
 							/>
-							<Button type="button" size="icon" className="h-8 w-8 shrink-0 rounded-md" disabled>
+							<Button type="button" size="icon" className="h-8 w-8 shrink-0 rounded-md" aria-label={tCouncil("sendPromptAria")} disabled>
 								<SendHorizontal className="h-4 w-4" />
 							</Button>
 						</RoomComposerSurface>
@@ -607,7 +612,7 @@ export function ChatRoomPreview({
 	return (
 		<div className="flex h-full min-h-0 min-w-0 w-full overflow-hidden bg-background text-foreground">
 			<span className="sr-only" role="status">{tUi("auditCopy.loadingChat")}</span>
-			<aside className="hidden h-full w-64 shrink-0 flex-col border-r border-border bg-background md:flex">
+			<aside className="relative hidden h-full w-64 shrink-0 flex-col border-r border-border bg-background md:flex">
 				<div className="flex h-[57px] shrink-0 items-center border-b border-border px-2">
 					<div className="flex h-8 w-full min-w-0 items-center gap-0 overflow-hidden rounded-md px-2 text-sm font-medium">
 						<ChatRoomIcon roomId={activeRoom.id} className="h-4 w-4 shrink-0" />

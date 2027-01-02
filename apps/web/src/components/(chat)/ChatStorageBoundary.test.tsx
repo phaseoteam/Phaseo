@@ -51,7 +51,11 @@ function mount() {
 	return html;
 }
 it("renders the public fallback instead of private children and exposes failure state", () => {
-	const fallback = ({ failed }: { failed: boolean }) => <p>{failed ? "history failed" : "room preview"}</p>;
+	let fallbackState: { failed: boolean; retry: () => void } | undefined;
+	const fallback = (state: { failed: boolean; retry: () => void }) => {
+		fallbackState = state;
+		return <p>{state.failed ? "history failed" : "room preview"}</p>;
+	};
 	const html = renderToStaticMarkup(<ChatStorageBoundary fallback={fallback}><p>private history</p></ChatStorageBoundary>);
 	expect(html).toContain("room preview");
 	expect(html).not.toContain("private history");
@@ -63,6 +67,10 @@ it("renders the public fallback instead of private children and exposes failure 
 	const failedHtml = renderToStaticMarkup(<ChatStorageBoundary fallback={fallback}><p>private history</p></ChatStorageBoundary>);
 	expect(failedHtml).toContain("history failed");
 	expect(failedHtml).not.toContain("private history");
+	expect(fallbackState?.failed).toBe(true);
+	fallbackState?.retry();
+	expect(setState).toHaveBeenCalledWith(false);
+	expect(setState).toHaveBeenCalledWith(expect.any(Function));
 });
 
 it("does not mount history before the browser session resolves", async () => {
