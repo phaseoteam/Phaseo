@@ -95,6 +95,44 @@ describe("resolveHostedTools", () => {
 		expect(shell).toEqual({ ok: false, unsupportedTools: [{ type: "shell", index: 0 }] });
 	});
 
+	it("does not run provider-native server tools for grok-5-beta", () => {
+		const beta = candidate("spacex-ai", "grok-5-beta");
+		const web = resolveHostedTools({
+			endpoint: "responses",
+			body: { model: "spacex-ai/grok-5", input: "hi", tools: [{ type: "web_search" }] },
+			providers: [beta],
+		});
+		if (!web.ok) throw new Error("expected ok");
+		expect(web.webSearchMapped).toBe(true);
+		expect(web.body.tools).toEqual([{ type: "phaseo:web_search" }]);
+
+		for (const tool of [{ type: "code_interpreter", container: { type: "auto" } }, { type: "mcp", server_label: "a" }]) {
+			const result = resolveHostedTools({
+				endpoint: "responses",
+				body: { model: "spacex-ai/grok-5", input: "hi", tools: [tool] },
+				providers: [beta],
+			});
+			expect(result.ok).toBe(false);
+		}
+	});
+
+	it("keeps the web plugin's native engine on Phaseo search for grok-5-beta", () => {
+		const added = applyServerToolPlugins({
+			endpoint: "responses",
+			body: { model: "spacex-ai/grok-5", input: "news?" },
+			plugins: normalizeGatewayPlugins([{ id: "web", engine: "native" }]),
+		});
+		if (!added.ok) throw new Error("expected ok");
+		const result = resolveHostedTools({
+			endpoint: "responses",
+			body: added.body,
+			providers: [candidate("spacex-ai", "grok-5-beta")],
+		});
+		if (!result.ok) throw new Error("expected ok");
+		expect(result.webSearchMapped).toBe(true);
+		expect(result.body.tools).toEqual([{ type: "phaseo:web_search", parameters: {} }]);
+	});
+
 	it("treats the routed spacex-ai id as xAI", () => {
 		const body = {
 			model: "x-ai/grok-5",

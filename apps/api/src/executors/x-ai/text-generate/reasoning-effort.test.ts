@@ -49,4 +49,40 @@ describe("xAI reasoning effort", () => {
 			reasoning: { enabled: false },
 		} as any)).toThrow(/cannot disable reasoning/);
 	});
+
+	it.each([
+		[0, "low"],
+		[150, "low"], // 15% previously inferred minimal
+		[300, "low"],
+		[399, "low"],
+		[401, "medium"],
+		[500, "medium"],
+		[625, "medium"], // tie between medium and high stays on the lower level
+		[626, "high"],
+		[750, "high"],
+		[874, "high"],
+		[875, "high"], // tie between high and max stays on the lower level
+		[876, "max"],
+		[900, "max"], // 90% previously inferred xhigh
+		[1000, "max"],
+	])("maps a grok-5-beta token budget of %i/1000 to %s", (tokens, expected) => {
+		const request = {
+			model: "x-ai/grok-5-beta",
+			messages: [],
+			reasoning: { maxTokens: tokens },
+		} as any;
+		const normalized = withNormalizedReasoning(request, "grok-5-beta", {
+			reasoning: { maxReasoningTokens: 1000 },
+		});
+		expect(normalized.reasoning?.effort).toBe(expected);
+	});
+
+	it("still rejects an explicit unsupported effort on grok-5-beta even with a token budget", () => {
+		expect(() => withNormalizedReasoning({
+			model: "x-ai/grok-5-beta",
+			messages: [],
+			reasoning: { effort: "xhigh", maxTokens: 900 },
+		} as any, "grok-5-beta", { reasoning: { maxReasoningTokens: 1000 } }))
+			.toThrow(/does not support reasoning effort/);
+	});
 });

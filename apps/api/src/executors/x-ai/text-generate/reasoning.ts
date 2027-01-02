@@ -166,16 +166,23 @@ function clampEffort(requested: ReasoningEffort, supported: ReasoningEffort[]): 
 	return best;
 }
 
-function tokensToEffort(tokens: number, maxReasoningTokens: number): ReasoningEffort {
-	if (tokens <= 0 || maxReasoningTokens <= 0) return "none";
+function tokensToEffort(
+	tokens: number,
+	maxReasoningTokens: number,
+	supported?: readonly ReasoningEffort[],
+): ReasoningEffort {
+	if (tokens <= 0 || maxReasoningTokens <= 0) {
+		return supported?.[0] ?? "none";
+	}
 	const percent = tokens / maxReasoningTokens;
-	let closest: ReasoningEffort = "medium";
+	const efforts = supported ?? (Object.keys(REASONING_EFFORT_TO_PERCENT) as ReasoningEffort[]);
+	let closest: ReasoningEffort = efforts.includes("medium") ? "medium" : efforts[0];
 	let minDiff = Infinity;
-	for (const [effort, effortPercent] of Object.entries(REASONING_EFFORT_TO_PERCENT)) {
-		const diff = Math.abs(percent - effortPercent);
+	for (const effort of efforts) {
+		const diff = Math.abs(percent - REASONING_EFFORT_TO_PERCENT[effort]);
 		if (diff < minDiff) {
 			minDiff = diff;
-			closest = effort as ReasoningEffort;
+			closest = effort;
 		}
 	}
 	return closest;
@@ -215,7 +222,11 @@ function normalizeXAIReasoning(
 
 	if (!normalized.effort) {
 		if (typeof normalized.maxTokens === "number" && maxTokens) {
-			normalized.effort = tokensToEffort(normalized.maxTokens, maxTokens);
+			normalized.effort = tokensToEffort(
+				normalized.maxTokens,
+				maxTokens,
+				grok5Beta ? GROK_5_BETA_REASONING_EFFORTS : undefined,
+			);
 		} else if (normalized.enabled === true || normalized.maxTokens !== undefined || normalized.summary !== undefined) {
 			normalized.effort = "medium";
 		}

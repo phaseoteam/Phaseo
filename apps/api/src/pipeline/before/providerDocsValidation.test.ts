@@ -175,10 +175,10 @@ describe("validateProviderDocsCompliance", () => {
 			endpoint: "chat.completions" | "responses" = "chat.completions",
 		) => validateProviderDocsCompliance({
 			endpoint,
-			body: { model: "x-ai/grok-5-beta", ...body },
+			body: { model: "spacex-ai/grok-5", ...body },
 			requestId: "req_test",
 			workspaceId: "team_test",
-			model: "x-ai/grok-5-beta",
+			model: "spacex-ai/grok-5",
 			providers,
 			requestedParams: Object.keys(body),
 		});
@@ -227,6 +227,49 @@ describe("validateProviderDocsCompliance", () => {
 				[{ providerId: "x-ai", providerModelSlug: "grok-4.7" }],
 			);
 			expect(result.ok).toBe(true);
+		});
+
+		it.each([
+			"web_search",
+			"web_search_preview",
+			"x_search",
+			"code_interpreter",
+			"code_execution",
+			"mcp",
+			"image_generation",
+		])("rejects provider-native server tool %s for the initial beta release", async (type) => {
+			for (const endpoint of ["chat.completions", "responses"] as const) {
+				const body = endpoint === "responses"
+					? { input: "hi", tools: [{ type }] }
+					: { messages, tools: [{ type }] };
+				const result = run(body, [grok5()], endpoint);
+				expect(result.ok).toBe(false);
+				if (result.ok) continue;
+				expect(result.response.status).toBe(400);
+				const payload = await result.response.json() as any;
+				expect(JSON.stringify(payload)).toContain(type);
+				expect(JSON.stringify(payload)).toContain("server-side tool");
+			}
+		});
+
+		it("allows function tools and Phaseo gateway tools", () => {
+			for (const tools of [
+				[{ type: "function", function: { name: "lookup", parameters: {} } }],
+				[{ type: "function", name: "lookup", parameters: {} }],
+				[{ type: "phaseo:web_search" }],
+				[{ type: "gateway:web_search" }],
+			]) {
+				expect(run({ messages, tools }).ok).toBe(true);
+			}
+		});
+
+		it("rejects provider-native web_search_options", async () => {
+			const result = run({ messages, web_search_options: { search_context_size: "low" } });
+			expect(result.ok).toBe(false);
+			if (!result.ok) {
+				expect(result.response.status).toBe(400);
+				expect(JSON.stringify(await result.response.json())).toContain("web_search_options");
+			}
 		});
 	});
 

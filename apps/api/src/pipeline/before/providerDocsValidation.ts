@@ -90,7 +90,19 @@ type Grok5BetaIssue = {
 	param: string;
 	value: unknown;
 	message: string;
+	path?: string[];
 };
+
+function unsupportedGrok5BetaServerToolType(tool: unknown): string | null {
+	if (!tool || typeof tool !== "object" || Array.isArray(tool)) return null;
+	const rawType = (tool as Record<string, unknown>).type;
+	if (typeof rawType !== "string") return null;
+	const type = rawType.trim().toLowerCase();
+	if (!type) return null;
+	if (type === "function" || type === "custom") return null;
+	if (type.startsWith("phaseo:") || type.startsWith("gateway:")) return null;
+	return type;
+}
 
 function isXAiGrok5BetaCandidate(
 	provider: ProviderCandidate,
@@ -150,6 +162,25 @@ function validateXAiGrok5Beta(args: {
 			message: "Grok 5 beta supports only one choice; n must be 1.",
 		});
 	}
+	const tools = Array.isArray(args.body?.tools) ? args.body.tools : [];
+	for (let index = 0; index < tools.length; index += 1) {
+		const toolType = unsupportedGrok5BetaServerToolType(tools[index]);
+		if (!toolType) continue;
+		issues.push({
+			param: `tools[${index}].type`,
+			path: ["tools", String(index), "type"],
+			value: toolType,
+			message: `Grok 5 beta does not support server-side tool "${toolType}" in this initial release. Use function tools or Phaseo gateway tools instead.`,
+		});
+	}
+	const webSearchOptions = args.body?.web_search_options ?? args.body?.webSearchOptions;
+	if (webSearchOptions != null) {
+		issues.push({
+			param: "web_search_options",
+			value: webSearchOptions,
+			message: "Grok 5 beta does not support provider-native web_search_options in this initial release. Use a Phaseo gateway search tool or function tools instead.",
+		});
+	}
 	if (issues.length === 0) return { ok: true, providers: args.providers };
 
 	const compatible = args.providers.filter((provider) => !grok5Providers.includes(provider));
@@ -159,7 +190,7 @@ function validateXAiGrok5Beta(args: {
 		response: err("validation_error", {
 			description: issues[0].message,
 			details: issues.map((issue) => ({
-				path: issue.param.split("."),
+				path: issue.path ?? issue.param.split("."),
 				message: issue.message,
 				keyword: "unsupported_model_option",
 				params: {

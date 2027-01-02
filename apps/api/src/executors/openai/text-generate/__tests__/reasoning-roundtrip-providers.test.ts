@@ -260,6 +260,84 @@ for (const route of ROUTES) {
 	});
 }
 
+describe("Grok 5 beta: encrypted reasoning round trip", () => {
+	const responsesArgs = (input: any[], stream = false) => args(decodeOpenAIResponsesRequest(ResponsesSchema.parse({
+		model: "spacex-ai/grok-5",
+		reasoning: { effort: "low", summary: "auto" },
+		tools: [responsesTool],
+		stream,
+		input,
+	}) as any), {
+		providerId: "x-ai",
+		providerModelSlug: "grok-5-beta",
+		endpoint: "responses",
+		protocol: "openai.responses",
+	});
+	const chatArgs = (messages: any[], stream = false) => args(decodeOpenAIChatRequest(ChatCompletionsSchema.parse({
+		model: "spacex-ai/grok-5",
+		reasoning_effort: "low",
+		tools: [chatTool],
+		stream,
+		messages,
+	}) as any), {
+		providerId: "x-ai",
+		providerModelSlug: "grok-5-beta",
+	});
+
+	it("replays sealed encrypted reasoning items unchanged on the beta host", async () => {
+		const step1 = await run(
+			() => responsesUpstream(SIMPLE, "grok-5-beta"),
+			() => xAiExecutor(responsesArgs([{ role: "user", content: "Count the crates." }])),
+		);
+		expect(step1.call.url).toBe("https://api.grok.com/v1/responses");
+		expect(step1.call.bodyJson.include).toContain("reasoning.encrypted_content");
+		const clientOutput = encodeOpenAIResponsesResponse(step1.result.ir, "req_rr").output as any[];
+
+		const step2 = await run(
+			() => responsesUpstream([], "grok-5-beta"),
+			() => xAiExecutor(responsesArgs([
+				{ role: "user", content: "Count the crates." },
+				...clientOutput,
+				...results,
+			])),
+		);
+		expect(step2.call.url).toBe("https://api.grok.com/v1/responses");
+		expect(shape(step2.call.bodyJson.input)).toEqual(expectedShape(SIMPLE));
+	});
+
+	it("replays sealed encrypted reasoning items for streamed and Chat clients", async () => {
+		const streamed = await run(
+			() => responsesUpstream(SIMPLE, "grok-5-beta"),
+			() => xAiExecutor(responsesArgs([{ role: "user", content: "Count the crates." }], true)),
+		);
+		const completed = frames(streamed.result.streamText).find((frame) => frame.type === "response.completed");
+		const streamedNext = await run(
+			() => responsesUpstream([], "grok-5-beta"),
+			() => xAiExecutor(responsesArgs([
+				{ role: "user", content: "Count the crates." },
+				...completed.response.output,
+				...results,
+			])),
+		);
+		expect(shape(streamedNext.call.bodyJson.input)).toEqual(expectedShape(SIMPLE));
+
+		const chatStep = await run(
+			() => responsesUpstream(SIMPLE, "grok-5-beta"),
+			() => xAiExecutor(chatArgs([{ role: "user", content: "Count the crates." }])),
+		);
+		const message = (encodeOpenAIChatResponse(chatStep.result.ir, "req_rr") as any).choices[0].message;
+		const chatNext = await run(
+			() => responsesUpstream([], "grok-5-beta"),
+			() => xAiExecutor(chatArgs([
+				{ role: "user", content: "Count the crates." },
+				message,
+				...chatResults,
+			])),
+		);
+		expect(shape(chatNext.call.bodyJson.input)).toEqual(expectedShape(SIMPLE));
+	});
+});
+
 describe("encrypted reasoning never crosses provider families", () => {
 	async function replyFrom(route: Route) {
 		const step = await run(() => responsesUpstream(SIMPLE, route.slug), () => route.execute(args(decodeOpenAIResponsesRequest(ResponsesSchema.parse({
