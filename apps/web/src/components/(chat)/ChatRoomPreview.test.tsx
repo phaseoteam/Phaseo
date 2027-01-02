@@ -74,6 +74,11 @@ describe("ChatRoomPreview", () => {
 		expect(ocr).toContain("Extract text from an image.");
 		expect(ocr).toContain("Paste an image URL or upload a screenshot to extract its text.");
 		expect(ocr).toContain("Extract text");
+
+		const rerank = render("/chat/rerank");
+		expect(rerank).toContain("Rank documents by relevance to your query.");
+		expect(rerank).toContain("Query: best noise-cancelling headphones under $200.");
+		expect(rerank).toContain("Rank documents");
 	});
 
 	it("shows grouped room navigation with descriptions", () => {
