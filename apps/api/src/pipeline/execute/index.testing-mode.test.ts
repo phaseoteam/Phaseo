@@ -1667,6 +1667,33 @@ describe("doRequestWithIR managed credentials", () => {
 		expect(executors.baseten).toHaveBeenCalledTimes(2);
 	});
 
+	it("never uses a managed fallback for a BYOK-only Grok 5 beta route", async () => {
+		const executors: Record<string, ReturnType<typeof failing>> = { "x-ai": failing(500, "byok") };
+		resolveProviderExecutorMock.mockImplementation((providerId: string) => executors[providerId] ?? null);
+		const byok = { id: "grok_byok", providerId: "x-ai", fingerprintSha256: "f", keyVersion: "1", routingMode: "priority", key: "xai-customer" };
+		const grokRoute = () => route("x-ai", {
+			credentialMode: "byok_only",
+			providerModelSlug: "grok-5-beta",
+			byokMeta: [byok],
+		});
+
+		await run([grokRoute()]);
+		expect(executors["x-ai"]).toHaveBeenCalledTimes(1);
+		expect(executors["x-ai"].mock.calls[0][0]).toMatchObject({
+			byokMeta: [expect.objectContaining({ id: "grok_byok" })],
+		});
+		expect(executors["x-ai"].mock.calls[0][0].meta.forceGatewayKey).toBe(false);
+
+		const noKey = await run([route("x-ai", {
+			credentialMode: "byok_only",
+			providerModelSlug: "grok-5-beta",
+			byokMeta: [],
+		})]) as Response;
+		expect(noKey.status).toBe(400);
+		expect(await noKey.json()).toMatchObject({ reason: "byok_credentials_required" });
+		expect(executors["x-ai"]).toHaveBeenCalledTimes(1);
+	});
+
 	it("does not let a customer's BYOK 402 affect anyone else", async () => {
 		const byok = { id: "byok_1", providerId: "atlascloud", fingerprintSha256: "f", keyVersion: "1", routingMode: "priority", key: "sk-own" };
 		// The customer's key is out of credit; the gateway's own key is fine.

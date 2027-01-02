@@ -10,6 +10,32 @@ function provider(providerId: string, capabilityParams: Record<string, any>, max
 }
 
 describe("validateCapabilities", () => {
+	it("rejects unsupported Grok 5 beta reasoning before execution", async () => {
+		const body = {
+			model: "x-ai/grok-5-beta",
+			messages: [{ role: "user", content: "hello" }],
+			reasoning_effort: "xhigh",
+		};
+		const result = validateCapabilities({
+			endpoint: "chat.completions",
+			rawBody: body,
+			body,
+			requestId: "req_grok5_reasoning",
+			workspaceId: "team_test",
+			providers: [{
+				providerId: "x-ai",
+				providerModelSlug: "grok-5-beta",
+				capabilityParams: { "reasoning.effort": { supported_values: ["low", "medium", "high", "max"] } },
+				maxOutputTokens: 128000,
+			} as any],
+			model: "x-ai/grok-5-beta",
+		});
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.response.status).toBe(400);
+		expect(JSON.stringify(await result.response.json())).toContain("Grok 5 beta");
+	});
+
 	it("includes internally required streaming in provider selection", () => {
 		const result = validateCapabilities({
 			endpoint: "chat.completions",

@@ -103,7 +103,7 @@ async function executeXAi(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
 			// ignore if readonly
 		}
 		const requestBody = JSON.stringify(sanitized.request);
-			const response = await fetchUpstream(args, openAICompatUrl(args.providerId, "/responses"), {
+			const response = await fetchUpstream(args, openAICompatUrl(args.providerId, "/responses", modelForRouting), {
 				method: "POST",
 				headers: openAICompatHeaders(args.providerId, keyInfo.key, {
 					// The client conversation id wins; otherwise the workspace-namespaced cache key
@@ -218,6 +218,19 @@ async function executeXAi(args: ExecutorExecuteArgs): Promise<ExecutorResult> {
 		"responses",
 		selectedDispatchAtMs,
 	);
+	// Sealed reasoning records the upstream model that issued it. The buffered
+	// path converts with the gateway model, so keep the route's upstream slug
+	// for replay on routes whose gateway slug differs (e.g. spacex-ai/grok-5 ->
+	// grok-5-beta).
+	if (ir && args.providerModelSlug) {
+		for (const choice of ir.choices ?? []) {
+			for (const part of choice.message.content ?? []) {
+				if (part.type === "reasoning_text" && part.encryptedContent) {
+					part.reasoningModel = args.providerModelSlug;
+				}
+			}
+		}
+	}
 	if (rawResponse && typeof rawResponse === "object") {
 		quirks.normalizeResponse?.({ response: rawResponse, ir: irRequest });
 		const bindings = getBindings();

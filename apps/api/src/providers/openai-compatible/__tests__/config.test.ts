@@ -106,6 +106,20 @@ describe("resolveOpenAICompatRoute", () => {
 });
 
 describe("openAICompatUrl", () => {
+	it("routes grok-5-beta to the global api.grok.com host and leaves other xAI models on api.x.ai", () => {
+		for (const providerId of ["x-ai", "spacex-ai", "xai"]) {
+			expect(openAICompatUrl(providerId, "/responses", "grok-5-beta")).toBe(
+				"https://api.grok.com/v1/responses",
+			);
+			expect(openAICompatUrl(providerId, "/responses", "x-ai/grok-5-beta")).toBe(
+				"https://api.grok.com/v1/responses",
+			);
+			expect(openAICompatUrl(providerId, "/responses", "grok-4.7")).toBe(
+				"https://api.x.ai/v1/responses",
+			);
+		}
+	});
+
 	it("builds Reka Chat endpoints with X-Api-Key authentication", () => {
 		teardownTestRuntime();
 		setupRuntimeFromEnv({ REKA_API_KEY: "test-reka-key" } as any);

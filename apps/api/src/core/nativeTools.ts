@@ -3,6 +3,7 @@
 // How: Exposes canonical native tool types and small detection helpers.
 
 import { normalizeProviderId } from "@/lib/config/providerAliases";
+import { isGrok5BetaModel } from "@core/grok5";
 
 export const OPENAI_NATIVE_WEB_SEARCH_TOOL_TYPES = [
 	"web_search",
@@ -321,6 +322,10 @@ export function routeRunsOpenAIHostedTool(args: {
 		return args.endpoint === "responses" && !/(?:^|\/)(?:claude-|mai-)/.test(model);
 	}
 	if (providerId === "spacex-ai") {
+		// Grok 5 beta is served without provider-native server tools in its initial
+		// release: the route has token meters only, so web/X/code tool usage would be
+		// unmetered. Let hosted web search fall back to Phaseo's own search.
+		if (isGrok5BetaModel(model)) return false;
 		return isOpenAINativeWebSearchToolType(args.toolType) || XAI_HOSTED_TOOL_TYPES.has(args.toolType);
 	}
 	if (providerId === "deepseek") {

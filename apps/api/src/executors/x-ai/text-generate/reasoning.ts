@@ -1,6 +1,11 @@
 // Purpose: x-ai text-generate reasoning/routing helpers.
 
 import type { IRChatRequest, IRReasoning } from "@core/ir";
+import {
+	GROK_5_BETA_REASONING_EFFORTS,
+	isGrok5BetaModel,
+	isGrok5BetaReasoningEffort,
+} from "@core/grok5";
 
 type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -32,6 +37,8 @@ const XAI_REASONING_EFFORT_SUPPORT: Record<string, Set<ReasoningEffort>> = {
 	// grok-4.6 and grok-4.7 model pages: low, medium, high, xhigh (default high).
 	"grok-4.6": new Set(["low", "medium", "high", "xhigh"]),
 	"grok-4.7": new Set(["low", "medium", "high", "xhigh"]),
+	// https://docs.grok.com/developers/grok-5-beta: low, medium (default), high, max.
+	"grok-5-beta": new Set(["low", "medium", "high", "max"]),
 };
 
 type XAiReasoningRouteFamily = {
@@ -159,19 +166,34 @@ function clampEffort(requested: ReasoningEffort, supported: ReasoningEffort[]): 
 	return best;
 }
 
-function tokensToEffort(tokens: number, maxReasoningTokens: number): ReasoningEffort {
-	if (tokens <= 0 || maxReasoningTokens <= 0) return "none";
+function tokensToEffort(
+	tokens: number,
+	maxReasoningTokens: number,
+	supported?: readonly ReasoningEffort[],
+): ReasoningEffort {
+	if (tokens <= 0 || maxReasoningTokens <= 0) {
+		return supported?.[0] ?? "none";
+	}
 	const percent = tokens / maxReasoningTokens;
-	let closest: ReasoningEffort = "medium";
+	const efforts = supported ?? (Object.keys(REASONING_EFFORT_TO_PERCENT) as ReasoningEffort[]);
+	let closest: ReasoningEffort = efforts.includes("medium") ? "medium" : efforts[0];
 	let minDiff = Infinity;
-	for (const [effort, effortPercent] of Object.entries(REASONING_EFFORT_TO_PERCENT)) {
-		const diff = Math.abs(percent - effortPercent);
+	for (const effort of efforts) {
+		const diff = Math.abs(percent - REASONING_EFFORT_TO_PERCENT[effort]);
 		if (diff < minDiff) {
 			minDiff = diff;
-			closest = effort as ReasoningEffort;
+			closest = effort;
 		}
 	}
 	return closest;
+}
+
+function unsupportedGrok5BetaReasoningError(param: string, value: unknown, message: string): Error & { code: string; param: string } {
+	return Object.assign(new Error(message), {
+		code: "unsupported_parameter",
+		param,
+		value,
+	});
 }
 
 function normalizeXAIReasoning(
@@ -182,8 +204,16 @@ function normalizeXAIReasoning(
 	if (!reasoning) return undefined;
 	const normalized: IRReasoning = { ...reasoning };
 	const maxTokens = typeof maxReasoningTokens === "number" ? maxReasoningTokens : undefined;
+	const grok5Beta = isGrok5BetaModel(model);
 
 	if (normalized.enabled === false) {
+		if (grok5Beta) {
+			throw unsupportedGrok5BetaReasoningError(
+				"reasoning.enabled",
+				false,
+				`Grok 5 beta cannot disable reasoning. Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
+			);
+		}
 		normalized.effort = "none";
 		delete normalized.maxTokens;
 		delete normalized.enabled;
@@ -192,15 +222,29 @@ function normalizeXAIReasoning(
 
 	if (!normalized.effort) {
 		if (typeof normalized.maxTokens === "number" && maxTokens) {
-			normalized.effort = tokensToEffort(normalized.maxTokens, maxTokens);
+			normalized.effort = tokensToEffort(
+				normalized.maxTokens,
+				maxTokens,
+				grok5Beta ? GROK_5_BETA_REASONING_EFFORTS : undefined,
+			);
 		} else if (normalized.enabled === true || normalized.maxTokens !== undefined || normalized.summary !== undefined) {
 			normalized.effort = "medium";
 		}
 	}
 
 	if (normalized.effort) {
-		const supported = getSupportedEfforts(model ?? "");
-		normalized.effort = clampEffort(normalized.effort as ReasoningEffort, supported);
+		if (grok5Beta) {
+			if (!isGrok5BetaReasoningEffort(normalized.effort)) {
+				throw unsupportedGrok5BetaReasoningError(
+					"reasoning.effort",
+					normalized.effort,
+					`Grok 5 beta does not support reasoning effort "${normalized.effort}". Supported reasoning efforts: ${GROK_5_BETA_REASONING_EFFORTS.join(", ")}.`,
+				);
+			}
+		} else {
+			const supported = getSupportedEfforts(model ?? "");
+			normalized.effort = clampEffort(normalized.effort as ReasoningEffort, supported);
+		}
 		delete normalized.enabled;
 	}
 
