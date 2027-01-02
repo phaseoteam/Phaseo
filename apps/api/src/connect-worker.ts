@@ -74,6 +74,27 @@ export function createConnectWorker(auth: typeof authenticateGatewayKey = authen
 	};
 }
 
+/** Reads a request body as UTF-8 text, cancelling the stream as soon as it exceeds `limit` bytes. */
+async function readTextWithin(request: Request, limit: number): Promise<string | undefined> {
+	const reader = request.body?.getReader();
+	if (!reader) return "";
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		if (!value?.byteLength) continue;
+		total += value.byteLength;
+		if (total > limit) { await reader.cancel().catch(() => undefined); return undefined; }
+		chunks.push(value);
+	}
+	if (!chunks.length) return "";
+	const bytes = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+	return new TextDecoder().decode(bytes);
+}
+
 /**
  * A webhook: the room gets the token's hash (never the token), the body, and only the headers that say what it is.
  * Bodies are text up to 256 KiB.
@@ -82,8 +103,8 @@ async function receiveInbox(request: Request, env: ConnectWorkerEnv, desktopId: 
 	if (request.method !== "POST") return new Response(JSON.stringify({ error: "method_not_allowed" }), { status: 405, headers: { allow: "POST", "content-type": "application/json" } });
 	const declared = Number(request.headers.get("content-length") ?? "0");
 	if (declared > relayLimits.inboxBodyBytes) return json(413, "too_large");
-	const body = await request.text();
-	if (new TextEncoder().encode(body).length > relayLimits.inboxBodyBytes) return json(413, "too_large");
+	const body = await readTextWithin(request, relayLimits.inboxBodyBytes);
+	if (body === undefined) return json(413, "too_large");
 	const kept: Record<string, string> = {};
 	for (const name of relayInboxHeaders) { const value = request.headers.get(name); if (value) kept[name] = value.slice(0, 500); }
 	const headers = new Headers({ [CONNECT_ROLE_HEADER]: "inbox", [CONNECT_INBOX_TOKEN_HEADER]: await sha256Hex(token), [CONNECT_INBOX_HEADERS_HEADER]: JSON.stringify(kept) });

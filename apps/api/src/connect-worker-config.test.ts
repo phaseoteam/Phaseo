@@ -28,7 +28,8 @@ function setup(auth: AuthSuccess | AuthFailure = { ok: true, workspaceId: "ws-1"
 		app.fetch(new Request(`https://connect.phaseo.app${path}`, { method, headers: { upgrade: "websocket", ...headers } }), env, { waitUntil: () => {} } as unknown as ExecutionContext);
 	const post = (path: string, body: string, headers: Record<string, string> = {}) =>
 		app.fetch(new Request(`https://connect.phaseo.app${path}`, { method: "POST", headers, body }), env, { waitUntil: () => {} } as unknown as ExecutionContext);
-	return { forwarded, names, authenticate, call, post };
+	const send = (request: Request) => app.fetch(request, env, { waitUntil: () => {} } as unknown as ExecutionContext);
+	return { forwarded, names, authenticate, call, post, send };
 }
 
 describe("phaseo-connect (the Connect relay Worker)", () => {
@@ -118,5 +119,23 @@ describe("phaseo-connect (the Connect relay Worker)", () => {
 		expect((await on.call(path, {}, "GET")).status).toBe(405);
 		expect((await on.post(path, "x".repeat(256 * 1024 + 1))).status).toBe(413);
 		expect((await on.post(`/v1/inbox/${DESKTOP_ID}/short`, "{}")).status).toBe(404);
+	});
+
+	it("caps a streamed inbox body without content-length while reading it", async () => {
+		const path = `/v1/inbox/${DESKTOP_ID}/${"A".repeat(43)}`;
+		const on = setup(undefined, { CONNECT_INBOX_ENABLED: "true" });
+		let cancelled = false, pulls = 0;
+		const chunk = new Uint8Array(100 * 1024);
+		const stream = new ReadableStream<Uint8Array>({
+			pull(controller) { pulls++; if (pulls <= 10) controller.enqueue(chunk); else controller.close(); },
+			cancel() { cancelled = true; },
+		});
+		const request = new Request(`https://connect.phaseo.app${path}`, { method: "POST", body: stream, duplex: "half" });
+		expect(request.headers.get("content-length")).toBeNull();
+		const response = await on.send(request);
+		expect([response.status, await response.json()]).toEqual([413, { error: "too_large" }]);
+		expect(cancelled).toBe(true);
+		expect(pulls).toBe(3);
+		expect(on.forwarded).toHaveLength(0);
 	});
 });

@@ -77,7 +77,7 @@ async function defaultTransport(connection: McpConnection, cwd: string) {
 	const { StdioClientTransport, getDefaultEnvironment, StreamableHTTPClientTransport } = await mcpClientSdk();
 	// An Orbit without a project gets its folder on its first turn; a local server may start before that.
 	if (connection.transport === "stdio") await mkdir(cwd, { recursive: true });
-	if (connection.transport === "stdio") return { transport: new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd, env: { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1" }, stderr: "ignore" }) };
+	if (connection.transport === "stdio") return { transport: new StdioClientTransport({ command: connection.executable, args: connection.arguments, cwd, env: { ...getDefaultEnvironment(), ELECTRON_RUN_AS_NODE: "1", ...connection.environment }, stderr: "ignore" }) };
 	const http = new StreamableHTTPClientTransport(new URL(connection.url), { requestInit: { headers: connection.headers } });
 	return { transport: http, terminate: () => http.terminateSession() };
 }
@@ -519,8 +519,15 @@ export class OrbitWatcher {
 		if (orbit.archived) { this.pending.delete(orbitId); return; }
 		clearTimeout(pending.timer); pending.timer = undefined;
 		const alerts = pending.alerts, dropped = pending.dropped;
-		if (!await this.host.deliver(orbit, orbitAlertMessage(alerts, dropped)).catch(() => false)) return;
-		pending.alerts = pending.alerts.slice(alerts.length); pending.dropped = 0; pending.lastSent = Date.now();
+		pending.alerts = []; pending.dropped = 0;
+		if (!await this.host.deliver(orbit, orbitAlertMessage(alerts, dropped)).catch(() => false)) {
+			// Put the unsent batch back ahead of anything that arrived while delivery was pending.
+			const merged = [...alerts, ...pending.alerts], overflow = Math.max(0, merged.length - pendingLimit);
+			pending.alerts = overflow ? merged.slice(overflow) : merged;
+			pending.dropped = dropped + pending.dropped + overflow;
+			return;
+		}
+		pending.lastSent = Date.now();
 		if (pending.alerts.length) this.schedule(orbitId, pending, this.timing.debounceMs);
 	}
 

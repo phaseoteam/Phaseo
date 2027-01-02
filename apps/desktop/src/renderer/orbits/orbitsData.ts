@@ -30,10 +30,13 @@ export function useOrbits() {
 
 /** Opens the New Orbit dialog (mounted once in App.tsx), as the primary Orbit when asked. */
 const newOrbitEvent = "phaseo:new-orbit";
-export function openNewOrbit(options: { primary?: boolean } = {}) { window.dispatchEvent(new CustomEvent(newOrbitEvent, { detail: options })); }
+let pendingNewOrbit: { primary?: boolean } | undefined;
+export function openNewOrbit(options: { primary?: boolean } = {}) { pendingNewOrbit = options; window.dispatchEvent(new CustomEvent(newOrbitEvent, { detail: options })); }
 export function onNewOrbit(listener: (options: { primary?: boolean }) => void) {
-	const handle = (event: Event) => listener((event as CustomEvent<{ primary?: boolean }>).detail ?? {});
+	const handle = (event: Event) => { pendingNewOrbit = undefined; listener((event as CustomEvent<{ primary?: boolean }>).detail ?? {}); };
 	window.addEventListener(newOrbitEvent, handle);
+	// The dialog loads lazily; an open asked for before it mounted is delivered now.
+	if (pendingNewOrbit) { const options = pendingNewOrbit; pendingNewOrbit = undefined; listener(options); }
 	return () => window.removeEventListener(newOrbitEvent, handle);
 }
 

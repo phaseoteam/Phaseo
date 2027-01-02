@@ -32,8 +32,6 @@ import { useDiffColours } from "./lib/workspacePreferences";
 import { AppAnalytics } from "./lib/AppAnalytics";
 import { popoutThreadId, usePoppedOutThreads } from "./lib/threadWindows";
 import { PoppedOutThread, ThreadWindowShell } from "./shell/ThreadWindow";
-import { NewOrbitDialog } from "./orbits/NewOrbitDialog";
-import { OrbitAlerts, OrbitCompanion } from "./orbits/OrbitCompanion";
 
 /** The app-wide commands behind the keyboard shortcuts (Settings → Keyboard shortcuts). */
 function useShortcuts() {
@@ -97,6 +95,10 @@ const pages = {
 	factory: () => import("./factory/FactoryPage").then(module => ({ default: module.FactoryPage })),
 };
 const SettingsPage = lazy(pages.settings), Usage = lazy(pages.usage), ScheduledTasks = lazy(pages.scheduled), OrbitsHome = lazy(pages.orbits), PullRequestsPage = lazy(pages.pullRequests), IssuesPage = lazy(pages.issues), FactoryPage = lazy(pages.factory);
+// Orbits overlays load after the shell paints, so their picker and profile code stay out of the window's first load.
+const NewOrbitDialog = lazy(() => import("./orbits/NewOrbitDialog").then(module => ({ default: module.NewOrbitDialog })));
+const OrbitCompanion = lazy(() => import("./orbits/OrbitCompanion").then(module => ({ default: module.OrbitCompanion })));
+const OrbitAlerts = lazy(() => import("./orbits/OrbitCompanion").then(module => ({ default: module.OrbitAlerts })));
 function usePreloadedPages() {
 	useEffect(() => {
 		const load = () => { for (const page of Object.values(pages)) void page().catch(() => undefined); };
@@ -158,9 +160,11 @@ function Shell() {
 		<QuitHoldNotice />
 		<ChatNotifications />
 		<GuideRunNotices />
-		<NewOrbitDialog />
-		<OrbitCompanion />
-		<OrbitAlerts />
+		<Suspense fallback={null}>
+			<NewOrbitDialog />
+			<OrbitCompanion />
+			<OrbitAlerts />
+		</Suspense>
 		<QuitRecoveryOffer />
 	</div>;
 }

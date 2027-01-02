@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 // The terminal (xterm, about 400 KB) loads when a chat first opens its drawer, not with the window.
 const TerminalDrawer = lazy(() => import("../views/Terminals").then(module => ({ default: module.TerminalDrawer })));
+// An Orbit's details (its profile, picture picker and connections) load when the side panel is opened.
+const OrbitDetails = lazy(() => import("../orbits/OrbitDetails").then(module => ({ default: module.OrbitDetails })));
 import { AppWindow, AlarmClockOff, Archive, Box, CircleCheck, Clock, Undo2, CornerLeftUp, Download, Ellipsis, Eraser, Gauge, GitBranch, Layers, ListChecks, MessagesSquare, Paperclip, Pencil, PenLine, Pin, PinOff, Plug, RotateCcw, Settings, ShieldCheck, SquarePen, UserRound, FolderInput } from "lucide-react";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { QuestionPanel } from "./QuestionPanel";
@@ -75,7 +77,6 @@ import { addPendingSend, dropDeliveredSends, PendingSends } from "./pendingSends
 import { attachmentsOnlyText } from "./MessageAttachments";
 import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
-import { OrbitDetails } from "../orbits/OrbitDetails";
 import { OrbitChatHeader, OrbitRequests } from "../orbits/OrbitChat";
 import { openSideChat } from "../panels/events";
 import { openMoveChat } from "../shell/MoveChat";
@@ -565,5 +566,5 @@ export function ChatView({ id }: { id: string }) {
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}
 		{preview && <AttachmentPreview taskId={task.id} id={preview} onClose={() => setPreview(undefined)} />}
 		<RewindDialog task={task} message={rewinding} onClose={() => setRewinding(undefined)} onConfirm={restoreFiles => rewind(rewinding!, restoreFiles)} />
-	</div>{orbit && <OrbitDetails taskId={task.id} />}</div>;
+	</div>{orbit && <Suspense fallback={null}><OrbitDetails taskId={task.id} /></Suspense>}</div>;
 }
