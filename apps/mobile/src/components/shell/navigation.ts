@@ -22,11 +22,27 @@ export const sectionOf = (path: string) => `/${path.split(/[/?#]/)[1] ?? ""}`;
 export const opensAsSection = (href: string) => href === sectionOf(href) || href === "/account/usage";
 
 /** The app group's sections. Anything else (signing in, pairing, a sheet) opens over the app rather than inside it. */
-const APP_SECTIONS = ["/chat", "/models", "/providers", "/compare", "/account", "/code"];
+const APP_SECTIONS = ["/chat", "/models", "/providers", "/compare", "/account", "/code", "/orbits"];
 export const inApp = (path: string) => path === "/" || APP_SECTIONS.includes(sectionOf(path));
 
 /** The sidebar's destinations. Compare opens over a model on phones, so it keeps back. */
-const DESTINATIONS = ["/chat", "/models", "/providers", "/account", "/code"];
+const DESTINATIONS = ["/chat", "/models", "/providers", "/account", "/code", "/orbits"];
+
+/**
+ * The tab a screen is under, among the homes of the tabs shown (see tabs.ts); the launch screen is Chat's. Null for
+ * screens outside them (Account, or a tab the person hid).
+ */
+export function tabOf(pathname: string, homes: readonly string[]) {
+  const path = pathname === "/" ? "/chat" : pathname;
+  return homes.find((home) => (home === "/account/usage" ? path === home : sectionOf(path) === home)) ?? null;
+}
+/**
+ * Whether a phone shows the tab bar: signed in, on the launch screen (a new chat) or a shown tab's home. Inside a
+ * chat, thread, Orbit or model it's hidden, so the screen and its composer have the room; the sidebar still opens
+ * history from everywhere.
+ */
+export const showsTabBar = (pathname: string, signedIn: boolean, homes: readonly string[]) =>
+  signedIn && (["/", "/chat", "/chat/new"].includes(pathname) || homes.includes(pathname));
 
 /**
  * Whether a phone screen leads with the sidebar rather than back: a destination's root at the bottom of its own stack

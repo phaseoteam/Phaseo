@@ -1,18 +1,18 @@
-import { effortLabel, type PhoneAgent, type PhoneBuild, type PhoneChatMode, type PhoneModel, type PhoneResults } from "@phaseo/phone-protocol";
+import { effortLabel, type PhoneAgent, type PhoneBuild, type PhoneChatMode, type PhoneModel, type PhoneModelSetting, type PhoneResults, type PhoneSettingValues } from "@phaseo/phone-protocol";
 import { harnessNames } from "../../shared/harnessNames";
 import { mentionToken } from "../../shared/mentions";
 import { phoneTriagePlaybook, triagePlaybookName, triageTitle, type TriageProject } from "../../shared/triage";
 import { settingsProject, type ProjectModelDefault } from "../../shared/projectSettings";
 import { connectedHarnesses, type RememberedModels } from "../../shared/rememberedModels";
-import { runnableHarnesses, validateCommand, type Harness, type ModelOption, type Task, type WorkspaceCommand } from "../../shared/workspace";
+import { runnableHarnesses, validateCommand, type Harness, type ModelOption, type ModelOptionValues, type Task, type WorkspaceCommand } from "../../shared/workspace";
 import type { WorkspaceOverview } from "../../shared/workspaceOverview";
-import { effortOptionIds, phoneChats, taskEffort } from "./phoneChats";
+import { effortOptionIds, phoneChats, taskEffort, taskSettings } from "./phoneChats";
 
 type CreateTask = Extract<WorkspaceCommand, { type: "create-task" }>;
 const optionHarnesses = ["phaseo", "claude", "cursor", "pi", "opencode"];
 /** The models a harness offers, as the window's picker reads them. */
 export type DiscoverModels = (harness: Harness, accountId?: string, projectId?: string) => Promise<ModelOption[]>;
-export type PhoneNewChat = { text: string; projectId?: string; mode: PhoneChatMode; model?: string; reasoningEffort?: string; harness?: string; accountId?: string; agentId?: string; workspace?: { kind: "worktree"; base: string } };
+export type PhoneNewChat = { text: string; projectId?: string; mode: PhoneChatMode; model?: string; reasoningEffort?: string; harness?: string; accountId?: string; agentId?: string; workspace?: { kind: "worktree"; base: string }; settings?: PhoneSettingValues };
 /** The window's New worktree (workspaceRuntime's startWorktreeChat): the worktree, then the chat in it, whose first message waits for its setup. */
 export type StartWorktreeChat = (request: { projectId: string; base: string; text: string }, create: CreateTask) => Promise<string>;
 export type PhoneModelsInput = { projectId?: string; mode?: PhoneChatMode };
@@ -71,10 +71,56 @@ export function modelEfforts(harness: Harness, model: ModelOption) {
 	return { setting: select.id, efforts: select.options.map(option => ({ id: option.id, label: option.label || effortLabel(option.id) })), defaultEffort: select.options.find(option => option.isDefault)?.id };
 }
 
+/**
+ * A model's settings besides its effort, as the window's settings menu lists them (renderer settingDescriptors):
+ * Codex's speed tiers as a Speed choice, and the options the other agents describe (fast mode, context window and the
+ * like). Empty when the model has none.
+ */
+export function modelSettings(harness: Harness, model: ModelOption): PhoneModelSetting[] {
+	if (harness === "codex") {
+		if (!model.serviceTiers?.length) return [];
+		const fallback = model.defaultServiceTier || "default";
+		return [{ id: "serviceTier", label: "Speed", type: "select", default: fallback, options: [
+			{ id: "default", label: "Standard" },
+			...model.serviceTiers.filter(tier => tier.id !== "default").map(tier => ({ id: tier.id, label: tier.name, ...tier.description ? { description: tier.description } : {} })),
+		] }];
+	}
+	if (!optionHarnesses.includes(harness)) return [];
+	const effort = modelEfforts(harness, model)?.setting;
+	return (model.options ?? []).filter(option => option.id !== effort).map((option): PhoneModelSetting => option.type === "boolean"
+		? { id: option.id, label: option.label, type: "boolean", ...option.default !== undefined ? { default: option.default } : {} }
+		: { id: option.id, label: option.label, type: "select", options: option.options.map(value => ({ id: value.id, label: value.label || value.id, ...value.description ? { description: value.description } : {} })), ...option.options.find(value => value.isDefault) ? { default: option.options.find(value => value.isDefault)!.id } : {} });
+}
+
+const settingDefault = (setting: PhoneModelSetting) => setting.type === "boolean" ? setting.default ?? false : setting.default ?? setting.options[0]?.id;
+
+/**
+ * Where a phone's settings go in the app's command, checked against what the model offers, defaults left unset as the
+ * window stores them: Codex's speed as serviceTier ("" when standard), the rest as modelOptions beside `kept` (the
+ * effort, when the agent keeps it there).
+ */
+export function settingsCommand(harness: Harness, model: ModelOption, values: PhoneSettingValues, kept: ModelOptionValues = {}): { serviceTier?: string; modelOptions?: ModelOptionValues } {
+	const offered = modelSettings(harness, model);
+	const options: ModelOptionValues = { ...kept };
+	let serviceTier: string | undefined;
+	for (const [id, value] of Object.entries(values)) {
+		const setting = offered.find(entry => entry.id === id);
+		if (!setting) throw new Error(`${model.name} doesn't have a setting called ${id}.`);
+		if (setting.type === "boolean" ? typeof value !== "boolean" : typeof value !== "string" || !setting.options.some(option => option.id === value)) throw new Error(`${model.name} doesn't offer that ${setting.label.toLowerCase()}.`);
+		if (value === settingDefault(setting)) continue;
+		if (harness === "codex" && id === "serviceTier") serviceTier = value as string;
+		else options[id] = value;
+	}
+	if (harness === "codex") return { serviceTier: serviceTier ?? "" };
+	return { modelOptions: options };
+}
+
 function phoneModel(harness: Harness, model: ModelOption): PhoneModel {
 	const efforts = modelEfforts(harness, model);
+	const settings = modelSettings(harness, model);
 	return {
 		id: model.id, name: model.name, ...efforts ? { efforts: efforts.efforts, ...efforts.defaultEffort ? { defaultEffort: efforts.defaultEffort } : {} } : {},
+		...settings.length ? { settings } : {},
 		...model.legacy ? { legacy: true as const } : {}, ...model.releaseDate ? { releaseDate: model.releaseDate } : {}, ...model.organisationId ? { organisationId: model.organisationId } : {},
 		...model.serviceTiers?.length ? { fast: true as const } : {},
 	};
@@ -142,11 +188,11 @@ export async function phoneModels(overview: WorkspaceOverview, sources: PhoneMod
 	const agent = listed.find(value => value.harness === selection.harness)!;
 	// When the agent can't be asked, the phone still sees the model the chat would use.
 	if (!agent.models.some(model => model.id === selection.model)) agent.models.unshift({ id: selection.model, name: selection.model });
-	const effort = taskEffort(createTask(selection, input, undefined));
+	const created = createTask(selection, input, undefined), effort = taskEffort(created), settings = taskSettings(created);
 	const permissionMode = phonePermission(overview, sources.permissionOf, input.projectId);
 	return {
 		agents: listed, models: agent.models, favourites: remembered.favourites,
-		selected: { harness: agent.harness, ...agent.accountId ? { accountId: agent.accountId } : {}, model: selection.model, ...effort ? { reasoningEffort: effort } : {} },
+		selected: { harness: agent.harness, ...agent.accountId ? { accountId: agent.accountId } : {}, model: selection.model, ...effort ? { reasoningEffort: effort } : {}, ...settings ? { settings } : {} },
 		...permissionMode ? { permissionMode } : {},
 	};
 }
@@ -176,21 +222,28 @@ export async function phoneNewChat(overview: WorkspaceOverview, sources: PhoneMo
 }
 
 /**
- * The new chat's command with the phone's model and effort, checked against what the harness offers. Another model
- * drops the default's effort, speed and options, which belong to the default model.
+ * The new chat's command with the phone's model, effort and settings, checked against what the harness offers.
+ * Another model drops the default's effort, speed and options, which belong to the default model; settings sent
+ * replace the default's (the phone sends all that aren't the model's default).
  */
-export async function withPhoneModel(base: CreateTask, discover: DiscoverModels, input: { model?: string; reasoningEffort?: string }): Promise<CreateTask> {
-	if (!input.model && !input.reasoningEffort) return base;
+export async function withPhoneModel(base: CreateTask, discover: DiscoverModels, input: { model?: string; reasoningEffort?: string; settings?: PhoneSettingValues }): Promise<CreateTask> {
+	if (!input.model && !input.reasoningEffort && !input.settings) return base;
 	const modelId = input.model ?? base.model;
 	const model = (await discover(base.harness, base.accountId, base.projectId)).find(value => value.id === modelId);
 	if (!model) throw new Error("That model isn't available on this computer any more.");
 	const { reasoningEffort: _effort, serviceTier: _tier, modelOptions: _options, ...rest } = base;
-	const command: CreateTask = modelId === base.model ? base : { ...rest, model: modelId };
-	if (!input.reasoningEffort) return command;
+	let command: CreateTask = modelId === base.model ? base : { ...rest, model: modelId };
 	const efforts = modelEfforts(base.harness, model);
-	if (!efforts?.efforts.some(effort => effort.id === input.reasoningEffort)) throw new Error(`${model.name} doesn't offer that effort.`);
-	if (efforts.setting === "reasoningEffort") return { ...command, reasoningEffort: input.reasoningEffort };
-	return { ...command, modelOptions: { ...command.modelOptions, [efforts.setting]: input.reasoningEffort } };
+	if (input.reasoningEffort) {
+		if (!efforts?.efforts.some(effort => effort.id === input.reasoningEffort)) throw new Error(`${model.name} doesn't offer that effort.`);
+		command = efforts.setting === "reasoningEffort" ? { ...command, reasoningEffort: input.reasoningEffort } : { ...command, modelOptions: { ...command.modelOptions, [efforts.setting]: input.reasoningEffort } };
+	}
+	if (!input.settings) return command;
+	// The effort, when the agent keeps it among the options, stays beside the settings.
+	const effort = efforts && efforts.setting !== "reasoningEffort" ? command.modelOptions?.[efforts.setting] : undefined;
+	const { serviceTier, modelOptions } = settingsCommand(base.harness, model, input.settings, effort !== undefined ? { [efforts!.setting]: effort } : {});
+	const { serviceTier: _old, modelOptions: _oldOptions, ...plain } = command;
+	return { ...plain, ...serviceTier ? { serviceTier } : {}, ...modelOptions && Object.keys(modelOptions).length ? { modelOptions } : {} };
 }
 
 /** Creates the chat through the app's commands, checked as the window's are, and sends its first message. */
@@ -232,7 +285,7 @@ export async function startPhoneTriage(overview: () => WorkspaceOverview, comman
 	return { chatId: id, commit: triage.commit, exact: triage.exact };
 }
 
-export type PhoneSetChat = { chatId: string; mode?: PhoneChatMode; model?: string; reasoningEffort?: string; defaultEffort?: true };
+export type PhoneSetChat = { chatId: string; mode?: PhoneChatMode; model?: string; reasoningEffort?: string; defaultEffort?: true; settings?: PhoneSettingValues };
 type UpdateTask = Extract<WorkspaceCommand, { type: "update-task" }>;
 
 /**
@@ -247,23 +300,33 @@ export async function phoneSetChat(task: Task, discover: DiscoverModels, input: 
 		if (input.mode === "chat" || task.mode === "chat") throw new Error("A chat can switch only between Code and Plan.");
 		command.mode = input.mode;
 	}
-	if (!input.model && !input.reasoningEffort && !input.defaultEffort) return command;
+	if (!input.model && !input.reasoningEffort && !input.defaultEffort && !input.settings) return command;
 	const modelId = input.model ?? task.model;
 	const model = (await discover(task.harness, task.accountId, task.projectId)).find(value => value.id === modelId);
 	if (!model) throw new Error("That model isn't available on this computer any more.");
 	if (modelId !== task.model) command.model = modelId;
 	const efforts = modelEfforts(task.harness, model);
+	// The model's options stay, unless the model changed (the window drops them with the old model).
+	let options: ModelOptionValues = command.model ? {} : { ...task.modelOptions }, optionsChanged = false;
 	// Back to the model's own effort, as the window stores it: an empty effort for Codex, no option for the rest.
 	// A new model already starts on its own.
 	if (input.defaultEffort) {
-		if (command.model || !efforts) return command;
-		if (efforts.setting === "reasoningEffort") return { ...command, reasoningEffort: "" };
-		const { [efforts.setting]: _effort, ...options } = task.modelOptions ?? {};
-		return { ...command, modelOptions: options };
+		if (!command.model && efforts) {
+			if (efforts.setting === "reasoningEffort") command.reasoningEffort = "";
+			else { const { [efforts.setting]: _effort, ...rest } = options; options = rest; optionsChanged = true; }
+		}
+	} else if (input.reasoningEffort) {
+		if (!efforts?.efforts.some(effort => effort.id === input.reasoningEffort)) throw new Error(`${model.name} doesn't offer that effort.`);
+		if (efforts.setting === "reasoningEffort") command.reasoningEffort = input.reasoningEffort;
+		else { options = { ...options, [efforts.setting]: input.reasoningEffort }; optionsChanged = true; }
 	}
-	if (!input.reasoningEffort) return command;
-	if (!efforts?.efforts.some(effort => effort.id === input.reasoningEffort)) throw new Error(`${model.name} doesn't offer that effort.`);
-	if (efforts.setting === "reasoningEffort") return { ...command, reasoningEffort: input.reasoningEffort };
-	// The model's other options stay, unless the model changed (the window drops them with the old model).
-	return { ...command, modelOptions: { ...command.model ? {} : task.modelOptions, [efforts.setting]: input.reasoningEffort } };
+	// The settings replace the model's others; the effort, where the agent keeps it among them, stays.
+	if (input.settings) {
+		const effortId = efforts && efforts.setting !== "reasoningEffort" ? efforts.setting : undefined;
+		const result = settingsCommand(task.harness, model, input.settings, effortId && options[effortId] !== undefined ? { [effortId]: options[effortId]! } : {});
+		if (result.serviceTier !== undefined) command.serviceTier = result.serviceTier;
+		if (result.modelOptions) { options = result.modelOptions; optionsChanged = true; }
+	}
+	if (optionsChanged) command.modelOptions = options;
+	return command;
 }

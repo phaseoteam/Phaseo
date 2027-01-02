@@ -73,7 +73,7 @@ export function NewDesktopThread({ desktopId, projectId }: { desktopId: string; 
   const modeControl: ModeControl = { value: mode, options: MODES, onChange: (value) => update({ mode: value }) };
   // Until the computer lists its models, or when it won't, the control still opens the mode.
   const model: ComposerModel = list && choice
-    ? { label: choiceLabel(list, choice), logos: choiceLogo(list, choice), hint: "Choose the model, its effort and the mode", onPress: () => setSheet("model") }
+    ? { label: choiceLabel(list, choice), logos: choiceLogo(list, choice), hint: "Choose the model, its settings and the mode", onPress: () => setSheet("model") }
     : { label: modelLabel(unavailable ? "The computer picks the model" : "Loading models…", null), hint: "Choose the mode", onPress: () => setSheet("mode") };
 
   if (desktop === undefined) return <Screen><Header sidebar back title="New thread" /></Screen>;

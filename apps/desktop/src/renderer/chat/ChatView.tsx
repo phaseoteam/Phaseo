@@ -45,7 +45,7 @@ import { readsUsage } from "../../shared/usageAccess";
 import { localUsageProviders, type UsageProvider } from "../settings/usagePools";
 import { Conversation } from "./Conversation";
 import { harnessNames } from "./ModelPicker";
-import { ModelControl } from "./ModelSettings";
+import { ModelControl, orbitHiddenSettings } from "./ModelSettings";
 import { silenceLabel, silentFor } from "../../shared/inbox";
 import { useNow } from "../lib/useNow";
 import { openModelPickerEvent, renameChatEvent, useModelSettingActions, type ComposerAction } from "./composerActions";
@@ -75,6 +75,8 @@ import { addPendingSend, dropDeliveredSends, PendingSends } from "./pendingSends
 import { attachmentsOnlyText } from "./MessageAttachments";
 import { settingsProject } from "../../shared/projectSettings";
 import { isSideChat, parseSideChatCommand } from "../../shared/sideChats";
+import { OrbitDetails } from "../orbits/OrbitDetails";
+import { OrbitChatHeader, OrbitRequests } from "../orbits/OrbitChat";
 import { openSideChat } from "../panels/events";
 import { openMoveChat } from "../shell/MoveChat";
 import { ReadAloudBar } from "./ReadAloud";
@@ -144,6 +146,18 @@ export function useTaskDraft(id: string) {
 	return { text: drafts[id] ?? "", setText: update, clear: () => update("") };
 }
 
+type OrbitLink = Pick<Task, "id" | "orbitId" | "delegation">;
+/** The Orbit a chat works for (main's orbitScope): its own home chat, or the Orbit whose chats delegated it. */
+function chatOrbit(task: OrbitLink, tasks: OrbitLink[]) {
+	let current: OrbitLink | undefined = task;
+	for (let depth = 0; current && depth < 10; depth++) {
+		if (current.orbitId) return current.orbitId;
+		const parentId: string | undefined = current.delegation?.parentTaskId;
+		current = parentId ? tasks.find(value => value.id === parentId) : undefined;
+	}
+	return undefined;
+}
+
 function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "projectId" | "mcpServers" | "revision"> }) {
 	const { api, command, overview, select, setError, openSettings, openUsage } = useWorkspace();
 	const draft = useTaskDraft(task.id);
@@ -189,7 +203,7 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 	const redirect = (task.approvals ?? []).filter(approval => approval.kind !== "plan" && !guard.held.has(approval.id));
 	const followUp = followUpSteers ? "Steer the running turn…" : "Queue a follow-up…";
 	const editor = useComposerEditor({ value: draft.text, onChange: value => { draft.setText(value); guard.typed(); }, disabled: task.archived, onFiles: files => void upload(files),
-		placeholder: task.archived ? "This chat is archived" : answerer ? (answerer.choiceOnly ? "Choose an option above" : "Type your own answer, or leave this blank to use the selected option") : plan ? "Add feedback to refine the plan, or leave this blank to implement it" : redirect.length ? "Send a message to decline and redirect the agent" : running ? followUp : code ? "Ask for a change, or reply to the agent…" : "Reply…" });
+		placeholder: task.archived ? "This chat is archived" : answerer ? (answerer.choiceOnly ? "Choose an option above" : "Type your own answer, or leave this blank to use the selected option") : plan ? "Add feedback to refine the plan, or leave this blank to implement it" : redirect.length ? "Send a message to decline and redirect the agent" : running ? followUp : task.orbitId ? (task.messages.length ? `Message ${task.title}…` : `Tell ${task.title} its job…`) : code ? "Ask for a change, or reply to the agent…" : "Reply…" });
 	useEffect(() => {
 		const instance = editor.editor;
 		if (!instance) return;
@@ -433,14 +447,14 @@ function ChatComposer({ task, mcpTask }: { task: Task; mcpTask: Pick<Task, "proj
 			aside={!task.archived && <StashBadge count={stash.items.length} open={stash.open} pulse={stash.pulse} onToggle={() => stash.setOpen(!stash.open)} />}
 			overlay={stash.open && !task.archived ? <StashDrawer items={stash.items} shortcut={stash.shortcut} keys={stashKeys} onRestore={id => { stash.restore(id); editor.focus("end"); }} onDelete={stash.remove} onClose={() => stash.setOpen(false)} /> : undefined}
 			controls={<>
-				<ModelControl selections={[selection]} onChange={values => void changeModel(values[0])} onSettings={next => void changeSettings(next)} disabled={running || task.archived} openEvent={openModelPickerEvent} hidden={settingsProject(overview.projects, task.projectId)?.settings?.disabledHarnesses}
+				<ModelControl selections={[selection]} onChange={values => void changeModel(values[0])} onSettings={next => void changeSettings(next)} disabled={running || task.archived} openEvent={openModelPickerEvent} hidden={settingsProject(overview.projects, task.projectId)?.settings?.disabledHarnesses} hiddenSettings={chatOrbit(task, overview.tasks) ? orbitHiddenSettings : undefined}
 					footer={code && !task.archived ? <PermissionsFooterMenu value={task.permissionMode} onChange={setPermission} /> : undefined} />
 				{code && <ModeBlock menu={!task.archived && <ComposerOverflowMenu plan={planMode} onPlan={running ? undefined : setPlanMode} permission={task.permissionMode} onPermission={setPermission} />}>
 					<PermissionMenu always={false} value={task.permissionMode} onChange={setPermission} />
 					{planMode && <PlanIndicator onClear={running ? undefined : () => setPlanMode(false)} />}
 					{(preferences.autopilot || task.autopilot) && <AutopilotControl value={task.autopilot ? { capNanos: task.autopilot.capNanos } : undefined} disabled={running || task.archived || !preferences.autopilot} disabledReason={preferences.autopilot ? "Stop the chat to turn on Autopilot." : "Allow Autopilot in Settings → Experimental."} onChange={autopilot => void command({ type: "update-task", id: task.id, autopilot })} />}
 				</ModeBlock>}
-				{supportsSavedMcp(task) && !task.archived && <ChatMcpServers key={task.id} task={mcpTask} connections={overview.mcpConnections} onChange={async mcpServers => (await command({ type: "update-task", id: task.id, mcpServers }))?.tasks.find(value => value.id === task.id)} onManage={() => openSettings("mcp")} />}
+				{supportsSavedMcp(task) && !task.archived && <ChatMcpServers key={task.id} task={mcpTask} connections={overview.mcpConnections.filter(connection => !connection.orbitId || connection.orbitId === chatOrbit(task, overview.tasks))} onChange={async mcpServers => (await command({ type: "update-task", id: task.id, mcpServers }))?.tasks.find(value => value.id === task.id)} onManage={() => openSettings("mcp")} />}
 			</>}
 			/* Only Phaseo's harness reports its window, and /compact is its own. */
 			meter={<ContextMeter task={task} onCompact={canCompact && task.harness === "phaseo" ? () => void command({ type: "send", id: task.id, text: "/compact" }) : undefined} />}
@@ -522,12 +536,14 @@ export function ChatView({ id }: { id: string }) {
 			openSideChat({ parentId: task.id, id: side });
 		} finally { asking.current = false; }
 	};
+	// An Orbit's home chat: its own header, its requests at the end and its details beside it.
+	const orbit = Boolean(snapshot?.orbitId ?? task.orbitId);
 	const rewind = async (message: Message, restoreFiles: boolean) => {
 		if (await command({ type: "rewind", id: task.id, messageId: message.id, ...(restoreFiles ? { restoreFiles } : {}) })) { restoreDraft(task.id, rewoundDraft(message)); setEpoch(value => value + 1); }
 		setRewinding(undefined);
 	};
-	return <div className="flex h-full min-w-0 flex-col">
-		<ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />
+	return <div className="flex h-full min-w-0"><div className="flex h-full min-w-0 flex-1 flex-col">
+		{orbit ? <OrbitChatHeader task={task} /> : <ChatHeader task={task} onOpenTerminal={() => setDrawers(current => ({ ...current, [task.id]: true }))} />}
 		{!loaded ? <DelayedStatus>Loading chat…</DelayedStatus> : <Conversation key={`${task.id}:${epoch}`} task={task} unreadSince={arrival?.id === task.id ? arrival.since : undefined} onAttachment={setPreview} onBranch={isRetiredChat(task) ? undefined : messageId => void branch(messageId)} onRewind={isRetiredChat(task) ? undefined : setRewinding}
 				onAskInSideChat={!isSideChat(task) && !task.archived && !isRetiredChat(task) ? passage => void askInSideChat(passage) : undefined}
 				onRegenerate={task.mode === "chat" && !isRetiredChat(task) ? message => void command({ type: "rewind", id: task.id, messageId: message.id, resend: true }).then(state => { if (state) setEpoch(value => value + 1); }) : undefined}>
@@ -541,6 +557,7 @@ export function ChatView({ id }: { id: string }) {
 			<AgentThreads taskId={task.id} />
 			<BackgroundWork taskId={task.id} />
 			<Requests task={task} />
+			{orbit && <OrbitRequests taskId={task.id} />}
 		</Conversation>}
 		<ReadAloudBar taskId={task.id} />
 		<IssueDraftPanel task={task} />
@@ -548,5 +565,5 @@ export function ChatView({ id }: { id: string }) {
 		{drawers[task.id] && <Suspense fallback={null}><TerminalDrawer projectId={task.projectId} taskId={task.id} /></Suspense>}
 		{preview && <AttachmentPreview taskId={task.id} id={preview} onClose={() => setPreview(undefined)} />}
 		<RewindDialog task={task} message={rewinding} onClose={() => setRewinding(undefined)} onConfirm={restoreFiles => rewind(rewinding!, restoreFiles)} />
-	</div>;
+	</div>{orbit && <OrbitDetails taskId={task.id} />}</div>;
 }

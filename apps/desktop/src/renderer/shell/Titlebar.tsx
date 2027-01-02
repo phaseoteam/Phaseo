@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChatDetails } from "./ChatDetails";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleArrowUp, Code2, Ellipsis, Factory, MessageSquare, MessagesSquare, Minus, PanelLeft, PanelRight, Search, Square, X, Copy as Restore } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleArrowUp, Code2, Ellipsis, Factory, MessageSquare, MessagesSquare, Minus, Orbit, PanelLeft, PanelRight, Search, Square, X, Copy as Restore } from "lucide-react";
 import type { DesktopAppAction, DesktopWindowState } from "../../shared/desktop";
 import { checkForUpdates, useUpdateState } from "../lib/updateState";
 import { useWorkspace, type WorkspaceMode } from "../app/workspace";
@@ -10,15 +10,22 @@ import { BrandMark } from "./BrandMark";
 import { Kbd } from "../components/ui/kbd";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import type { ThemePreference } from "../types";
+import { useOrbits } from "../orbits/orbitsData";
+import { useNow } from "../lib/useNow";
+import { waitingRequests } from "../../shared/orbits";
 
 export function IconButton({ label, onClick, disabled, active, children, className }: { label: string; onClick?: () => void; disabled?: boolean; active?: boolean; children: ReactNode; className?: string }) {
 	return <button type="button" aria-label={label} title={label} disabled={disabled} aria-pressed={active} onClick={onClick}
 		className={cn("no-drag grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent [&_svg]:size-4", active && "bg-sidebar-accent text-foreground", className)}>{children}</button>;
 }
 
-/** Chat or Code, and Code's two views: its threads, or Factory's issues and pull requests. Choosing Chat keeps Code's view for next time. */
+/** Chat, Code or Orbits, and Code's two views: its threads, or Factory's issues and pull requests. Choosing Chat keeps Code's view for next time. */
 function ModeSwitch() {
 	const { mode, setMode, codeView, setCodeView } = useWorkspace();
+	// What the Orbits wait on shows on the switch, so it is seen from Chat and Code.
+	const { orbits } = useOrbits();
+	const now = useNow();
+	const waiting = orbits.reduce((total, orbit) => total + (orbit.archived ? 0 : waitingRequests(orbit, now).length), 0);
 	const segment = (on: boolean) => cn("flex h-6 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-semibold transition-colors [&_svg]:size-3.5", on ? "bg-background text-foreground shadow-sm dark:bg-sidebar-accent" : "text-muted-foreground hover:text-foreground");
 	const option = (value: WorkspaceMode, label: ReactNode, icon: ReactNode, className?: string) => <button type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)} className={cn(segment(mode === value), className)}>{icon}{label}</button>;
 	const view = (value: typeof codeView, label: string, icon: ReactNode, detail: string) => <DropdownMenuItem onClick={() => setCodeView(value)}>
@@ -37,6 +44,7 @@ function ModeSwitch() {
 				</DropdownMenuContent>
 			</DropdownMenu>
 		</div>
+		{option("orbits", <>Orbits{waiting > 0 && mode !== "orbits" && <span title={`${waiting} waiting on you`} className="text-[11px] font-semibold text-warning tabular-nums">{waiting}</span>}</>, <Orbit />)}
 	</div>;
 }
 

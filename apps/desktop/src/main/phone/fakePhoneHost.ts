@@ -25,7 +25,7 @@ export type FakePty = { pid: number; writes: string[]; killed: boolean; data: (t
 export const fakeModels: Partial<Record<Harness, ModelOption[]>> = {
 	phaseo: [{ id: "phaseo/test", name: "Phaseo test" }, { id: "anthropic/claude-sonnet-5", name: "Claude Sonnet 5", releaseDate: "2026-09-01", organisationId: "anthropic", serviceTiers: [{ id: "fast", name: "Fast", description: "" }] }],
 	codex: [
-		{ id: "gpt-6.1", name: "GPT-6.1", reasoningEfforts: [{ id: "low", description: "" }, { id: "medium", description: "" }, { id: "xhigh", description: "" }], defaultReasoningEffort: "medium" },
+		{ id: "gpt-6.1", name: "GPT-6.1", reasoningEfforts: [{ id: "low", description: "" }, { id: "medium", description: "" }, { id: "xhigh", description: "" }], defaultReasoningEffort: "medium", serviceTiers: [{ id: "fast", name: "Fast", description: "Faster, at more usage" }] },
 		{ id: "gpt-6.1-mini", name: "GPT-6.1 mini" },
 		{ id: "gpt-5", name: "GPT-5", legacy: true },
 	],
@@ -139,9 +139,9 @@ export function fakePhoneHost() {
 			else if (command.type === "mark-unread") { const task = get(command.id); task.lastVisitedAt = "2000-01-01T00:00:00.000Z"; touch(task); changed(); }
 			else if (command.type === "update-task") {
 				const task = get(command.id);
-				if ((command.model ?? command.mode ?? command.reasoningEffort ?? command.modelOptions) !== undefined && task.status === "running") throw new Error("Stop this task before changing its model or mode.");
-				if (command.model !== undefined && command.model !== task.model) { task.reasoningEffort = undefined; task.modelOptions = undefined; }
-				for (const key of ["title", "pinned", "archived", "model", "mode", "reasoningEffort", "modelOptions"] as const) if (command[key] !== undefined) Object.assign(task, { [key]: command[key] });
+				if ((command.model ?? command.mode ?? command.reasoningEffort ?? command.serviceTier ?? command.modelOptions) !== undefined && task.status === "running") throw new Error("Stop this task before changing its model or mode.");
+				if (command.model !== undefined && command.model !== task.model) { task.reasoningEffort = undefined; task.serviceTier = undefined; task.modelOptions = undefined; }
+				for (const key of ["title", "pinned", "archived", "model", "mode", "reasoningEffort", "serviceTier", "modelOptions"] as const) if (command[key] !== undefined) Object.assign(task, { [key]: command[key] });
 				touch(task); changed();
 			}
 			else if (command.type === "queue-remove" || command.type === "queue-edit" || command.type === "queue-move") {

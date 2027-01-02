@@ -164,3 +164,31 @@ describe("Phaseo Connect client", () => {
 		await expect.poll(() => removals).toEqual([]);
 	});
 });
+
+describe("Phaseo Connect webhook inboxes", () => {
+	it("tells the relay its inboxes on connect, and acks a delivery only once it's taken", async () => {
+		const relay = await fakeRelay();
+		const app = fakePhoneHost();
+		let settings: PhoneSettings = { enabled: true, port: 0, addresses: { lan: false, "tailscale-ip": true, "tailscale-https": false }, desktopId: "desk-1", tailscaleServe: false, connect: true, devices: [] };
+		const store = { get value() { return settings; }, save: (change: Partial<PhoneSettings> = {}) => (settings = { ...settings, ...change }) };
+		let inboxes: { inboxId: string; tokenHash: string }[] | undefined;
+		const delivered: string[] = [];
+		const client = new ConnectClient({ relayUrl: relay.url, desktopId: "desk-1", desktopName: () => "Test PC", privateKey: generateKeyPair().privateKey, gatewayKey: async () => "key", devices: () => [], pairing: new PhonePairing(store), hub: new PhoneHub(app.host), backoff: () => 0,
+			inboxes: { list: () => inboxes, deliver: delivery => { delivered.push(delivery.body); return delivery.body !== "refused"; } } });
+		try {
+			client.start();
+			const connection = await relay.connection(0);
+			// Not known yet: nothing is sent, so the relay keeps what it has.
+			await new Promise(resolve => setTimeout(resolve, 50));
+			expect(connection.frames.some(frame => frame.type === "set_inboxes")).toBe(false);
+			inboxes = [{ inboxId: "orbit-inbox-1", tokenHash: "a".repeat(64) }];
+			client.syncInboxes();
+			expect(await relay.next(0, frame => frame.type === "set_inboxes")).toEqual({ type: "set_inboxes", inboxes });
+
+			connection.socket.send(JSON.stringify({ type: "inbox_delivery", id: 41, inboxId: "orbit-inbox-1", receivedAt: 1, headers: {}, body: "refused" }));
+			connection.socket.send(JSON.stringify({ type: "inbox_delivery", id: 42, inboxId: "orbit-inbox-1", receivedAt: 2, headers: { "x-github-event": "issues" }, body: '{"action":"opened"}' }));
+			expect(await relay.next(0, frame => frame.type === "inbox_ack")).toEqual({ type: "inbox_ack", ids: [42] });
+			expect(delivered).toEqual(["refused", '{"action":"opened"}']);
+		} finally { client.stop(); await relay.close(); }
+	});
+});

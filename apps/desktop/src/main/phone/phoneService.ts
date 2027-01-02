@@ -1,11 +1,11 @@
 import { networkInterfaces } from "node:os";
 import { toQR } from "toqr";
-import { connectRelayUrl, encodePairingLink, generateKeyPair, publicKeyOf, tokenHash, type KeyPair } from "@phaseo/phone-protocol";
+import { connectRelayUrl, encodePairingLink, relayInboxUrl, generateKeyPair, publicKeyOf, tokenHash, type KeyPair } from "@phaseo/phone-protocol";
 import { phoneAddressLabels, validatePhoneAccessUpdate, validatePhoneSettingsUpdate, type ConnectView, type PhoneAddress, type PhoneAddressKind, type PhonePairingView, type PhoneState } from "../../shared/phone";
 import { formatSpend } from "../../shared/usageAmounts";
 import type { WorkspaceOverview } from "../../shared/workspaceOverview";
 import { connectBillingClient, type ConnectBilling, type ConnectBillingClient } from "./connectBilling";
-import { ConnectClient, type ConnectClientState } from "./connectClient";
+import { ConnectClient, type ConnectClientPorts, type ConnectClientState } from "./connectClient";
 import { capabilitiesOf, PhonePairing, PhoneSettingsFile, type DeviceStore } from "./phoneDevices";
 import { PhoneServer } from "./phoneServer";
 import { PhoneHub, type PhoneHost } from "./phoneSession";
@@ -25,6 +25,8 @@ export type PhoneServicePorts = {
 	relayUrl?: string;
 	billing?: (signIn: PhaseoSignIn) => ConnectBillingClient;
 	store?: DeviceStore;
+	/** Webhook inboxes for Orbits, over Connect (ConnectClientPorts.inboxes). */
+	inboxes?: ConnectClientPorts["inboxes"];
 };
 
 const identitySecret = "phone-identity";
@@ -71,6 +73,8 @@ export class PhoneService {
 		await this.apply();
 	}
 	overviewChanged(overview: WorkspaceOverview) { this.hub.overviewChanged(overview); }
+	/** The Orbits changed: phones hear the new list and any new request. */
+	orbitsChanged() { this.hub.orbitsChanged(); }
 	private emit() { this.ports.changed?.(this.state()); }
 	/** Runs settings changes one at a time, so a quick toggle can't leave two servers. */
 	private serial<T>(work: () => Promise<T>) { const next = this.applying.then(work); this.applying = next.then(() => undefined, () => undefined); return next; }
@@ -229,6 +233,7 @@ export class PhoneService {
 			relayUrl: this.relayUrl(), desktopId: settings.desktopId, desktopName: this.ports.host.desktopName, privateKey: identity.privateKey,
 			gatewayKey: () => signIn!.gatewayKey(), devices: () => this.store.value.devices, pairing: this.pairing, hub: this.hub,
 			pendingRemovals: () => this.store.value.relayRemovals ?? [],
+			...this.ports.inboxes ? { inboxes: this.ports.inboxes } : {},
 			onRemovalConfirmed: deviceId => { const pending = this.store.value.relayRemovals ?? []; if (pending.includes(deviceId)) this.store.save({ relayRemovals: pending.filter(id => id !== deviceId) }); },
 			onState: state => {
 				if (this.connect !== client) return;
@@ -247,6 +252,17 @@ export class PhoneService {
 		const pending = this.store.value.relayRemovals ?? [];
 		if (!pending.includes(deviceId)) this.store.save({ relayRemovals: [...pending, deviceId].slice(-100) });
 		this.connect?.removeDevice(deviceId);
+	}
+	/** The relay should know the inboxes now: one was made, removed or archived. Sent again on every connect regardless. */
+	syncInboxes() { this.connect?.syncInboxes(); }
+	/** A webhook inbox's https address on this computer's relay. */
+	inboxUrl(token: string) { return relayInboxUrl(this.relayUrl(), this.store.value.desktopId, token); }
+	/** Why a webhook address can't be made now, or undefined: it needs Connect on (deliveries wait while it's offline). */
+	inboxUnavailable() {
+		const settings = this.store.value;
+		if (!this.ports.phaseo()) return "Sign in to Phaseo in Settings → Accounts, then turn on Phaseo Connect in Settings → Remote access, to give an Orbit a webhook address.";
+		if (!settings.enabled || !settings.connect) return "Turn on Phaseo Connect in Settings → Remote access to give an Orbit a webhook address. Webhooks wait there while this computer is off.";
+		return undefined;
 	}
 	private stopConnect() { const client = this.connect; this.connect = undefined; client?.stop(); this.connectState = { status: "stopped" }; }
 

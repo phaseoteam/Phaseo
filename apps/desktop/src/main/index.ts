@@ -124,7 +124,7 @@ import { branchPullRequest, forgetBranchPullRequest } from "./branchPullRequest"
 import { createPullRequest, parsePullRequestText, pullRequestPrompt, threadWorkLog, type PullRequestContext } from "./createPullRequest";
 import { OutsideAgentsMcp } from "./outsideAgentsMcp";
 import { PhoneService, type PhaseoSignIn } from "./phone/phoneService";
-import { phoneModels, phoneSetChat, startPhoneChat, startPhoneTriage, type DiscoverModels, type PhoneModelSources } from "./phone/phoneHost";
+import { phoneModels, phoneNewChat, phoneSetChat, startPhoneChat, startPhoneTriage, withPhoneModel, type DiscoverModels, type PhoneModelSources } from "./phone/phoneHost";
 import { phoneFilePreview } from "./phone/phoneFiles";
 import { codeHostSettings, configureCodeHosts, removeCodeHostToken, saveCodeHostToken, saveCustomCodeHosts } from "./codeHosts";
 import { codeHostKinds, validHostName, type CodeHostKind } from "../shared/codeHosts";
@@ -149,6 +149,8 @@ import { QuitHold } from "./quitHold";
 import { settingsProject, validateProjectUpdate } from "../shared/projectSettings";
 import { TaskNotifications } from "./taskNotifications";
 import { MissionService } from "./missionService";
+import { OrbitService } from "./orbitService";
+import { validateOrbitCommand } from "../shared/orbits";
 import { validateMissionCommand } from "../shared/missions";
 import { cursorAccountStatus, cursorModels, cursorSignIn } from "./cursorAccounts";
 import { registerDiagnosticsIpc, stopTracing, traceIpcHandlers } from "./diagnostics/diagnosticsIpc";
@@ -276,6 +278,7 @@ let phoneService: PhoneService | undefined;
 let terminalService: TerminalService;
 let taskNotifications: TaskNotifications;
 let missionService: MissionService;
+let orbitService: OrbitService | undefined;
 let settleTimer: ReturnType<typeof setInterval> | undefined;
 let worktreeCleanupTimer: ReturnType<typeof setInterval> | undefined;
 /** Automatic worktree cleanup, when turned on in Settings → Worktrees. */
@@ -315,6 +318,8 @@ function chatServerRoots(taskId: unknown): ServerRoot[] {
 }
 ipcMain.handle("workspace:thread-servers", (event, taskId: unknown) => { const roots = serverRoots(event, taskId); return span("thread.servers", undefined, () => threadServers(roots)); });
 ipcMain.handle("workspace:stop-thread-server", (event, taskId: unknown, port: unknown) => { const roots = serverRoots(event, taskId); if (!Number.isSafeInteger(port) || Number(port) < 1 || Number(port) > 65535) throw new Error("Invalid port."); return stopThreadServer(roots, Number(port)); });
+ipcMain.handle("workspace:orbits", event => { if (!senderWindow(event)) throw new Error("Invalid Orbit request."); return orbitService?.list() ?? []; });
+ipcMain.handle("workspace:orbit", (event, value: unknown) => { if (!senderWindow(event) || shutdownStarted || !orbitService) throw new Error("Orbits are unavailable."); return orbitService.command(validateOrbitCommand(value)); });
 ipcMain.handle("workspace:missions", event => { if (!senderWindow(event)) throw new Error("Invalid scheduled task request."); return workspaceRuntime.store.missions.list(); });
 ipcMain.handle("workspace:mission", (event, value: unknown) => { if (!senderWindow(event)) throw new Error("Invalid scheduled task request."); return missionService.command(validateMissionCommand(value)); });
 ipcMain.handle("workspace:usage-report", async (event, period: unknown) => {
@@ -623,6 +628,7 @@ app.on("before-quit", event => {
 	userBrowserService?.stop();
 	diagnostics.close();
 	missionService?.close();
+	void orbitService?.close();
 	if (settleTimer) clearInterval(settleTimer);
 	if (worktreeCleanupTimer) clearInterval(worktreeCleanupTimer);
 	if (phaseoSignInTimer) clearInterval(phaseoSignInTimer);
@@ -808,7 +814,7 @@ ipcMain.handle("workspace:mcp-prompts", async (event, id: unknown, request: unkn
    const stop = () => reject(new Error("MCP prompt loading was cancelled or timed out."));
    if (signal.aborted) { stop(); return; }
    signal.addEventListener("abort", stop, { once: true });
-   workspaceRuntime.resolvedMcpConnections(task.projectId, task.mcpServers).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+   workspaceRuntime.resolvedMcpConnections(task.projectId, task.mcpServers, undefined, workspaceRuntime.orbitScope(task)).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
   });
   return await new McpPromptCatalogService(connections, cwd, task.projectId).request(request, signal);
  } finally { event.sender.removeListener("destroyed", abort); mcpPromptChecks.delete(requestId); nativeCatalogChecks.delete(controller); }
@@ -1717,6 +1723,8 @@ app.whenReady().then(() => {
 	const phoneSources: PhoneModelSources = { discover: phoneDiscover, localHarnesses: () => connectedLocalHarnesses(), remembered: () => rememberedModels, permissionOf: id => workspaceRuntime.store.getTask(id).permissionMode };
 	phoneService = new PhoneService({
 		directory: workspaceDirectory, vault: { get: id => vault.get(id), set: (id, value) => vault.set(id, value) }, phaseo: phoneSignIn,
+		// Orbits' webhook inboxes. Unknown (not an empty list) until Orbits start, so the relay keeps them meanwhile.
+		inboxes: { list: () => orbitService?.inboxes(), deliver: delivery => orbitService?.deliverInbox(delivery) ?? false },
 		changed: state => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:phone-changed", state); },
 		host: {
 			desktopName: () => hostname(), appVersion: app.getVersion(),
@@ -1740,6 +1748,13 @@ app.whenReady().then(() => {
 				writePlaybook: (directory, name, content) => writeTriagePlaybook(directory, name, content),
 			})),
 			issueDraft: (chatId, action, draftedAt) => span("triage.issue", { action, phone: true }, () => workspaceRuntime.issueDraftAction(chatId, action, undefined, draftedAt)),
+			// Orbits start after the phone link; a phone asking before then is told they aren't running.
+			orbits: () => orbitService,
+			// A new Orbit from the phone gets its lead model as a new Code chat would: the phone's pick, or the computer's default.
+			orbitLead: async input => {
+				const create = await withPhoneModel(await phoneNewChat(workspaceRuntime.store.getOverview(), phoneSources, { ...input, text: "", mode: "code" }), phoneSources.discover, input);
+				return { harness: create.harness, model: create.model, ...create.accountId ? { accountId: create.accountId } : {}, ...create.modelOptions ? { modelOptions: create.modelOptions } : {}, ...create.reasoningEffort ? { reasoningEffort: create.reasoningEffort } : {}, ...create.serviceTier ? { serviceTier: create.serviceTier } : {} };
+			},
 			models: input => phoneModels(workspaceRuntime.store.getOverview(), phoneSources, input),
 			// A worktree's .git is a file, which existsSync also finds.
 			isRepository: directory => existsSync(path.join(directory, ".git")),
@@ -1825,6 +1840,24 @@ app.whenReady().then(() => {
 	taskNotifications.update(workspaceRuntime.store.getOverview());
 	app.on("browser-window-focus", () => taskNotifications.dismiss());
 	missionService = new MissionService(workspaceRuntime);
+	orbitService = new OrbitService(workspaceRuntime);
+	orbitService.onChange = () => { const orbits = orbitService!.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:orbits-changed", orbits); phoneService?.orbitsChanged(); };
+	// Records the requests already open, so phones are told only about new ones.
+	phoneService?.orbitsChanged();
+	orbitService.inboxHost = {
+		url: token => phoneService?.inboxUrl(token) ?? "",
+		unavailable: () => phoneService ? phoneService.inboxUnavailable() : "Remote access isn't running.",
+		changed: () => phoneService?.syncInboxes(),
+	};
+	phoneService?.syncInboxes();
+	// An Orbit's request alerts from the background; while Phaseo has focus the window shows it (OrbitAlerts.tsx).
+	orbitService.onRequest = (orbit, request) => {
+		if (shutdownStarted || BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return;
+		const notification = new Notification({ title: `${orbit.name} needs you`, body: request.title, silent: request.kind === "fyi" });
+		notification.on("click", () => revealTask(orbit.homeTaskId));
+		notification.on("failed", () => {});
+		notification.show();
+	};
 	missionService.onChange = () => { const missions = workspaceRuntime.store.missions.list(); for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:missions-changed", missions); };
 	workspaceRuntime.onAutopilotLog = () => { for (const window of BrowserWindow.getAllWindows()) window.webContents.send("workspace:autopilot-log-changed"); };
 	terminalService = new TerminalService(workspaceRuntime.store, path.join(workspaceDirectory, "terminals"));

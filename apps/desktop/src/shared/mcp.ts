@@ -6,8 +6,10 @@ import { agentMcpKey } from "./agentMcp";
  * `secretHeaders` names the HTTP headers whose values are in the credential vault; only main fills `headers` with them,
  * right before connecting, so settings and the renderer never hold the values. `secretEnvironment` and `environment` do
  * the same for a local server's environment variables.
+ * `orbitId` keeps a server to one Orbit: its home chat and the workers it starts (shared/orbits.ts). A connection has at
+ * most one of `projectId` and `orbitId`; with neither, every Code chat and every Orbit can use it.
  */
-export type McpConnection = { id: string; name: string; projectId?: string; enabled: boolean; archived?: boolean; orchestration?: boolean } & ({ transport: "stdio"; executable: string; arguments: string[]; environment?: Record<string, string>; secretEnvironment?: string[] } | { transport: "http"; url: string; headers?: Record<string, string>; secretHeaders?: string[]; oauth?: McpOAuthSettings });
+export type McpConnection = { id: string; name: string; projectId?: string; orbitId?: string; enabled: boolean; archived?: boolean; orchestration?: boolean } & ({ transport: "stdio"; executable: string; arguments: string[]; environment?: Record<string, string>; secretEnvironment?: string[] } | { transport: "http"; url: string; headers?: Record<string, string>; secretHeaders?: string[]; oauth?: McpOAuthSettings });
 /**
  * OAuth sign-in for an HTTP server (the MCP authorization spec). Present once the server asked for sign-in or the person
  * entered their own OAuth client. Tokens, a registered client and `clientSecret`'s value stay in the vault (mcpOAuth.ts);
@@ -73,8 +75,9 @@ export function validateMcpCommand(value: unknown): McpCommand {
 	}
 	if (type !== "save") throw new Error("Invalid MCP command.");
 	const input = (value as Extract<McpCommand, { type: "save" }>).connection;
-	if (!input || !connectionId.test(input.id) || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100 || typeof input.enabled !== "boolean" || (input.archived !== undefined && typeof input.archived !== "boolean") || (input.projectId !== undefined && (typeof input.projectId !== "string" || !input.projectId.trim() || input.projectId.length > 1000))) throw new Error("Invalid MCP connection.");
-	const common = { id: input.id, name: input.name.trim(), projectId: input.projectId, enabled: input.enabled, archived: input.archived };
+	if (!input || !connectionId.test(input.id) || typeof input.name !== "string" || !input.name.trim() || input.name.length > 100 || typeof input.enabled !== "boolean" || (input.archived !== undefined && typeof input.archived !== "boolean") || (input.projectId !== undefined && (typeof input.projectId !== "string" || !input.projectId.trim() || input.projectId.length > 1000)) || (input.orbitId !== undefined && (typeof input.orbitId !== "string" || !input.orbitId.trim() || input.orbitId.length > 100))) throw new Error("Invalid MCP connection.");
+	if (input.projectId !== undefined && input.orbitId !== undefined) throw new Error("An MCP server is for one project or one Orbit, not both.");
+	const common = { id: input.id, name: input.name.trim(), projectId: input.projectId, ...(input.orbitId !== undefined ? { orbitId: input.orbitId } : {}), enabled: input.enabled, archived: input.archived };
 	if (input.transport === "stdio") {
 		if (typeof input.executable !== "string" || !/^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(input.executable) || input.executable.length > 1000 || input.executable.includes("\0") || !Array.isArray(input.arguments) || input.arguments.length > 100 || input.arguments.some(value => typeof value !== "string" || value.length > 10000 || value.includes("\0"))) throw new Error("Use an absolute MCP executable path and valid arguments.");
 		const names = input.secretEnvironment ?? [], values = (value as Extract<McpCommand, { type: "save" }>).environment ?? {};
@@ -114,3 +117,8 @@ export function validateMcpChoices(value: unknown): Record<string, boolean> {
 }
 
 export const nativeMcpName = (connection: McpConnection) => `phaseo_${connection.id.replaceAll("-", "")}`;
+
+/** Whether a chat in this project, run by this Orbit (if any), can use the connection (mcpInScope's project rule plus the Orbit's own servers). */
+export const mcpInOrbitScope = (connection: McpConnection, projectId: string | undefined, orbitId: string | undefined) => (!connection.projectId || connection.projectId === projectId) && (!connection.orbitId || connection.orbitId === orbitId);
+/** The connections as one chat sees them: another Orbit's servers are switched off, so every harness leaves them out (and OpenCode removes them from a shared folder). */
+export const mcpForOrbit = (connections: McpConnection[], orbitId: string | undefined) => connections.map(connection => connection.orbitId && connection.orbitId !== orbitId ? { ...connection, enabled: false } : connection);

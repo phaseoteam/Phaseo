@@ -1,4 +1,4 @@
-import type { AttentionKind, PhoneActivity, PhoneChat, PhoneChatDetail, PhoneEntry, PhoneIssueDraft, PhoneMessage, PhoneProject, PhoneTurnChanges } from "@phaseo/phone-protocol";
+import type { AttentionKind, PhoneActivity, PhoneChat, PhoneChatDetail, PhoneEntry, PhoneIssueDraft, PhoneMessage, PhoneProject, PhoneSettingValues, PhoneTurnChanges } from "@phaseo/phone-protocol";
 import type { IssueDraft } from "../../shared/triage";
 import { optionValue, questionOptions } from "../../shared/agentQuestions";
 import type { TurnFileChange } from "../../shared/gitDiff";
@@ -39,6 +39,14 @@ export function taskEffort(task: Pick<Task, "reasoningEffort" | "modelOptions">)
 	return typeof option === "string" ? option : undefined;
 }
 
+/** A chat's settings that aren't its model's default, for the phone: Codex's speed and the options besides the effort. */
+export function taskSettings(task: Pick<Task, "harness" | "serviceTier" | "modelOptions">): PhoneSettingValues | undefined {
+	const values: PhoneSettingValues = {};
+	if (task.harness === "codex" && task.serviceTier && task.serviceTier !== "default") values.serviceTier = task.serviceTier;
+	for (const [id, value] of Object.entries(task.modelOptions ?? {})) if (!(effortOptionIds.includes(id) && typeof value === "string")) values[id] = value;
+	return Object.keys(values).length ? values : undefined;
+}
+
 export function phoneChat(task: TaskOverview, projects: readonly Project[], now = Date.now()): PhoneChat {
 	const own = task.projectId ? projects.find(value => value.id === task.projectId) : undefined;
 	// A worktree's chats sit under the project it came from, as in the window's project folders, with its branch.
@@ -50,6 +58,7 @@ export function phoneChat(task: TaskOverview, projects: readonly Project[], now 
 		...needsYou ? { attention: task.attentionReason } : {}, ...project ? { projectId: project.id, project: project.name } : {}, ...own && own !== project ? { workProjectId: own.id } : {},
 		...task.model ? { model: task.model } : {}, ...own?.worktree ? { branch: own.worktree.branch } : {}, ...isSettled(task) ? { settled: true as const } : {},
 		...task.pinned ? { pinned: true as const } : {}, ...isSnoozed(task, now) ? { snoozedUntil: task.snoozedUntil } : {}, ...task.archived ? { archived: true as const } : {},
+		...task.orbitId ? { orbitId: task.orbitId } : {},
 	};
 }
 
@@ -79,11 +88,11 @@ export function phoneIssueDraft(draft: IssueDraft): PhoneIssueDraft {
 export const queuedChars = 2_000;
 
 export function phoneDetail(task: Task, overview: TaskOverview, projects: readonly Project[]): PhoneChatDetail {
-	const effort = taskEffort(task);
+	const effort = taskEffort(task), settings = taskSettings(task);
 	const pullRequests = (task.pullRequests ?? []).filter(link => link.source !== "stack-dismissed");
 	return {
 		...phoneChat(overview, projects), ...effort ? { reasoningEffort: effort } : {},
-		harness: task.harness, ...task.accountId ? { accountId: task.accountId } : {}, ...task.permissionMode ? { permissionMode: task.permissionMode } : {},
+		harness: task.harness, ...task.accountId ? { accountId: task.accountId } : {}, ...task.permissionMode ? { permissionMode: task.permissionMode } : {}, ...settings ? { settings } : {},
 		queue: (task.queue ?? []).map(message => { const text = cut(message.text, queuedChars); return { id: message.id, text: text.text, ...text.truncated ? { truncated: true as const } : {} }; }),
 		...pullRequests.length ? { pullRequests: pullRequests.map(link => ({ repository: link.repository, number: link.number, url: link.url, ...link.snapshot ? { title: link.snapshot.title, state: link.snapshot.state } : {} })) } : {},
 		...task.issueDraft ? { issueDraft: phoneIssueDraft(task.issueDraft) } : {},

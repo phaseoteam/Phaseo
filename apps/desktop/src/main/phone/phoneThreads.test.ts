@@ -96,6 +96,42 @@ describe("phone thread organisation and settings", () => {
 		expect(await ask({ type: "set_chat", chatId: "codex-1", model: "claude-opus-5-5" })).toMatchObject({ ok: false, error: { message: expect.stringContaining("isn't available") } });
 	});
 
+	it("changes a chat's other settings as the window's menu does, keeping its effort", async () => {
+		const { app, ask } = connected();
+		app.addTask({ id: "codex-1", harness: "codex", model: "gpt-6.1", mode: "code", reasoningEffort: "xhigh" });
+		app.addTask({ id: "claude-1", harness: "claude", model: "claude-opus-5-5", mode: "code", modelOptions: { effort: "low" } });
+		expect(await ask({ type: "set_chat", chatId: "codex-1", settings: { serviceTier: "fast" } })).toMatchObject({ ok: true, result: { chat: { reasoningEffort: "xhigh", settings: { serviceTier: "fast" } } } });
+		expect(app.commands.at(-1)).toEqual({ type: "update-task", id: "codex-1", serviceTier: "fast" });
+		// Standard is the model's default, stored as unset.
+		await ask({ type: "set_chat", chatId: "codex-1", settings: {} });
+		expect(app.commands.at(-1)).toEqual({ type: "update-task", id: "codex-1", serviceTier: "" });
+		expect(await ask({ type: "set_chat", chatId: "claude-1", settings: { thinking: true } })).toMatchObject({ ok: true, result: { chat: { reasoningEffort: "low", settings: { thinking: true } } } });
+		expect(app.commands.at(-1)).toEqual({ type: "update-task", id: "claude-1", modelOptions: { effort: "low", thinking: true } });
+		await ask({ type: "set_chat", chatId: "claude-1", settings: { thinking: false } });
+		expect(app.commands.at(-1)).toEqual({ type: "update-task", id: "claude-1", modelOptions: { effort: "low" } });
+		expect(await ask({ type: "set_chat", chatId: "claude-1", settings: { speed: "turbo" } })).toMatchObject({ ok: false, error: { message: "Claude Opus 5.5 doesn't have a setting called speed." } });
+		expect(await ask({ type: "set_chat", chatId: "codex-1", settings: { serviceTier: "warp" } })).toMatchObject({ ok: false, error: { message: "GPT-6.1 doesn't offer that speed." } });
+	});
+
+	it("tells a phone with the chat open when the window changes its model or settings", async () => {
+		vi.useFakeTimers();
+		const { app, ask, frames } = connected();
+		app.addTask({ id: "codex-1", harness: "codex", model: "gpt-6.1", mode: "code" });
+		await ask({ type: "subscribe", chatIds: ["codex-1"] });
+		frames.length = 0;
+		await app.host.command({ type: "update-task", id: "codex-1", reasoningEffort: "xhigh", serviceTier: "fast" });
+		vi.advanceTimersByTime(250);
+		expect(frames).toContainEqual({ type: "chat_updated", chat: expect.objectContaining({ id: "codex-1", model: "gpt-6.1", reasoningEffort: "xhigh", settings: { serviceTier: "fast" } }) });
+		frames.length = 0;
+		// Another model drops them, and the phone hears that too.
+		await app.host.command({ type: "update-task", id: "codex-1", model: "gpt-6.1-mini" });
+		vi.advanceTimersByTime(250);
+		const update = frames.find(frame => frame.type === "chat_updated") as { chat: Record<string, unknown> } | undefined;
+		expect(update?.chat).toMatchObject({ id: "codex-1", model: "gpt-6.1-mini" });
+		expect(update?.chat).not.toHaveProperty("settings");
+		expect(update?.chat).not.toHaveProperty("reasoningEffort");
+	});
+
 	it("switches Code and Plan but never turns a chat into code, and waits for a running turn", async () => {
 		const { app, ask } = connected();
 		await ask({ type: "set_chat", chatId: "chat-1", mode: "plan" });

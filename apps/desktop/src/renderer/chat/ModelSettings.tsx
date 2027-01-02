@@ -54,6 +54,16 @@ export function withSetting(selection: ModelSelection, descriptor: ModelOptionDe
 	return { ...selection, options: Object.keys(options).length ? options : undefined };
 }
 
+/** The selection with these settings back at the model's default. */
+export function withoutSettings(selection: ModelSelection, ids: readonly string[]): ModelSelection {
+	if (!selection.options || !ids.some(id => id in selection.options!)) return selection;
+	const options = Object.fromEntries(Object.entries(selection.options).filter(([id]) => !ids.includes(id)));
+	return { ...selection, options: Object.keys(options).length ? options : undefined };
+}
+
+/** Settings Orbits don't ask about: the context window follows the model's default. */
+export const orbitHiddenSettings = ["contextWindow"] as const;
+
 /** The settings shown after the model's name: "High", "High · 1M context"; empty when they are all the model's usual. */
 export function settingsLabel(selection: ModelSelection, descriptors: ModelOptionDescriptor[]) {
 	return descriptors.filter(descriptor => !speedIds.includes(descriptor.id)).map(descriptor => {
@@ -150,16 +160,22 @@ export function SpeedControl({ selection, descriptors, onChange }: { selection: 
  * The composer's model control: the model, then its effort and other settings after the name, all chosen in one
  * picker. With several models (comparing), the settings stay each model's own remembered ones.
  */
-export function ModelControl({ selections, onChange, onSettings, openEvent, disabled, ...picker }: Omit<ComponentProps<typeof ModelPicker>, "settings"> & { onSettings: (selection: ModelSelection) => void; openEvent: string }) {
+export function ModelControl({ selections, onChange, onSettings, openEvent, disabled, hiddenSettings, ...picker }: Omit<ComponentProps<typeof ModelPicker>, "settings"> & { onSettings: (selection: ModelSelection) => void; openEvent: string; hiddenSettings?: readonly string[] }) {
 	const single = selections.length === 1 ? selections[0] : undefined;
-	const { descriptors, label, fast, ultrafast, flex } = useModelSettings(single);
+	const settings = useModelSettings(single);
+	const descriptors = hiddenSettings?.length ? settings.descriptors.filter(descriptor => !hiddenSettings.includes(descriptor.id)) : settings.descriptors;
+	const label = hiddenSettings?.length && single ? settingsLabel(single, descriptors) : settings.label;
+	const { fast, ultrafast, flex } = settings;
+	// A hidden setting is left at the model's default, including one remembered from other chats.
+	const change = hiddenSettings?.length ? (values: ModelSelection[]) => onChange(values.map(value => withoutSettings(value, hiddenSettings))) : onChange;
+	const changeSettings = hiddenSettings?.length ? (value: ModelSelection) => onSettings(withoutSettings(value, hiddenSettings)) : onSettings;
 	useCommand("modelSettings.toggle", () => { window.dispatchEvent(new Event(openEvent)); }, descriptors.length > 0 && !disabled);
 	useCommand("modelPicker.toggle", () => { window.dispatchEvent(new Event(openEvent)); }, !disabled);
-	return <ModelPicker {...picker} selections={selections} onChange={onChange} openEvent={openEvent} disabled={disabled}
+	return <ModelPicker {...picker} selections={selections} onChange={change} openEvent={openEvent} disabled={disabled}
 		settings={single && descriptors.length ? {
 			label, fast, ultrafast, flex,
-			column: descriptors.some(descriptor => !speedIds.includes(descriptor.id)) ? (modelName: string) => <EffortColumn selection={single} descriptors={descriptors} modelName={modelName} onChange={onSettings} /> : undefined,
-			speed: <SpeedControl selection={single} descriptors={descriptors} onChange={onSettings} />,
+			column: descriptors.some(descriptor => !speedIds.includes(descriptor.id)) ? (modelName: string) => <EffortColumn selection={single} descriptors={descriptors} modelName={modelName} onChange={changeSettings} /> : undefined,
+			speed: <SpeedControl selection={single} descriptors={descriptors} onChange={changeSettings} />,
 		} : undefined} />;
 }
 
