@@ -45,7 +45,13 @@ describe("ChatRoomPreview", () => {
 	it.each(CHAT_ROOMS.map((room) => [room.route, room] as const))("renders useful public content for %s", (route, room) => {
 		const markup = render(route);
 		const label = (common.ui.chatRooms as Record<string, string>)[CHAT_ROOM_LABEL_KEYS[room.id]];
+		const expectedHeading = room.id === "text"
+			? product.chatRooms.roomDirectory.rooms.text.heading
+			: room.id === "realtime"
+				? product.chatRooms.chooseRealtimeModel
+				: label;
 		expect(markup).toContain(label);
+		expect(/<h1[^>]*>(.*?)<\/h1>/.exec(markup)?.[1]).toBe(expectedHeading);
 		expect(markup).not.toContain("private history");
 		for (const target of CHAT_ROOMS) {
 			expect(markup).toContain(`href="${target.route}"`);

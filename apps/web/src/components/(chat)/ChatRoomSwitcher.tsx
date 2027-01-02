@@ -85,7 +85,7 @@ export function ChatRoomSwitcher({ className }: { className?: string } = {}) {
 					align="start"
 					sideOffset={8}
 					className={cn(
-						"z-[90] max-h-[min(70vh,640px)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md [&_[data-slot=dropdown-menu-item]]:rounded-md",
+						"z-[90] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-md [&_[data-slot=dropdown-menu-item]]:rounded-md",
 						collapsed && "w-64",
 					)}
 				>

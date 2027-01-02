@@ -820,7 +820,6 @@ export function DecisionsRoom({ models }: { models: GatewaySupportedModel[] }) {
 					{activeRuns.length === 0 ? (
 						<RoomEmptyState
 							roomId="decisions"
-							modelHint={!roomModels.length ? t("roomDirectory.preview.modelHint") : undefined}
 							description={t("newMainCopy.decisionDescription", { model: modelSettings.modelDisplayNameById[model] ?? catalogueModelNameById[model] ?? model.split("/").pop() ?? model })}
 							suggestions={[
 								{

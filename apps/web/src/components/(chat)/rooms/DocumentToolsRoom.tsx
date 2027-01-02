@@ -190,7 +190,7 @@ export function DocumentToolsRoom({ room, models }: { room: "ocr" | "rerank"; mo
 							</div>
 							<label className="grid gap-1 text-xs" htmlFor="rerank-documents">
 								<span className="text-muted-foreground">{t("newMainCopy.documents")}</span>
-								<Textarea id="rerank-documents" rows={3} className="min-h-20" value={documents} onChange={(event) => setDocuments(event.target.value)} placeholder={t("newMainCopy.documentsPlaceholder")} required />
+								<Textarea id="rerank-documents" rows={3} className="min-h-20 max-h-40 overflow-y-auto" value={documents} onChange={(event) => setDocuments(event.target.value)} placeholder={t("newMainCopy.documentsPlaceholder")} required />
 								<span className="text-[11px] text-muted-foreground">{t("newMainCopy.documentsHelp", {count: inputDocuments.length})}</span>
 							</label>
 							<Button type="submit" className="justify-self-end" disabled={pending || !ready}>{pending ? <RoomWorkingIndicator label={t("newMainCopy.ranking")} /> : t("newMainCopy.rank")}</Button>

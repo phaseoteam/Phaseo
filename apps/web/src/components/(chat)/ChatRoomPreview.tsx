@@ -529,7 +529,7 @@ export function ChatRoomPreview({
 									</div>
 									<label className="grid gap-1 text-xs" htmlFor="preview-rerank-documents">
 										<span className="text-muted-foreground">{tRooms("newMainCopy.documents")}</span>
-										<Textarea id="preview-rerank-documents" readOnly tabIndex={-1} rows={3} className="min-h-20" placeholder={tRooms("newMainCopy.documentsPlaceholder")} />
+										<Textarea id="preview-rerank-documents" readOnly tabIndex={-1} rows={3} className="min-h-20 max-h-40 overflow-y-auto" placeholder={tRooms("newMainCopy.documentsPlaceholder")} />
 										<span className="text-[11px] text-muted-foreground">{tRooms("newMainCopy.documentsHelp", { count: 0 })}</span>
 									</label>
 									<Button type="button" className="justify-self-end" disabled>{tRooms("newMainCopy.rank")}</Button>
